@@ -1,0 +1,16 @@
+"use server";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { errMsg } from "@/lib/session";
+
+export async function invite(f: FormData) {
+  const sb = await createClient();
+  const email = String(f.get("email") ?? "").trim().toLowerCase();
+  const { error } = await sb.rpc("create_invite", {
+    p_email: email, p_full_name: String(f.get("name") ?? ""), p_org: String(f.get("org")),
+    p_as_freelancer: f.get("type") === "freelancer", p_role: f.get("admin") ? "admin" : "member",
+  });
+  revalidatePath("/team");
+  redirect(`/team?${error ? `err=${encodeURIComponent(errMsg(error))}` : `msg=${encodeURIComponent(`${email} is invited. Send them the pilot link; they sign in with that email.`)}`}`);
+}
