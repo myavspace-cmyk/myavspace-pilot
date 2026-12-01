@@ -13,13 +13,13 @@ try{
 const P=await as('production.riley@example.com');const url=await openShow(P.p);const eventId=url.split('/events/')[1].split('?')[0];
 chk('Production sees crew check-in with a Production Lead slot',(await scope(P.p,'production').count())===1&&/No lead yet/.test(await scope(P.p,'production').innerText()));
 chk('Production admin sees no labor-only scope',(await scope(P.p,'labor').count())===0);
-await scope(P.p,'production').locator('[data-testid=lead-select]').selectOption({label:'Riley Chen'});await scope(P.p,'production').locator('[data-testid=assign-lead]').click();await P.p.waitForSelector('text=Lead assigned');
+await scope(P.p,'production').locator('[data-testid=lead-select]').selectOption({label:'Riley Chen'});await scope(P.p,'production').locator('[data-testid=assign-lead]').click();await P.p.waitForURL(/msg=Lead/);
 chk('Production admin assigns the Production Lead',/Riley Chen \(you\)/.test(await scope(P.p,'production').locator('[data-testid=lead-name]').innerText()));
 
 const L=await as('labor.taylor@example.com');await L.p.goto(url);
 const lopts=await scope(L.p,'labor').locator('[data-testid=lead-select] option').allInnerTexts();
 chk('Labor lead choices include confirmed crew',lopts.includes('Jordan Reyes')&&lopts.includes('Taylor Brooks'),lopts.join(', '));
-await scope(L.p,'labor').locator('[data-testid=lead-select]').selectOption({label:'Jordan Reyes'});await scope(L.p,'labor').locator('[data-testid=assign-lead]').click();await L.p.waitForSelector('text=Lead assigned');
+await scope(L.p,'labor').locator('[data-testid=lead-select]').selectOption({label:'Jordan Reyes'});await scope(L.p,'labor').locator('[data-testid=assign-lead]').click();await L.p.waitForURL(/msg=Lead/);
 chk('Labor admin assigns a crew member as Labor Lead',/Jordan Reyes/.test(await scope(L.p,'labor').locator('[data-testid=lead-name]').innerText()));
 chk('A non-lead admin gets no check-in buttons',(await L.p.locator('[data-testid=check-in]').count())===0);
 
