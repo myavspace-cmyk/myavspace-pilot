@@ -159,7 +159,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                           <select name="freelancer" required data-testid="freelancer-select">
                             {(crewProfiles ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
                           </select></label>
-                        <label className="f short">Pay $/h<input name="pay" type="number" min="1" step="0.5" required data-testid="pay-input" defaultValue={ro.find((o) => o.status === "unavailable")?.offer_pay?.pay_rate ?? undefined} /></label>
+                        <label className="f short">Pay $/h<input name="pay" type="number" min="1" step="0.01" required data-testid="pay-input" defaultValue={ro.find((o) => o.status === "unavailable")?.offer_pay?.pay_rate ?? undefined} /></label>
                         <button className="btn pri" data-testid="send-offer">{ro.some((o) => o.status === "unavailable") ? "Send replacement offer" : "Send booking offer"}</button>
                       </form>
                     )}
@@ -174,7 +174,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                           <summary style={{ cursor: "pointer", color: "var(--blue)" }} data-testid="post-gig-toggle">Post as an open gig</summary>
                           <form action={postGig} className="inl">
                             <input type="hidden" name="event" value={id} /><input type="hidden" name="request" value={r.id} />
-                            <label className="f short">Pay $/h<input name="rate" type="number" min="1" step="0.5" required data-testid="gig-rate" /></label>
+                            <label className="f short">Pay $/h<input name="rate" type="number" min="1" step="0.01" required data-testid="gig-rate" /></label>
                             <label className="f">Notes for applicants<input name="notes" maxLength={600} placeholder="e.g. Must own a laptop with Dante Controller" data-testid="gig-notes" /></label>
                             <button className="btn sm pri" data-testid="post-gig">Post gig</button>
                           </form>
