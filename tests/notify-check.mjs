@@ -20,7 +20,7 @@ const P=await as('production.riley@example.com');i=await inbox(P.p);
 chk('Production is told the quote was approved',i.notes.some(t=>/Quote approved/.test(t)));
 chk('Production Action Required: route staffing',i.acts.some(t=>/Route staffing/.test(t)));
 await P.p.goto(show);const row=P.p.locator('[data-testid=staffing-row]',{hasText:'A1 Audio Engineer'});
-await row.locator('[data-testid=labor-select]').selectOption({label:'MAVS Ventures'});await row.locator('[data-testid=route-staffing]').click();await P.p.waitForURL(/msg=/);
+await row.locator('[data-testid=labor-select]').selectOption({label:process.env.LABOR||'Coastline Crew Co'});await row.locator('[data-testid=route-staffing]').click();await P.p.waitForURL(/msg=/);
 
 const L=await as('labor.taylor@example.com');i=await inbox(L.p);
 chk('Labor is told about the new staffing request',i.notes.some(t=>/New staffing request/.test(t)));

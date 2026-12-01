@@ -46,14 +46,14 @@ try {
   check("Planner approves the quote", (await planner.page.innerText("[data-testid=quote-status]")).toLowerCase() === "approved");
   await shot(planner.page, "01-planner-approved");
 
-  // 2. Production routes staffing to MAVS Ventures (separate browser session).
+  // 2. Production routes staffing to the labor company (separate browser session).
   const prod = await session("production.riley@example.com");
   await openShow(prod.page);
   const row = prod.page.locator("[data-testid=staffing-row]", { hasText: "A1 Audio Engineer" });
-  await row.locator("[data-testid=labor-select]").selectOption({ label: "MAVS Ventures" });
+  await row.locator("[data-testid=labor-select]").selectOption({ label: process.env.LABOR || "Coastline Crew Co" });
   await row.locator("[data-testid=route-staffing]").click();
   await prod.page.waitForSelector("text=Staffing routed");
-  check("Production routes staffing to MAVS Ventures",
+  check("Production routes staffing to the labor company",
     (await prod.page.locator("[data-testid=staffing-row]", { hasText: "A1 Audio Engineer" }).locator("[data-testid=staffing-status]").innerText()).toLowerCase() === "routed");
   // Production uploads a show file for the access checks.
   await prod.page.setInputFiles("input[type=file]", { name: "northwind-stage-plot.txt", mimeType: "text/plain", buffer: Buffer.from("Fictional stage plot for the pilot") });

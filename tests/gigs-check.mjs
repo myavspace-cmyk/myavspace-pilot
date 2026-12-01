@@ -2,7 +2,7 @@
 // that labor.taylor runs, with tech.jordan and tech.sam on its crew list.
 import { chromium } from 'playwright';
 import { createClient } from '@supabase/supabase-js';
-const B=process.env.BASE_URL.replace(/\/$/,''), PW=process.env.PILOT_PW, SHOW=process.env.SHOW, DATE=process.env.DATE, LABOR=process.env.LABOR||'Crewline Labor Partners';
+const B=process.env.BASE_URL.replace(/\/$/,''), PW=process.env.PILOT_PW, SHOW=process.env.SHOW, DATE=process.env.DATE, LABOR=process.env.LABOR||'Coastline Crew Co';
 const b=await chromium.launch({args:['--no-sandbox']});const out=[];
 const chk=(n,ok,d='')=>{out.push(!!ok);console.log((ok?'PASS ':'FAIL ')+n+(d?' | '+d:''))};
 async function as(email){const c=await b.newContext({viewport:{width:1280,height:900}});const p=await c.newPage();await p.goto(B+'/login');await p.click('summary');const f=p.locator('details form');await f.locator('input[name=email]').fill(email);await f.locator('input[name=password]').fill(PW);await Promise.all([p.waitForURL(u=>!u.pathname.startsWith('/login')),f.locator('button').click()]);return {p,c};}

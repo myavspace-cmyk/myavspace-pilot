@@ -1,5 +1,5 @@
 // Lead check-in, sign-in sheet and signed sheet checks. Run after pilot-e2e on the same SHOW
-// (Jordan Reyes confirmed through MAVS Ventures).
+// (Jordan Reyes confirmed through the fictional labor company).
 import { chromium } from 'playwright';
 import { createClient } from '@supabase/supabase-js';
 const B=process.env.BASE_URL.replace(/\/$/,''), PW=process.env.PILOT_PW, SHOW=process.env.SHOW;
