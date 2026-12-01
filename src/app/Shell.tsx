@@ -10,6 +10,8 @@ const ICON: Record<string, string> = {
   crew: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 010 6M18 15c2 1 3 3 3 5"/>',
   team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 010 6.8M18 14.8c1.7.8 2.9 2.5 3.5 5.2"/>',
   profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>',
+  dashboard: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
   bell: '<path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0"/>',
   gigs: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18"/>',
   find: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
@@ -30,19 +32,23 @@ export default function Shell({ name, memberships, isFreelancer, active, title, 
 }) {
   const isAdmin = memberships.some((m) => m.role === "admin");
   const org = memberships[0]?.orgs;
-  const typeL = org ? `${org.name} · ${KIND[org.kind]}` : isFreelancer ? "Freelancer" : "";
+  const typeL = org ? `${org.name} · ${KIND[org.kind]}` : "Freelancer";
+  const kind = org?.kind;
+  const free = !org;
+  // Menu order follows the demo. Each item shows only for the roles that have it.
   const tabs: [string, string, string, boolean][] = [
-    ["/", "Shows", "productions", true],
+    ["/", "Home", "dashboard", true],
     ["/notifications", "Notifications", "bell", true],
-    ["/schedule", isFreelancer && !org ? "My Schedule" : org?.kind === "labor" ? "Crew Schedule" : "Show Schedule", "schedule", true],
-    ["/find-av", "Find AV Services", "find", org?.kind === "planner"],
-    ["/requests", "Quote requests", "invoices", org?.kind === "planner" || org?.kind === "production"],
-    ["/gigs", "Gigs", "gigs", !org || org.kind === "labor"],
-    ["/find", "Find freelancers", "find", org?.kind === "labor" || org?.kind === "production"],
-    ["/crew", org?.kind === "labor" ? "Crew Roster" : "Staff Roster", "crew", !!org],
+    ["/schedule", free ? "My Schedule" : kind === "labor" ? "Crew Schedule" : "Show Schedule", "schedule", true],
+    ["/find-av", "Find AV Services", "find", kind === "planner"],
+    ["/requests", "Quote requests", "invoices", kind === "planner" || kind === "production"],
+    ["/crew", kind === "labor" ? "Crew Roster" : "Staff Roster", "crew", kind === "labor" || kind === "production"],
+    ["/gigs", "Gigs", "gigs", free || kind === "labor"],
+    ["/find", "Find freelancers", "find", kind === "labor" || kind === "production"],
+    ["/billing", free ? "Invoices" : "Billing", "invoices", !free],
     ["/team", "Team & invites", "team", isAdmin],
-    ["/billing", "Billing", "invoices", memberships.length > 0],
     ["/profile", "Profile", "profile", true],
+    ["/settings", "Settings", "settings", true],
   ];
   const shown = tabs.filter((t) => t[3]);
   return (
@@ -68,7 +74,7 @@ export default function Shell({ name, memberships, isFreelancer, active, title, 
           </div>
         </header>
         <nav className="mnav">
-          {shown.filter(([href]) => href !== "/notifications").map(([href, label]) => <Link key={href} href={href} className={active === href ? "on" : ""}>{label}</Link>)}
+          {shown.map(([href, label]) => <Link key={href} href={href} className={active === href ? "on" : ""}>{label}</Link>)}
         </nav>
         <main>{children}</main>
       </div>

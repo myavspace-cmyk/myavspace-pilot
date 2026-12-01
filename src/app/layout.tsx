@@ -1,12 +1,14 @@
 import "./demo.css";
 import "./globals.css";
 import type { ReactNode } from "react";
+import { cookies } from "next/headers";
 
 export const metadata = { title: "MyAVSpace pilot", robots: { index: false, follow: false } };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const t = (await cookies()).get("theme")?.value;
   return (
-    <html lang="en">
+    <html lang="en" data-app-theme={t === "light" || t === "dark" ? t : undefined}>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />

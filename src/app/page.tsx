@@ -9,20 +9,39 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const { data: events } = await s.supabase.from("events")
     .select("id, name, venue, city, start_date, end_date, status, planner:planner_org(name), production:production_org(name), labor:labor_org(name)")
     .order("start_date");
-  const { count: pending } = await s.supabase.from("offers").select("id", { count: "exact", head: true })
-    .eq("freelancer_id", s.user.id).eq("status", "sent");
+  const [{ count: pending }, { data: acts }, { count: unread }] = await Promise.all([
+    s.supabase.from("offers").select("id", { count: "exact", head: true }).eq("freelancer_id", s.user.id).eq("status", "sent"),
+    s.supabase.rpc("action_items"),
+    s.supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
+  ]);
+  type Act = { kind: string; title: string; event_name: string; link: string; due: string | null };
+  const todo = (acts ?? []) as Act[];
   type Ev = { id: string; name: string; venue: string; city: string; start_date: string; end_date: string; status: string;
     planner: { name: string } | null; production: { name: string } | null; labor: { name: string } | null };
   const list = (events ?? []) as unknown as Ev[];
   const first = (s.profile?.full_name ?? "").split(" ")[0];
   return (
-    <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Shows">
-      <div className="head"><div><h1>{first ? `Hi ${first}` : "Shows"}</h1><p className="sub">{list.length} show{list.length === 1 ? "" : "s"} shared with you</p></div></div>
+    <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
+      <div className="head"><div><h1>{first ? `Hi ${first}` : "Shows"}</h1><p className="sub">{todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} need${todo.length === 1 ? "s" : ""} you` : "You're all caught up"} · {list.length} show{list.length === 1 ? "" : "s"} shared with you</p></div></div>
       <div className="sim-note pilot-note">Invite-only pilot. Every company, person and show here is fictional.</div>
       <Flash msg={sp.msg} err={sp.err} />
       {s.isFreelancer && (pending ?? 0) > 0 && (
         <div className="box sec"><div className="row"><b>You have {pending} booking offer{pending === 1 ? "" : "s"} waiting.</b><Link className="btn pri sm" href="/schedule?v=agenda" style={{ marginLeft: "auto" }}>Review offers</Link></div></div>
       )}
+      <div className="grid g3 sec" data-testid="home-stats">
+        <Link href="/notifications" className="box stat"><span className="small mut">Action required</span><b style={{ fontSize: 26 }} data-testid="stat-actions">{todo.length}</b></Link>
+        <Link href="/notifications" className="box stat"><span className="small mut">Unread notices</span><b style={{ fontSize: 26 }}>{unread ?? 0}</b></Link>
+        <Link href="/schedule" className="box stat"><span className="small mut">Upcoming shows</span><b style={{ fontSize: 26 }}>{list.filter((e) => e.end_date >= new Date().toISOString().slice(0, 10)).length}</b></Link>
+      </div>
+      <section className="box sec" data-testid="home-actions">
+        <div className="bh"><h2>Action required</h2>{todo.length > 5 && <Link href="/notifications" className="small" style={{ marginLeft: "auto" }}>See all {todo.length}</Link>}</div>
+        {todo.length === 0 ? <div className="empty">Nothing waiting on you.</div> : (
+          <div className="list">{todo.slice(0, 5).map((a, i) => (
+            <Link key={i} href={a.link} className="hrow" data-testid="home-action"><span><b>{a.title}</b><div className="small mut">{a.event_name}{a.due ? ` · ${fmtDate(a.due)}` : ""}</div></span><span className="small" style={{ color: "var(--blue)" }}>Open →</span></Link>
+          ))}</div>
+        )}
+      </section>
+      <h2 style={{ margin: "18px 0 10px" }}>Your shows</h2>
       {list.length === 0 ? <div className="empty">No shows are shared with you yet.</div> : (
         <div className="cards">
           {list.map((e) => (
