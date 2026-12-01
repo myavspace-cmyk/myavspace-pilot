@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Membership } from "@/lib/session";
+import Bell from "@/app/Bell";
 
 // Icons copied from the demo's ICON set.
 const ICON: Record<string, string> = {
@@ -9,6 +10,7 @@ const ICON: Record<string, string> = {
   crew: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 010 6M18 15c2 1 3 3 3 5"/>',
   team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 010 6.8M18 14.8c1.7.8 2.9 2.5 3.5 5.2"/>',
   profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>',
+  bell: '<path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0"/>',
   invoices: '<path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
 };
 const Svg = ({ k }: { k: string }) => <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICON[k] }} />;
@@ -29,6 +31,7 @@ export default function Shell({ name, memberships, isFreelancer, active, title, 
   const typeL = org ? `${org.name} · ${KIND[org.kind]}` : isFreelancer ? "Freelancer" : "";
   const tabs: [string, string, string, boolean][] = [
     ["/", "Shows", "productions", true],
+    ["/notifications", "Notifications", "bell", true],
     ["/schedule", isFreelancer && !org ? "My Schedule" : org?.kind === "labor" ? "Crew Schedule" : "Show Schedule", "schedule", true],
     ["/crew", org?.kind === "labor" ? "Crew Roster" : "Staff Roster", "crew", !!org],
     ["/team", "Team & invites", "team", isAdmin],
@@ -54,7 +57,7 @@ export default function Shell({ name, memberships, isFreelancer, active, title, 
         <header className="top">
           <div className="logo mlogo"><i></i>MyAVSpace</div>
           {title && <span className="ptitle">{title}</span>}
-          <div className="who"><Avatar name={name} /><span className="nm">{name}</span>
+          <div className="who"><Bell /><Avatar name={name} /><span className="nm">{name}</span>
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
           </div>
         </header>
