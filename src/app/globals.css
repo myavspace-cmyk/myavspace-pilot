@@ -30,6 +30,6 @@ details.pw summary{cursor:pointer;color:var(--mut);font-weight:600;margin:14px 0
 .calrow.sent{border-left-color:var(--amber)}
 .calrow.declined{opacity:.6}
 .side .logo small{background:#2a2e36;color:#f0b35a;border-radius:20px;padding:1px 8px;font-size:11px;font-weight:700}
-@media (max-width:760px){.mnav{display:flex!important}}
+@media (max-width:760px){.mnav{display:flex!important;overflow-x:auto!important;max-width:100vw}.mnav a{flex:none}}
 .bell{position:relative;display:inline-flex;align-items:center;color:inherit;margin-right:6px}
 .bell-n{position:absolute;top:-6px;right:-8px;background:#e5322d;color:#fff;border-radius:999px;font-size:11px;font-weight:700;padding:1px 5px;line-height:1.3}
