@@ -176,90 +176,30 @@ begin
     select * into g from public.gigs where id = new.gig_id;
     select * into r from public.staffing_requests where id = g.request_id;
     select full_name into who from public.profiles where id = new.user_id;
-    perform public.notify_org(g.labor_org, g.event_id, 'gig_app', coalesce(who, 'A freelancer') || ' applied for ' || r.position, '/gigs');
+    perform public.notify_org(g.labor_org, g.event_id, 'gig_app', coalesce(who, 'A freelancer') || ' applied for ' || r.position
+      || ' · ' || (select name from public.events where id = g.event_id), '/gigs');
   end if;
   return new;
 end $$;
 create trigger gig_app_notify after insert or update on public.gig_applications for each row execute function public.trg_gig_app_notify();
 
--- Labor to-do: applicants waiting.
-create or replace function public.action_items()
-returns table (kind text, title text, event_name text, link text, due date)
-language sql stable security definer set search_path = '' as $$
-  with me as (select auth.uid() uid, public.pilot_today() today)
-  -- Freelancer
-  select 'offer', 'Answer booking offer: ' || r.position, e.name, '/schedule?v=agenda', r.work_date
-    from public.offers o join public.staffing_requests r on r.id = o.request_id join public.events e on e.id = o.event_id, me
-    where o.freelancer_id = me.uid and o.status = 'sent' and r.work_date >= me.today
+-- Labor to-do: applicants waiting. Patched into the live action_items() so later edits to it are kept.
+do $do$
+declare d text;
+begin
+  d := pg_get_functiondef('public.action_items()'::regprocedure);
+  if position('gig_apps' in d) = 0 then
+    d := regexp_replace(d, '(\s)order by 5 nulls last', '
   union all
-  select 'call_change', 'Answer call change: ' || r.position, e.name, '/schedule?v=agenda', r.work_date
-    from public.offers o join public.staffing_requests r on r.id = o.request_id join public.events e on e.id = o.event_id, me
-    where o.freelancer_id = me.uid and o.status = 'confirmed' and o.change_pending
-  union all
-  select 'hours_fix', 'Fix your worked hours', e.name, '/schedule?v=agenda', null::date
-    from public.worked_hours w join public.offers o on o.id = w.offer_id join public.events e on e.id = w.event_id, me
-    where o.freelancer_id = me.uid and w.status = 'correction'
-  union all
-  select 'hours_due', 'Submit worked hours: ' || r.position, e.name, '/schedule?v=agenda', r.work_date
-    from public.offers o join public.staffing_requests r on r.id = o.request_id join public.events e on e.id = o.event_id, me
-    where o.freelancer_id = me.uid and o.status = 'confirmed' and r.work_date < me.today
-      and not exists (select 1 from public.worked_hours w where w.offer_id = o.id)
-  -- Planner
-  union all
-  select 'quote', 'Review quote: ' || q.title || ' rev ' || q.rev, e.name, '/events/' || e.id || '/money', q.valid_until
-    from public.quotes q join public.events e on e.id = q.event_id, me
-    where q.status = 'sent' and public.is_member(e.planner_org)
-  union all
-  select 'change', 'Review change: ' || c.title, e.name, '/events/' || e.id, null::date
-    from public.change_requests c join public.events e on e.id = c.event_id, me
-    where c.status = 'proposed' and public.is_member(e.planner_org)
-  union all
-  select 'invoice', 'Invoice to pay: ' || i.number, e.name, '/events/' || e.id || '/money', i.due_date
-    from public.invoices i join public.events e on e.id = i.event_id, me
-    where i.status = 'sent' and public.is_member(e.planner_org)
-  -- Production
-  union all
-  select 'quote_fix', 'Revise quote: ' || q.title, e.name, '/events/' || e.id || '/money', null::date
-    from public.quotes q join public.events e on e.id = q.event_id, me
-    where q.status = 'changes' and public.is_member(e.production_org)
-  union all
-  select 'change_prep', 'Prepare change revision: ' || c.title, e.name, '/events/' || e.id, null::date
-    from public.change_requests c join public.events e on e.id = c.event_id, me
-    where c.status in ('requested','revisions') and public.is_member(e.production_org)
-  union all
-  select 'route', 'Route staffing: ' || r.position, e.name, '/events/' || e.id, r.work_date
-    from public.staffing_requests r join public.events e on e.id = r.event_id, me
-    where r.status = 'draft' and public.is_member(e.production_org)
-      and exists (select 1 from public.quotes q where q.event_id = e.id and q.status = 'approved')
-  -- Labor
-  union all
-  select 'staff', 'Send an offer: ' || r.position, e.name, '/events/' || e.id, r.work_date
-    from public.staffing_requests r join public.events e on e.id = r.event_id, me
-    where r.status = 'routed' and public.is_member(r.labor_org) and r.work_date >= me.today
-      and not exists (select 1 from public.offers o where o.request_id = r.id and o.status in ('sent','confirmed'))
-      and not exists (select 1 from public.offers o where o.request_id = r.id and o.status = 'unavailable')
-  union all
-  select 'replace', 'Send a replacement: ' || r.position, e.name, '/events/' || e.id, r.work_date
-    from public.staffing_requests r join public.events e on e.id = r.event_id, me
-    where r.status = 'routed' and public.is_member(r.labor_org)
-      and exists (select 1 from public.offers o where o.request_id = r.id and o.status = 'unavailable')
-      and not exists (select 1 from public.offers o where o.request_id = r.id and o.status in ('sent','confirmed'))
-  union all
-  select 'hours_review', 'Review worked hours', e.name, '/events/' || e.id, null::date
-    from public.worked_hours w join public.offers o on o.id = w.offer_id join public.staffing_requests r on r.id = o.request_id join public.events e on e.id = w.event_id, me
-    where w.status = 'submitted' and public.is_member(r.labor_org)
-  union all
-  select 'gig_apps', 'Review gig applicants: ' || r.position, e.name, '/gigs', r.work_date
+  select ''gig_apps'', ''Review gig applicants: '' || r.position, e.name, ''/gigs'', r.work_date
     from public.gigs g join public.staffing_requests r on r.id = g.request_id join public.events e on e.id = g.event_id, me
-    where g.status = 'open' and public.is_member(g.labor_org)
-      and exists (select 1 from public.gig_applications a where a.gig_id = g.id and a.status = 'applied')
-  -- Check-in lead
-  union all
-  select 'checkin', 'Check in crew', e.name, '/events/' || e.id, l.work_date
-    from public.show_leads l join public.events e on e.id = l.event_id, me
-    where l.lead_user = me.uid and l.work_date between me.today and me.today + 1
-  order by 5 nulls last, 2;
-$$;
+    where g.status = ''open'' and public.is_member(g.labor_org)
+      and exists (select 1 from public.gig_applications a where a.gig_id = g.id and a.status = ''applied'')
+\1order by 5 nulls last');
+    if position('gig_apps' in d) = 0 then raise exception 'anchor not found'; end if;
+    execute d;
+  end if;
+end $do$;
 
 -- Applicants' profiles are visible to the labor company they applied to.
 alter policy profiles_select on public.profiles using (

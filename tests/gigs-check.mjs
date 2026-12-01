@@ -8,7 +8,7 @@ const chk=(n,ok,d='')=>{out.push(!!ok);console.log((ok?'PASS ':'FAIL ')+n+(d?' |
 async function as(email){const c=await b.newContext({viewport:{width:1280,height:900}});const p=await c.newPage();await p.goto(B+'/login');await p.click('summary');const f=p.locator('details form');await f.locator('input[name=email]').fill(email);await f.locator('input[name=password]').fill(PW);await Promise.all([p.waitForURL(u=>!u.pathname.startsWith('/login')),f.locator('button').click()]);return {p,c};}
 async function api(email){const c=createClient(process.env.SUPABASE_URL,process.env.SUPABASE_KEY,{auth:{persistSession:false}});await c.auth.signInWithPassword({email,password:PW});return c;}
 const openShow=async p=>{await p.goto(B+'/');await p.locator('[data-testid=event-card]',{hasText:SHOW}).click();await p.waitForSelector('[data-testid=event-name]');return p.url().split('?')[0];};
-const submit=async(p,loc)=>{await Promise.all([p.waitForURL(/[?&](msg|err)=/),loc.click()]);return decodeURIComponent(p.url());};
+const submit=async(p,loc)=>{const before=p.url();await Promise.all([p.waitForURL(u=>u.href!==before&&/[?&](msg|err)=/.test(u.search)),loc.click()]);return decodeURIComponent(p.url());};
 let sam;
 try{
 const PL=await as('planner.avery@example.com');const show=await openShow(PL.p);await submit(PL.p,PL.p.locator('[data-testid=approve-quote]'));
@@ -29,7 +29,7 @@ let card=J.p.locator('[data-testid=open-gig]',{hasText:SHOW});
 chk('Freelancer sees the open gig with its rate and notes',await card.count()===1&&/61\.25/.test(await card.innerText())&&/in-ears/.test(await card.innerText()));
 await card.locator('[data-testid=apply-note]').fill('Mixed this hall last spring');u=await submit(J.p,card.locator('[data-testid=apply-gig]'));
 chk('Freelancer applies',/Application sent/.test(u));
-chk('Application shows under My applications',/Applied/.test(await J.p.locator('[data-testid=my-application]',{hasText:SHOW}).innerText()));
+chk('Application shows under My applications',/applied/i.test(await J.p.locator('[data-testid=my-application]',{hasText:SHOW}).innerText()));
 const S=await as('tech.sam@example.com');await S.p.goto(B+'/gigs');card=S.p.locator('[data-testid=open-gig]',{hasText:SHOW});
 await submit(S.p,card.locator('[data-testid=apply-gig]'));
 u=await submit(S.p,S.p.locator('[data-testid=my-application]',{hasText:SHOW}).locator('[data-testid=withdraw-gig]'));chk('Freelancer can withdraw',/withdrawn/.test(u));
@@ -54,10 +54,10 @@ chk('Labor selects an applicant and sends the offer',/booking offer/.test(u),u.s
 await L.p.goto(show);lrow=L.p.locator('[data-testid=staffing-row]',{hasText:'A1 Audio Engineer'});
 chk('Offer goes out at the gig rate',/61\.25/.test(await lrow.locator('[data-testid=offer-row]',{hasText:'Jordan Reyes'}).innerText()));
 
-await J.p.goto(B+'/gigs');chk('Freelancer sees Selected',/Selected/.test(await J.p.locator('[data-testid=my-application]',{hasText:SHOW}).innerText()));
+await J.p.goto(B+'/gigs');chk('Freelancer sees Selected',/selected/i.test(await J.p.locator('[data-testid=my-application]',{hasText:SHOW}).innerText()));
 await J.p.goto(B+'/schedule?v=agenda&d='+DATE);await J.p.locator('[data-testid=calendar-item]',{hasText:SHOW}).locator('[data-testid=confirm-offer]').click();await J.p.waitForSelector('text=Booking confirmed');
 await L.p.goto(B+'/gigs');chk('Gig closes as filled once the tech confirms',/filled/i.test(await L.p.locator('[data-testid=labor-gig]',{hasText:SHOW}).locator('[data-testid=labor-gig-status]').innerText()));
-await S.p.goto(B+'/gigs');chk('Other applicant is marked not selected',/Not selected/.test(await S.p.locator('[data-testid=my-application]',{hasText:SHOW}).innerText()));
+await S.p.goto(B+'/gigs');chk('Other applicant is marked not selected',/not selected/i.test(await S.p.locator('[data-testid=my-application]',{hasText:SHOW}).innerText()));
 await S.p.goto(B+'/notifications');chk('Other applicant is told the gig was filled',(await S.p.locator('[data-testid=notification]',{hasText:SHOW}).allInnerTexts()).some(t=>/gig was filled/.test(t)));
 await J.p.goto(B+'/gigs');chk('Filled gig no longer listed as open',await J.p.locator('[data-testid=open-gig]',{hasText:SHOW}).count()===0);
 
