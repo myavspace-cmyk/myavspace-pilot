@@ -21,7 +21,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       <div className="sim-note pilot-note">Invite-only pilot. Every company, person and show here is fictional.</div>
       <Flash msg={sp.msg} err={sp.err} />
       {s.isFreelancer && (pending ?? 0) > 0 && (
-        <div className="box sec"><div className="row"><b>You have {pending} booking offer{pending === 1 ? "" : "s"} waiting.</b><Link className="btn pri sm" href="/calendar" style={{ marginLeft: "auto" }}>Open my calendar</Link></div></div>
+        <div className="box sec"><div className="row"><b>You have {pending} booking offer{pending === 1 ? "" : "s"} waiting.</b><Link className="btn pri sm" href="/schedule?v=agenda" style={{ marginLeft: "auto" }}>Review offers</Link></div></div>
       )}
       {list.length === 0 ? <div className="empty">No shows are shared with you yet.</div> : (
         <div className="cards">

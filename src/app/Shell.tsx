@@ -27,7 +27,7 @@ export default function Shell({ name, memberships, isFreelancer, active, title, 
   const typeL = org ? `${org.name} · ${KIND[org.kind]}` : isFreelancer ? "Freelancer" : "";
   const tabs: [string, string, string, boolean][] = [
     ["/", "Shows", "productions", true],
-    ["/calendar", "My calendar", "schedule", isFreelancer],
+    ["/schedule", isFreelancer && !org ? "My Schedule" : org?.kind === "labor" ? "Crew Schedule" : "Show Schedule", "schedule", true],
     ["/team", "Team & invites", "crew", isAdmin],
     ["/billing", "Billing", "invoices", memberships.length > 0],
   ];
