@@ -10,8 +10,8 @@ const openShow=async p=>{await p.goto(B+'/');await p.locator('[data-testid=event
 
 let {p,c}=await as('labor.taylor@example.com');
 await p.goto(B+'/crew');
-chk('Labor Crew Roster lists both freelancers',(await p.locator('[data-testid=crew-card]').count())===2);
-chk('Labor sees default rates',(await p.locator('[data-testid=crew-rate]').first().innerText()).includes('$'));
+chk('Labor Crew Roster lists the fictional freelancers',(await p.locator('[data-testid=crew-card]',{hasText:'Jordan Reyes'}).count())===1&&(await p.locator('[data-testid=crew-card]',{hasText:'Sam Ortiz'}).count())===1);
+chk('Labor sees default rates',(await p.locator('[data-testid=crew-card]',{hasText:'Jordan Reyes'}).locator('[data-testid=crew-rate]').innerText()).includes('$'));
 await p.locator('[data-testid=crew-card]',{hasText:'Sam Ortiz'}).locator('summary').click();
 const card=p.locator('[data-testid=crew-card]',{hasText:'Sam Ortiz'});
 await card.locator('input[name=notes]').fill('Prefers early calls (QA note)');await card.locator('button',{hasText:'Save'}).click();
