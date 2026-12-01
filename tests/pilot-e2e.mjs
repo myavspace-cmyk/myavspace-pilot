@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 
 const BASE = process.env.BASE_URL.replace(/\/$/, "");
 const PW = process.env.PILOT_PW;
-const SHOW = "Northwind Partner Summit";
+const SHOW = process.env.SHOW || "Northwind Partner Summit";
 const PAY = "57.50";
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok: !!ok, detail }); console.log(`${ok ? "PASS" : "FAIL"} ${name}${detail ? " | " + detail : ""}`); };
