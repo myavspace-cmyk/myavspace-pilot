@@ -81,3 +81,30 @@ export async function fixAttendance(f: FormData) {
     p_offer: v(f, "offer"), p_in: v(f, "in") || null, p_out: v(f, "out") || null, p_reason: v(f, "reason"), p_paper: paper,
   }), paper ? "Paper sign-in times saved." : "Times corrected.");
 }
+
+export async function requestChange(f: FormData) {
+  const sb = await createClient();
+  done(v(f, "event"), await sb.rpc("request_change", { p_event: v(f, "event"), p_title: v(f, "title"), p_details: v(f, "details") }), "Change requested. Production will prepare a revision.");
+}
+
+export async function proposeChange(f: FormData) {
+  const sb = await createClient();
+  const lines = [0, 1, 2, 3].map((i) => ({ label: v(f, `label_${i}`), qty: Number(v(f, `qty_${i}`) || 0), rate: Number(v(f, `rate_${i}`) || 0) })).filter((l) => l.label);
+  done(v(f, "event"), await sb.rpc("propose_change", {
+    p_change: v(f, "change"), p_lines: lines, p_tax: Number(v(f, "tax") || 0), p_crew_need: v(f, "crew_need"), p_impact: v(f, "impact"), p_note: v(f, "note"),
+  }), "Revision sent to the planner.");
+}
+
+export async function respondChange(f: FormData) {
+  const sb = await createClient();
+  const act = v(f, "act");
+  done(v(f, "event"), await sb.rpc("respond_change", { p_change: v(f, "change"), p_rev: Number(v(f, "rev")), p_action: act, p_note: v(f, "note") }),
+    act === "approve" ? "Change approved." : act === "decline" ? "Change declined." : "Revisions requested.");
+}
+
+export async function addChangePosition(f: FormData) {
+  const sb = await createClient();
+  done(v(f, "event"), await sb.rpc("add_change_position", {
+    p_change: v(f, "change"), p_position: v(f, "position"), p_date: v(f, "date"), p_call: v(f, "call"), p_hours: Number(v(f, "hours") || 10), p_headcount: Number(v(f, "headcount") || 1),
+  }), "Position added. Route it to labor to staff it.");
+}

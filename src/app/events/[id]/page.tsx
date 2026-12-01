@@ -4,9 +4,10 @@ import Shell, { Chip, fmtDate, fmtTime, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import CheckIn from "./CheckIn";
+import Changes, { changeTotals } from "./Changes";
 import { addPosition, approveQuote, changeCall, reviewHours, routeStaffing, sendOffer, uploadFile } from "./actions";
 
-type Req = { id: string; position: string; work_date: string; call_time: string; hours: number; headcount: number; status: string; labor_org: string | null };
+type Req = { id: string; position: string; work_date: string; call_time: string; hours: number; headcount: number; status: string; labor_org: string | null; change_id: string | null };
 type Offer = { id: string; request_id: string; freelancer_id: string; status: string; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean; replaces: string | null; offer_pay: { pay_rate: number } | null };
 type Hours = { offer_id: string; time_in: string; time_out: string; break_min: number; hours: number; note: string | null; status: string; review_note: string | null };
 const ROLE: Record<string, string> = { planner: "Event planner", production: "Production", labor: "Labor provider", freelancer: "Booked crew" };
@@ -26,7 +27,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
 
   const [quotes, reqs, offers, worked, roster, contacts, files, labor, crew, activity] = await Promise.all([
     sb.from("quotes").select("id, title, amount, status, approved_at").eq("event_id", id).order("created_at"),
-    sb.from("staffing_requests").select("id, position, work_date, call_time, hours, headcount, status, labor_org").eq("event_id", id).order("work_date").order("call_time"),
+    sb.from("staffing_requests").select("id, position, work_date, call_time, hours, headcount, status, labor_org, change_id").eq("event_id", id).order("work_date").order("call_time"),
     sb.from("offers").select("id, request_id, freelancer_id, status, call_time, hours, location, change_pending, replaces, offer_pay(pay_rate)").eq("event_id", id),
     role === "production" || role === "labor" ? sb.from("worked_hours").select("offer_id, time_in, time_out, break_min, hours, note, status, review_note").eq("event_id", id) : Promise.resolve({ data: [] as Hours[] }),
     sb.rpc("event_roster", { p_event: id }),
@@ -51,6 +52,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const showPhones = role === "production" || role === "labor";
   const approved = (quotes.data ?? []).some((q) => q.status === "approved");
   const offerList = (offers.data ?? []) as unknown as Offer[];
+  const totals = role === "planner" || role === "production" ? await changeTotals(sb, id) : { approved: 0, count: 0 };
+  const original = (quotes.data ?? []).filter((q) => q.status === "approved").reduce((a, q) => a + Number(q.amount), 0);
   const e = ev as unknown as { name: string; venue: string; city: string; start_date: string; end_date: string; status: string; planner: { name: string } | null; production: { name: string } | null; labor: { name: string } | null };
 
   return (
@@ -83,9 +86,17 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                   </div>
                 </div>
               ))}
+              {approved && (
+                <div className="kv small" style={{ marginTop: 10 }} data-testid="revised-total">
+                  <span className="mut">Original quote</span><span>{money(original)}</span>
+                  <span className="mut">Approved changes ({totals.count})</span><span>{money(totals.approved)}</span>
+                  <span className="mut">Revised total</span><b data-testid="revised-total-amount">{money(original + totals.approved)}</b>
+                </div>
+              )}
               <p className="note" style={{ marginTop: 10 }}>Approving records your decision only. No payment is taken in the pilot.</p>
             </section>
           )}
+          <Changes id={id} sb={sb} role={role ?? ""} approved={approved} startDate={e.start_date} endDate={e.end_date} positions={((reqs.data ?? []) as Req[])} />
 
           {role !== "freelancer" && (
             <section className="box">
