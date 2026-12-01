@@ -34,6 +34,11 @@ export async function sendOffer(f: FormData) {
   done(v(f, "event"), await sb.rpc("send_offer", { p_request: v(f, "request"), p_freelancer: v(f, "freelancer"), p_pay: Number(v(f, "pay")) }), "Booking offer sent.");
 }
 
+export async function postGig(f: FormData) {
+  const sb = await createClient();
+  done(v(f, "event"), await sb.rpc("publish_gig", { p_request: v(f, "request"), p_rate: Number(v(f, "rate")), p_notes: v(f, "notes") }), "Gig posted. Freelancers can now apply.");
+}
+
 export async function uploadFile(f: FormData) {
   const id = v(f, "event");
   const file = f.get("file");

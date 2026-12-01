@@ -11,6 +11,8 @@ const ICON: Record<string, string> = {
   team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 010 6.8M18 14.8c1.7.8 2.9 2.5 3.5 5.2"/>',
   profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>',
   bell: '<path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0"/>',
+  gigs: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18"/>',
+  find: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
   invoices: '<path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
 };
 const Svg = ({ k }: { k: string }) => <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICON[k] }} />;
@@ -33,6 +35,8 @@ export default function Shell({ name, memberships, isFreelancer, active, title, 
     ["/", "Shows", "productions", true],
     ["/notifications", "Notifications", "bell", true],
     ["/schedule", isFreelancer && !org ? "My Schedule" : org?.kind === "labor" ? "Crew Schedule" : "Show Schedule", "schedule", true],
+    ["/gigs", "Gigs", "gigs", !org || org.kind === "labor"],
+    ["/find", "Find freelancers", "find", org?.kind === "labor" || org?.kind === "production"],
     ["/crew", org?.kind === "labor" ? "Crew Roster" : "Staff Roster", "crew", !!org],
     ["/team", "Team & invites", "team", isAdmin],
     ["/billing", "Billing", "invoices", memberships.length > 0],

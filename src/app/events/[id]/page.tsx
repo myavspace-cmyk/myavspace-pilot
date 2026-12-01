@@ -5,7 +5,7 @@ import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import CheckIn from "./CheckIn";
 import Changes, { changeTotals } from "./Changes";
-import { addPosition, approveQuote, changeCall, reviewHours, routeStaffing, sendOffer, uploadFile } from "./actions";
+import { addPosition, approveQuote, changeCall, postGig, reviewHours, routeStaffing, sendOffer, uploadFile } from "./actions";
 
 type Req = { id: string; position: string; work_date: string; call_time: string; hours: number; headcount: number; status: string; labor_org: string | null; change_id: string | null };
 type Offer = { id: string; request_id: string; freelancer_id: string; status: string; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean; replaces: string | null; offer_pay: { pay_rate: number } | null };
@@ -44,6 +44,11 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     ? await sb.from("profiles").select("id, full_name").in("id", crewIds).order("full_name")
     : { data: [] as { id: string; full_name: string }[] };
   const names = new Map((crewProfiles ?? []).map((p) => [p.id, p.full_name]));
+  type GigRow = { id: string; request_id: string; rate: number; status: string; gig_applications: { status: string }[] };
+  const { data: gigRows } = role === "labor"
+    ? await sb.from("gigs").select("id, request_id, rate, status, gig_applications(status)").eq("event_id", id)
+    : { data: [] as GigRow[] };
+  const gigByReq = new Map(((gigRows ?? []) as GigRow[]).map((g) => [g.request_id, g]));
   const signed = await Promise.all((files.data ?? []).map(async (f) => {
     const { data } = await sb.storage.from("event-files").createSignedUrl(f.storage_path, 120);
     return { ...f, url: data?.signedUrl };
@@ -158,6 +163,25 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                         <button className="btn pri" data-testid="send-offer">{ro.some((o) => o.status === "unavailable") ? "Send replacement offer" : "Send booking offer"}</button>
                       </form>
                     )}
+                    {role === "labor" && r.status === "routed" && (() => {
+                      const g = gigByReq.get(r.id);
+                      if (g && g.status === "open") {
+                        const n = g.gig_applications.filter((a) => a.status === "applied").length;
+                        return <p className="small" style={{ margin: "6px 0 0" }} data-testid="gig-posted">Posted as a gig at {money(g.rate)}/h · <Link href="/gigs">{n} applicant{n === 1 ? "" : "s"}</Link></p>;
+                      }
+                      return (
+                        <details className="small" style={{ marginTop: 6 }}>
+                          <summary style={{ cursor: "pointer", color: "var(--blue)" }} data-testid="post-gig-toggle">Post as an open gig</summary>
+                          <form action={postGig} className="inl">
+                            <input type="hidden" name="event" value={id} /><input type="hidden" name="request" value={r.id} />
+                            <label className="f short">Pay $/h<input name="rate" type="number" min="1" step="0.5" required data-testid="gig-rate" /></label>
+                            <label className="f">Notes for applicants<input name="notes" maxLength={600} placeholder="e.g. Must own a laptop with Dante Controller" data-testid="gig-notes" /></label>
+                            <button className="btn sm pri" data-testid="post-gig">Post gig</button>
+                          </form>
+                          <p className="mut" style={{ margin: "4px 0 0" }}>Freelancers on the pilot can apply. The planner and production company never see the rate.</p>
+                        </details>
+                      );
+                    })()}
                   </div>
                 );
               })}
