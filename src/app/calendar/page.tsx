@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Shell, { fmtDate, fmtTime, money } from "@/app/Shell";
+import Shell, { Chip, fmtDate, fmtTime, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { respondOffer } from "./actions";
@@ -13,11 +13,11 @@ function Month({ year, month, marks }: { year: number; month: number; marks: Map
   const days = new Date(year, month + 1, 0).getDate();
   const cells: (number | null)[] = [...Array(first.getDay()).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
   return (
-    <div className="month card">
+    <div className="box">
       <b>{first.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</b>
-      <div className="mgrid">
+      <div className="mcal">
         {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => <span key={i} className="dow">{d}</span>)}
-        {cells.map((d, i) => <span key={i} className={d && marks.get(d) ? `day m-${marks.get(d)}` : "day"}>{d ?? ""}</span>)}
+        {cells.map((d, i) => <span key={i} className={`d ${d ? marks.get(d) ?? "" : ""}`}>{d ?? ""}</span>)}
       </div>
     </div>
   );
@@ -38,33 +38,40 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
     const m = months.get(key)!; const day = Number(d.slice(8, 10));
     if (m.get(day) !== "confirmed") m.set(day, r.status);
   });
+  const upcoming = rows.filter((r) => r.status === "confirmed").length;
+  const waiting = rows.filter((r) => r.status === "sent").length;
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/calendar">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/calendar" title="My calendar">
+      <div className="head"><div><h1>My calendar</h1><p className="sub">{upcoming} confirmed · {waiting} waiting for your answer</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
-      <h1>My calendar</h1>
-      <div className="months">{[...months.entries()].map(([k, m]) => <Month key={k} year={+k.slice(0, 4)} month={+k.slice(5, 7) - 1} marks={m} />)}</div>
-      {rows.length === 0 ? <p className="muted card">No bookings or offers yet.</p> : (
-        <div className="stack">{rows.map((r) => {
-          const q = r.staffing_requests!;
-          return (
-            <div key={r.id} className={`card cal st-${r.status}`} data-testid="calendar-item">
-              <div className="row">
-                <b>{fmtDate(q.work_date)} · call {fmtTime(q.call_time)}</b>
-                <span className={`status s-${r.status}`} data-testid="calendar-status">{r.status === "sent" ? "offer" : r.status}</span>
-              </div>
-              <div>{q.position} · {q.hours} h · {r.events ? <Link href={`/events/${r.event_id}`}>{r.events.name}</Link> : "Show no longer shared"}</div>
-              {r.events && <div className="muted">{[r.events.venue, r.events.city].filter(Boolean).join(", ")}</div>}
-              <div>Your rate: <b>{money(r.offer_pay?.pay_rate ?? 0)}/h</b></div>
-              {r.status === "sent" && (
-                <div className="inline">
-                  <form action={respondOffer}><input type="hidden" name="offer" value={r.id} /><input type="hidden" name="accept" value="1" /><button className="btn primary" data-testid="confirm-offer">Confirm booking</button></form>
-                  <form action={respondOffer}><input type="hidden" name="offer" value={r.id} /><input type="hidden" name="accept" value="0" /><button className="btn">Decline</button></form>
+      <div className="grid g2">
+        <div className="grid" style={{ alignContent: "start" }}>
+          {rows.length === 0 ? <div className="empty">No bookings or offers yet.</div> : rows.map((r) => {
+            const q = r.staffing_requests!;
+            return (
+              <div key={r.id} className={`box calrow ${r.status}`} data-testid="calendar-item">
+                <div className="row">
+                  <b>{fmtDate(q.work_date)} · call {fmtTime(q.call_time)}</b>
+                  <span style={{ marginLeft: "auto" }}><Chip s={r.status} label={r.status === "sent" ? "offer" : r.status} testid="calendar-status" /></span>
                 </div>
-              )}
-            </div>
-          );
-        })}</div>
-      )}
+                <div style={{ marginTop: 4 }}>{q.position} · {q.hours} h · {r.events ? <Link href={`/events/${r.event_id}`}>{r.events.name}</Link> : "Show no longer shared"}</div>
+                {r.events && <div className="small mut">{[r.events.venue, r.events.city].filter(Boolean).join(", ")}</div>}
+                <div className="small" style={{ marginTop: 4 }}>Your rate: <b>{money(r.offer_pay?.pay_rate ?? 0)}/h</b></div>
+                {r.status === "sent" && (
+                  <div className="row" style={{ marginTop: 10 }}>
+                    <form action={respondOffer}><input type="hidden" name="offer" value={r.id} /><input type="hidden" name="accept" value="1" /><button className="btn ok sm" data-testid="confirm-offer">Confirm booking</button></form>
+                    <form action={respondOffer}><input type="hidden" name="offer" value={r.id} /><input type="hidden" name="accept" value="0" /><button className="btn sm">Decline</button></form>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <div className="grid" style={{ alignContent: "start" }}>
+          {[...months.entries()].map(([k, m]) => <Month key={k} year={+k.slice(0, 4)} month={+k.slice(5, 7) - 1} marks={m} />)}
+          <div className="legend"><span><span className="chip green">Confirmed</span></span><span><span className="chip amber">Offer</span></span></div>
+        </div>
+      </div>
     </Shell>
   );
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Shell, { fmtDate } from "./Shell";
+import Shell, { Chip, fmtDate } from "./Shell";
 import Flash from "./Flash";
 import { requireUser } from "@/lib/session";
 
@@ -14,21 +14,27 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   type Ev = { id: string; name: string; venue: string; city: string; start_date: string; end_date: string; status: string;
     planner: { name: string } | null; production: { name: string } | null; labor: { name: string } | null };
   const list = (events ?? []) as unknown as Ev[];
+  const first = (s.profile?.full_name ?? "").split(" ")[0];
   return (
-    <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/">
+    <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Shows">
+      <div className="head"><div><h1>{first ? `Hi ${first}` : "Shows"}</h1><p className="sub">{list.length} show{list.length === 1 ? "" : "s"} shared with you</p></div></div>
+      <div className="sim-note pilot-note">Invite-only pilot. Every company, person and show here is fictional.</div>
       <Flash msg={sp.msg} err={sp.err} />
       {s.isFreelancer && (pending ?? 0) > 0 && (
-        <p className="ok">You have {pending} booking offer{pending === 1 ? "" : "s"} waiting. <Link href="/calendar">Open my calendar</Link></p>
+        <div className="box sec"><div className="row"><b>You have {pending} booking offer{pending === 1 ? "" : "s"} waiting.</b><Link className="btn pri sm" href="/calendar" style={{ marginLeft: "auto" }}>Open my calendar</Link></div></div>
       )}
-      <h1>Shows</h1>
-      {list.length === 0 ? <p className="muted card">No shows are shared with you yet.</p> : (
-        <div className="grid">
+      {list.length === 0 ? <div className="empty">No shows are shared with you yet.</div> : (
+        <div className="cards">
           {list.map((e) => (
-            <Link key={e.id} href={`/events/${e.id}`} className="card ev" data-testid="event-card">
-              <div className="row"><b>{e.name}</b><span className={`status s-${e.status}`}>{e.status}</span></div>
-              <div className="muted">{fmtDate(e.start_date)}{e.end_date !== e.start_date ? ` to ${fmtDate(e.end_date)}` : ""}</div>
-              <div className="muted">{[e.venue, e.city].filter(Boolean).join(", ")}</div>
-              <div className="tiny">Planner: {e.planner?.name ?? "—"} · Production: {e.production?.name ?? "—"} · Labor: {e.labor?.name ?? "not routed"}</div>
+            <Link key={e.id} href={`/events/${e.id}`} className="box evcard" data-testid="event-card">
+              <div className="row"><h3>{e.name}</h3><span style={{ marginLeft: "auto" }}><Chip s={e.status} /></span></div>
+              <div className="small">{fmtDate(e.start_date)}{e.end_date !== e.start_date ? ` – ${fmtDate(e.end_date)}` : ""}</div>
+              <div className="small mut">{[e.venue, e.city].filter(Boolean).join(", ")}</div>
+              <div className="kv small" style={{ marginTop: 4 }}>
+                <span className="mut">Planner</span><span>{e.planner?.name ?? "—"}</span>
+                <span className="mut">Production</span><span>{e.production?.name ?? "—"}</span>
+                <span className="mut">Labor</span><span>{e.labor?.name ?? "Not routed"}</span>
+              </div>
             </Link>
           ))}
         </div>

@@ -2,33 +2,63 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Membership } from "@/lib/session";
 
-export default function Shell({ name, memberships, isFreelancer, active, children }: {
-  name: string; memberships: Membership[]; isFreelancer: boolean; active: string; children: ReactNode;
+// Icons copied from the demo's ICON set.
+const ICON: Record<string, string> = {
+  productions: '<path d="M3 10h18v10H3z"/><path d="M3 10l2-6 16 0-2 6M8 4l-2 6M13 4l-2 6M18 4l-2 6"/>',
+  schedule: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
+  crew: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 010 6M18 15c2 1 3 3 3 5"/>',
+  invoices: '<path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+};
+const Svg = ({ k }: { k: string }) => <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICON[k] }} />;
+const COLORS = ["#e5322d", "#2f5bea", "#0f7d53", "#a44b06", "#7a3fd1", "#0e7490"];
+const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
+export function Avatar({ name }: { name: string }) {
+  const c = COLORS[[...name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % COLORS.length];
+  return <span className="av" style={{ background: c }}>{initials(name) || "?"}</span>;
+}
+
+const KIND: Record<string, string> = { planner: "Event Planner", production: "Production Company", labor: "Labor Provider" };
+
+export default function Shell({ name, memberships, isFreelancer, active, title, children }: {
+  name: string; memberships: Membership[]; isFreelancer: boolean; active: string; title?: string; children: ReactNode;
 }) {
   const isAdmin = memberships.some((m) => m.role === "admin");
   const org = memberships[0]?.orgs;
-  const tabs: [string, string, boolean][] = [
-    ["/", "Shows", true],
-    ["/calendar", "My calendar", isFreelancer],
-    ["/team", "Team & invites", isAdmin],
-    ["/billing", "Billing", memberships.length > 0],
+  const typeL = org ? `${org.name} · ${KIND[org.kind]}` : isFreelancer ? "Freelancer" : "";
+  const tabs: [string, string, string, boolean][] = [
+    ["/", "Shows", "productions", true],
+    ["/calendar", "My calendar", "schedule", isFreelancer],
+    ["/team", "Team & invites", "crew", isAdmin],
+    ["/billing", "Billing", "invoices", memberships.length > 0],
   ];
+  const shown = tabs.filter((t) => t[3]);
   return (
-    <div className="shell">
-      <header className="top">
-        <Link href="/" className="brand">MyAVSpace <span className="pill">Pilot</span></Link>
-        <nav>
-          {tabs.filter((t) => t[2]).map(([href, label]) => (
-            <Link key={href} href={href} className={active === href ? "on" : ""}>{label}</Link>
+    <div className="app">
+      <aside className="side">
+        <div className="logo"><i></i>MyAVSpace <small>Pilot</small></div>
+        <nav className="nav">
+          {shown.map(([href, label, icon]) => (
+            <Link key={href} href={href} className={active === href ? "on" : ""}><Svg k={icon} />{label}</Link>
           ))}
         </nav>
-        <div className="who">
-          <span><b>{name}</b>{org ? ` · ${org.name}` : isFreelancer ? " · Freelancer" : ""}</span>
-          <form action="/auth/signout" method="post"><button className="link">Sign out</button></form>
+        <div className="side-user"><Avatar name={name} /><div style={{ minWidth: 0 }}><b>{name}</b><span>{typeL}</span></div></div>
+        <div className="foot">Invite-only pilot. Every company, person and show is fictional. Billing is off.
+          <form action="/auth/signout" method="post"><button className="so" style={{ marginTop: 10 }}>Sign out</button></form>
         </div>
-      </header>
-      <div className="banner">Invite-only pilot. All events and people are fictional. Billing is off.</div>
-      <main className="page">{children}</main>
+      </aside>
+      <div>
+        <header className="top">
+          <div className="logo mlogo"><i></i>MyAVSpace</div>
+          {title && <span className="ptitle">{title}</span>}
+          <div className="who"><Avatar name={name} /><span className="nm">{name}</span>
+            <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
+          </div>
+        </header>
+        <nav className="mnav">
+          {shown.map(([href, label]) => <Link key={href} href={href} className={active === href ? "on" : ""}>{label}</Link>)}
+        </nav>
+        <main>{children}</main>
+      </div>
     </div>
   );
 }
@@ -36,3 +66,7 @@ export default function Shell({ name, memberships, isFreelancer, active, childre
 export const fmtDate = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 export const fmtTime = (t: string) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 export const money = (n: number | string) => Number(n).toLocaleString("en-US", { style: "currency", currency: "USD" });
+const CHIP: Record<string, string> = { approved: "green", confirmed: "green", filled: "green", sent: "amber", routed: "blue", staffing: "blue", quoted: "amber", declined: "red", draft: "" };
+export function Chip({ s, label, testid }: { s: string; label?: string; testid?: string }) {
+  return <span className={`chip ${CHIP[s] ?? ""}`} data-testid={testid} style={{ textTransform: "capitalize" }}>{label ?? s}</span>;
+}

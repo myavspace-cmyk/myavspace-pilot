@@ -1,11 +1,13 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import Shell, { fmtDate, fmtTime, money } from "@/app/Shell";
+import Shell, { Chip, fmtDate, fmtTime, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { addPosition, approveQuote, routeStaffing, sendOffer, uploadFile } from "./actions";
 
 type Req = { id: string; position: string; work_date: string; call_time: string; hours: number; headcount: number; status: string; labor_org: string | null };
 type Offer = { id: string; request_id: string; freelancer_id: string; status: string; offer_pay: { pay_rate: number } | null };
+const ROLE: Record<string, string> = { planner: "Event planner", production: "Production", labor: "Labor provider", freelancer: "Booked crew" };
 type RosterRow = { offer_id: string; position: string; work_date: string; call_time: string; hours: number; crew_name: string; status: string };
 
 export default async function EventPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
@@ -46,114 +48,138 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const e = ev as unknown as { name: string; venue: string; city: string; start_date: string; end_date: string; status: string; planner: { name: string } | null; production: { name: string } | null; labor: { name: string } | null };
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/">
-      <Flash msg={sp.msg} err={sp.err} />
-      <div className="row">
-        <h1 data-testid="event-name">{e.name}</h1>
-        <span className={`status s-${e.status}`} data-testid="event-status">{e.status}</span>
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title={e.name}>
+      <div className="head">
+        <div>
+          <Link href="/" className="small mut">← Shows</Link>
+          <h1 data-testid="event-name" style={{ marginTop: 6 }}>{e.name}</h1>
+          <p className="sub">{fmtDate(e.start_date)}{e.end_date !== e.start_date ? ` – ${fmtDate(e.end_date)}` : ""} · {[e.venue, e.city].filter(Boolean).join(", ")}</p>
+        </div>
+        <div className="acts"><Chip s={e.status} testid="event-status" /><span className="chip blue">You: {ROLE[role ?? ""] ?? role}</span></div>
       </div>
-      <p className="muted">{fmtDate(e.start_date)}{e.end_date !== e.start_date ? ` to ${fmtDate(e.end_date)}` : ""} · {[e.venue, e.city].filter(Boolean).join(", ")}</p>
-      <p className="tiny">Planner: {e.planner?.name} · Production: {e.production?.name} · Labor: {e.labor?.name ?? "not routed yet"} · <b>Your role: {role}</b></p>
+      <Flash msg={sp.msg} err={sp.err} />
 
-      {(role === "planner" || role === "production") && (
-        <section className="card">
-          <h2>Quote</h2>
-          {(quotes.data ?? []).map((q) => (
-            <div key={q.id} className="row line" data-testid="quote">
-              <span>{q.title}</span><b>{money(q.amount)}</b>
-              <span className={`status s-${q.status}`} data-testid="quote-status">{q.status}</span>
-              {role === "planner" && q.status === "sent" && (
-                <form action={approveQuote}><input type="hidden" name="event" value={id} /><input type="hidden" name="quote" value={q.id} />
-                  <button className="btn primary" data-testid="approve-quote">Approve quote</button></form>
-              )}
-            </div>
-          ))}
-          <p className="tiny muted">Approving records your decision only. No payment is taken in the pilot.</p>
-        </section>
-      )}
-
-      {role !== "freelancer" && (
-        <section className="card">
-          <h2>Staffing</h2>
-          {(reqs.data as Req[] ?? []).length === 0 && <p className="muted">No positions yet.</p>}
-          {((reqs.data ?? []) as Req[]).map((r) => {
-            const ro = offerList.filter((o) => o.request_id === r.id);
-            return (
-              <div key={r.id} className="req" data-testid="staffing-row">
-                <div className="row">
-                  <b>{r.position}</b><span className="muted">{fmtDate(r.work_date)} · call {fmtTime(r.call_time)} · {r.hours} h · need {r.headcount}</span>
-                  <span className={`status s-${r.status}`} data-testid="staffing-status">{r.status}</span>
+      <div className="grid g2">
+        <div className="grid" style={{ alignContent: "start" }}>
+          {(role === "planner" || role === "production") && (
+            <section className="box">
+              <div className="bh"><h2>Quote</h2></div>
+              {(quotes.data ?? []).map((q) => (
+                <div key={q.id} className="app-row" data-testid="quote">
+                  <span className="chip">Quote</span>
+                  <div><b>{q.title}</b><div className="small mut">{money(q.amount)}</div></div>
+                  <div className="row">
+                    <Chip s={q.status} testid="quote-status" />
+                    {role === "planner" && q.status === "sent" && (
+                      <form action={approveQuote}><input type="hidden" name="event" value={id} /><input type="hidden" name="quote" value={q.id} />
+                        <button className="btn pri sm" data-testid="approve-quote">Approve quote</button></form>
+                    )}
+                  </div>
                 </div>
-                {role === "production" && r.status === "draft" && (
-                  <form action={routeStaffing} className="inline">
-                    <input type="hidden" name="event" value={id} /><input type="hidden" name="request" value={r.id} />
-                    <select name="labor" required data-testid="labor-select">
-                      {((labor.data ?? []) as { id: string; name: string }[]).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-                    </select>
-                    <button className="btn primary" disabled={!approved} data-testid="route-staffing">Route to labor company</button>
-                    {!approved && <span className="tiny muted">Waiting for the planner to approve the quote.</span>}
-                  </form>
-                )}
-                {role === "labor" && ro.length > 0 && (
-                  <ul className="offers">{ro.map((o) => (
-                    <li key={o.id} data-testid="offer-row">{names.get(o.freelancer_id) ?? "Crew member"} · {money(o.offer_pay?.pay_rate ?? 0)}/h · <span className={`status s-${o.status}`}>{o.status}</span></li>
-                  ))}</ul>
-                )}
-                {role === "labor" && r.status === "routed" && (
-                  <form action={sendOffer} className="inline">
-                    <input type="hidden" name="event" value={id} /><input type="hidden" name="request" value={r.id} />
-                    <select name="freelancer" required data-testid="freelancer-select">
-                      {(crewProfiles ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
-                    </select>
-                    <label className="inline">Pay $/h<input name="pay" type="number" min="1" step="0.5" required className="short" data-testid="pay-input" /></label>
-                    <button className="btn primary" data-testid="send-offer">Send booking offer</button>
-                  </form>
-                )}
-              </div>
-            );
-          })}
-          {role === "production" && (
-            <form action={addPosition} className="inline add">
-              <input type="hidden" name="event" value={id} />
-              <input name="position" placeholder="Position, e.g. A1 audio" required />
-              <input name="date" type="date" required min={e.start_date} max={e.end_date} defaultValue={e.start_date} />
-              <input name="call" type="time" required defaultValue="07:00" />
-              <input name="hours" type="number" min="1" max="24" defaultValue="10" className="short" title="Hours" />
-              <input name="headcount" type="number" min="1" max="50" defaultValue="1" className="short" title="Headcount" />
-              <button className="btn">Add position</button>
-            </form>
+              ))}
+              <p className="note" style={{ marginTop: 10 }}>Approving records your decision only. No payment is taken in the pilot.</p>
+            </section>
           )}
-        </section>
-      )}
 
-      <section className="card">
-        <h2>Show roster</h2>
-        {roster.error ? <p className="alert">{roster.error.message}</p> : (roster.data as RosterRow[] ?? []).length === 0 ? <p className="muted">No crew confirmed yet.</p> : (
-          <table data-testid="roster"><thead><tr><th>Date</th><th>Call</th><th>Position</th><th>Crew</th><th>Status</th></tr></thead>
-            <tbody>{(roster.data as RosterRow[]).map((r) => (
-              <tr key={r.offer_id} data-testid="roster-row"><td>{fmtDate(r.work_date)}</td><td>{fmtTime(r.call_time)}</td><td>{r.position}</td><td>{r.crew_name}</td><td><span className={`status s-${r.status}`}>{r.status}</span></td></tr>
-            ))}</tbody></table>
-        )}
-      </section>
+          {role !== "freelancer" && (
+            <section className="box">
+              <div className="bh"><h2>Staffing</h2>{e.labor && <span className="chip blue" style={{ marginLeft: "auto" }}>{e.labor.name}</span>}</div>
+              {((reqs.data ?? []) as Req[]).length === 0 && <div className="empty">No positions yet.</div>}
+              {((reqs.data ?? []) as Req[]).map((r) => {
+                const ro = offerList.filter((o) => o.request_id === r.id);
+                return (
+                  <div key={r.id} className="req" data-testid="staffing-row">
+                    <div className="row">
+                      <b>{r.position}</b>
+                      <span className="small mut">{fmtDate(r.work_date)} · call {fmtTime(r.call_time)} · {r.hours} h · need {r.headcount}</span>
+                      <span style={{ marginLeft: "auto" }}><Chip s={r.status} testid="staffing-status" /></span>
+                    </div>
+                    {role === "production" && r.status === "draft" && (
+                      <form action={routeStaffing} className="inl">
+                        <input type="hidden" name="event" value={id} /><input type="hidden" name="request" value={r.id} />
+                        <label className="f">Labor company
+                          <select name="labor" required data-testid="labor-select">
+                            {((labor.data ?? []) as { id: string; name: string }[]).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                          </select></label>
+                        <button className="btn pri" disabled={!approved} data-testid="route-staffing">Route to labor</button>
+                        {!approved && <span className="small mut">Waiting for the planner to approve the quote.</span>}
+                      </form>
+                    )}
+                    {role === "labor" && ro.length > 0 && (
+                      <div className="list" style={{ marginTop: 6 }}>{ro.map((o) => (
+                        <div key={o.id} className="hrow" data-testid="offer-row"><span>{names.get(o.freelancer_id) ?? "Crew member"}</span><span className="row"><b>{money(o.offer_pay?.pay_rate ?? 0)}/h</b><Chip s={o.status} /></span></div>
+                      ))}</div>
+                    )}
+                    {role === "labor" && r.status === "routed" && (
+                      <form action={sendOffer} className="inl">
+                        <input type="hidden" name="event" value={id} /><input type="hidden" name="request" value={r.id} />
+                        <label className="f">Crew member
+                          <select name="freelancer" required data-testid="freelancer-select">
+                            {(crewProfiles ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+                          </select></label>
+                        <label className="f short">Pay $/h<input name="pay" type="number" min="1" step="0.5" required data-testid="pay-input" /></label>
+                        <button className="btn pri" data-testid="send-offer">Send booking offer</button>
+                      </form>
+                    )}
+                  </div>
+                );
+              })}
+              {role === "production" && (
+                <form action={addPosition} className="inl" style={{ borderTop: "1px dashed var(--line)", paddingTop: 12, marginTop: 12 }}>
+                  <input type="hidden" name="event" value={id} />
+                  <label className="f">Position<input name="position" placeholder="e.g. A1 Audio" required /></label>
+                  <label className="f">Date<input name="date" type="date" required min={e.start_date} max={e.end_date} defaultValue={e.start_date} /></label>
+                  <label className="f short">Call<input name="call" type="time" required defaultValue="07:00" /></label>
+                  <label className="f short">Hours<input name="hours" type="number" min="1" max="24" defaultValue="10" /></label>
+                  <label className="f short">Need<input name="headcount" type="number" min="1" max="50" defaultValue="1" /></label>
+                  <button className="btn">Add position</button>
+                </form>
+              )}
+            </section>
+          )}
 
-      <section className="card">
-        <h2>Files</h2>
-        {signed.length === 0 ? <p className="muted">No files yet.</p> : (
-          <ul className="files">{signed.map((f) => <li key={f.id} data-testid="file-row">{f.url ? <a href={f.url} target="_blank" rel="noreferrer">{f.name}</a> : f.name}</li>)}</ul>
-        )}
-        {role !== "freelancer" && (
-          <form action={uploadFile} className="inline">
-            <input type="hidden" name="event" value={id} />
-            <input type="file" name="file" required /><button className="btn">Upload</button>
-            <span className="tiny muted">Up to 4 MB. Only people on this show can open files.</span>
-          </form>
-        )}
-      </section>
+          <section className="box">
+            <div className="bh"><h2>Show roster</h2></div>
+            {roster.error ? <p className="flash err">{roster.error.message}</p> : ((roster.data ?? []) as RosterRow[]).length === 0 ? <div className="empty">No crew confirmed yet.</div> : (
+              <table className="stack" data-testid="roster"><thead><tr><th>Date</th><th>Call</th><th>Position</th><th>Crew</th><th>Status</th></tr></thead>
+                <tbody>{((roster.data ?? []) as RosterRow[]).map((r) => (
+                  <tr key={r.offer_id} data-testid="roster-row"><td data-l="Date">{fmtDate(r.work_date)}</td><td data-l="Call">{fmtTime(r.call_time)}</td><td data-l="Position">{r.position}</td><td data-l="Crew"><b>{r.crew_name}</b></td><td data-l="Status"><Chip s={r.status} /></td></tr>
+                ))}</tbody></table>
+            )}
+          </section>
+        </div>
 
-      <section className="card">
-        <h2>Activity</h2>
-        <ul className="act">{(activity.data ?? []).map((a) => <li key={a.id}><span className="tiny muted">{new Date(a.created_at).toLocaleString("en-US")}</span> {a.action.replace(/_/g, " ")}: {a.detail}</li>)}</ul>
-      </section>
+        <div className="grid" style={{ alignContent: "start" }}>
+          <section className="box">
+            <div className="bh"><h2>Show details</h2></div>
+            <div className="kv">
+              <span className="mut">Planner</span><span>{e.planner?.name}</span>
+              <span className="mut">Production</span><span>{e.production?.name}</span>
+              <span className="mut">Labor</span><span>{e.labor?.name ?? "Not routed yet"}</span>
+              <span className="mut">Venue</span><span>{e.venue}</span>
+            </div>
+          </section>
+          <section className="box">
+            <div className="bh"><h2>Files</h2></div>
+            {signed.length === 0 ? <div className="empty">No files yet.</div> : (
+              <div className="list">{signed.map((f) => <div key={f.id} className="hrow" data-testid="file-row">{f.url ? <a href={f.url} target="_blank" rel="noreferrer">{f.name}</a> : f.name}</div>)}</div>
+            )}
+            {role !== "freelancer" && (
+              <form action={uploadFile} className="inl">
+                <input type="hidden" name="event" value={id} />
+                <input type="file" name="file" required className="small" /><button className="btn sm">Upload</button>
+                <p className="small mut" style={{ width: "100%" }}>Up to 4 MB. Only people on this show can open files.</p>
+              </form>
+            )}
+          </section>
+          <section className="box">
+            <div className="bh"><h2>Activity</h2></div>
+            {(activity.data ?? []).length === 0 ? <p className="small mut">Nothing yet.</p> : (
+              <div className="list">{(activity.data ?? []).map((a) => <div key={a.id} className="hrow small"><span>{a.action.replace(/_/g, " ")}: {a.detail}</span><span className="mut">{new Date(a.created_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span></div>)}</div>
+            )}
+          </section>
+        </div>
+      </div>
     </Shell>
   );
 }

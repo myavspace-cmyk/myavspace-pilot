@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import Shell from "@/app/Shell";
+import Shell, { Avatar } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { SITE_URL } from "@/lib/env";
@@ -20,33 +20,43 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
   const { data: profiles } = ids.length ? await s.supabase.from("profiles").select("id, full_name, email").in("id", ids) : { data: [] };
   const pn = new Map((profiles ?? []).map((p) => [p.id, p]));
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/team">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/team" title="Team & invites">
+      <div className="head"><div><h1>Team &amp; invites</h1><p className="sub">Only invited emails can create an account.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
-      <h1>Team & invites</h1>
-      <section className="card">
-        <h2>Invite someone</h2>
-        <p className="muted">Only invited emails can create an account. After inviting, send them <b>{SITE_URL}/login</b>. They request a sign-in link with the invited email.</p>
-        <form action={invite} className="inline add">
-          <input name="name" placeholder="Full name" required />
-          <input name="email" type="email" placeholder="Email" required />
-          <select name="org">{admin.map((m) => <option key={m.org_id} value={m.org_id}>{m.orgs.name}</option>)}</select>
-          <select name="type"><option value="staff">Staff member</option>{admin.some((m) => m.orgs.kind === "labor") && <option value="freelancer">Freelancer on our crew list</option>}</select>
-          <label className="inline tiny"><input type="checkbox" name="admin" /> Admin</label>
-          <button className="btn primary">Add invite</button>
+      <section className="box sec">
+        <div className="bh"><h2>Invite someone</h2></div>
+        <p className="small mut" style={{ marginBottom: 12 }}>After inviting, send them <b>{SITE_URL}/login</b>. They request a sign-in link with the invited email.</p>
+        <form action={invite} className="form">
+          <label className="f">Full name<input name="name" required /></label>
+          <label className="f">Email<input name="email" type="email" required /></label>
+          <label className="f">Company<select name="org">{admin.map((m) => <option key={m.org_id} value={m.org_id}>{m.orgs.name}</option>)}</select></label>
+          <label className="f">Type<select name="type"><option value="staff">Staff member</option>{admin.some((m) => m.orgs.kind === "labor") && <option value="freelancer">Freelancer on our crew list</option>}</select></label>
+          <label className="row small full"><input type="checkbox" name="admin" /> Make them an admin (can invite others)</label>
+          <div className="full"><button className="btn pri">Add invite</button></div>
         </form>
       </section>
-      <section className="card">
-        <h2>Invites</h2>
-        <table><thead><tr><th>Email</th><th>Name</th><th>Type</th><th>Status</th></tr></thead>
-          <tbody>{(invites ?? []).map((i) => <tr key={i.email}><td>{i.email}</td><td>{i.full_name}</td><td>{i.freelancer_of ? "Freelancer" : i.role}</td><td>{i.accepted_at ? "Joined" : "Invited"}</td></tr>)}</tbody></table>
-      </section>
-      {admin.map((m) => (
-        <section className="card" key={m.org_id}>
-          <h2>{m.orgs.name}</h2>
-          <ul>{(members ?? []).filter((x) => x.org_id === m.org_id).map((x) => <li key={x.user_id}>{pn.get(x.user_id)?.full_name} · {x.role}</li>)}</ul>
-          {m.orgs.kind === "labor" && <><h3>Crew list</h3><ul>{(crew ?? []).filter((c) => c.labor_org === m.org_id).map((c) => <li key={c.user_id}>{pn.get(c.user_id)?.full_name}</li>)}</ul></>}
+      <div className="grid g2">
+        <section className="box">
+          <div className="bh"><h2>Invites</h2></div>
+          {(invites ?? []).length === 0 ? <div className="empty">No invites yet.</div> : (
+            <table className="stack"><thead><tr><th>Name</th><th>Email</th><th>Type</th><th>Status</th></tr></thead>
+              <tbody>{(invites ?? []).map((i) => <tr key={i.email}><td data-l="Name">{i.full_name}</td><td data-l="Email" className="small">{i.email}</td><td data-l="Type">{i.freelancer_of ? "Freelancer" : i.role}</td><td data-l="Status"><span className={`chip ${i.accepted_at ? "green" : "amber"}`}>{i.accepted_at ? "Joined" : "Invited"}</span></td></tr>)}</tbody></table>
+          )}
         </section>
-      ))}
+        <div className="grid" style={{ alignContent: "start" }}>
+          {admin.map((m) => (
+            <section className="box" key={m.org_id}>
+              <div className="bh"><h2>{m.orgs.name}</h2></div>
+              <div className="list">{(members ?? []).filter((x) => x.org_id === m.org_id).map((x) => (
+                <div key={x.user_id} className="li"><Avatar name={pn.get(x.user_id)?.full_name ?? "?"} /><b>{pn.get(x.user_id)?.full_name}</b><span className="chip">{x.role}</span></div>
+              ))}</div>
+              {m.orgs.kind === "labor" && <><h3 style={{ margin: "14px 0 4px" }}>Crew list</h3><div className="list">{(crew ?? []).filter((c) => c.labor_org === m.org_id).map((c) => (
+                <div key={c.user_id} className="li"><Avatar name={pn.get(c.user_id)?.full_name ?? "?"} /><b>{pn.get(c.user_id)?.full_name}</b><span className="chip blue">Freelancer</span></div>
+              ))}</div></>}
+            </section>
+          ))}
+        </div>
+      </div>
     </Shell>
   );
 }
