@@ -39,15 +39,17 @@ await J.p.goto(B+'/suggest');await submit(J.p,card(J.p,P).locator('[data-testid=
 // Plans & Billing sandbox.
 await J.p.goto(B+'/plans');chk('Sandbox banner shows',await J.p.locator('[data-testid=billing-sandbox]').count()===1);
 chk('Freelancer sees freelancer plans only',(await J.p.locator('[data-testid=plan-card]').evaluateAll(e=>e.map(x=>x.dataset.plan))).every(c=>c.startsWith('free_')));
+if(await J.p.locator('[data-testid=plan-card][data-plan=free_pro] [data-testid=choose-plan]').count()===0){await submit(J.p,J.p.locator('[data-testid=plan-card][data-plan=free_basic] [data-testid=choose-plan]'));await J.p.goto(B+'/plans');}
 await submit(J.p,J.p.locator('[data-testid=plan-card][data-plan=free_pro] [data-testid=choose-plan]'));
 chk('Freelancer switches to Pro',(await J.p.locator('[data-testid=plan-name]').innerText())==='Pro');
 chk('A sandbox charge line is recorded',(await J.p.locator('[data-testid=charge]').allInnerTexts()).some(t=>/Pro plan, first month \(sandbox\)/.test(t)));
-await submit(J.p,J.p.locator('[data-testid=plan-card][data-plan=free_basic] [data-testid=choose-plan]'));chk('Freelancer switches back to Basic',(await J.p.locator('[data-testid=plan-name]').innerText())==='Basic');
-await L.p.goto(B+'/plans');chk('Labor sees labor plans',(await L.p.locator('[data-testid=plan-card]').evaluateAll(e=>e.map(x=>x.dataset.plan))).every(c=>c.startsWith('lab_')));
+await J.p.goto(B+'/plans');await submit(J.p,J.p.locator('[data-testid=plan-card][data-plan=free_basic] [data-testid=choose-plan]'));chk('Freelancer switches back to Basic',(await J.p.locator('[data-testid=plan-name]').innerText())==='Basic');
+await L.p.goto(B+'/plans');if(await L.p.locator('[data-testid=plan-card][data-plan=lab_flat] [data-testid=choose-plan]').count()===0){await submit(L.p,L.p.locator('[data-testid=cancel-plan]'));await L.p.goto(B+'/plans');}
+chk('Labor sees labor plans',(await L.p.locator('[data-testid=plan-card]').evaluateAll(e=>e.map(x=>x.dataset.plan))).every(c=>c.startsWith('lab_')));
 await submit(L.p,L.p.locator('[data-testid=plan-card][data-plan=lab_flat] [data-testid=choose-plan]'));chk('Labor admin picks Flat monthly',(await L.p.locator('[data-testid=plan-name]').innerText())==='Flat monthly');
 const ca=await api('outsider.casey@example.com');const cc=await ca.from('sandbox_charges').select('id');const cp=await ca.from('sandbox_plans').select('payer');
 const casey=(await ca.auth.getUser()).data.user.id;chk('Other companies cannot see these charges or plans',(cc.data??[]).length===0&&(cp.data??[]).every(r=>r.payer===casey),`${(cc.data??[]).length} charges, ${(cp.data??[]).length} plans`);
 const bad=await ca.rpc('choose_sandbox_plan',{p_plan:'lab_flat'});chk('Plans are limited to your account type',!!bad.error,bad.error?.message);
-await submit(L.p,L.p.locator('[data-testid=cancel-plan]'));chk('Labor admin cancels',/Pilot access/.test(await L.p.locator('[data-testid=plan-name]').innerText()));
+await L.p.goto(B+'/plans');await submit(L.p,L.p.locator('[data-testid=cancel-plan]'));chk('Labor admin cancels',/Pilot access/.test(await L.p.locator('[data-testid=plan-name]').innerText()));
 }catch(e){chk('No crash',false,String(e).slice(0,400));}
 console.log(`${out.filter(Boolean).length}/${out.length} suggest and plan checks`);await b.close();process.exit(out.every(Boolean)?0:1);
