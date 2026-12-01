@@ -1,0 +1,23 @@
+"use server";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { errMsg } from "@/lib/session";
+
+export async function requestQuotes(f: FormData) {
+  const sb = await createClient();
+  const v = (k: string) => String(f.get(k) ?? "").trim();
+  const head = v("headcount");
+  const r = await sb.rpc("create_brief", {
+    p_title: v("title"), p_venue: v("venue"), p_city: v("city"), p_start: v("start") || null, p_end: v("end") || v("start") || null,
+    p_headcount: head ? Number(head) : null, p_needs: f.getAll("need").map(String), p_deadline: v("deadline") || null,
+    p_orgs: f.getAll("org").map(String), p_note: v("note"),
+  });
+  if (r.error) {
+    const back = new URLSearchParams({ err: errMsg(r.error), city: v("city"), q: v("q") });
+    f.getAll("need").forEach((n) => back.append("need", String(n)));
+    redirect(`/find-av?${back}`);
+  }
+  revalidatePath("/requests");
+  redirect(`/requests?msg=${encodeURIComponent("Quote requests sent.")}`);
+}
