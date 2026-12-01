@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Shell, { Chip, fmtDate, fmtTime, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
+import CheckIn from "./CheckIn";
 import { addPosition, approveQuote, changeCall, reviewHours, routeStaffing, sendOffer, uploadFile } from "./actions";
 
 type Req = { id: string; position: string; work_date: string; call_time: string; hours: number; headcount: number; status: string; labor_org: string | null };
@@ -30,7 +31,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     role === "production" || role === "labor" ? sb.from("worked_hours").select("offer_id, time_in, time_out, break_min, hours, note, status, review_note").eq("event_id", id) : Promise.resolve({ data: [] as Hours[] }),
     sb.rpc("event_roster", { p_event: id }),
     role === "production" || role === "labor" ? sb.rpc("event_crew_contacts", { p_event: id }) : Promise.resolve({ data: [] as { offer_id: string; phone: string | null }[] }),
-    sb.from("event_files").select("id, name, storage_path, created_at").eq("event_id", id).order("created_at", { ascending: false }),
+    sb.from("event_files").select("id, name, storage_path, created_at, sheet_date, sheet_scope").eq("event_id", id).order("created_at", { ascending: false }),
     role === "production" ? sb.rpc("labor_companies") : Promise.resolve({ data: [] as { id: string; name: string }[] }),
     role === "labor" && ev.labor_org
       ? sb.from("labor_roster").select("user_id").eq("labor_org", ev.labor_org)
@@ -201,6 +202,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               <p className="note" style={{ marginTop: 8 }}>Booked hours come from the confirmed call. Worked hours are what the tech submits after the show.</p>
             </section>
           )}
+          <CheckIn id={id} sb={sb} files={signed} canUpload={role === "production" || role === "labor"} />
         </div>
 
         <div className="grid" style={{ alignContent: "start" }}>
@@ -216,7 +218,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           <section className="box">
             <div className="bh"><h2>Files</h2></div>
             {signed.length === 0 ? <div className="empty">No files yet.</div> : (
-              <div className="list">{signed.map((f) => <div key={f.id} className="hrow" data-testid="file-row">{f.url ? <a href={f.url} target="_blank" rel="noreferrer">{f.name}</a> : f.name}</div>)}</div>
+              <div className="list">{signed.map((f) => <div key={f.id} className="hrow" data-testid="file-row">{f.url ? <a href={f.url} target="_blank" rel="noreferrer">{f.name}</a> : f.name}{f.sheet_date ? <span className="chip">Signed sheet · {fmtDate(f.sheet_date)}</span> : null}</div>)}</div>
             )}
             {role !== "freelancer" && (
               <form action={uploadFile} className="inl">

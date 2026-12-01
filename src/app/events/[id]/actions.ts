@@ -44,7 +44,9 @@ export async function uploadFile(f: FormData) {
   const path = `${id}/${crypto.randomUUID()}-${safe}`;
   const up = await sb.storage.from("event-files").upload(path, file, { contentType: file.type || "application/octet-stream" });
   if (up.error) done(id, up, "");
-  done(id, await sb.from("event_files").insert({ event_id: id, name: file.name, storage_path: path, uploaded_by: user?.id }), `Uploaded ${file.name}.`);
+  const sheetDate = v(f, "sheet_date") || null, sheetScope = v(f, "sheet_scope") || null;
+  done(id, await sb.from("event_files").insert({ event_id: id, name: file.name, storage_path: path, uploaded_by: user?.id, sheet_date: sheetDate, sheet_scope: sheetScope }),
+    sheetDate ? `Signed sheet uploaded: ${file.name}.` : `Uploaded ${file.name}.`);
 }
 
 export async function changeCall(f: FormData) {
@@ -59,4 +61,23 @@ export async function reviewHours(f: FormData) {
   const approve = v(f, "approve") === "1";
   done(v(f, "event"), await sb.rpc("review_hours", { p_offer: v(f, "offer"), p_approve: approve, p_note: v(f, "note") }),
     approve ? "Worked hours approved." : "Correction requested.");
+}
+
+export async function assignLead(f: FormData) {
+  const sb = await createClient();
+  done(v(f, "event"), await sb.rpc("assign_lead", { p_event: v(f, "event"), p_date: v(f, "date"), p_scope: v(f, "scope"), p_user: v(f, "user") }), "Lead assigned.");
+}
+
+export async function checkCrew(f: FormData) {
+  const sb = await createClient();
+  const act = v(f, "act") === "out" ? "out" : "in";
+  done(v(f, "event"), await sb.rpc("record_attendance", { p_offer: v(f, "offer"), p_action: act }), act === "in" ? "Checked in." : "Checked out.");
+}
+
+export async function fixAttendance(f: FormData) {
+  const sb = await createClient();
+  const paper = v(f, "paper") === "1";
+  done(v(f, "event"), await sb.rpc("correct_attendance", {
+    p_offer: v(f, "offer"), p_in: v(f, "in") || null, p_out: v(f, "out") || null, p_reason: v(f, "reason"), p_paper: paper,
+  }), paper ? "Paper sign-in times saved." : "Times corrected.");
 }

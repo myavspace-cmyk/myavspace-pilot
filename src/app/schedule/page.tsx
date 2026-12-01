@@ -10,6 +10,7 @@ type Entry = {
   href: string; offerId?: string; pay?: number; venue?: string; position?: string; location?: string | null;
   change?: { prev_call: string | null; prev_hours: number | null; prev_location: string | null; new_call: string; new_hours: number; new_location: string | null; reason: string | null } | null;
   worked?: { time_in: string; time_out: string; break_min: number; hours: number; status: string; review_note: string | null } | null;
+  att?: { time_in: string | null; time_out: string | null; in_source: string | null; out_source: string | null } | null;
 };
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -34,17 +35,18 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   let entries: Entry[] = [];
   if (mode === "me") {
     const { data } = await sb.from("offers")
-      .select("id, status, event_id, call_time, hours, location, change_pending, offer_pay(pay_rate), staffing_requests(position, work_date, call_time, hours), events(name, venue, city), worked_hours(time_in, time_out, break_min, hours, status, review_note)")
+      .select("id, status, event_id, call_time, hours, location, change_pending, offer_pay(pay_rate), staffing_requests(position, work_date, call_time, hours), events(name, venue, city), worked_hours(time_in, time_out, break_min, hours, status, review_note), attendance(time_in, time_out, in_source, out_source)")
       .eq("freelancer_id", s.user.id);
     const { data: changes } = await sb.from("call_changes").select("offer_id, prev_call, prev_hours, prev_location, new_call, new_hours, new_location, reason").eq("response", "pending");
     const chg = new Map((changes ?? []).map((c) => [c.offer_id, c]));
     type W = { time_in: string; time_out: string; break_min: number; hours: number; status: string; review_note: string | null };
-    type Row = { id: string; status: string; event_id: string; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean; offer_pay: { pay_rate: number } | null; worked_hours: W | W[] | null;
+    type Row = { id: string; status: string; event_id: string; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean; offer_pay: { pay_rate: number } | null; worked_hours: W | W[] | null; attendance: Entry["att"] | Entry["att"][];
       staffing_requests: { position: string; work_date: string; call_time: string; hours: number } | null; events: { name: string; venue: string; city: string } | null };
     entries = ((data ?? []) as unknown as Row[]).filter((r) => r.staffing_requests).map((r) => ({
       key: r.id, date: r.staffing_requests!.work_date, time: r.call_time ?? r.staffing_requests!.call_time, hours: Number(r.hours ?? r.staffing_requests!.hours),
       location: r.location, change: r.change_pending ? (chg.get(r.id) as Entry["change"]) ?? null : null,
       worked: Array.isArray(r.worked_hours) ? r.worked_hours[0] ?? null : r.worked_hours,
+      att: Array.isArray(r.attendance) ? r.attendance[0] ?? null : r.attendance ?? null,
       title: r.events?.name ?? "Show no longer shared", sub: r.staffing_requests!.position, position: r.staffing_requests!.position,
       venue: r.events ? [r.events.venue, r.events.city].filter(Boolean).join(", ") : "", status: r.change_pending && r.status === "confirmed" ? "change" : r.status,
       href: r.events ? `/events/${r.event_id}` : "#", offerId: r.id, pay: Number(r.offer_pay?.pay_rate ?? 0),
@@ -181,6 +183,9 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
               </div>
             </div>
           )}
+          {e.att?.time_in && (
+            <p className="small" style={{ marginTop: 8 }} data-testid="my-checkin">Checked in by your lead: <b>{fmtTime(e.att.time_in)}</b>{e.att.time_out ? <> · out <b>{fmtTime(e.att.time_out)}</b></> : " · not checked out yet"}{(e.att.in_source === "paper" || e.att.out_source === "paper") ? " (paper sign-in sheet)" : (e.att.in_source === "correction" || e.att.out_source === "correction") ? " (corrected)" : ""}</p>
+          )}
           {e.status === "confirmed" && (
             e.worked && e.worked.status !== "correction" ? (
               <p className="small" style={{ marginTop: 8 }} data-testid="worked-status">Worked hours: <b>{e.worked.hours} h</b> ({fmtTime(e.worked.time_in)}–{fmtTime(e.worked.time_out)}) · <span className={`chip ${e.worked.status === "approved" ? "green" : "amber"}`}>{e.worked.status === "approved" ? "Approved" : "Waiting for approval"}</span></p>
@@ -237,6 +242,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
             <div className="row" style={{ marginTop: 4 }}><h2 style={{ color: "#fff" }}>{fmtDate(n.date)} · {n.time ? fmtTime(n.time) : ""}</h2>{n.status === "change" && <span className="chip amber">Call changed, please answer</span>}</div>
             <div style={{ marginTop: 4 }}>{n.position} · {n.title}{n.hours ? ` · ${n.hours} h` : ""}</div>
             {(n.venue || n.location) && <div className="small" style={{ opacity: .75 }}>{[n.location, n.venue].filter(Boolean).join(" · ")}</div>}
+            {n.att?.time_in && <div className="small" style={{ marginTop: 4 }}>Checked in {fmtTime(n.att.time_in)}{n.att.time_out ? `, out ${fmtTime(n.att.time_out)}` : ""}</div>}
           </div>
         ) : null;
       })()}
