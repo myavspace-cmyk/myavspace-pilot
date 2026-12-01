@@ -41,7 +41,7 @@ chk('Opened notification is marked read',(await J.p.locator('[data-testid=notifi
 i=await inbox(L.p);chk('Labor is told the tech confirmed',i.notes.some(t=>/Jordan Reyes confirmed/.test(t)));
 i=await inbox(P.p);chk('Production is told the crew is confirmed',i.notes.some(t=>/Jordan Reyes is confirmed/.test(t)));
 i=await inbox(PL.p);chk('Planner gets no labor or pay notices',!i.notes.some(t=>/booking offer|confirmed A1|57/.test(t)));
-if(await P.p.locator('[data-testid=mark-all-read]').count()){await P.p.click('[data-testid=mark-all-read]');await P.p.waitForURL(/notifications/);}
+if(await P.p.locator('[data-testid=mark-all-read]').count()){await Promise.all([P.p.waitForResponse(r=>r.request().method()==='POST'),P.p.click('[data-testid=mark-all-read]')]);await P.p.goto(B+'/notifications');}
 chk('Mark all read clears unread',(await P.p.locator('[data-testid=notification][data-unread="1"]').count())===0);
 
 const ja=await api('tech.jordan@example.com');const all=await ja.from('notifications').select('user_id');const me=(await ja.auth.getUser()).data.user.id;

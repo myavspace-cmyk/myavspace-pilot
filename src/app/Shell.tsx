@@ -62,7 +62,7 @@ export default function Shell({ name, memberships, isFreelancer, active, title, 
           </div>
         </header>
         <nav className="mnav">
-          {shown.map(([href, label]) => <Link key={href} href={href} className={active === href ? "on" : ""}>{label}</Link>)}
+          {shown.filter(([href]) => href !== "/notifications").map(([href, label]) => <Link key={href} href={href} className={active === href ? "on" : ""}>{label}</Link>)}
         </nav>
         <main>{children}</main>
       </div>
