@@ -46,3 +46,17 @@ export async function uploadFile(f: FormData) {
   if (up.error) done(id, up, "");
   done(id, await sb.from("event_files").insert({ event_id: id, name: file.name, storage_path: path, uploaded_by: user?.id }), `Uploaded ${file.name}.`);
 }
+
+export async function changeCall(f: FormData) {
+  const sb = await createClient();
+  done(v(f, "event"), await sb.rpc("change_call", {
+    p_offer: v(f, "offer"), p_call: v(f, "call"), p_hours: Number(v(f, "hours")), p_location: v(f, "location"), p_reason: v(f, "reason"),
+  }), "Call change sent. The tech needs to confirm it.");
+}
+
+export async function reviewHours(f: FormData) {
+  const sb = await createClient();
+  const approve = v(f, "approve") === "1";
+  done(v(f, "event"), await sb.rpc("review_hours", { p_offer: v(f, "offer"), p_approve: approve, p_note: v(f, "note") }),
+    approve ? "Worked hours approved." : "Correction requested.");
+}

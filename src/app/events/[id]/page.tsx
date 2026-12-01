@@ -3,10 +3,11 @@ import { notFound } from "next/navigation";
 import Shell, { Chip, fmtDate, fmtTime, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
-import { addPosition, approveQuote, routeStaffing, sendOffer, uploadFile } from "./actions";
+import { addPosition, approveQuote, changeCall, reviewHours, routeStaffing, sendOffer, uploadFile } from "./actions";
 
 type Req = { id: string; position: string; work_date: string; call_time: string; hours: number; headcount: number; status: string; labor_org: string | null };
-type Offer = { id: string; request_id: string; freelancer_id: string; status: string; offer_pay: { pay_rate: number } | null };
+type Offer = { id: string; request_id: string; freelancer_id: string; status: string; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean; replaces: string | null; offer_pay: { pay_rate: number } | null };
+type Hours = { offer_id: string; time_in: string; time_out: string; break_min: number; hours: number; note: string | null; status: string; review_note: string | null };
 const ROLE: Record<string, string> = { planner: "Event planner", production: "Production", labor: "Labor provider", freelancer: "Booked crew" };
 type RosterRow = { offer_id: string; position: string; work_date: string; call_time: string; hours: number; crew_name: string; status: string };
 
@@ -22,10 +23,11 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   if (!ev) notFound();
   const { data: role } = await sb.rpc("event_role", { p_event: id });
 
-  const [quotes, reqs, offers, roster, contacts, files, labor, crew, activity] = await Promise.all([
+  const [quotes, reqs, offers, worked, roster, contacts, files, labor, crew, activity] = await Promise.all([
     sb.from("quotes").select("id, title, amount, status, approved_at").eq("event_id", id).order("created_at"),
     sb.from("staffing_requests").select("id, position, work_date, call_time, hours, headcount, status, labor_org").eq("event_id", id).order("work_date").order("call_time"),
-    sb.from("offers").select("id, request_id, freelancer_id, status, offer_pay(pay_rate)").eq("event_id", id),
+    sb.from("offers").select("id, request_id, freelancer_id, status, call_time, hours, location, change_pending, replaces, offer_pay(pay_rate)").eq("event_id", id),
+    role === "production" || role === "labor" ? sb.from("worked_hours").select("offer_id, time_in, time_out, break_min, hours, note, status, review_note").eq("event_id", id) : Promise.resolve({ data: [] as Hours[] }),
     sb.rpc("event_roster", { p_event: id }),
     role === "production" || role === "labor" ? sb.rpc("event_crew_contacts", { p_event: id }) : Promise.resolve({ data: [] as { offer_id: string; phone: string | null }[] }),
     sb.from("event_files").select("id, name, storage_path, created_at").eq("event_id", id).order("created_at", { ascending: false }),
@@ -108,11 +110,30 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                         {!approved && <span className="small mut">Waiting for the planner to approve the quote.</span>}
                       </form>
                     )}
-                    {role === "labor" && ro.length > 0 && (
-                      <div className="list" style={{ marginTop: 6 }}>{ro.map((o) => (
-                        <div key={o.id} className="hrow" data-testid="offer-row"><span>{names.get(o.freelancer_id) ?? "Crew member"}</span><span className="row"><b>{money(o.offer_pay?.pay_rate ?? 0)}/h</b><Chip s={o.status} /></span></div>
-                      ))}</div>
-                    )}
+{(role === "labor" || role === "production") && ro.some((o) => o.status === "unavailable") && r.status === "routed" && (
+  <p className="flash err small" style={{ margin: "8px 0 0" }} data-testid="needs-replacement">{ro.filter((o) => o.status === "unavailable").map((o) => names.get(o.freelancer_id) ?? "A tech").join(", ")} can&apos;t make the revised call. This spot is open until a replacement confirms.</p>
+)}
+{role === "labor" && ro.length > 0 && (
+  <div className="list" style={{ marginTop: 6 }}>{ro.map((o) => (
+    <div key={o.id} data-testid="offer-row">
+      <div className="hrow"><span>{names.get(o.freelancer_id) ?? "Crew member"}{o.replaces ? " (replacement)" : ""}{o.call_time ? <span className="small mut"> · call {fmtTime(o.call_time)}, {o.hours} h{o.location ? `, ${o.location}` : ""}</span> : null}</span>
+        <span className="row"><b>{money(o.offer_pay?.pay_rate ?? 0)}/h</b><Chip s={o.change_pending ? "sent" : o.status} label={o.change_pending ? "change pending" : o.status} /></span></div>
+      {o.status === "confirmed" && (
+        <details className="small" style={{ margin: "2px 0 8px" }}>
+          <summary style={{ cursor: "pointer", color: "var(--blue)" }} data-testid="change-call-toggle">Change call</summary>
+          <form action={changeCall} className="inl">
+            <input type="hidden" name="event" value={id} /><input type="hidden" name="offer" value={o.id} />
+            <label className="f short">New call<input name="call" type="time" required defaultValue={(o.call_time ?? r.call_time).slice(0, 5)} data-testid="new-call" /></label>
+            <label className="f short">Hours<input name="hours" type="number" min="1" max="24" step="0.5" required defaultValue={o.hours ?? r.hours} /></label>
+            <label className="f">Room or location<input name="location" defaultValue={o.location ?? ""} placeholder="e.g. Ballroom B" /></label>
+            <label className="f" style={{ flexBasis: "100%" }}>Reason<input name="reason" placeholder="e.g. Client moved doors earlier" /></label>
+            <button className="btn sm pri" data-testid="send-change">Send call change</button>
+          </form>
+        </details>
+      )}
+    </div>
+  ))}</div>
+)}
                     {role === "labor" && r.status === "routed" && (
                       <form action={sendOffer} className="inl">
                         <input type="hidden" name="event" value={id} /><input type="hidden" name="request" value={r.id} />
@@ -120,8 +141,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                           <select name="freelancer" required data-testid="freelancer-select">
                             {(crewProfiles ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
                           </select></label>
-                        <label className="f short">Pay $/h<input name="pay" type="number" min="1" step="0.5" required data-testid="pay-input" /></label>
-                        <button className="btn pri" data-testid="send-offer">Send booking offer</button>
+                        <label className="f short">Pay $/h<input name="pay" type="number" min="1" step="0.5" required data-testid="pay-input" defaultValue={ro.find((o) => o.status === "unavailable")?.offer_pay?.pay_rate ?? undefined} /></label>
+                        <button className="btn pri" data-testid="send-offer">{ro.some((o) => o.status === "unavailable") ? "Send replacement offer" : "Send booking offer"}</button>
                       </form>
                     )}
                   </div>
@@ -150,6 +171,36 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                 ))}</tbody></table>
             )}
           </section>
+          {(role === "production" || role === "labor") && offerList.some((o) => o.status === "confirmed") && (
+            <section className="box" data-testid="hours-box">
+              <div className="bh"><h2>Booked vs worked hours</h2></div>
+              <table className="stack"><thead><tr><th>Crew</th><th>Position</th><th className="num">Booked</th><th className="num">Worked</th><th>Status</th></tr></thead>
+                <tbody>{offerList.filter((o) => o.status === "confirmed").map((o) => {
+                  const rq = ((reqs.data ?? []) as Req[]).find((x) => x.id === o.request_id);
+                  const w = ((worked.data ?? []) as Hours[]).find((x) => x.offer_id === o.id);
+                  const nm = names.get(o.freelancer_id) ?? ((roster.data ?? []) as RosterRow[]).find((x) => x.offer_id === o.id)?.crew_name ?? "Crew member";
+                  return (
+                    <tr key={o.id} data-testid="hours-row">
+                      <td data-l="Crew"><b>{nm}</b></td><td data-l="Position">{rq?.position}</td>
+                      <td data-l="Booked" className="num">{o.hours ?? rq?.hours} h</td>
+                      <td data-l="Worked" className="num">{w ? `${w.hours} h` : "—"}{w && <div className="small mut">{fmtTime(w.time_in)}–{fmtTime(w.time_out)}{w.break_min ? `, ${w.break_min} min break` : ""}</div>}</td>
+                      <td data-l="Status">
+                        {w ? <Chip s={w.status === "approved" ? "approved" : w.status === "correction" ? "declined" : "sent"} label={w.status === "submitted" ? "submitted" : w.status === "correction" ? "correction asked" : "approved"} testid="hours-status" /> : <span className="small mut">Not submitted</span>}
+                        {role === "labor" && w?.status === "submitted" && (
+                          <div className="row" style={{ marginTop: 6 }}>
+                            <form action={reviewHours}><input type="hidden" name="event" value={id} /><input type="hidden" name="offer" value={o.id} /><input type="hidden" name="approve" value="1" /><button className="btn ok sm" data-testid="approve-hours">Approve</button></form>
+                            <details><summary className="small" style={{ cursor: "pointer" }}>Ask for a correction</summary>
+                              <form action={reviewHours} className="inl"><input type="hidden" name="event" value={id} /><input type="hidden" name="offer" value={o.id} /><input type="hidden" name="approve" value="0" />
+                                <label className="f">What needs fixing<input name="note" required /></label><button className="btn sm">Send</button></form></details>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}</tbody></table>
+              <p className="note" style={{ marginTop: 8 }}>Booked hours come from the confirmed call. Worked hours are what the tech submits after the show.</p>
+            </section>
+          )}
         </div>
 
         <div className="grid" style={{ alignContent: "start" }}>

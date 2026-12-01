@@ -2,12 +2,14 @@ import Link from "next/link";
 import Shell, { Chip, fmtDate, fmtTime, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
-import { respondOffer } from "@/app/calendar/actions";
+import { respondCallChange, respondOffer, submitHours } from "@/app/calendar/actions";
 
 type View = "year" | "month" | "week" | "agenda";
 type Entry = {
   key: string; date: string; time?: string; hours?: number; title: string; sub: string; status: string;
-  href: string; offerId?: string; pay?: number; venue?: string; position?: string;
+  href: string; offerId?: string; pay?: number; venue?: string; position?: string; location?: string | null;
+  change?: { prev_call: string | null; prev_hours: number | null; prev_location: string | null; new_call: string; new_hours: number; new_location: string | null; reason: string | null } | null;
+  worked?: { time_in: string; time_out: string; break_min: number; hours: number; status: string; review_note: string | null } | null;
 };
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -32,14 +34,19 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   let entries: Entry[] = [];
   if (mode === "me") {
     const { data } = await sb.from("offers")
-      .select("id, status, event_id, offer_pay(pay_rate), staffing_requests(position, work_date, call_time, hours), events(name, venue, city)")
+      .select("id, status, event_id, call_time, hours, location, change_pending, offer_pay(pay_rate), staffing_requests(position, work_date, call_time, hours), events(name, venue, city), worked_hours(time_in, time_out, break_min, hours, status, review_note)")
       .eq("freelancer_id", s.user.id);
-    type Row = { id: string; status: string; event_id: string; offer_pay: { pay_rate: number } | null;
+    const { data: changes } = await sb.from("call_changes").select("offer_id, prev_call, prev_hours, prev_location, new_call, new_hours, new_location, reason").eq("response", "pending");
+    const chg = new Map((changes ?? []).map((c) => [c.offer_id, c]));
+    type W = { time_in: string; time_out: string; break_min: number; hours: number; status: string; review_note: string | null };
+    type Row = { id: string; status: string; event_id: string; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean; offer_pay: { pay_rate: number } | null; worked_hours: W | W[] | null;
       staffing_requests: { position: string; work_date: string; call_time: string; hours: number } | null; events: { name: string; venue: string; city: string } | null };
     entries = ((data ?? []) as unknown as Row[]).filter((r) => r.staffing_requests).map((r) => ({
-      key: r.id, date: r.staffing_requests!.work_date, time: r.staffing_requests!.call_time, hours: Number(r.staffing_requests!.hours),
+      key: r.id, date: r.staffing_requests!.work_date, time: r.call_time ?? r.staffing_requests!.call_time, hours: Number(r.hours ?? r.staffing_requests!.hours),
+      location: r.location, change: r.change_pending ? (chg.get(r.id) as Entry["change"]) ?? null : null,
+      worked: Array.isArray(r.worked_hours) ? r.worked_hours[0] ?? null : r.worked_hours,
       title: r.events?.name ?? "Show no longer shared", sub: r.staffing_requests!.position, position: r.staffing_requests!.position,
-      venue: r.events ? [r.events.venue, r.events.city].filter(Boolean).join(", ") : "", status: r.status,
+      venue: r.events ? [r.events.venue, r.events.city].filter(Boolean).join(", ") : "", status: r.change_pending && r.status === "confirmed" ? "change" : r.status,
       href: r.events ? `/events/${r.event_id}` : "#", offerId: r.id, pay: Number(r.offer_pay?.pay_rate ?? 0),
     }));
   } else {
@@ -87,7 +94,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const cf = we.filter((e) => e.status === "confirmed");
   const hrs = cf.reduce((a, e) => a + (e.hours ?? 0), 0);
   const earn = cf.reduce((a, e) => a + (e.hours ?? 0) * (e.pay ?? 0), 0);
-  const pending = entries.filter((e) => e.status === "sent" && e.date >= today);
+  const pending = entries.filter((e) => (e.status === "sent" || e.status === "change") && e.date >= today);
 
   const EntryPill = ({ e }: { e: Entry }) => (
     <Link href={e.href} className="pc-nm" style={{ ["--c" as string]: e.status === "sent" ? "var(--amber)" : colorOf(e.title) }} title={`${e.title} · ${e.sub}`}>
@@ -155,11 +162,44 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
         <div key={e.key} className={`box calrow ${e.status}`} data-testid="calendar-item">
           <div className="row">
             <b>{fmtDate(e.date)} · call {fmtTime(e.time!)}</b>
-            <span style={{ marginLeft: "auto" }}><Chip s={e.status} label={e.status === "sent" ? "offer" : e.status} testid="calendar-status" /></span>
+            <span style={{ marginLeft: "auto" }}><Chip s={e.status === "change" ? "sent" : e.status} label={e.status === "sent" ? "offer" : e.status === "change" ? "call changed" : e.status} testid="calendar-status" /></span>
           </div>
           <div style={{ marginTop: 4 }}>{e.position} · {e.hours} h · <Link href={e.href}>{e.title}</Link></div>
-          {e.venue && <div className="small mut">{e.venue}</div>}
+          {(e.venue || e.location) && <div className="small mut">{[e.location, e.venue].filter(Boolean).join(" · ")}</div>}
           <div className="small" style={{ marginTop: 4 }}>Your rate: <b>{money(e.pay ?? 0)}/h</b></div>
+          {e.status === "change" && e.change && (
+            <div className="box flat" style={{ marginTop: 10, borderColor: "var(--amber)" }} data-testid="call-change">
+              <b>The call changed. Can you make it?</b>
+              <div className="kv small" style={{ marginTop: 8 }}>
+                <span className="mut">You confirmed</span><span style={{ textDecoration: "line-through" }}>{e.change.prev_call ? fmtTime(e.change.prev_call) : "—"}, {e.change.prev_hours} h{e.change.prev_location ? `, ${e.change.prev_location}` : ""}</span>
+                <span className="mut">Revised</span><b data-testid="revised-call">{fmtTime(e.change.new_call)}, {e.change.new_hours} h{e.change.new_location ? `, ${e.change.new_location}` : ""}</b>
+                {e.change.reason && <><span className="mut">Why</span><span>{e.change.reason}</span></>}
+              </div>
+              <div className="row" style={{ marginTop: 10 }}>
+                <form action={respondCallChange}><input type="hidden" name="offer" value={e.offerId} /><input type="hidden" name="ok" value="1" /><button className="btn ok sm" data-testid="can-make">I can make this call</button></form>
+                <form action={respondCallChange}><input type="hidden" name="offer" value={e.offerId} /><input type="hidden" name="ok" value="0" /><button className="btn sm danger" data-testid="unavailable">I&apos;m unavailable</button></form>
+              </div>
+            </div>
+          )}
+          {e.status === "confirmed" && (
+            e.worked && e.worked.status !== "correction" ? (
+              <p className="small" style={{ marginTop: 8 }} data-testid="worked-status">Worked hours: <b>{e.worked.hours} h</b> ({fmtTime(e.worked.time_in)}–{fmtTime(e.worked.time_out)}) · <span className={`chip ${e.worked.status === "approved" ? "green" : "amber"}`}>{e.worked.status === "approved" ? "Approved" : "Waiting for approval"}</span></p>
+            ) : (
+              <details style={{ marginTop: 8 }} open={e.worked?.status === "correction"}>
+                <summary className="small" style={{ cursor: "pointer", color: "var(--blue)" }} data-testid="hours-toggle">{e.worked?.status === "correction" ? "Fix your worked hours" : "Submit worked hours"}</summary>
+                {e.worked?.status === "correction" && <p className="flash err small" style={{ margin: "8px 0 0" }}>Correction asked: {e.worked.review_note}</p>}
+                <form action={submitHours} className="inl">
+                  <input type="hidden" name="offer" value={e.offerId} />
+                  <label className="f short">Time in<input name="in" type="time" required defaultValue={e.worked?.time_in?.slice(0, 5) ?? e.time?.slice(0, 5)} data-testid="time-in" /></label>
+                  <label className="f short">Time out<input name="out" type="time" required defaultValue={e.worked?.time_out?.slice(0, 5)} data-testid="time-out" /></label>
+                  <label className="f short">Break (min)<input name="break" type="number" min="0" max="600" defaultValue={e.worked?.break_min ?? 0} /></label>
+                  <label className="f">Note<input name="note" placeholder="Optional" /></label>
+                  <button className="btn sm pri" data-testid="submit-hours">Submit hours</button>
+                </form>
+                <p className="small mut" style={{ marginTop: 6 }}>Pilot: hours can be entered before show day so the flow can be tested.</p>
+              </details>
+            )
+          )}
           {e.status === "sent" && (
             <div className="row" style={{ marginTop: 10 }}>
               <form action={respondOffer}><input type="hidden" name="offer" value={e.offerId} /><input type="hidden" name="accept" value="1" /><button className="btn ok sm" data-testid="confirm-offer">Confirm booking</button></form>
@@ -189,6 +229,17 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
         )}
       </div>
       <Flash msg={sp.msg} err={sp.err} />
+      {mode === "me" && (() => {
+        const n = entries.find((e) => (e.status === "confirmed" || e.status === "change") && e.date >= today);
+        return n ? (
+          <div className="box sec" style={{ background: "var(--side)", color: "var(--sideink)", borderColor: "transparent" }} data-testid="next-call">
+            <div className="small" style={{ opacity: .75 }}>{n.date === today ? "Today's call" : "Your next call"}</div>
+            <div className="row" style={{ marginTop: 4 }}><h2 style={{ color: "#fff" }}>{fmtDate(n.date)} · {n.time ? fmtTime(n.time) : ""}</h2>{n.status === "change" && <span className="chip amber">Call changed, please answer</span>}</div>
+            <div style={{ marginTop: 4 }}>{n.position} · {n.title}{n.hours ? ` · ${n.hours} h` : ""}</div>
+            {(n.venue || n.location) && <div className="small" style={{ opacity: .75 }}>{[n.location, n.venue].filter(Boolean).join(" · ")}</div>}
+          </div>
+        ) : null;
+      })()}
       {mode === "me" && (
         <div className="wsum" aria-label="Week summary">
           <div className="stat"><span>Week of {dayShort(wk0)}</span><b>{we.length}</b><span>{we.length === 1 ? "call" : "calls"}{we.length - cf.length ? `, ${we.length - cf.length} pending` : ""}</span></div>
@@ -198,7 +249,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
       )}
       {mode === "me" && pending.length > 0 && v !== "agenda" && (
         <div className="box sec" style={{ borderColor: "var(--amber)" }}>
-          <div className="bh"><h2>Offers waiting on you</h2><span className="chip amber" style={{ marginLeft: "auto" }}>{pending.length}</span></div>
+          <div className="bh"><h2>Offers and call changes waiting on you</h2><span className="chip amber" style={{ marginLeft: "auto" }}>{pending.length}</span></div>
           <Link className="btn sm pri" href={q({ v: "agenda" })}>Review offers</Link>
         </div>
       )}
