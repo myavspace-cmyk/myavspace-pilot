@@ -5,6 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
 
 export async function invite(f: FormData) {
+  if (f.get("type") === "freelancer" && f.get("admin")) {
+    redirect(`/team?err=${encodeURIComponent("Freelancers can't be admins. To make someone an admin, invite them as a Staff member. They can still be added to your crew list.")}`);
+  }
   const sb = await createClient();
   const email = String(f.get("email") ?? "").trim().toLowerCase();
   const { error } = await sb.rpc("create_invite", {

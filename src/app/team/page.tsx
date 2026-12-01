@@ -31,7 +31,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
           <label className="f">Email<input name="email" type="email" required /></label>
           <label className="f">Company<select name="org">{admin.map((m) => <option key={m.org_id} value={m.org_id}>{m.orgs.name}</option>)}</select></label>
           <label className="f">Type<select name="type"><option value="staff">Staff member</option>{admin.some((m) => m.orgs.kind === "labor") && <option value="freelancer">Freelancer on our crew list</option>}</select></label>
-          <label className="row small full"><input type="checkbox" name="admin" /> Make them an admin (can invite others)</label>
+          <label className="row small full"><input type="checkbox" name="admin" /> Make them an admin (staff only; can invite others and manage the company)</label>
           <div className="full"><button className="btn pri">Add invite</button></div>
         </form>
       </section>
