@@ -30,3 +30,4 @@ details.pw summary{cursor:pointer;color:var(--mut);font-weight:600;margin:14px 0
 .calrow.sent{border-left-color:var(--amber)}
 .calrow.declined{opacity:.6}
 .side .logo small{background:#2a2e36;color:#f0b35a;border-radius:20px;padding:1px 8px;font-size:11px;font-weight:700}
+@media (max-width:760px){.mnav{display:flex!important}}
