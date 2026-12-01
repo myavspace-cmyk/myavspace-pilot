@@ -6,7 +6,7 @@ const b=await chromium.launch({args:['--no-sandbox']});const out=[];
 const chk=(n,ok,d='')=>{out.push(!!ok);console.log((ok?'PASS ':'FAIL ')+n+(d?' | '+d:''))};
 async function as(email,w=1280){const c=await b.newContext({viewport:{width:w,height:900}});const p=await c.newPage();await p.goto(B+'/login');await p.click('summary');const f=p.locator('details form');await f.locator('input[name=email]').fill(email);await f.locator('input[name=password]').fill(PW);await Promise.all([p.waitForURL(u=>!u.pathname.startsWith('/login')),f.locator('button').click()]);return {p,c};}
 async function api(email){const c=createClient(process.env.SUPABASE_URL,process.env.SUPABASE_KEY,{auth:{persistSession:false}});await c.auth.signInWithPassword({email,password:PW});return c;}
-const openShow=async p=>{await p.goto(B+'/');await p.locator('[data-testid=event-card]',{hasText:'Northwind Partner Summit'}).click();await p.waitForSelector('[data-testid=event-name]');};
+const openShow=async p=>{await p.goto(B+'/');await p.locator('[data-testid=event-card]',{hasText:process.env.SHOW||'Northwind Partner Summit'}).click();await p.waitForSelector('[data-testid=event-name]');};
 
 let {p,c}=await as('labor.taylor@example.com');
 await p.goto(B+'/crew');
