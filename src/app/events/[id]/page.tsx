@@ -22,11 +22,12 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   if (!ev) notFound();
   const { data: role } = await sb.rpc("event_role", { p_event: id });
 
-  const [quotes, reqs, offers, roster, files, labor, crew, activity] = await Promise.all([
+  const [quotes, reqs, offers, roster, contacts, files, labor, crew, activity] = await Promise.all([
     sb.from("quotes").select("id, title, amount, status, approved_at").eq("event_id", id).order("created_at"),
     sb.from("staffing_requests").select("id, position, work_date, call_time, hours, headcount, status, labor_org").eq("event_id", id).order("work_date").order("call_time"),
     sb.from("offers").select("id, request_id, freelancer_id, status, offer_pay(pay_rate)").eq("event_id", id),
     sb.rpc("event_roster", { p_event: id }),
+    role === "production" || role === "labor" ? sb.rpc("event_crew_contacts", { p_event: id }) : Promise.resolve({ data: [] as { offer_id: string; phone: string | null }[] }),
     sb.from("event_files").select("id, name, storage_path, created_at").eq("event_id", id).order("created_at", { ascending: false }),
     role === "production" ? sb.rpc("labor_companies") : Promise.resolve({ data: [] as { id: string; name: string }[] }),
     role === "labor" && ev.labor_org
@@ -43,6 +44,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     const { data } = await sb.storage.from("event-files").createSignedUrl(f.storage_path, 120);
     return { ...f, url: data?.signedUrl };
   }));
+  const phones = new Map(((contacts.data ?? []) as { offer_id: string; phone: string | null }[]).map((c) => [c.offer_id, c.phone]));
+  const showPhones = role === "production" || role === "labor";
   const approved = (quotes.data ?? []).some((q) => q.status === "approved");
   const offerList = (offers.data ?? []) as unknown as Offer[];
   const e = ev as unknown as { name: string; venue: string; city: string; start_date: string; end_date: string; status: string; planner: { name: string } | null; production: { name: string } | null; labor: { name: string } | null };
@@ -141,9 +144,9 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           <section className="box">
             <div className="bh"><h2>Show roster</h2></div>
             {roster.error ? <p className="flash err">{roster.error.message}</p> : ((roster.data ?? []) as RosterRow[]).length === 0 ? <div className="empty">No crew confirmed yet.</div> : (
-              <table className="stack" data-testid="roster"><thead><tr><th>Date</th><th>Call</th><th>Position</th><th>Crew</th><th>Status</th></tr></thead>
+              <table className="stack" data-testid="roster"><thead><tr><th>Date</th><th>Call</th><th>Position</th><th>Crew</th>{showPhones && <th>Phone</th>}<th>Status</th></tr></thead>
                 <tbody>{((roster.data ?? []) as RosterRow[]).map((r) => (
-                  <tr key={r.offer_id} data-testid="roster-row"><td data-l="Date">{fmtDate(r.work_date)}</td><td data-l="Call">{fmtTime(r.call_time)}</td><td data-l="Position">{r.position}</td><td data-l="Crew"><b>{r.crew_name}</b></td><td data-l="Status"><Chip s={r.status} /></td></tr>
+                  <tr key={r.offer_id} data-testid="roster-row"><td data-l="Date">{fmtDate(r.work_date)}</td><td data-l="Call">{fmtTime(r.call_time)}</td><td data-l="Position">{r.position}</td><td data-l="Crew"><b>{r.crew_name}</b></td>{showPhones && <td data-l="Phone" data-testid="roster-phone">{phones.get(r.offer_id) ? <a href={`tel:${phones.get(r.offer_id)}`}>{phones.get(r.offer_id)}</a> : <span className="mut">—</span>}</td>}<td data-l="Status"><Chip s={r.status} /></td></tr>
                 ))}</tbody></table>
             )}
           </section>

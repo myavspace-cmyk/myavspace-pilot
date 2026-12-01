@@ -7,6 +7,8 @@ const ICON: Record<string, string> = {
   productions: '<path d="M3 10h18v10H3z"/><path d="M3 10l2-6 16 0-2 6M8 4l-2 6M13 4l-2 6M18 4l-2 6"/>',
   schedule: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
   crew: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 010 6M18 15c2 1 3 3 3 5"/>',
+  team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 010 6.8M18 14.8c1.7.8 2.9 2.5 3.5 5.2"/>',
+  profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>',
   invoices: '<path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
 };
 const Svg = ({ k }: { k: string }) => <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICON[k] }} />;
@@ -28,8 +30,10 @@ export default function Shell({ name, memberships, isFreelancer, active, title, 
   const tabs: [string, string, string, boolean][] = [
     ["/", "Shows", "productions", true],
     ["/schedule", isFreelancer && !org ? "My Schedule" : org?.kind === "labor" ? "Crew Schedule" : "Show Schedule", "schedule", true],
-    ["/team", "Team & invites", "crew", isAdmin],
+    ["/crew", org?.kind === "labor" ? "Crew Roster" : "Staff Roster", "crew", !!org],
+    ["/team", "Team & invites", "team", isAdmin],
     ["/billing", "Billing", "invoices", memberships.length > 0],
+    ["/profile", "Profile", "profile", true],
   ];
   const shown = tabs.filter((t) => t[3]);
   return (
