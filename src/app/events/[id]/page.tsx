@@ -26,7 +26,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const { data: role } = await sb.rpc("event_role", { p_event: id });
 
   const [quotes, reqs, offers, worked, roster, contacts, files, labor, crew, activity] = await Promise.all([
-    sb.from("quotes").select("id, title, amount, status, approved_at").eq("event_id", id).order("created_at"),
+    sb.from("quotes").select("id, title, amount, status, approved_at, number, rev").eq("event_id", id).order("created_at"),
     sb.from("staffing_requests").select("id, position, work_date, call_time, hours, headcount, status, labor_org, change_id").eq("event_id", id).order("work_date").order("call_time"),
     sb.from("offers").select("id, request_id, freelancer_id, status, call_time, hours, location, change_pending, replaces, offer_pay(pay_rate)").eq("event_id", id),
     role === "production" || role === "labor" ? sb.from("worked_hours").select("offer_id, time_in, time_out, break_min, hours, note, status, review_note").eq("event_id", id) : Promise.resolve({ data: [] as Hours[] }),
@@ -76,7 +76,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               {(quotes.data ?? []).map((q) => (
                 <div key={q.id} className="app-row" data-testid="quote">
                   <span className="chip">Quote</span>
-                  <div><b>{q.title}</b><div className="small mut">{money(q.amount)}</div></div>
+                  <div><b>{q.title}</b><div className="small mut">{q.number ? `${q.number} rev ${q.rev} · ` : ""}{money(q.amount)}</div></div>
                   <div className="row">
                     <Chip s={q.status} testid="quote-status" />
                     {role === "planner" && q.status === "sent" && (
@@ -93,6 +93,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                   <span className="mut">Revised total</span><b data-testid="revised-total-amount">{money(original + totals.approved)}</b>
                 </div>
               )}
+              <p style={{ marginTop: 10 }}><Link href={`/events/${id}/money`} className="btn sm" data-testid="open-money">{role === "production" ? "Build quote & invoices" : "View quote & invoices"}</Link></p>
               <p className="note" style={{ marginTop: 10 }}>Approving records your decision only. No payment is taken in the pilot.</p>
             </section>
           )}
