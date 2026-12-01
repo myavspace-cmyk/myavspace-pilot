@@ -16,7 +16,7 @@ chk('Freelancer menu has the demo sections',['Home','Notifications','Bulletin','
 chk('Home shows Action required',await J.p.locator('[data-testid=home-actions]').count()===1);
 await J.p.goto(B+'/settings');await J.p.check('[data-testid=theme-dark]');await submit(J.p,J.p.locator('[data-testid=save-theme]'));
 chk('Dark theme applies',await J.p.getAttribute('html','data-app-theme')==='dark');
-await J.p.check('[data-testid=theme-system]');await submit(J.p,J.p.locator('[data-testid=save-theme]'));
+await J.p.goto(B+'/settings');await J.p.check('[data-testid=theme-system]');await submit(J.p,J.p.locator('[data-testid=save-theme]'));
 chk('System theme clears the override',await J.p.getAttribute('html','data-app-theme')===null);
 
 // Bulletin
