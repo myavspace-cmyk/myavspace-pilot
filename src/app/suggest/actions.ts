@@ -12,9 +12,9 @@ function done(r: { error: unknown }, msg: string, tab: string): never {
 }
 export async function saveSuggestion(f: FormData) {
   const sb = await createClient();
-  const scope = v(f, "scope");
-  done(await sb.rpc("save_suggestion", { p_scope: scope, p_title: v(f, "title"), p_body: v(f, "body"), p_area: v(f, "area") }),
-    scope === "app" ? "Suggestion posted to MyAVSpace for voting." : "Suggestion shared with your workspace.", v(f, "tab"));
+  // Every suggestion is app-wide; the server ignores any other scope.
+  done(await sb.rpc("save_suggestion", { p_scope: "app", p_title: v(f, "title"), p_body: v(f, "body"), p_area: v(f, "area") }),
+    "Suggestion posted to MyAVSpace for voting.", v(f, "tab"));
 }
 export async function voteSuggestion(f: FormData) {
   const sb = await createClient();

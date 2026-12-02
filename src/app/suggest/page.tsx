@@ -13,11 +13,14 @@ export default async function Suggest({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const s = await requireUser();
   const org = s.memberships[0]?.orgs;
-  const wsName = org?.name ?? "Your freelance workspace";
   const { data } = await s.supabase.rpc("list_suggestions");
   const all = (data ?? []) as Sg[];
   const reviewable = all.filter((x) => x.can_review && (x.status === "review" || x.status === "approved"));
-  const TABS: [string, string][] = [["all", "All"], ["workspace", org ? org.name : "My workspace"], ["app", "MyAVSpace"], ["mine", "Mine"], ...(reviewable.length ? [["review", `Needs review (${reviewable.length})`] as [string, string]] : [])];
+  // New ideas are app-wide only. Older company-only ideas stay private and get their own tab only if any are visible.
+  const older = all.filter((x) => x.scope === "workspace");
+  const TABS: [string, string][] = [["all", "All"], ["app", "MyAVSpace"], ["mine", "Mine"],
+    ...(older.length ? [["workspace", `${org ? org.name : "Private"} only (older)`] as [string, string]] : []),
+    ...(reviewable.length ? [["review", `Needs review (${reviewable.length})`] as [string, string]] : [])];
   const tab = TABS.some(([k]) => k === sp.tab) ? sp.tab! : "all";
   const list = tab === "workspace" ? all.filter((x) => x.scope === "workspace") : tab === "app" ? all.filter((x) => x.scope === "app") : tab === "mine" ? all.filter((x) => x.mine) : tab === "review" ? reviewable : all;
   const H = ({ n, val }: { n: string; val: string }) => <input type="hidden" name={n} value={val} />;
@@ -33,16 +36,14 @@ export default async function Suggest({ searchParams }: { searchParams: Promise<
           <label className="f">What should change, and why?<textarea name="body" required rows={3} maxLength={2000} data-testid="sg-body" /></label>
           <div className="inl">
             <label className="f">Area<select name="area" data-testid="sg-area">{AREAS.map((a) => <option key={a}>{a}</option>)}</select></label>
-            <label className="f">Share with<select name="scope" data-testid="sg-scope">
-              <option value="workspace">{org ? `${org.name} only (private)` : "Just me (private list)"}</option>
-              <option value="app">Everyone on MyAVSpace</option></select></label>
+            <H n="scope" val="app" />
             <button className="btn pri" data-testid="sg-send">Post suggestion</button>
           </div>
-          <p className="small mut" style={{ margin: 0 }}>Your vote counts automatically. When an idea reaches its vote threshold it moves to Under Review: {org ? `${org.name} admins` : "you"} review workspace ideas, and the MyAVSpace team reviews app-wide ones.</p>
+          <p className="small mut" style={{ margin: 0 }} data-testid="sg-route">Suggestions go to MyAVSpace, where everyone can vote. Your vote counts automatically. When an idea reaches its vote threshold it moves to Under Review, and the MyAVSpace team approves or declines it.</p>
         </form>
       </details>
       <div className="tabs">{TABS.map(([k, l]) => <Link key={k} href={k === "all" ? "/suggest" : `/suggest?tab=${k}`} className={tab === k ? "on" : ""} data-testid={`sgtab-${k}`}>{l}</Link>)}</div>
-      {list.length === 0 && <div className="empty">{tab === "workspace" && !org ? "No suggestions here. Use them as a private list of changes for your own workspace." : "No suggestions here yet."}</div>}
+      {list.length === 0 && <div className="empty">"No suggestions here yet."</div>}
       {list.map((x) => {
         const st = ST[x.status] ?? [x.status, ""];
         return (
