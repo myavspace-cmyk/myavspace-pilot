@@ -268,7 +268,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
         </>}
         <span style={{ flex: 1 }} />
         <div className="seg vseg">{([["year", "Year"], ["month", "Month"], ["week", "Week"], ["agenda", "Agenda"]] as [View, string][]).map(([k, l]) => (
-          <Link key={k} href={q({ v: k })} className={v === k ? "on" : ""} style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", padding: "7px 12px", borderRadius: 9, fontWeight: 600, color: v === k ? "var(--ink)" : "var(--mut)", background: v === k ? "var(--card)" : "none" }}>{l}</Link>
+          <Link key={k} href={q({ v: k })} className={v === k ? "on" : ""} style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", padding: "7px 12px", borderRadius: 4, fontWeight: 600, color: v === k ? "var(--ink)" : "var(--mut)", background: v === k ? "var(--card)" : "none" }}>{l}</Link>
         ))}</div>
       </div>
       <div className="legend">
