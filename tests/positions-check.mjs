@@ -48,7 +48,7 @@ for(const theme of ['light','dark']){
     const {data:mine}=await sa.from('user_positions').select('position_id,level,years,is_preferred').is('removed_at',null);
     chk('Level and years are stored per position',mine.length===4&&mine.find(m=>m.position_id===BO.id)?.level==='expert'&&Number(mine.find(m=>m.position_id===A2.id)?.years)===6&&mine.filter(m=>m.is_preferred).length===1,JSON.stringify(mine.map(m=>[m.level,m.years,m.is_preferred])));
     // Removing the preferred position requires picking another.
-    await p.fill('[data-testid=pp-search]','A2');await row(p,'A2').locator('[data-testid=pp-check]').uncheck();
+    await p.goto(B+'/profile');await p.fill('[data-testid=pp-search]','A2');await row(p,'A2').locator('[data-testid=pp-check]').uncheck();
     chk('Removing the preferred position asks for a new one and blocks Save',await p.locator('[data-testid=pp-pref-msg]').isVisible()&&await p.locator('[data-testid=pp-save]').isDisabled());
     await p.selectOption('[data-testid=pp-preferred]',BO.id);u=await submit(p,p.locator('[data-testid=pp-save]'));
     chk('Picking another preferred position saves',/positions saved/.test(u)&&(await p.locator('[data-testid=who-title]').innerText())==='BO — Breakout Room Technician');
