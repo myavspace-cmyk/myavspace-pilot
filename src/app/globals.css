@@ -42,11 +42,12 @@ button,.btn,.btn.sm,input[type=submit],input[type=button],.so,.side .so,.top .so
 /* Sidebar items (incl. selected/hover) and clickable dashboard cards share the corner, and so does the .nav-grp outline. */
 .nav-grp,.nav a,.nav a.on,.nav a:hover,.nav-grp a,.mnav a,.mnav .dr-nav a,a.box,a.box.stat,a.box:hover,.home-card{border-radius:var(--r-btn)!important}
 .drawer .dr-user form{margin-left:auto}
-/* Home watermark: decorative MyAVSpace logo, top-right of the content under the header. Dark logo in Light mode, white in Dark. */
-.home-hero{position:relative;isolation:isolate}
-.home-hero .head{position:relative;z-index:1;padding-right:190px}
-.home-hero .wm{position:absolute;top:0;right:0;width:170px;aspect-ratio:640/331;z-index:0;opacity:.08;pointer-events:none;user-select:none;
+/* Home watermark: decorative MyAVSpace logo at the right end of the content, just under the header's Sign out. Dark logo in Light mode, white in Dark. */
+.wm-anchor{position:relative;height:0;z-index:0}
+.wm-anchor~main{position:relative;z-index:1}
+.wm-anchor .wm{position:absolute;top:8px;right:max(3vw,16px);width:170px;aspect-ratio:640/331;opacity:.08;pointer-events:none;user-select:none;
   background:url(/brand/logo-watermark-dark.png) no-repeat right top/contain}
-html:root[data-app-theme=dark] .home-hero .wm{background-image:url(/brand/logo-watermark-white.png)}
-@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]) .home-hero .wm{background-image:url(/brand/logo-watermark-white.png)}}
-@media (max-width:760px){.home-hero .wm{width:96px}.home-hero .head{padding-right:108px}}
+html:root[data-app-theme=dark] .wm-anchor .wm{background-image:url(/brand/logo-watermark-white.png)}
+@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]) .wm-anchor .wm{background-image:url(/brand/logo-watermark-white.png)}}
+.home-hero .head{padding-right:190px}
+@media (max-width:760px){.wm-anchor .wm{width:96px;right:16px}.home-hero .head{padding-right:108px}}

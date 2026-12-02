@@ -103,6 +103,7 @@ export default function Shell({ name, memberships, isFreelancer, active, title, 
             group={grouped.map(mi)}
             rest={shown.filter((t) => t[0] !== "/notifications" && t[0] !== "/" && !GROUP.includes(t[0])).map(mi)} />
         </header>
+        {active === "/" && <div className="wm-anchor"><span className="wm" aria-hidden="true" data-testid="watermark" /></div>}
         <main>{children}</main>
       </div>
     </div>
