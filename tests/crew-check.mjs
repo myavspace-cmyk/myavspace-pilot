@@ -12,7 +12,7 @@ let {p,c}=await as('labor.taylor@example.com');
 await p.goto(B+'/crew');
 chk('Labor Crew Roster lists the fictional freelancers',(await p.locator('[data-testid=crew-card]',{hasText:'Jordan Reyes'}).count())===1&&(await p.locator('[data-testid=crew-card]',{hasText:'Sam Ortiz'}).count())===1);
 chk('Labor sees default rates',(await p.locator('[data-testid=crew-card]',{hasText:'Jordan Reyes'}).locator('[data-testid=crew-rate]').innerText()).includes('$'));
-await p.locator('[data-testid=crew-card]',{hasText:'Sam Ortiz'}).locator('summary').click();
+await p.locator('[data-testid=crew-card]',{hasText:'Sam Ortiz'}).locator('summary',{hasText:'Edit rate'}).click();
 const card=p.locator('[data-testid=crew-card]',{hasText:'Sam Ortiz'});
 await card.locator('input[name=notes]').fill('Prefers early calls (QA note)');await card.locator('button',{hasText:'Save'}).click();
 await p.waitForSelector('text=Crew terms saved');chk('Labor admin saves a private note',(await p.innerText('main')).includes('Prefers early calls'));
