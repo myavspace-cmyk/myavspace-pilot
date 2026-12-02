@@ -84,3 +84,5 @@ html:root[data-app-theme=dark] .wm-anchor .wm{background-image:url(/brand/logo-w
 .pp-skills legend{width:100%;margin-bottom:2px}
 .pp-skill{display:inline-flex;gap:6px;align-items:center;font-size:14px}
 .pp-chip,.pp-dept{border-radius:var(--r-btn)!important}
+.roster-filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px 12px;align-items:end}
+.roster-filters .full{grid-column:1/-1}

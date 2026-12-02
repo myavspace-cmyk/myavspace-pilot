@@ -1,3 +1,4 @@
+import { loadPeoplePro, underName } from "@/lib/positions";
 import Shell, { Avatar, Chip } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
@@ -21,6 +22,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
   const myApps = new Map(((mine ?? []) as App[]).map((a) => [a.job_id, a.status]));
   const applicants = new Map<string, Applicant[]>();
   await Promise.all(jobs.filter((j) => m && j.org_id === m.org_id).map(async (j) => { applicants.set(j.id, ((await s.supabase.rpc("job_applicants", { p_job: j.id })).data ?? []) as Applicant[]); }));
+  const pro = await loadPeoplePro(s.supabase, [...new Set([...applicants.values()].flat().map((a) => a.user_id))]);
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/jobs" title="Jobs">
       <div className="head"><div><h1>Jobs</h1><p className="sub">Staff positions and longer-term contracts.</p></div></div>
@@ -64,7 +66,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
                 {apps.length === 0 && <div className="small mut">No applicants yet.</div>}
                 {apps.map((a) => (
                   <div key={a.user_id} className="hrow" data-testid="job-applicant" data-name={a.full_name}>
-                    <span><b>{a.full_name}</b> <span className="small mut">· {[a.role_title, a.city].filter(Boolean).join(" · ")}</span>{a.note && <div className="small">&ldquo;{a.note}&rdquo;</div>}</span>
+                    <span><b>{a.full_name}</b> <span className="small mut" data-testid="under-name">· {[underName(pro.get(a.user_id), a.role_title), a.city].filter(Boolean).join(" · ")}</span>{a.note && <div className="small">&ldquo;{a.note}&rdquo;</div>}</span>
                     <span className="row"><Chip s={CHIPS[a.status]} label={LABEL[a.status]} />
                       {(a.status === "applied" || a.status === "reviewing") && (["reviewing", "hired", "declined"] as const).filter((x) => x !== a.status).map((x) => (
                         <form key={x} action={setApplicant}><input type="hidden" name="job" value={j.id} /><input type="hidden" name="user" value={a.user_id} /><input type="hidden" name="status" value={x} />

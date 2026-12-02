@@ -1,3 +1,4 @@
+import { loadPeoplePro, underName } from "@/lib/positions";
 import Link from "next/link";
 import Shell, { Avatar } from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -15,6 +16,7 @@ export default async function Find({ searchParams }: { searchParams: Promise<Rec
   const q = (sp.q ?? "").trim();
   const { data, error } = allowed ? await s.supabase.rpc("find_freelancers", { p_q: q }) : { data: [], error: null };
   const hits = (data ?? []) as Hit[];
+  const pro = await loadPeoplePro(s.supabase, hits.map((h) => h.user_id));
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/find" title="Find freelancers">
       <div className="head"><div><h1>Find freelancers</h1><p className="sub">Freelancers who chose to be findable. Contact details stay private until they&apos;re booked.</p></div></div>
@@ -27,7 +29,7 @@ export default async function Find({ searchParams }: { searchParams: Promise<Rec
         {hits.length === 0 && <div className="empty">No findable freelancers match{q ? ` "${q}"` : ""}.</div>}
         <div className="grid g2">{hits.map((h) => (
           <div key={h.user_id} className="box" data-testid="find-hit" data-name={h.full_name}>
-            <div className="row"><Avatar name={h.full_name} /><div><b>{h.full_name}</b><div className="small mut">{[h.role_title, h.city].filter(Boolean).join(" · ")}</div></div>
+            <div className="row"><Avatar name={h.full_name} /><div><b>{h.full_name}</b><div className="small mut" data-testid="under-name">{[underName(pro.get(h.user_id), h.role_title), h.city].filter(Boolean).join(" · ")}</div></div>
               {h.on_my_roster && <span className="chip green" style={{ marginLeft: "auto" }} data-testid="on-roster">On your crew list</span>}</div>
             {h.skills?.length ? <p className="small" style={{ margin: "8px 0 0" }}>{h.skills.join(", ")}</p> : null}
             {h.bio && <p className="small mut" style={{ margin: "6px 0 0" }}>{h.bio}</p>}

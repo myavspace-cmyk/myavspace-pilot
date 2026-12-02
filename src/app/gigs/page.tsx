@@ -1,3 +1,4 @@
+import { loadPeoplePro, underName } from "@/lib/positions";
 import Link from "next/link";
 import Shell, { Avatar, Chip, fmtDate, fmtTime, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -75,6 +76,7 @@ export default async function Gigs({ searchParams }: { searchParams: Promise<Rec
   const ids = [...new Set(gigs.flatMap((g) => g.gig_applications.map((a) => a.user_id)))];
   const { data: profs } = ids.length ? await s.supabase.from("profiles").select("id, full_name, role_title, city, skills").in("id", ids) : { data: [] };
   const prof = new Map((profs ?? []).map((p) => [p.id, p as { id: string; full_name: string; role_title: string | null; city: string | null; skills: string[] }]));
+  const pro = await loadPeoplePro(s.supabase, ids);
 
   return shell(<>
     {gigs.length === 0 && <div className="empty">No gigs posted yet. On a show page, open a routed position and choose &ldquo;Post as an open gig&rdquo;.</div>}
@@ -93,7 +95,7 @@ export default async function Gigs({ searchParams }: { searchParams: Promise<Rec
             return (
               <div key={a.user_id} className="hrow" data-testid="applicant" data-name={p?.full_name}>
                 <span className="row"><Avatar name={p?.full_name ?? "?"} /><span><b>{p?.full_name ?? "Freelancer"}</b>
-                  <span className="small mut"> · {[p?.role_title, p?.city].filter(Boolean).join(" · ")}</span>
+                  <span className="small mut" data-testid="under-name"> · {[underName(pro.get(a.user_id), p?.role_title), p?.city].filter(Boolean).join(" · ")}</span>
                   {p?.skills?.length ? <div className="small mut">{p.skills.join(", ")}</div> : null}
                   {a.note && <div className="small">&ldquo;{a.note}&rdquo;</div>}</span></span>
                 <span className="row">
