@@ -8,8 +8,9 @@ type A = { kind: string; title: string; event_name: string; link: string; due: s
 
 export default async function Notifications() {
   const s = await requireUser();
-  const [{ data: notes }, { data: acts }, { data: today }] = await Promise.all([
-    s.supabase.from("notifications").select("id, kind, title, link, read_at, created_at").order("created_at", { ascending: false }).limit(100),
+  // Only the signed-in account's notices (RLS also enforces this). The same filter feeds the dashboard and bell counts.
+  const [{ data: notes, error: notesErr }, { data: acts }, { data: today }] = await Promise.all([
+    s.supabase.from("notifications").select("id, kind, title, link, read_at, created_at").eq("user_id", s.user.id).order("created_at", { ascending: false }).limit(100),
     s.supabase.rpc("action_items"),
     s.supabase.rpc("pilot_today"),
   ]);
@@ -19,7 +20,19 @@ export default async function Notifications() {
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/notifications" title="Notifications">
       <div className="head"><div><h1>Notifications</h1><p className="sub">What needs you, and what changed on your shows</p></div>
         {unread > 0 && <form action={markRead} className="acts"><button className="btn sm" data-testid="mark-all-read">Mark all read</button></form>}</div>
-      <section className="box" data-testid="action-required">
+      <section className="box" data-testid="notif-list">
+        <div className="bh"><h2>Recent</h2>{unread > 0 && <span className="chip blue" data-testid="unread-count">{unread} new</span>}</div>
+        {notesErr ? <div className="empty" data-testid="notif-error">Notifications couldn&apos;t load. Refresh to try again.</div> : list.length === 0 ? <div className="empty" data-testid="notif-empty">No notifications yet.</div> : (
+          <div className="list">{list.map((n) => (
+            <form key={n.id} action={markRead} className="hrow" data-testid="notification" data-unread={n.read_at ? "0" : "1"} style={{ fontWeight: n.read_at ? 400 : 600 }}>
+              <input type="hidden" name="id" value={n.id} /><input type="hidden" name="go" value={n.link ?? "/notifications"} />
+              <button className="linkish" style={{ background: "none", border: 0, padding: 0, textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer" }}>{!n.read_at && <span style={{ color: "var(--red, #e5322d)" }}>● </span>}{n.title}</button>
+              <span className="small mut" style={{ whiteSpace: "nowrap" }}>{new Date(n.created_at).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+            </form>
+          ))}</div>
+        )}
+      </section>
+      <section className="box" data-testid="action-required" style={{ marginTop: 14 }}>
         <div className="bh"><h2>Action Required</h2><span className="chip red">{items.length}</span></div>
         {items.length === 0 ? <div className="empty">You&apos;re all caught up.</div> : (
           <div className="list">{items.map((a, i) => {
@@ -31,18 +44,6 @@ export default async function Notifications() {
               </Link>
             );
           })}</div>
-        )}
-      </section>
-      <section className="box" style={{ marginTop: 14 }}>
-        <div className="bh"><h2>Recent</h2>{unread > 0 && <span className="chip blue" data-testid="unread-count">{unread} new</span>}</div>
-        {list.length === 0 ? <div className="empty">No notifications yet.</div> : (
-          <div className="list">{list.map((n) => (
-            <form key={n.id} action={markRead} className="hrow" data-testid="notification" data-unread={n.read_at ? "0" : "1"} style={{ fontWeight: n.read_at ? 400 : 600 }}>
-              <input type="hidden" name="id" value={n.id} /><input type="hidden" name="go" value={n.link ?? "/notifications"} />
-              <button className="linkish" style={{ background: "none", border: 0, padding: 0, textAlign: "left", color: "inherit", font: "inherit", cursor: "pointer" }}>{!n.read_at && <span style={{ color: "var(--red, #e5322d)" }}>● </span>}{n.title}</button>
-              <span className="small mut" style={{ whiteSpace: "nowrap" }}>{new Date(n.created_at).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
-            </form>
-          ))}</div>
         )}
       </section>
     </Shell>

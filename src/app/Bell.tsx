@@ -4,8 +4,9 @@ import { createClient } from "@/lib/supabase/server";
 // Unread notices + open action items, shown in the top bar.
 export default async function Bell() {
   const sb = await createClient();
+  const { data: { user } } = await sb.auth.getUser();
   const [{ count }, { data: acts }] = await Promise.all([
-    sb.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
+    sb.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user?.id ?? "").is("read_at", null),
     sb.rpc("action_items"),
   ]);
   const n = (count ?? 0) + ((acts ?? []) as unknown[]).length;

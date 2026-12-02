@@ -12,7 +12,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const [{ count: pending }, { data: acts }, { count: unread }] = await Promise.all([
     s.supabase.from("offers").select("id", { count: "exact", head: true }).eq("freelancer_id", s.user.id).eq("status", "sent"),
     s.supabase.rpc("action_items"),
-    s.supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
+    s.supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", s.user.id).is("read_at", null),
   ]);
   type Act = { kind: string; title: string; event_name: string; link: string; due: string | null };
   const todo = (acts ?? []) as Act[];
