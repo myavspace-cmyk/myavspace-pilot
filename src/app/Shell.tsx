@@ -98,7 +98,7 @@ export default function Shell({ name, memberships, isFreelancer, active, title, 
           <div className="who"><Bell /><Avatar name={name} /><span className="nm">{name}</span>
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
           </div>
-          <MobileMenu active={active} name={name} role={typeL} avatar={<Avatar name={name} />}
+          <MobileMenu active={active} name={name} role={typeL} barLabel={free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} />}
             top={shown.filter((t) => t[0] === "/notifications" || t[0] === "/").map(mi)}
             group={grouped.map(mi)}
             rest={shown.filter((t) => t[0] !== "/notifications" && t[0] !== "/" && !GROUP.includes(t[0])).map(mi)} />

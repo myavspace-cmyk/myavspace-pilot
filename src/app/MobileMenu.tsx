@@ -5,21 +5,26 @@ import { useEffect, useState } from "react";
 export type MItem = { href: string; label: string; icon: string };
 const Ico = ({ html }: { html: string }) => <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />;
 
-// Phone menu: hamburger in the top bar opens a right-side drawer. Shortcuts sit in one outlined group, Sign out at the bottom.
-export default function MobileMenu({ active, top, group, rest, name, role, avatar }: {
-  active: string; top: MItem[]; group: MItem[]; rest: MItem[]; name: string; role: string; avatar: React.ReactNode;
+// Phone menu: hamburger opens a right-side drawer (menu + Sign out). The work shortcuts live in a collapsible bar at the bottom
+// of the screen instead of the drawer. Only one of the two is open at a time.
+export default function MobileMenu({ active, top, group, rest, name, role, avatar, barLabel }: {
+  active: string; top: MItem[]; group: MItem[]; rest: MItem[]; name: string; role: string; avatar: React.ReactNode; barLabel: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [menu, setMenu] = useState<"drawer" | "bar" | null>(null);
+  const open = menu === "drawer";
+  const setOpen = (v: boolean) => setMenu(v ? "drawer" : null);
+  const hasBar = group.length > 1;
+  useEffect(() => { document.body.classList.toggle("has-tm", hasBar); return () => document.body.classList.remove("has-tm"); }, [hasBar]);
   useEffect(() => {
     document.body.classList.toggle("dr-open", open);
     if (!open) return;
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(null); };
     window.addEventListener("keydown", k);
     return () => { window.removeEventListener("keydown", k); document.body.classList.remove("dr-open"); };
   }, [open]);
-  useEffect(() => { setOpen(false); }, [active]);
+  useEffect(() => { setMenu(null); }, [active]);
   const link = (i: MItem) => (
-    <Link key={i.href} href={i.href} className={active === i.href ? "on" : ""} aria-current={active === i.href ? "page" : undefined} onClick={() => setOpen(false)}>
+    <Link key={i.href} href={i.href} className={active === i.href ? "on" : ""} aria-current={active === i.href ? "page" : undefined} onClick={() => setMenu(null)}>
       <Ico html={i.icon} />{i.label}
     </Link>
   );
@@ -35,7 +40,6 @@ export default function MobileMenu({ active, top, group, rest, name, role, avata
             <button type="button" className="dr-x" aria-label="Close menu" onClick={() => setOpen(false)} data-testid="drawer-close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
           <div className="dr-nav">
             {top.map(link)}
-            {group.length > 1 && <div className="nav-grp dr-shortcuts" role="group" aria-label="Work shortcuts" data-testid="drawer-grp">{group.map(link)}</div>}
             {group.length === 1 && link(group[0])}
             <div className="nav-sep" role="presentation" />
             {rest.map(link)}
@@ -43,6 +47,14 @@ export default function MobileMenu({ active, top, group, rest, name, role, avata
           <div className="dr-user">{avatar}<div style={{ minWidth: 0, flex: 1 }}><b>{name}</b><span>{role}</span></div>
             <form action="/auth/signout" method="post"><button className="btn sm" data-testid="drawer-signout">Sign out</button></form></div>
         </div>
+        {hasBar && (
+          <div className="tmenu" data-testid="tmenu">
+            <div className="tm-row" id="tm-row" style={{ ["--n" as string]: group.length }} hidden={menu !== "bar"} role="group" aria-label={barLabel} data-testid="tm-row">{group.map(link)}</div>
+            <button type="button" className="tm-bar" aria-expanded={menu === "bar"} aria-controls="tm-row" onClick={() => setMenu(menu === "bar" ? null : "bar")} data-testid="tm-bar">
+              {barLabel}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
+            </button>
+          </div>
+        )}
       </nav>
     </>
   );
