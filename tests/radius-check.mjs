@@ -4,8 +4,8 @@ const B=process.env.BASE_URL.replace(/\/$/,''), PW=process.env.PILOT_PW;
 const b=await chromium.launch({args:['--no-sandbox']});const out=[];
 const chk=(n,ok,d='')=>{out.push(!!ok);console.log((ok?'PASS ':'FAIL ')+n+(d?' | '+d:''))};
 try{
-for(const [nm,vp] of [['desktop',{width:1280,height:900}],['phone',{width:390,height:844}]]){
-  const c=await b.newContext({viewport:vp});const p=await c.newPage();
+for(const theme of ['light','dark'])for(const [dev,vp] of [['desktop',{width:1280,height:900}],['phone',{width:390,height:844}]]){
+  const nm=theme+' '+dev;const c=await b.newContext({viewport:vp,colorScheme:theme});const p=await c.newPage();
   await p.goto(B+'/login');await p.click('summary');const f=p.locator('details form');await f.locator('input[name=email]').fill('labor.taylor@example.com');await f.locator('input[name=password]').fill(PW);
   await Promise.all([p.waitForURL(u=>!u.pathname.startsWith('/login')),f.locator('button').click()]);
   for(const path of ['/','/tasks','/crew','/schedule','/plans']){await p.goto(B+path);
