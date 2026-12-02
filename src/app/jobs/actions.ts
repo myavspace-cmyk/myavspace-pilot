@@ -19,8 +19,10 @@ export async function withdrawJob(f: FormData) {
 }
 export async function saveJob(f: FormData) {
   const sb = await createClient();
-  done(await sb.rpc("save_job", { p_org: v(f, "org"), p_title: v(f, "title"), p_type: v(f, "type"), p_location: v(f, "location"), p_pay: v(f, "pay"),
-    p_description: v(f, "description"), p_requirements: String(f.get("requirements") ?? "") }), "Position posted.");
+  const r = await sb.rpc("save_job", { p_org: v(f, "org"), p_title: v(f, "title"), p_type: v(f, "type"), p_location: v(f, "location"), p_pay: v(f, "pay"),
+    p_description: v(f, "description"), p_requirements: String(f.get("requirements") ?? "") });
+  if (!r.error && r.data && v(f, "position_id")) done(await sb.rpc("set_job_position", { p_job: r.data, p_position: v(f, "position_id") }), "Position posted.");
+  done(r, "Position posted.");
 }
 export async function closeJob(f: FormData) {
   const sb = await createClient();

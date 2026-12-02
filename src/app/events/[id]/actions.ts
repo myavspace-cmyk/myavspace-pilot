@@ -18,6 +18,14 @@ export async function approveQuote(f: FormData) {
 
 export async function addPosition(f: FormData) {
   const sb = await createClient();
+  if (v(f, "position_id")) {
+    done(v(f, "event"), await sb.rpc("create_position_request", {
+      p_event: v(f, "event"), p_position_id: v(f, "position_id"), p_date: v(f, "date"), p_call: v(f, "call"),
+      p_hours: Number(v(f, "hours") || 10), p_headcount: Number(v(f, "headcount") || 1), p_min_level: v(f, "min_level"),
+      p_req_skills: f.getAll("req_skill").map(String), p_req_certs: f.getAll("req_cert").map(String),
+      p_assignment_type: v(f, "assignment_type"), p_room: v(f, "room"), p_extra: v(f, "extra"),
+    }), "Position added.");
+  }
   done(v(f, "event"), await sb.rpc("create_staffing_request", {
     p_event: v(f, "event"), p_position: v(f, "position"), p_date: v(f, "date"), p_call: v(f, "call"),
     p_hours: Number(v(f, "hours") || 10), p_headcount: Number(v(f, "headcount") || 1),

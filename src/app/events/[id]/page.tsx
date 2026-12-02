@@ -5,9 +5,16 @@ import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import CheckIn from "./CheckIn";
 import Changes, { changeTotals } from "./Changes";
-import { addPosition, approveQuote, changeCall, postGig, reviewHours, routeStaffing, sendOffer, uploadFile } from "./actions";
+import PositionRequestForm, { ASSIGNMENTS } from "./PositionRequestForm";
+import { LEVEL_LABEL } from "@/lib/positions";
+import { approveQuote, changeCall, postGig, reviewHours, routeStaffing, sendOffer, uploadFile } from "./actions";
 
-type Req = { id: string; position: string; work_date: string; call_time: string; hours: number; headcount: number; status: string; labor_org: string | null; change_id: string | null };
+type Req = { id: string; position: string; work_date: string; call_time: string; hours: number; headcount: number; status: string; labor_org: string | null; change_id: string | null;
+  position_id: string | null; min_level: string | null; req_skills: string[]; req_certs: string[]; assignment_type: string | null; room: string | null; extra_responsibilities: string | null;
+  av_positions: { overview: string; qualification_required: boolean; qualification_note: string | null } | null };
+type Match = { user_id: string; full_name: string; city: string | null; has_position: boolean; is_preferred: boolean; preferred_label: string | null; level: string | null; years: number | null;
+  level_ok: boolean; quals_ok: boolean; missing_certs: string[]; missing_skills: string[]; conflict: string | null; same_city: boolean; score: number };
+const ASSIGN = Object.fromEntries(ASSIGNMENTS);
 type Offer = { id: string; request_id: string; freelancer_id: string; status: string; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean; replaces: string | null; offer_pay: { pay_rate: number } | null };
 type Hours = { offer_id: string; time_in: string; time_out: string; break_min: number; hours: number; note: string | null; status: string; review_note: string | null };
 const ROLE: Record<string, string> = { planner: "Event planner", production: "Production", labor: "Labor provider", freelancer: "Booked crew" };
@@ -27,7 +34,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
 
   const [quotes, reqs, offers, worked, roster, contacts, files, labor, crew, activity] = await Promise.all([
     sb.from("quotes").select("id, title, amount, status, approved_at, number, rev").eq("event_id", id).order("created_at"),
-    sb.from("staffing_requests").select("id, position, work_date, call_time, hours, headcount, status, labor_org, change_id").eq("event_id", id).order("work_date").order("call_time"),
+    sb.from("staffing_requests").select("id, position, work_date, call_time, hours, headcount, status, labor_org, change_id, position_id, min_level, req_skills, req_certs, assignment_type, room, extra_responsibilities, av_positions(overview, qualification_required, qualification_note)").eq("event_id", id).order("work_date").order("call_time"),
     sb.from("offers").select("id, request_id, freelancer_id, status, call_time, hours, location, change_pending, replaces, offer_pay(pay_rate)").eq("event_id", id),
     role === "production" || role === "labor" ? sb.from("worked_hours").select("offer_id, time_in, time_out, break_min, hours, note, status, review_note").eq("event_id", id) : Promise.resolve({ data: [] as Hours[] }),
     sb.rpc("event_roster", { p_event: id }),
@@ -48,6 +55,22 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const { data: gigRows } = role === "labor"
     ? await sb.from("gigs").select("id, request_id, rate, status, gig_applications(status)").eq("event_id", id)
     : { data: [] as GigRow[] };
+  const reqList = (reqs.data ?? []) as unknown as Req[];
+  const [{ data: skillRows }, { data: certRows }, dir] = await Promise.all([
+    sb.from("av_skills").select("id, name").order("name"),
+    sb.from("av_certifications").select("id, name").order("name"),
+    role === "production"
+      ? Promise.all([sb.from("av_departments").select("id, name").order("display_order"),
+          sb.from("av_positions").select("id, department_id, acronym, title, overview, aliases, qualification_note").eq("active", true).order("display_order")])
+      : Promise.resolve(null),
+  ]);
+  const skillName = new Map((skillRows ?? []).map((x) => [x.id, x.name]));
+  const certName = new Map((certRows ?? []).map((x) => [x.id, x.name]));
+  const matches = new Map<string, Match[]>();
+  if (role === "labor") await Promise.all(reqList.filter((r) => r.status === "routed").map(async (r) => {
+    const { data } = await sb.rpc("staffing_matches", { p_request: r.id });
+    matches.set(r.id, (data ?? []) as Match[]);
+  }));
   const gigByReq = new Map(((gigRows ?? []) as GigRow[]).map((g) => [g.request_id, g]));
   const signed = await Promise.all((files.data ?? []).map(async (f) => {
     const { data } = await sb.storage.from("event-files").createSignedUrl(f.storage_path, 120);
@@ -102,21 +125,34 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               <p className="note" style={{ marginTop: 10 }}>Approving records your decision only. No payment is taken in the pilot.</p>
             </section>
           )}
-          <Changes id={id} sb={sb} role={role ?? ""} approved={approved} startDate={e.start_date} endDate={e.end_date} positions={((reqs.data ?? []) as Req[])} />
+          <Changes id={id} sb={sb} role={role ?? ""} approved={approved} startDate={e.start_date} endDate={e.end_date} positions={reqList} />
 
           {role !== "freelancer" && (
             <section className="box">
               <div className="bh"><h2>Staffing</h2>{e.labor && <span className="chip blue" style={{ marginLeft: "auto" }}>{e.labor.name}</span>}</div>
-              {((reqs.data ?? []) as Req[]).length === 0 && <div className="empty">No positions yet.</div>}
-              {((reqs.data ?? []) as Req[]).map((r) => {
+              {reqList.length === 0 && <div className="empty">No positions yet.</div>}
+              {reqList.map((r) => {
                 const ro = offerList.filter((o) => o.request_id === r.id);
                 return (
                   <div key={r.id} className="req" data-testid="staffing-row">
                     <div className="row">
-                      <b>{r.position}</b>
-                      <span className="small mut">{fmtDate(r.work_date)} · call {fmtTime(r.call_time)} · {r.hours} h · need {r.headcount}</span>
+                      <b data-testid="staffing-position">{r.position}</b>
+                      <span className="small mut">{fmtDate(r.work_date)} · call {fmtTime(r.call_time)} · {r.hours} h · need {r.headcount}{r.assignment_type ? ` · ${ASSIGN[r.assignment_type]}` : ""}{r.room ? ` · ${r.room}` : ""}</span>
                       <span style={{ marginLeft: "auto" }}><Chip s={r.status} testid="staffing-status" /></span>
                     </div>
+                    {r.position_id && (
+                      <details className="small req-detail" data-testid="staffing-reqs">
+                        <summary>Responsibilities and requirements{r.av_positions?.qualification_required ? " · verified certification required" : ""}</summary>
+                        {r.av_positions && <p style={{ margin: "6px 0" }} data-testid="staffing-overview">{r.av_positions.overview}</p>}
+                        {r.extra_responsibilities && <p style={{ margin: "6px 0" }} data-testid="staffing-extra"><b>For this assignment:</b> {r.extra_responsibilities}</p>}
+                        <ul className="req-list">
+                          {r.min_level && <li>Minimum level: {LEVEL_LABEL[r.min_level]}</li>}
+                          {r.req_skills.length > 0 && <li data-testid="staffing-skills">Specializations: {r.req_skills.map((x) => skillName.get(x)).filter(Boolean).join(", ")}</li>}
+                          {r.req_certs.length > 0 && <li data-testid="staffing-certs">Certifications: {r.req_certs.map((x) => certName.get(x)).filter(Boolean).join(", ")}</li>}
+                          {r.av_positions?.qualification_note && <li data-testid="staffing-qual">{r.av_positions.qualification_note} Only verified certifications count.</li>}
+                        </ul>
+                      </details>
+                    )}
                     {role === "production" && r.status === "draft" && (
                       <form action={routeStaffing} className="inl">
                         <input type="hidden" name="event" value={id} /><input type="hidden" name="request" value={r.id} />
@@ -152,12 +188,36 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     </div>
   ))}</div>
 )}
+                    {role === "labor" && r.status === "routed" && r.position_id && (matches.get(r.id) ?? []).length > 0 && (
+                      <details className="small matches" data-testid="matches">
+                        <summary>Suggested crew ({(matches.get(r.id) ?? []).filter((x) => x.has_position).length} qualified for this position)</summary>
+                        <p className="mut" style={{ margin: "4px 0 6px" }}>Ranked by position, availability, verified certifications, level, specializations, preferred position and location. Suggestions only: nothing is booked until you send an offer and the technician accepts. Levels, years and skills are self-reported.</p>
+                        <div className="list">{(matches.get(r.id) ?? []).slice(0, 8).map((x) => (
+                          <div key={x.user_id} className="hrow" data-testid="match-row" data-name={x.full_name}>
+                            <span><b>{x.full_name}</b> <span className="mut">{[x.preferred_label, x.city].filter(Boolean).join(" · ")}</span></span>
+                            <span className="row" style={{ gap: 4, flexWrap: "wrap" }}>
+                              {x.has_position ? <span className="chip green" data-testid="match-flag">{x.is_preferred ? "Preferred position" : "Qualified position"}{x.level ? ` · ${LEVEL_LABEL[x.level]}` : ""}</span> : <span className="chip" data-testid="match-flag">Position not listed</span>}
+                              {x.conflict && <span className="chip red" data-testid="match-flag">Conflict: {x.conflict}</span>}
+                              {!x.quals_ok && <span className="chip red" data-testid="match-flag">Needs verified certification{x.missing_certs.length ? `: ${x.missing_certs.join(", ")}` : ""}</span>}
+                              {!x.level_ok && <span className="chip amber" data-testid="match-flag">Below minimum level</span>}
+                              {x.missing_skills.length > 0 && <span className="chip amber" data-testid="match-flag">Missing: {x.missing_skills.join(", ")}</span>}
+                            </span>
+                          </div>
+                        ))}</div>
+                      </details>
+                    )}
                     {role === "labor" && r.status === "routed" && (
                       <form action={sendOffer} className="inl">
                         <input type="hidden" name="event" value={id} /><input type="hidden" name="request" value={r.id} />
                         <label className="f">Crew member
                           <select name="freelancer" required data-testid="freelancer-select">
-                            {(crewProfiles ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+                            {(() => {
+                              const ms = matches.get(r.id) ?? [];
+                              if (!r.position_id || !ms.length) return (crewProfiles ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>);
+                              const blocked = (x: Match) => !!r.av_positions?.qualification_required && !x.quals_ok;
+                              return ms.map((x) => <option key={x.user_id} value={x.user_id} disabled={blocked(x)}>
+                                {x.full_name}{x.has_position ? "" : " (position not listed)"}{x.conflict ? " · conflict" : ""}{blocked(x) ? " · needs verified certification" : ""}</option>);
+                            })()}
                           </select></label>
                         <label className="f short">Pay $/h<input name="pay" type="number" min="1" step="0.01" required data-testid="pay-input" defaultValue={ro.find((o) => o.status === "unavailable")?.offer_pay?.pay_rate ?? undefined} /></label>
                         <button className="btn pri" data-testid="send-offer">{ro.some((o) => o.status === "unavailable") ? "Send replacement offer" : "Send booking offer"}</button>
@@ -185,16 +245,11 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                   </div>
                 );
               })}
-              {role === "production" && (
-                <form action={addPosition} className="inl" style={{ borderTop: "1px dashed var(--line)", paddingTop: 12, marginTop: 12 }}>
-                  <input type="hidden" name="event" value={id} />
-                  <label className="f">Position<input name="position" placeholder="e.g. A1 Audio" required /></label>
-                  <label className="f">Date<input name="date" type="date" required min={e.start_date} max={e.end_date} defaultValue={e.start_date} /></label>
-                  <label className="f short">Call<input name="call" type="time" required defaultValue="07:00" /></label>
-                  <label className="f short">Hours<input name="hours" type="number" min="1" max="24" defaultValue="10" /></label>
-                  <label className="f short">Need<input name="headcount" type="number" min="1" max="50" defaultValue="1" /></label>
-                  <button className="btn">Add position</button>
-                </form>
+              {role === "production" && dir && (
+                <PositionRequestForm event={id} start={e.start_date} end={e.end_date}
+                  depts={(dir[0].data ?? []) as { id: string; name: string }[]}
+                  positions={(dir[1].data ?? []) as { id: string; department_id: string; acronym: string; title: string; overview: string; aliases: string[]; qualification_note: string | null }[]}
+                  skills={(skillRows ?? []) as { id: string; name: string }[]} certs={(certRows ?? []) as { id: string; name: string }[]} />
               )}
             </section>
           )}
@@ -213,7 +268,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               <div className="bh"><h2>Booked vs worked hours</h2></div>
               <table className="stack"><thead><tr><th>Crew</th><th>Position</th><th className="num">Booked</th><th className="num">Worked</th><th>Status</th></tr></thead>
                 <tbody>{offerList.filter((o) => o.status === "confirmed").map((o) => {
-                  const rq = ((reqs.data ?? []) as Req[]).find((x) => x.id === o.request_id);
+                  const rq = reqList.find((x) => x.id === o.request_id);
                   const w = ((worked.data ?? []) as Hours[]).find((x) => x.offer_id === o.id);
                   const nm = names.get(o.freelancer_id) ?? ((roster.data ?? []) as RosterRow[]).find((x) => x.offer_id === o.id)?.crew_name ?? "Crew member";
                   return (

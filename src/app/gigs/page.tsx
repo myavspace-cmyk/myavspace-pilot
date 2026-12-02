@@ -1,4 +1,5 @@
 import { loadPeoplePro, underName } from "@/lib/positions";
+import GigReqs, { type GigReq } from "./GigReqs";
 import Link from "next/link";
 import Shell, { Avatar, Chip, fmtDate, fmtTime, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -32,6 +33,7 @@ export default async function Gigs({ searchParams }: { searchParams: Promise<Rec
   if (!m) {
     const { data } = await s.supabase.rpc("open_gigs");
     const gigs = (data ?? []) as OpenGig[];
+    const reqMap = await gigReqs(s.supabase, gigs.map((g) => g.gig_id));
     const open = gigs.filter((g) => !g.my_status || g.my_status === "withdrawn");
     const mine = gigs.filter((g) => g.my_status && g.my_status !== "withdrawn");
     return shell(<>
@@ -44,6 +46,7 @@ export default async function Gigs({ searchParams }: { searchParams: Promise<Rec
               <span style={{ marginLeft: "auto" }}><b data-testid="gig-rate-shown">{money(g.rate)}/h</b></span></div>
             <div className="small mut">{fmtDate(g.work_date)} · call {fmtTime(g.call_time)} · {g.hours} h · posted by {g.labor_name}</div>
             {g.notes && <p className="small" style={{ margin: "4px 0 0" }}>{g.notes}</p>}
+            <GigReqs r={reqMap.get(g.gig_id)} />
             <form action={applyGig} className="inl">
               <input type="hidden" name="gig" value={g.gig_id} />
               <label className="f">Note to the labor company<input name="note" maxLength={400} placeholder="e.g. I've mixed this room before" data-testid="apply-note" /></label>
@@ -73,6 +76,7 @@ export default async function Gigs({ searchParams }: { searchParams: Promise<Rec
     .select("id, rate, notes, status, event_id, staffing_requests(position, work_date, call_time, hours), events(name), gig_applications(user_id, note, status, created_at)")
     .eq("labor_org", m.org_id).order("created_at", { ascending: false });
   const gigs = (data ?? []) as unknown as LaborGig[];
+  const reqMap = await gigReqs(s.supabase, gigs.map((g) => g.id));
   const ids = [...new Set(gigs.flatMap((g) => g.gig_applications.map((a) => a.user_id)))];
   const { data: profs } = ids.length ? await s.supabase.from("profiles").select("id, full_name, role_title, city, skills").in("id", ids) : { data: [] };
   const prof = new Map((profs ?? []).map((p) => [p.id, p as { id: string; full_name: string; role_title: string | null; city: string | null; skills: string[] }]));
@@ -89,6 +93,7 @@ export default async function Gigs({ searchParams }: { searchParams: Promise<Rec
             <span className="small mut"><Link href={`/events/${g.event_id}`}>{g.events?.name}</Link> · {r ? `${fmtDate(r.work_date)} · call ${fmtTime(r.call_time)} · ${r.hours} h` : ""} · {money(g.rate)}/h</span>
             <span style={{ marginLeft: "auto" }} data-testid="labor-gig-status"><Chip s={g.status === "open" ? "routed" : g.status === "filled" ? "filled" : "draft"} label={g.status} /></span></div>
           {g.notes && <p className="small mut" style={{ marginTop: 0 }}>{g.notes}</p>}
+          <GigReqs r={reqMap.get(g.id)} />
           {apps.length === 0 && <div className="empty">No applicants yet.</div>}
           <div className="list">{apps.map((a) => {
             const p = prof.get(a.user_id);
@@ -113,4 +118,10 @@ export default async function Gigs({ searchParams }: { searchParams: Promise<Rec
       );
     })}
   </>);
+}
+
+async function gigReqs(sb: Awaited<ReturnType<typeof requireUser>>["supabase"], ids: string[]) {
+  if (!ids.length) return new Map<string, GigReq>();
+  const { data } = await sb.rpc("gig_requirements", { p_gigs: ids });
+  return new Map(((data ?? []) as GigReq[]).map((r) => [r.gig_id, r]));
 }

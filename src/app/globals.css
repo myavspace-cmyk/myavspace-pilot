@@ -86,3 +86,17 @@ html:root[data-app-theme=dark] .wm-anchor .wm{background-image:url(/brand/logo-w
 .pp-chip,.pp-dept{border-radius:var(--r-btn)!important}
 .roster-filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px 12px;align-items:end}
 .roster-filters .full{grid-column:1/-1}
+/* Position-based staffing (master AV directory) */
+.posreq{border-top:1px dashed var(--line);padding-top:12px;margin-top:12px}
+.posreq h3{margin:0 0 8px;font-size:15px}
+.posreq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px 10px;margin-bottom:8px}
+.posreq-grid .full,.posreq .f.full{grid-column:1/-1}
+.posreq-resp{border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:var(--r-btn);background:var(--panel);padding:8px 10px;margin:0 0 10px;font-size:13.5px}
+.posreq-resp p{margin:4px 0 0}
+.posreq details.f summary{cursor:pointer;color:var(--blue);font-size:13px}
+.posreq-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 10px;max-height:180px;overflow:auto;margin-top:6px;padding:6px;border:1px solid var(--line);border-radius:var(--r-btn)}
+.posreq-checks label{display:flex;gap:6px;align-items:center}
+.req-detail{margin-top:6px}.req-detail summary,.matches summary{cursor:pointer;color:var(--blue)}
+.req-list{margin:4px 0 0 18px;padding:0}
+.matches{margin-top:6px}.matches .hrow{flex-wrap:wrap;gap:6px}
+@media(max-width:700px){.posreq-grid{grid-template-columns:1fr 1fr}}
