@@ -1,0 +1,1840 @@
+[
+{
+"department": "Audio",
+"acronym": "A1",
+"title": "Lead Audio Engineer",
+"responsibility": "Designs, configures, mixes and manages event audio systems.",
+"aliases": [
+"A1 Audio Engineer",
+"A1 Audio"
+]
+},
+{
+"department": "Audio",
+"acronym": "A2",
+"title": "Audio Technician",
+"responsibility": "Assists the A1 with microphones, patching, communications and troubleshooting.",
+"aliases": []
+},
+{
+"department": "Audio",
+"acronym": "A3",
+"title": "Audio Assistant",
+"responsibility": "Supports audio setup, cable management and equipment handling.",
+"aliases": []
+},
+{
+"department": "Audio",
+"acronym": "FOH",
+"title": "Front of House Engineer",
+"responsibility": "Mixes live audio for the audience.",
+"aliases": []
+},
+{
+"department": "Audio",
+"acronym": "MON",
+"title": "Monitor Engineer",
+"responsibility": "Manages stage monitors and performer audio mixes.",
+"aliases": []
+},
+{
+"department": "Audio",
+"acronym": "SE",
+"title": "Audio Systems Engineer",
+"responsibility": "Designs, tunes, optimizes and troubleshoots sound systems.",
+"aliases": []
+},
+{
+"department": "Audio",
+"acronym": "RF",
+"title": "RF Technician",
+"responsibility": "Coordinates wireless frequencies and manages wireless audio equipment.",
+"aliases": []
+},
+{
+"department": "Audio",
+"acronym": "PA Tech",
+"title": "PA Systems Technician",
+"responsibility": "Installs, configures and maintains loudspeaker systems.",
+"aliases": []
+},
+{
+"department": "Audio",
+"acronym": "COM",
+"title": "Communications Technician",
+"responsibility": "Configures and manages wired and wireless intercom systems.",
+"aliases": []
+},
+{
+"department": "Audio",
+"acronym": "Dante Tech",
+"title": "Dante Network Technician",
+"responsibility": "Configures and troubleshoots Dante audio networks.",
+"aliases": []
+},
+{
+"department": "Audio",
+"acronym": "Show A1",
+"title": "Show Audio Engineer",
+"responsibility": "Operates the main audio console during live programming.",
+"aliases": []
+},
+{
+"department": "Audio",
+"acronym": "Show A2",
+"title": "Show Audio Technician",
+"responsibility": "Manages microphones, backstage audio and communications during shows.",
+"aliases": []
+},
+{
+"department": "Audio",
+"acronym": "Audio Utility",
+"title": "Audio Utility Technician",
+"responsibility": "Supports audio installation, strike and general technical operations.",
+"aliases": []
+},
+{
+"department": "Audio",
+"acronym": "Audio Assist",
+"title": "Audio Assistant",
+"responsibility": "Assists audio engineers with equipment and technical tasks.",
+"aliases": []
+},
+{
+"department": "Audio",
+"acronym": "Audio Breakout",
+"title": "Breakout Audio Technician",
+"responsibility": "Operates and maintains audio systems in breakout rooms.",
+"aliases": []
+},
+{
+"department": "Audio",
+"acronym": "Playback Audio",
+"title": "Audio Playback Operator",
+"responsibility": "Manages music, sound effects and prerecorded audio cues.",
+"aliases": []
+},
+{
+"department": "Audio",
+"acronym": "Audio Record",
+"title": "Audio Recording Technician",
+"responsibility": "Captures, monitors and manages event audio recordings.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "V1",
+"title": "Lead Video Engineer",
+"responsibility": "Oversees video systems, signal routing and technical execution.",
+"aliases": [
+"V1 Video Engineer"
+]
+},
+{
+"department": "Video",
+"acronym": "V2",
+"title": "Video Technician",
+"responsibility": "Assists with video equipment, signal distribution and troubleshooting.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "V3",
+"title": "Video Assistant",
+"responsibility": "Supports video installation, cabling and equipment handling.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "TD",
+"title": "Video Technical Director",
+"responsibility": "Switches live video sources and executes visual production cues.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "EIC",
+"title": "Engineer in Charge",
+"responsibility": "Oversees complex video and broadcast engineering systems.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "VE",
+"title": "Video Systems Engineer",
+"responsibility": "Designs, configures and maintains video signal infrastructure.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "PROJ",
+"title": "Projectionist",
+"responsibility": "Installs, aligns, calibrates and operates projection systems.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "PROJ Assist",
+"title": "Projection Assistant",
+"responsibility": "Assists with projector installation, alignment and maintenance.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "LED Tech",
+"title": "LED Wall Technician",
+"responsibility": "Assembles, configures and troubleshoots LED displays.",
+"aliases": [
+"LED Wall Tech"
+]
+},
+{
+"department": "Video",
+"acronym": "LED Lead",
+"title": "Lead LED Technician",
+"responsibility": "Supervises LED wall installation and technical operations.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "LED Eng",
+"title": "LED Systems Engineer",
+"responsibility": "Designs and configures LED display systems and signal processing.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "LED Proc",
+"title": "LED Processor Operator",
+"responsibility": "Configures LED processors, mapping and display calibration.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "GFX",
+"title": "Graphics Operator",
+"responsibility": "Operates presentation graphics and on-screen visual content.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "GFX Assist",
+"title": "Graphics Assistant",
+"responsibility": "Prepares, organizes and verifies presentation content.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "PPT",
+"title": "PowerPoint Operator",
+"responsibility": "Operates PowerPoint and other presentation software during events.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "Playback",
+"title": "Video Playback Operator",
+"responsibility": "Executes prerecorded video and multimedia playback cues.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "MSO",
+"title": "Media Server Operator",
+"responsibility": "Configures and operates advanced media playback systems.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "E2 Op",
+"title": "Barco E2 Operator",
+"responsibility": "Operates Barco E2 presentation switching systems.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "S3 Op",
+"title": "Barco S3 Operator",
+"responsibility": "Operates Barco S3 presentation switching systems.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "Spyder Op",
+"title": "Christie Spyder Operator",
+"responsibility": "Manages multiscreen switching and image processing.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "Aquilon Op",
+"title": "Analog Way Aquilon Operator",
+"responsibility": "Operates Aquilon presentation processing systems.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "Resolume Op",
+"title": "Resolume Operator",
+"responsibility": "Manages live visuals and multimedia playback using Resolume.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "Disguise Op",
+"title": "Disguise Operator",
+"responsibility": "Operates Disguise media servers and complex visual environments.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "Millumin Op",
+"title": "Millumin Operator",
+"responsibility": "Manages multimedia playback and projection mapping using Millumin.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "DSM Tech",
+"title": "Downstage Monitor Technician",
+"responsibility": "Installs and manages presenter confidence monitors.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "Video Utility",
+"title": "Video Utility Technician",
+"responsibility": "Supports video load-in, load-out, cabling and equipment setup.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "Video Record",
+"title": "Video Recording Technician",
+"responsibility": "Records, monitors and manages event video files.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "Show V1",
+"title": "Show Video Engineer",
+"responsibility": "Oversees video system performance during live programming.",
+"aliases": []
+},
+{
+"department": "Video",
+"acronym": "Show V2",
+"title": "Show Video Technician",
+"responsibility": "Supports live video operations and resolves technical issues.",
+"aliases": []
+},
+{
+"department": "Camera",
+"acronym": "CAM",
+"title": "Camera Operator",
+"responsibility": "Captures live event footage according to production direction.",
+"aliases": [
+"Camera Op"
+]
+},
+{
+"department": "Camera",
+"acronym": "CAM Lead",
+"title": "Lead Camera Operator",
+"responsibility": "Coordinates camera operators, positioning and shot assignments.",
+"aliases": []
+},
+{
+"department": "Camera",
+"acronym": "HH CAM",
+"title": "Handheld Camera Operator",
+"responsibility": "Captures mobile and dynamic handheld camera footage.",
+"aliases": []
+},
+{
+"department": "Camera",
+"acronym": "PTZ",
+"title": "PTZ Camera Operator",
+"responsibility": "Remotely controls pan, tilt and zoom cameras.",
+"aliases": []
+},
+{
+"department": "Camera",
+"acronym": "Robo CAM",
+"title": "Robotic Camera Operator",
+"responsibility": "Operates automated and remotely controlled camera systems.",
+"aliases": []
+},
+{
+"department": "Camera",
+"acronym": "CCU",
+"title": "Camera Control Unit Operator",
+"responsibility": "Adjusts camera exposure, color and image settings remotely.",
+"aliases": []
+},
+{
+"department": "Camera",
+"acronym": "Shader",
+"title": "Camera Shader",
+"responsibility": "Matches camera color, exposure and image quality.",
+"aliases": []
+},
+{
+"department": "Camera",
+"acronym": "JIB",
+"title": "Camera Jib Operator",
+"responsibility": "Operates camera cranes for elevated and sweeping shots.",
+"aliases": []
+},
+{
+"department": "Camera",
+"acronym": "Steadicam",
+"title": "Steadicam Operator",
+"responsibility": "Captures stabilized moving camera footage.",
+"aliases": []
+},
+{
+"department": "Camera",
+"acronym": "Gimbal Op",
+"title": "Gimbal Camera Operator",
+"responsibility": "Operates motorized camera stabilization systems.",
+"aliases": []
+},
+{
+"department": "Camera",
+"acronym": "CAM Utility",
+"title": "Camera Utility Technician",
+"responsibility": "Supports camera setup, cabling and equipment movement.",
+"aliases": []
+},
+{
+"department": "Camera",
+"acronym": "CAM Assist",
+"title": "Camera Assistant",
+"responsibility": "Assists with camera preparation, lenses and accessories.",
+"aliases": []
+},
+{
+"department": "Camera",
+"acronym": "DIT",
+"title": "Digital Imaging Technician",
+"responsibility": "Manages digital image quality, media and recording workflows.",
+"aliases": []
+},
+{
+"department": "Camera",
+"acronym": "DP",
+"title": "Director of Photography",
+"responsibility": "Oversees camera composition, lighting and visual direction.",
+"aliases": []
+},
+{
+"department": "Camera",
+"acronym": "VID",
+"title": "Videographer",
+"responsibility": "Captures event footage for documentation and promotional content.",
+"aliases": []
+},
+{
+"department": "Camera",
+"acronym": "PHOTO",
+"title": "Event Photographer",
+"responsibility": "Captures professional still images of events and attendees.",
+"aliases": []
+},
+{
+"department": "Lighting",
+"acronym": "L1",
+"title": "Lead Lighting Technician",
+"responsibility": "Oversees lighting installation, configuration and technical execution.",
+"aliases": [
+"L1 Lighting Director"
+]
+},
+{
+"department": "Lighting",
+"acronym": "L2",
+"title": "Lighting Technician",
+"responsibility": "Installs, addresses, focuses and troubleshoots lighting fixtures.",
+"aliases": [
+"Lighting Tech"
+]
+},
+{
+"department": "Lighting",
+"acronym": "L3",
+"title": "Lighting Assistant",
+"responsibility": "Supports lighting setup, cabling and equipment handling.",
+"aliases": []
+},
+{
+"department": "Lighting",
+"acronym": "LD",
+"title": "Lighting Designer",
+"responsibility": "Develops lighting concepts, looks and visual environments.",
+"aliases": []
+},
+{
+"department": "Lighting",
+"acronym": "LX",
+"title": "Lighting Technician",
+"responsibility": "Installs and maintains event lighting equipment.",
+"aliases": [
+"Lighting Tech"
+]
+},
+{
+"department": "Lighting",
+"acronym": "LBO",
+"title": "Lighting Board Operator",
+"responsibility": "Executes lighting cues using a lighting console.",
+"aliases": []
+},
+{
+"department": "Lighting",
+"acronym": "LP",
+"title": "Lighting Programmer",
+"responsibility": "Programs lighting fixtures, effects, looks and show cues.",
+"aliases": []
+},
+{
+"department": "Lighting",
+"acronym": "ME",
+"title": "Master Electrician",
+"responsibility": "Oversees lighting power, distribution and electrical installation.",
+"aliases": []
+},
+{
+"department": "Lighting",
+"acronym": "Dimmer Tech",
+"title": "Dimmer Technician",
+"responsibility": "Configures and maintains lighting dimming systems.",
+"aliases": []
+},
+{
+"department": "Lighting",
+"acronym": "Spot Op",
+"title": "Followspot Operator",
+"responsibility": "Manually follows presenters or performers with a spotlight.",
+"aliases": []
+},
+{
+"department": "Lighting",
+"acronym": "Robo Spot",
+"title": "Remote Followspot Operator",
+"responsibility": "Controls remotely operated followspot systems.",
+"aliases": []
+},
+{
+"department": "Lighting",
+"acronym": "Fixture Tech",
+"title": "Lighting Fixture Technician",
+"responsibility": "Configures, maintains and troubleshoots lighting fixtures.",
+"aliases": []
+},
+{
+"department": "Lighting",
+"acronym": "Lighting Network",
+"title": "Lighting Network Technician",
+"responsibility": "Manages DMX, Art-Net and sACN lighting networks.",
+"aliases": []
+},
+{
+"department": "Lighting",
+"acronym": "Uplight Tech",
+"title": "Uplighting Technician",
+"responsibility": "Installs and programs decorative uplighting systems.",
+"aliases": []
+},
+{
+"department": "Lighting",
+"acronym": "Lighting Utility",
+"title": "Lighting Utility Technician",
+"responsibility": "Supports lighting installation, strike and cable management.",
+"aliases": []
+},
+{
+"department": "Lighting",
+"acronym": "Show L1",
+"title": "Show Lighting Technician",
+"responsibility": "Oversees lighting system performance during live events.",
+"aliases": []
+},
+{
+"department": "Lighting",
+"acronym": "Show L2",
+"title": "Show Lighting Assistant",
+"responsibility": "Supports lighting operations and troubleshooting during shows.",
+"aliases": []
+},
+{
+"department": "Lighting",
+"acronym": "MA Op",
+"title": "grandMA Console Operator",
+"responsibility": "Programs and operates grandMA lighting consoles.",
+"aliases": []
+},
+{
+"department": "Lighting",
+"acronym": "Hog Op",
+"title": "Hog Console Operator",
+"responsibility": "Programs and operates Hog lighting consoles.",
+"aliases": []
+},
+{
+"department": "Lighting",
+"acronym": "ETC Op",
+"title": "ETC Console Operator",
+"responsibility": "Programs and operates ETC lighting consoles.",
+"aliases": []
+},
+{
+"department": "Lighting",
+"acronym": "Avo Op",
+"title": "Avolites Console Operator",
+"responsibility": "Programs and operates Avolites lighting consoles.",
+"aliases": []
+},
+{
+"department": "Rigging",
+"acronym": "HR",
+"title": "Head Rigger",
+"responsibility": "Oversees rigging plans, crew assignments and safe execution.",
+"aliases": [],
+"qualification_note": "Requires a verified ETCP Certified Rigger (Arena)."
+},
+{
+"department": "Rigging",
+"acronym": "UR",
+"title": "Up Rigger",
+"responsibility": "Performs authorized overhead rigging and elevated installations.",
+"aliases": [],
+"qualification_note": "Requires a verified ETCP Certified Rigger (Arena)."
+},
+{
+"department": "Rigging",
+"acronym": "DR",
+"title": "Down Rigger",
+"responsibility": "Supports overhead riggers from ground level.",
+"aliases": []
+},
+{
+"department": "Rigging",
+"acronym": "GR",
+"title": "Ground Rigger",
+"responsibility": "Assembles ground-level rigging equipment and prepares loads.",
+"aliases": []
+},
+{
+"department": "Rigging",
+"acronym": "AR",
+"title": "Arena Rigger",
+"responsibility": "Installs overhead rigging systems in large venues.",
+"aliases": [],
+"qualification_note": "Requires a verified ETCP Certified Rigger (Arena)."
+},
+{
+"department": "Rigging",
+"acronym": "RR",
+"title": "Rope Access Rigger",
+"responsibility": "Performs specialized rigging using rope access techniques.",
+"aliases": [],
+"qualification_note": "Requires a verified Rope Access Certification (SPRAT or IRATA)."
+},
+{
+"department": "Rigging",
+"acronym": "Motor Tech",
+"title": "Chain Motor Technician",
+"responsibility": "Inspects, installs and maintains chain hoist systems.",
+"aliases": [],
+"qualification_note": "Requires a verified Chain Hoist Inspection and Maintenance Training."
+},
+{
+"department": "Rigging",
+"acronym": "Motor Op",
+"title": "Motor Control Operator",
+"responsibility": "Operates motor control systems for suspended production equipment.",
+"aliases": []
+},
+{
+"department": "Rigging",
+"acronym": "Truss Tech",
+"title": "Truss Technician",
+"responsibility": "Assembles and dismantles approved truss structures.",
+"aliases": []
+},
+{
+"department": "Rigging",
+"acronym": "Rigging Lead",
+"title": "Rigging Crew Lead",
+"responsibility": "Coordinates rigging crew activities and assignments.",
+"aliases": []
+},
+{
+"department": "Rigging",
+"acronym": "Rigging Assist",
+"title": "Rigging Assistant",
+"responsibility": "Supports qualified riggers with equipment and ground operations.",
+"aliases": []
+},
+{
+"department": "Rigging",
+"acronym": "Automation Op",
+"title": "Stage Automation Operator",
+"responsibility": "Operates automated scenic and stage movement systems.",
+"aliases": []
+},
+{
+"department": "Rigging",
+"acronym": "Rigging Supervisor",
+"title": "Rigging Supervisor",
+"responsibility": "Supervises rigging operations and compliance with safety requirements.",
+"aliases": [],
+"qualification_note": "Requires a verified ETCP Certified Rigger (Arena)."
+},
+{
+"department": "General AV & Breakout",
+"acronym": "GAV",
+"title": "General AV Technician",
+"responsibility": "Installs, operates and troubleshoots standard audio, video and lighting equipment.",
+"aliases": [
+"AV Tech",
+"General AV"
+]
+},
+{
+"department": "General AV & Breakout",
+"acronym": "AV Lead",
+"title": "Lead AV Technician",
+"responsibility": "Supervises AV technicians and coordinates technical installations.",
+"aliases": []
+},
+{
+"department": "General AV & Breakout",
+"acronym": "AV Assist",
+"title": "AV Assistant",
+"responsibility": "Supports general AV setup, operation and strike.",
+"aliases": []
+},
+{
+"department": "General AV & Breakout",
+"acronym": "BO",
+"title": "Breakout Room Technician",
+"responsibility": "Sets up and operates AV equipment for breakout sessions.",
+"aliases": []
+},
+{
+"department": "General AV & Breakout",
+"acronym": "BO Lead",
+"title": "Breakout Room Lead",
+"responsibility": "Coordinates technicians and equipment across breakout rooms.",
+"aliases": []
+},
+{
+"department": "General AV & Breakout",
+"acronym": "BO Float",
+"title": "Breakout Room Floater",
+"responsibility": "Provides technical coverage and troubleshooting across multiple rooms.",
+"aliases": []
+},
+{
+"department": "General AV & Breakout",
+"acronym": "BO Supervisor",
+"title": "Breakout Room Supervisor",
+"responsibility": "Oversees breakout room staffing, readiness and technical execution.",
+"aliases": []
+},
+{
+"department": "General AV & Breakout",
+"acronym": "GS Tech",
+"title": "General Session Technician",
+"responsibility": "Supports technical operations within the main event session.",
+"aliases": []
+},
+{
+"department": "General AV & Breakout",
+"acronym": "GS Utility",
+"title": "General Session Utility",
+"responsibility": "Assists general session departments with installation and strike.",
+"aliases": []
+},
+{
+"department": "General AV & Breakout",
+"acronym": "MR Tech",
+"title": "Meeting Room Technician",
+"responsibility": "Operates and maintains AV systems in meeting rooms.",
+"aliases": []
+},
+{
+"department": "General AV & Breakout",
+"acronym": "CR Tech",
+"title": "Conference Room Technician",
+"responsibility": "Supports conference room presentations and collaboration systems.",
+"aliases": []
+},
+{
+"department": "General AV & Breakout",
+"acronym": "Expo Tech",
+"title": "Exhibition AV Technician",
+"responsibility": "Installs and supports AV equipment in exhibition spaces.",
+"aliases": []
+},
+{
+"department": "General AV & Breakout",
+"acronym": "Trade Show Tech",
+"title": "Trade Show AV Technician",
+"responsibility": "Provides technical support for exhibitor booths and trade shows.",
+"aliases": []
+},
+{
+"department": "General AV & Breakout",
+"acronym": "Hotel AV",
+"title": "Hotel AV Technician",
+"responsibility": "Delivers AV services for hotel meetings and events.",
+"aliases": []
+},
+{
+"department": "General AV & Breakout",
+"acronym": "SRR Tech",
+"title": "Speaker Ready Room Technician",
+"responsibility": "Prepares, tests and organizes speaker presentations.",
+"aliases": []
+},
+{
+"department": "General AV & Breakout",
+"acronym": "SRR Lead",
+"title": "Speaker Ready Room Lead",
+"responsibility": "Oversees presentation collection, verification and distribution.",
+"aliases": []
+},
+{
+"department": "General AV & Breakout",
+"acronym": "AV Float",
+"title": "AV Floater",
+"responsibility": "Provides flexible technical support across event departments.",
+"aliases": []
+},
+{
+"department": "General AV & Breakout",
+"acronym": "AV Support",
+"title": "AV Technical Support",
+"responsibility": "Diagnoses and resolves audiovisual technical issues.",
+"aliases": []
+},
+{
+"department": "General AV & Breakout",
+"acronym": "AV Utility",
+"title": "General AV Utility",
+"responsibility": "Assists multiple AV departments with equipment and labor.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "SE",
+"title": "Streaming Engineer",
+"responsibility": "Designs and manages live streaming infrastructure.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "SO",
+"title": "Streaming Operator",
+"responsibility": "Operates streaming platforms and monitors live broadcasts.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "WC",
+"title": "Webcast Operator",
+"responsibility": "Executes webcasts and manages online event feeds.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "WE",
+"title": "Webcast Engineer",
+"responsibility": "Configures and troubleshoots webcast production systems.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "BC Eng",
+"title": "Broadcast Engineer",
+"responsibility": "Designs, maintains and troubleshoots broadcast infrastructure.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "BC Tech",
+"title": "Broadcast Technician",
+"responsibility": "Supports broadcast equipment installation and operation.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "BC TD",
+"title": "Broadcast Technical Director",
+"responsibility": "Executes live broadcast switching and production cues.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "VMIX",
+"title": "vMix Operator",
+"responsibility": "Operates vMix for live switching, streaming and recording.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "OBS",
+"title": "OBS Operator",
+"responsibility": "Manages live streaming and recording using OBS Studio.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "TC Op",
+"title": "TriCaster Operator",
+"responsibility": "Operates TriCaster live production systems.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "Zoom Op",
+"title": "Zoom Operator",
+"responsibility": "Manages Zoom meetings, webinars and remote participants.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "Teams Op",
+"title": "Microsoft Teams Operator",
+"responsibility": "Operates Microsoft Teams meetings and virtual events.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "Webex Op",
+"title": "Webex Operator",
+"responsibility": "Manages Webex meetings and webinar operations.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "HE Tech",
+"title": "Hybrid Event Technician",
+"responsibility": "Integrates in-person and remote event technologies.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "VE Tech",
+"title": "Virtual Event Technician",
+"responsibility": "Supports online event platforms and virtual presentations.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "Remote Guest",
+"title": "Remote Guest Technician",
+"responsibility": "Tests and manages remote speakers' technical connections.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "NDI Tech",
+"title": "NDI Network Technician",
+"responsibility": "Configures and troubleshoots network-based video workflows.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "Encoder Tech",
+"title": "Video Encoding Technician",
+"responsibility": "Configures video encoders and transmission settings.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "Replay Op",
+"title": "Instant Replay Operator",
+"responsibility": "Captures and plays back recorded event moments.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "ISO Record",
+"title": "ISO Recording Technician",
+"responsibility": "Records and monitors individual audio or video sources.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "CC Op",
+"title": "Closed Captioning Operator",
+"responsibility": "Manages captioning feeds and accessibility display systems.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "Stream Monitor",
+"title": "Stream Monitoring Technician",
+"responsibility": "Monitors streaming quality, connectivity and viewer experience.",
+"aliases": []
+},
+{
+"department": "Streaming, Broadcast & Hybrid Events",
+"acronym": "Virtual Producer",
+"title": "Virtual Event Producer",
+"responsibility": "Coordinates virtual programming, speakers and technical execution.",
+"aliases": []
+},
+{
+"department": "IT & Networking",
+"acronym": "IT",
+"title": "IT Technician",
+"responsibility": "Supports computers, software and event technology infrastructure.",
+"aliases": []
+},
+{
+"department": "IT & Networking",
+"acronym": "IT Lead",
+"title": "Lead IT Technician",
+"responsibility": "Oversees event IT operations and technical support personnel.",
+"aliases": []
+},
+{
+"department": "IT & Networking",
+"acronym": "NE",
+"title": "Network Engineer",
+"responsibility": "Designs and manages event network infrastructure.",
+"aliases": []
+},
+{
+"department": "IT & Networking",
+"acronym": "NT",
+"title": "Network Technician",
+"responsibility": "Installs, configures and troubleshoots network equipment.",
+"aliases": []
+},
+{
+"department": "IT & Networking",
+"acronym": "Wi-Fi Tech",
+"title": "Wireless Network Technician",
+"responsibility": "Configures and maintains wireless connectivity.",
+"aliases": []
+},
+{
+"department": "IT & Networking",
+"acronym": "AV IT",
+"title": "AV/IT Integration Technician",
+"responsibility": "Integrates audiovisual systems with IT infrastructure.",
+"aliases": []
+},
+{
+"department": "IT & Networking",
+"acronym": "Fiber Tech",
+"title": "Fiber Optic Technician",
+"responsibility": "Installs, tests and troubleshoots fiber optic connections.",
+"aliases": []
+},
+{
+"department": "IT & Networking",
+"acronym": "Internet Tech",
+"title": "Event Internet Technician",
+"responsibility": "Manages event internet connectivity and bandwidth distribution.",
+"aliases": []
+},
+{
+"department": "IT & Networking",
+"acronym": "Computer Tech",
+"title": "Computer Technician",
+"responsibility": "Configures and maintains presentation and production computers.",
+"aliases": []
+},
+{
+"department": "IT & Networking",
+"acronym": "Desktop Support",
+"title": "Desktop Support Technician",
+"responsibility": "Provides computer hardware and software troubleshooting.",
+"aliases": []
+},
+{
+"department": "IT & Networking",
+"acronym": "AV Programmer",
+"title": "AV Control Systems Programmer",
+"responsibility": "Programs integrated audiovisual control systems.",
+"aliases": []
+},
+{
+"department": "IT & Networking",
+"acronym": "Event App Tech",
+"title": "Event Application Technician",
+"responsibility": "Supports event applications and digital engagement platforms.",
+"aliases": []
+},
+{
+"department": "IT & Networking",
+"acronym": "Registration Tech",
+"title": "Registration Technician",
+"responsibility": "Configures and supports electronic event registration systems.",
+"aliases": []
+},
+{
+"department": "IT & Networking",
+"acronym": "ARS Tech",
+"title": "Audience Response Technician",
+"responsibility": "Operates audience polling and interactive response systems.",
+"aliases": []
+},
+{
+"department": "IT & Networking",
+"acronym": "Digital Signage",
+"title": "Digital Signage Technician",
+"responsibility": "Configures and manages digital information displays.",
+"aliases": []
+},
+{
+"department": "Stage & Scenic",
+"acronym": "SH",
+"title": "Stagehand",
+"responsibility": "Assists with production equipment loading, setup and strike.",
+"aliases": [
+"Stage Hand"
+]
+},
+{
+"department": "Stage & Scenic",
+"acronym": "SH Lead",
+"title": "Lead Stagehand",
+"responsibility": "Supervises stagehands and coordinates assigned labor tasks.",
+"aliases": []
+},
+{
+"department": "Stage & Scenic",
+"acronym": "SC",
+"title": "Stage Carpenter",
+"responsibility": "Builds, assembles and dismantles stage structures.",
+"aliases": []
+},
+{
+"department": "Stage & Scenic",
+"acronym": "Scenic Lead",
+"title": "Lead Scenic Carpenter",
+"responsibility": "Supervises scenic construction and installation.",
+"aliases": []
+},
+{
+"department": "Stage & Scenic",
+"acronym": "Scenic Tech",
+"title": "Scenic Technician",
+"responsibility": "Installs and maintains scenic elements and event sets.",
+"aliases": []
+},
+{
+"department": "Stage & Scenic",
+"acronym": "Stage Tech",
+"title": "Staging Technician",
+"responsibility": "Installs stages, risers, platforms and accessories.",
+"aliases": []
+},
+{
+"department": "Stage & Scenic",
+"acronym": "Deck Tech",
+"title": "Stage Deck Technician",
+"responsibility": "Supports stage deck installation and backstage operations.",
+"aliases": []
+},
+{
+"department": "Stage & Scenic",
+"acronym": "Deck Lead",
+"title": "Stage Deck Lead",
+"responsibility": "Coordinates stage deck crew and backstage technical activities.",
+"aliases": []
+},
+{
+"department": "Stage & Scenic",
+"acronym": "P&D",
+"title": "Pipe and Drape Technician",
+"responsibility": "Installs and dismantles pipe and drape systems.",
+"aliases": []
+},
+{
+"department": "Stage & Scenic",
+"acronym": "P&D Lead",
+"title": "Pipe and Drape Lead",
+"responsibility": "Supervises pipe and drape installation crews.",
+"aliases": []
+},
+{
+"department": "Stage & Scenic",
+"acronym": "Set Tech",
+"title": "Set Installation Technician",
+"responsibility": "Assembles and installs production sets and scenic elements.",
+"aliases": []
+},
+{
+"department": "Stage & Scenic",
+"acronym": "Props Tech",
+"title": "Props Technician",
+"responsibility": "Prepares, maintains and manages production props.",
+"aliases": []
+},
+{
+"department": "Stage & Scenic",
+"acronym": "Scenic Painter",
+"title": "Scenic Painter",
+"responsibility": "Applies decorative finishes to scenic elements.",
+"aliases": []
+},
+{
+"department": "Stage & Scenic",
+"acronym": "Scenic Fabricator",
+"title": "Scenic Fabrication Technician",
+"responsibility": "Manufactures custom scenic and production structures.",
+"aliases": []
+},
+{
+"department": "Stage & Scenic",
+"acronym": "Soft Goods",
+"title": "Soft Goods Technician",
+"responsibility": "Installs curtains, fabrics, backdrops and theatrical drapery.",
+"aliases": []
+},
+{
+"department": "Stage & Scenic",
+"acronym": "Backstage Tech",
+"title": "Backstage Technician",
+"responsibility": "Supports backstage equipment, transitions and technical operations.",
+"aliases": []
+},
+{
+"department": "Stage & Scenic",
+"acronym": "Stage Utility",
+"title": "Stage Utility Technician",
+"responsibility": "Provides general technical assistance for stage operations.",
+"aliases": []
+},
+{
+"department": "Stage & Scenic",
+"acronym": "Stage Crew",
+"title": "Stage Crew Member",
+"responsibility": "Assists with stage setup, transitions and dismantling.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "SC",
+"title": "Show Caller",
+"responsibility": "Calls production cues and coordinates live show execution.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "SM",
+"title": "Stage Manager",
+"responsibility": "Manages stage activities, speakers and backstage timing.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "ASM",
+"title": "Assistant Stage Manager",
+"responsibility": "Assists the stage manager with talent and backstage coordination.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "DSM",
+"title": "Deputy Stage Manager",
+"responsibility": "Supports show documentation, rehearsals and cue execution.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "PM",
+"title": "Production Manager",
+"responsibility": "Oversees production logistics, staffing and technical delivery.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "TM",
+"title": "Technical Manager",
+"responsibility": "Coordinates technical departments and production requirements.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "TD",
+"title": "Technical Director",
+"responsibility": "Oversees technical planning, integration and execution.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "AD",
+"title": "Assistant Director",
+"responsibility": "Assists the director with production coordination and execution.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "DIR",
+"title": "Show Director",
+"responsibility": "Directs the creative and operational execution of the show.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "SP",
+"title": "Show Producer",
+"responsibility": "Oversees show content, programming and production delivery.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "AP",
+"title": "Associate Producer",
+"responsibility": "Supports production planning, content and coordination.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "TP",
+"title": "Technical Producer",
+"responsibility": "Translates production requirements into technical execution plans.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "PA",
+"title": "Production Assistant",
+"responsibility": "Provides administrative, logistical and on-site production support.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "Teleprompter",
+"title": "Teleprompter Operator",
+"responsibility": "Operates scrolling scripts for presenters and speakers.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "Timer Op",
+"title": "Speaker Timer Operator",
+"responsibility": "Manages presentation countdowns and timing displays.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "Cue Tech",
+"title": "Presentation Cue Technician",
+"responsibility": "Manages presenter cueing devices and presentation controls.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "Talent Wrangler",
+"title": "Speaker/Talent Coordinator",
+"responsibility": "Coordinates speaker readiness, movement and stage appearances.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "Backstage Manager",
+"title": "Backstage Manager",
+"responsibility": "Oversees backstage personnel, activities and transitions.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "Content Manager",
+"title": "Presentation Content Manager",
+"responsibility": "Organizes, verifies and distributes event presentation assets.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "Content Tech",
+"title": "Presentation Content Technician",
+"responsibility": "Formats, tests and prepares presentation files for playback.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "Show Control",
+"title": "Show Control Operator",
+"responsibility": "Operates integrated systems that trigger synchronized production cues.",
+"aliases": []
+},
+{
+"department": "Show Operations & Presentation",
+"acronym": "Rehearsal Tech",
+"title": "Rehearsal Technician",
+"responsibility": "Provides technical support during rehearsals and presentation testing.",
+"aliases": []
+},
+{
+"department": "Power & Electrical",
+"acronym": "ELEC",
+"title": "Event Electrician",
+"responsibility": "Installs and maintains authorized temporary event electrical systems.",
+"aliases": [],
+"qualification_note": "Requires a verified ETCP Certified Entertainment Electrician or Licensed Electrician."
+},
+{
+"department": "Power & Electrical",
+"acronym": "PE",
+"title": "Production Electrician",
+"responsibility": "Plans and implements production electrical requirements.",
+"aliases": [],
+"qualification_note": "Requires a verified ETCP Certified Entertainment Electrician or Licensed Electrician."
+},
+{
+"department": "Power & Electrical",
+"acronym": "Power Lead",
+"title": "Lead Power Technician",
+"responsibility": "Supervises temporary power distribution and electrical crews.",
+"aliases": [],
+"qualification_note": "Requires a verified ETCP Certified Entertainment Electrician or Licensed Electrician."
+},
+{
+"department": "Power & Electrical",
+"acronym": "Power Tech",
+"title": "Power Distribution Technician",
+"responsibility": "Installs and monitors approved temporary power distribution systems.",
+"aliases": [],
+"qualification_note": "Requires a verified ETCP Certified Entertainment Electrician or Licensed Electrician."
+},
+{
+"department": "Power & Electrical",
+"acronym": "Distro Tech",
+"title": "Electrical Distribution Technician",
+"responsibility": "Configures and maintains electrical distribution equipment.",
+"aliases": [],
+"qualification_note": "Requires a verified ETCP Certified Entertainment Electrician or Licensed Electrician."
+},
+{
+"department": "Power & Electrical",
+"acronym": "GEN Tech",
+"title": "Generator Technician",
+"responsibility": "Installs, maintains and troubleshoots generator equipment.",
+"aliases": []
+},
+{
+"department": "Power & Electrical",
+"acronym": "GEN Op",
+"title": "Generator Operator",
+"responsibility": "Operates and monitors temporary power generators.",
+"aliases": []
+},
+{
+"department": "Power & Electrical",
+"acronym": "Cable Tech",
+"title": "Cable Technician",
+"responsibility": "Installs, organizes, labels and tests production cabling.",
+"aliases": []
+},
+{
+"department": "Power & Electrical",
+"acronym": "Power Utility",
+"title": "Power Utility Technician",
+"responsibility": "Assists qualified personnel with power equipment and cable management.",
+"aliases": []
+},
+{
+"department": "Labor & Logistics",
+"acronym": "CL",
+"title": "Crew Lead",
+"responsibility": "Directs assigned technicians and coordinates daily crew activities.",
+"aliases": []
+},
+{
+"department": "Labor & Logistics",
+"acronym": "LC",
+"title": "Labor Coordinator",
+"responsibility": "Schedules, books and communicates with production personnel.",
+"aliases": []
+},
+{
+"department": "Labor & Logistics",
+"acronym": "LS",
+"title": "Labor Supervisor",
+"responsibility": "Supervises on-site labor performance and assignments.",
+"aliases": []
+},
+{
+"department": "Labor & Logistics",
+"acronym": "LM",
+"title": "Labor Manager",
+"responsibility": "Oversees staffing operations, scheduling and labor resources.",
+"aliases": []
+},
+{
+"department": "Labor & Logistics",
+"acronym": "GL",
+"title": "General Labor",
+"responsibility": "Performs general equipment handling and production support tasks.",
+"aliases": []
+},
+{
+"department": "Labor & Logistics",
+"acronym": "Loader",
+"title": "Truck Loader/Unloader",
+"responsibility": "Loads and unloads production equipment safely.",
+"aliases": []
+},
+{
+"department": "Labor & Logistics",
+"acronym": "Truck Lead",
+"title": "Truck Loading Lead",
+"responsibility": "Coordinates truck packing, unloading and equipment placement.",
+"aliases": []
+},
+{
+"department": "Labor & Logistics",
+"acronym": "Dock Lead",
+"title": "Loading Dock Lead",
+"responsibility": "Coordinates loading dock personnel and equipment movement.",
+"aliases": []
+},
+{
+"department": "Labor & Logistics",
+"acronym": "Dock Master",
+"title": "Loading Dock Manager",
+"responsibility": "Manages dock scheduling, vehicle access and loading operations.",
+"aliases": []
+},
+{
+"department": "Labor & Logistics",
+"acronym": "Forklift Op",
+"title": "Forklift Operator",
+"responsibility": "Operates forklifts to transport approved equipment and materials.",
+"aliases": [],
+"qualification_note": "Requires a verified Powered Industrial Truck (Forklift) Operator Certification."
+},
+{
+"department": "Labor & Logistics",
+"acronym": "Scissor Op",
+"title": "Scissor Lift Operator",
+"responsibility": "Operates scissor lifts for authorized elevated production work.",
+"aliases": [],
+"qualification_note": "Requires a verified Aerial Work Platform (MEWP) Operator Training."
+},
+{
+"department": "Labor & Logistics",
+"acronym": "Boom Op",
+"title": "Boom Lift Operator",
+"responsibility": "Operates boom lifts for authorized elevated production work.",
+"aliases": [],
+"qualification_note": "Requires a verified Aerial Work Platform (MEWP) Operator Training."
+},
+{
+"department": "Labor & Logistics",
+"acronym": "Runner",
+"title": "Production Runner",
+"responsibility": "Handles production errands, deliveries and logistical requests.",
+"aliases": []
+},
+{
+"department": "Labor & Logistics",
+"acronym": "Driver",
+"title": "Production Driver",
+"responsibility": "Transports production equipment or personnel.",
+"aliases": []
+},
+{
+"department": "Labor & Logistics",
+"acronym": "WH Tech",
+"title": "Warehouse Technician",
+"responsibility": "Prepares, organizes and maintains production inventory.",
+"aliases": []
+},
+{
+"department": "Labor & Logistics",
+"acronym": "WH Lead",
+"title": "Warehouse Lead",
+"responsibility": "Supervises warehouse operations and equipment preparation.",
+"aliases": []
+},
+{
+"department": "Labor & Logistics",
+"acronym": "QC Tech",
+"title": "Quality Control Technician",
+"responsibility": "Inspects and tests equipment for operational readiness.",
+"aliases": []
+},
+{
+"department": "Labor & Logistics",
+"acronym": "Prep Tech",
+"title": "Equipment Preparation Technician",
+"responsibility": "Tests, configures and packages equipment for events.",
+"aliases": []
+},
+{
+"department": "Labor & Logistics",
+"acronym": "Cable Utility",
+"title": "Cable Utility Technician",
+"responsibility": "Assists with cable installation, organization and removal.",
+"aliases": []
+},
+{
+"department": "Labor & Logistics",
+"acronym": "Logistics Lead",
+"title": "Logistics Lead",
+"responsibility": "Oversees equipment movement and production logistics.",
+"aliases": []
+},
+{
+"department": "Labor & Logistics",
+"acronym": "Logistics Coordinator",
+"title": "Logistics Coordinator",
+"responsibility": "Coordinates transportation, deliveries and equipment schedules.",
+"aliases": []
+},
+{
+"department": "Labor & Logistics",
+"acronym": "Site Supervisor",
+"title": "On-Site Supervisor",
+"responsibility": "Oversees on-site personnel, assignments and operational compliance.",
+"aliases": []
+},
+{
+"department": "Specialty AV & Event Technology",
+"acronym": "SFX",
+"title": "Special Effects Technician",
+"responsibility": "Installs and maintains approved special effects equipment.",
+"aliases": [],
+"qualification_note": "Requires a verified Special Effects / Pyrotechnics Operator License."
+},
+{
+"department": "Specialty AV & Event Technology",
+"acronym": "Laser Tech",
+"title": "Laser Technician",
+"responsibility": "Configures and maintains entertainment laser systems.",
+"aliases": [],
+"qualification_note": "Requires a verified Laser Safety Officer Training."
+},
+{
+"department": "Specialty AV & Event Technology",
+"acronym": "Laser Op",
+"title": "Laser Operator",
+"responsibility": "Operates authorized laser effects according to safety requirements.",
+"aliases": [],
+"qualification_note": "Requires a verified Laser Safety Officer Training."
+},
+{
+"department": "Specialty AV & Event Technology",
+"acronym": "FX Op",
+"title": "Special Effects Operator",
+"responsibility": "Executes approved special effects during live productions.",
+"aliases": [],
+"qualification_note": "Requires a verified Special Effects / Pyrotechnics Operator License."
+},
+{
+"department": "Specialty AV & Event Technology",
+"acronym": "PMAP",
+"title": "Projection Mapping Technician",
+"responsibility": "Aligns and maps projected content onto physical surfaces.",
+"aliases": []
+},
+{
+"department": "Specialty AV & Event Technology",
+"acronym": "XR Tech",
+"title": "Extended Reality Technician",
+"responsibility": "Configures and supports extended reality production environments.",
+"aliases": []
+},
+{
+"department": "Specialty AV & Event Technology",
+"acronym": "AR Tech",
+"title": "Augmented Reality Technician",
+"responsibility": "Integrates digital overlays into live production environments.",
+"aliases": []
+},
+{
+"department": "Specialty AV & Event Technology",
+"acronym": "VR Tech",
+"title": "Virtual Reality Technician",
+"responsibility": "Installs and supports virtual reality experiences.",
+"aliases": []
+},
+{
+"department": "Specialty AV & Event Technology",
+"acronym": "VP Tech",
+"title": "Virtual Production Technician",
+"responsibility": "Supports real-time virtual environments and production systems.",
+"aliases": []
+},
+{
+"department": "Specialty AV & Event Technology",
+"acronym": "Simul Tech",
+"title": "Simultaneous Interpretation Technician",
+"responsibility": "Configures multilingual interpretation and distribution systems.",
+"aliases": []
+},
+{
+"department": "Specialty AV & Event Technology",
+"acronym": "Interpreter Audio",
+"title": "Interpretation Audio Technician",
+"responsibility": "Manages audio feeds for interpreters and multilingual audiences.",
+"aliases": []
+},
+{
+"department": "Specialty AV & Event Technology",
+"acronym": "ALD Tech",
+"title": "Assistive Listening Technician",
+"responsibility": "Configures and supports accessible listening systems.",
+"aliases": []
+},
+{
+"department": "Specialty AV & Event Technology",
+"acronym": "Silent Disco",
+"title": "Wireless Headphone Technician",
+"responsibility": "Manages wireless headphone audio distribution systems.",
+"aliases": []
+},
+{
+"department": "Specialty AV & Event Technology",
+"acronym": "Interactive Tech",
+"title": "Interactive Technology Technician",
+"responsibility": "Configures and supports interactive event experiences.",
+"aliases": []
+},
+{
+"department": "Specialty AV & Event Technology",
+"acronym": "Touchscreen Tech",
+"title": "Touchscreen Systems Technician",
+"responsibility": "Installs and maintains interactive touchscreen displays.",
+"aliases": []
+},
+{
+"department": "Specialty AV & Event Technology",
+"acronym": "Drone Op",
+"title": "Drone Camera Operator",
+"responsibility": "Captures authorized aerial footage using drone systems.",
+"aliases": [],
+"qualification_note": "Requires a verified FAA Part 107 Remote Pilot Certificate."
+},
+{
+"department": "Specialty AV & Event Technology",
+"acronym": "Hologram Tech",
+"title": "Holographic Display Technician",
+"responsibility": "Installs and operates holographic or hologram-style display systems.",
+"aliases": []
+},
+{
+"department": "Production Management & Coordination",
+"acronym": "EP",
+"title": "Executive Producer",
+"responsibility": "Oversees overall production strategy, budget and delivery.",
+"aliases": []
+},
+{
+"department": "Production Management & Coordination",
+"acronym": "PD",
+"title": "Production Director",
+"responsibility": "Directs production operations and departmental execution.",
+"aliases": []
+},
+{
+"department": "Production Management & Coordination",
+"acronym": "PM",
+"title": "Production Manager",
+"responsibility": "Manages production schedules, resources, budgets and personnel.",
+"aliases": []
+},
+{
+"department": "Production Management & Coordination",
+"acronym": "APM",
+"title": "Assistant Production Manager",
+"responsibility": "Supports production planning, scheduling and logistics.",
+"aliases": []
+},
+{
+"department": "Production Management & Coordination",
+"acronym": "PC",
+"title": "Production Coordinator",
+"responsibility": "Coordinates production documentation, schedules and communication.",
+"aliases": []
+},
+{
+"department": "Production Management & Coordination",
+"acronym": "TD",
+"title": "Technical Director",
+"responsibility": "Oversees technical design, planning and production execution.",
+"aliases": []
+},
+{
+"department": "Production Management & Coordination",
+"acronym": "ATD",
+"title": "Assistant Technical Director",
+"responsibility": "Assists with technical planning and departmental coordination.",
+"aliases": []
+},
+{
+"department": "Production Management & Coordination",
+"acronym": "OM",
+"title": "Operations Manager",
+"responsibility": "Oversees operational resources, personnel and business processes.",
+"aliases": []
+},
+{
+"department": "Production Management & Coordination",
+"acronym": "EM",
+"title": "Event Manager",
+"responsibility": "Coordinates overall event logistics and operational delivery.",
+"aliases": []
+},
+{
+"department": "Production Management & Coordination",
+"acronym": "AVM",
+"title": "AV Manager",
+"responsibility": "Manages audiovisual services, equipment and technical personnel.",
+"aliases": []
+},
+{
+"department": "Production Management & Coordination",
+"acronym": "DOAV",
+"title": "Director of Audio Visual",
+"responsibility": "Oversees audiovisual department operations and service delivery.",
+"aliases": []
+},
+{
+"department": "Production Management & Coordination",
+"acronym": "DSM",
+"title": "Director of Show Management",
+"responsibility": "Oversees show management personnel and operational standards.",
+"aliases": []
+},
+{
+"department": "Production Management & Coordination",
+"acronym": "AM",
+"title": "Account Manager",
+"responsibility": "Manages client relationships, production requirements and service coordination.",
+"aliases": []
+},
+{
+"department": "Production Management & Coordination",
+"acronym": "TPM",
+"title": "Technical Project Manager",
+"responsibility": "Manages technical project scope, schedules and deliverables.",
+"aliases": []
+},
+{
+"department": "Production Management & Coordination",
+"acronym": "Site Lead",
+"title": "Event Site Lead",
+"responsibility": "Serves as the primary on-site operational point of contact.",
+"aliases": []
+},
+{
+"department": "Production Management & Coordination",
+"acronym": "Safety Officer",
+"title": "Event Safety Officer",
+"responsibility": "Monitors workplace safety and compliance with applicable requirements.",
+"aliases": []
+}
+]

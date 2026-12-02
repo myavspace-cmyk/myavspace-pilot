@@ -1,0 +1,258 @@
+department	acronym	title	responsibility
+Audio	A1	Lead Audio Engineer	Designs, configures, mixes and manages event audio systems.
+Audio	A2	Audio Technician	Assists the A1 with microphones, patching, communications and troubleshooting.
+Audio	A3	Audio Assistant	Supports audio setup, cable management and equipment handling.
+Audio	FOH	Front of House Engineer	Mixes live audio for the audience.
+Audio	MON	Monitor Engineer	Manages stage monitors and performer audio mixes.
+Audio	SE	Audio Systems Engineer	Designs, tunes, optimizes and troubleshoots sound systems.
+Audio	RF	RF Technician	Coordinates wireless frequencies and manages wireless audio equipment.
+Audio	PA Tech	PA Systems Technician	Installs, configures and maintains loudspeaker systems.
+Audio	COM	Communications Technician	Configures and manages wired and wireless intercom systems.
+Audio	Dante Tech	Dante Network Technician	Configures and troubleshoots Dante audio networks.
+Audio	Show A1	Show Audio Engineer	Operates the main audio console during live programming.
+Audio	Show A2	Show Audio Technician	Manages microphones, backstage audio and communications during shows.
+Audio	Audio Utility	Audio Utility Technician	Supports audio installation, strike and general technical operations.
+Audio	Audio Assist	Audio Assistant	Assists audio engineers with equipment and technical tasks.
+Audio	Audio Breakout	Breakout Audio Technician	Operates and maintains audio systems in breakout rooms.
+Audio	Playback Audio	Audio Playback Operator	Manages music, sound effects and prerecorded audio cues.
+Audio	Audio Record	Audio Recording Technician	Captures, monitors and manages event audio recordings.
+Video	V1	Lead Video Engineer	Oversees video systems, signal routing and technical execution.
+Video	V2	Video Technician	Assists with video equipment, signal distribution and troubleshooting.
+Video	V3	Video Assistant	Supports video installation, cabling and equipment handling.
+Video	TD	Video Technical Director	Switches live video sources and executes visual production cues.
+Video	EIC	Engineer in Charge	Oversees complex video and broadcast engineering systems.
+Video	VE	Video Systems Engineer	Designs, configures and maintains video signal infrastructure.
+Video	PROJ	Projectionist	Installs, aligns, calibrates and operates projection systems.
+Video	PROJ Assist	Projection Assistant	Assists with projector installation, alignment and maintenance.
+Video	LED Tech	LED Wall Technician	Assembles, configures and troubleshoots LED displays.
+Video	LED Lead	Lead LED Technician	Supervises LED wall installation and technical operations.
+Video	LED Eng	LED Systems Engineer	Designs and configures LED display systems and signal processing.
+Video	LED Proc	LED Processor Operator	Configures LED processors, mapping and display calibration.
+Video	GFX	Graphics Operator	Operates presentation graphics and on-screen visual content.
+Video	GFX Assist	Graphics Assistant	Prepares, organizes and verifies presentation content.
+Video	PPT	PowerPoint Operator	Operates PowerPoint and other presentation software during events.
+Video	Playback	Video Playback Operator	Executes prerecorded video and multimedia playback cues.
+Video	MSO	Media Server Operator	Configures and operates advanced media playback systems.
+Video	E2 Op	Barco E2 Operator	Operates Barco E2 presentation switching systems.
+Video	S3 Op	Barco S3 Operator	Operates Barco S3 presentation switching systems.
+Video	Spyder Op	Christie Spyder Operator	Manages multiscreen switching and image processing.
+Video	Aquilon Op	Analog Way Aquilon Operator	Operates Aquilon presentation processing systems.
+Video	Resolume Op	Resolume Operator	Manages live visuals and multimedia playback using Resolume.
+Video	Disguise Op	Disguise Operator	Operates Disguise media servers and complex visual environments.
+Video	Millumin Op	Millumin Operator	Manages multimedia playback and projection mapping using Millumin.
+Video	DSM Tech	Downstage Monitor Technician	Installs and manages presenter confidence monitors.
+Video	Video Utility	Video Utility Technician	Supports video load-in, load-out, cabling and equipment setup.
+Video	Video Record	Video Recording Technician	Records, monitors and manages event video files.
+Video	Show V1	Show Video Engineer	Oversees video system performance during live programming.
+Video	Show V2	Show Video Technician	Supports live video operations and resolves technical issues.
+Camera	CAM	Camera Operator	Captures live event footage according to production direction.
+Camera	CAM Lead	Lead Camera Operator	Coordinates camera operators, positioning and shot assignments.
+Camera	HH CAM	Handheld Camera Operator	Captures mobile and dynamic handheld camera footage.
+Camera	PTZ	PTZ Camera Operator	Remotely controls pan, tilt and zoom cameras.
+Camera	Robo CAM	Robotic Camera Operator	Operates automated and remotely controlled camera systems.
+Camera	CCU	Camera Control Unit Operator	Adjusts camera exposure, color and image settings remotely.
+Camera	Shader	Camera Shader	Matches camera color, exposure and image quality.
+Camera	JIB	Camera Jib Operator	Operates camera cranes for elevated and sweeping shots.
+Camera	Steadicam	Steadicam Operator	Captures stabilized moving camera footage.
+Camera	Gimbal Op	Gimbal Camera Operator	Operates motorized camera stabilization systems.
+Camera	CAM Utility	Camera Utility Technician	Supports camera setup, cabling and equipment movement.
+Camera	CAM Assist	Camera Assistant	Assists with camera preparation, lenses and accessories.
+Camera	DIT	Digital Imaging Technician	Manages digital image quality, media and recording workflows.
+Camera	DP	Director of Photography	Oversees camera composition, lighting and visual direction.
+Camera	VID	Videographer	Captures event footage for documentation and promotional content.
+Camera	PHOTO	Event Photographer	Captures professional still images of events and attendees.
+Lighting	L1	Lead Lighting Technician	Oversees lighting installation, configuration and technical execution.
+Lighting	L2	Lighting Technician	Installs, addresses, focuses and troubleshoots lighting fixtures.
+Lighting	L3	Lighting Assistant	Supports lighting setup, cabling and equipment handling.
+Lighting	LD	Lighting Designer	Develops lighting concepts, looks and visual environments.
+Lighting	LX	Lighting Technician	Installs and maintains event lighting equipment.
+Lighting	LBO	Lighting Board Operator	Executes lighting cues using a lighting console.
+Lighting	LP	Lighting Programmer	Programs lighting fixtures, effects, looks and show cues.
+Lighting	ME	Master Electrician	Oversees lighting power, distribution and electrical installation.
+Lighting	Dimmer Tech	Dimmer Technician	Configures and maintains lighting dimming systems.
+Lighting	Spot Op	Followspot Operator	Manually follows presenters or performers with a spotlight.
+Lighting	Robo Spot	Remote Followspot Operator	Controls remotely operated followspot systems.
+Lighting	Fixture Tech	Lighting Fixture Technician	Configures, maintains and troubleshoots lighting fixtures.
+Lighting	Lighting Network	Lighting Network Technician	Manages DMX, Art-Net and sACN lighting networks.
+Lighting	Uplight Tech	Uplighting Technician	Installs and programs decorative uplighting systems.
+Lighting	Lighting Utility	Lighting Utility Technician	Supports lighting installation, strike and cable management.
+Lighting	Show L1	Show Lighting Technician	Oversees lighting system performance during live events.
+Lighting	Show L2	Show Lighting Assistant	Supports lighting operations and troubleshooting during shows.
+Lighting	MA Op	grandMA Console Operator	Programs and operates grandMA lighting consoles.
+Lighting	Hog Op	Hog Console Operator	Programs and operates Hog lighting consoles.
+Lighting	ETC Op	ETC Console Operator	Programs and operates ETC lighting consoles.
+Lighting	Avo Op	Avolites Console Operator	Programs and operates Avolites lighting consoles.
+Rigging	HR	Head Rigger	Oversees rigging plans, crew assignments and safe execution.
+Rigging	UR	Up Rigger	Performs authorized overhead rigging and elevated installations.
+Rigging	DR	Down Rigger	Supports overhead riggers from ground level.
+Rigging	GR	Ground Rigger	Assembles ground-level rigging equipment and prepares loads.
+Rigging	AR	Arena Rigger	Installs overhead rigging systems in large venues.
+Rigging	RR	Rope Access Rigger	Performs specialized rigging using rope access techniques.
+Rigging	Motor Tech	Chain Motor Technician	Inspects, installs and maintains chain hoist systems.
+Rigging	Motor Op	Motor Control Operator	Operates motor control systems for suspended production equipment.
+Rigging	Truss Tech	Truss Technician	Assembles and dismantles approved truss structures.
+Rigging	Rigging Lead	Rigging Crew Lead	Coordinates rigging crew activities and assignments.
+Rigging	Rigging Assist	Rigging Assistant	Supports qualified riggers with equipment and ground operations.
+Rigging	Automation Op	Stage Automation Operator	Operates automated scenic and stage movement systems.
+Rigging	Rigging Supervisor	Rigging Supervisor	Supervises rigging operations and compliance with safety requirements.
+General AV & Breakout	GAV	General AV Technician	Installs, operates and troubleshoots standard audio, video and lighting equipment.
+General AV & Breakout	AV Lead	Lead AV Technician	Supervises AV technicians and coordinates technical installations.
+General AV & Breakout	AV Assist	AV Assistant	Supports general AV setup, operation and strike.
+General AV & Breakout	BO	Breakout Room Technician	Sets up and operates AV equipment for breakout sessions.
+General AV & Breakout	BO Lead	Breakout Room Lead	Coordinates technicians and equipment across breakout rooms.
+General AV & Breakout	BO Float	Breakout Room Floater	Provides technical coverage and troubleshooting across multiple rooms.
+General AV & Breakout	BO Supervisor	Breakout Room Supervisor	Oversees breakout room staffing, readiness and technical execution.
+General AV & Breakout	GS Tech	General Session Technician	Supports technical operations within the main event session.
+General AV & Breakout	GS Utility	General Session Utility	Assists general session departments with installation and strike.
+General AV & Breakout	MR Tech	Meeting Room Technician	Operates and maintains AV systems in meeting rooms.
+General AV & Breakout	CR Tech	Conference Room Technician	Supports conference room presentations and collaboration systems.
+General AV & Breakout	Expo Tech	Exhibition AV Technician	Installs and supports AV equipment in exhibition spaces.
+General AV & Breakout	Trade Show Tech	Trade Show AV Technician	Provides technical support for exhibitor booths and trade shows.
+General AV & Breakout	Hotel AV	Hotel AV Technician	Delivers AV services for hotel meetings and events.
+General AV & Breakout	SRR Tech	Speaker Ready Room Technician	Prepares, tests and organizes speaker presentations.
+General AV & Breakout	SRR Lead	Speaker Ready Room Lead	Oversees presentation collection, verification and distribution.
+General AV & Breakout	AV Float	AV Floater	Provides flexible technical support across event departments.
+General AV & Breakout	AV Support	AV Technical Support	Diagnoses and resolves audiovisual technical issues.
+General AV & Breakout	AV Utility	General AV Utility	Assists multiple AV departments with equipment and labor.
+Streaming, Broadcast & Hybrid Events	SE	Streaming Engineer	Designs and manages live streaming infrastructure.
+Streaming, Broadcast & Hybrid Events	SO	Streaming Operator	Operates streaming platforms and monitors live broadcasts.
+Streaming, Broadcast & Hybrid Events	WC	Webcast Operator	Executes webcasts and manages online event feeds.
+Streaming, Broadcast & Hybrid Events	WE	Webcast Engineer	Configures and troubleshoots webcast production systems.
+Streaming, Broadcast & Hybrid Events	BC Eng	Broadcast Engineer	Designs, maintains and troubleshoots broadcast infrastructure.
+Streaming, Broadcast & Hybrid Events	BC Tech	Broadcast Technician	Supports broadcast equipment installation and operation.
+Streaming, Broadcast & Hybrid Events	BC TD	Broadcast Technical Director	Executes live broadcast switching and production cues.
+Streaming, Broadcast & Hybrid Events	VMIX	vMix Operator	Operates vMix for live switching, streaming and recording.
+Streaming, Broadcast & Hybrid Events	OBS	OBS Operator	Manages live streaming and recording using OBS Studio.
+Streaming, Broadcast & Hybrid Events	TC Op	TriCaster Operator	Operates TriCaster live production systems.
+Streaming, Broadcast & Hybrid Events	Zoom Op	Zoom Operator	Manages Zoom meetings, webinars and remote participants.
+Streaming, Broadcast & Hybrid Events	Teams Op	Microsoft Teams Operator	Operates Microsoft Teams meetings and virtual events.
+Streaming, Broadcast & Hybrid Events	Webex Op	Webex Operator	Manages Webex meetings and webinar operations.
+Streaming, Broadcast & Hybrid Events	HE Tech	Hybrid Event Technician	Integrates in-person and remote event technologies.
+Streaming, Broadcast & Hybrid Events	VE Tech	Virtual Event Technician	Supports online event platforms and virtual presentations.
+Streaming, Broadcast & Hybrid Events	Remote Guest	Remote Guest Technician	Tests and manages remote speakers' technical connections.
+Streaming, Broadcast & Hybrid Events	NDI Tech	NDI Network Technician	Configures and troubleshoots network-based video workflows.
+Streaming, Broadcast & Hybrid Events	Encoder Tech	Video Encoding Technician	Configures video encoders and transmission settings.
+Streaming, Broadcast & Hybrid Events	Replay Op	Instant Replay Operator	Captures and plays back recorded event moments.
+Streaming, Broadcast & Hybrid Events	ISO Record	ISO Recording Technician	Records and monitors individual audio or video sources.
+Streaming, Broadcast & Hybrid Events	CC Op	Closed Captioning Operator	Manages captioning feeds and accessibility display systems.
+Streaming, Broadcast & Hybrid Events	Stream Monitor	Stream Monitoring Technician	Monitors streaming quality, connectivity and viewer experience.
+Streaming, Broadcast & Hybrid Events	Virtual Producer	Virtual Event Producer	Coordinates virtual programming, speakers and technical execution.
+IT & Networking	IT	IT Technician	Supports computers, software and event technology infrastructure.
+IT & Networking	IT Lead	Lead IT Technician	Oversees event IT operations and technical support personnel.
+IT & Networking	NE	Network Engineer	Designs and manages event network infrastructure.
+IT & Networking	NT	Network Technician	Installs, configures and troubleshoots network equipment.
+IT & Networking	Wi-Fi Tech	Wireless Network Technician	Configures and maintains wireless connectivity.
+IT & Networking	AV IT	AV/IT Integration Technician	Integrates audiovisual systems with IT infrastructure.
+IT & Networking	Fiber Tech	Fiber Optic Technician	Installs, tests and troubleshoots fiber optic connections.
+IT & Networking	Internet Tech	Event Internet Technician	Manages event internet connectivity and bandwidth distribution.
+IT & Networking	Computer Tech	Computer Technician	Configures and maintains presentation and production computers.
+IT & Networking	Desktop Support	Desktop Support Technician	Provides computer hardware and software troubleshooting.
+IT & Networking	AV Programmer	AV Control Systems Programmer	Programs integrated audiovisual control systems.
+IT & Networking	Event App Tech	Event Application Technician	Supports event applications and digital engagement platforms.
+IT & Networking	Registration Tech	Registration Technician	Configures and supports electronic event registration systems.
+IT & Networking	ARS Tech	Audience Response Technician	Operates audience polling and interactive response systems.
+IT & Networking	Digital Signage	Digital Signage Technician	Configures and manages digital information displays.
+Stage & Scenic	SH	Stagehand	Assists with production equipment loading, setup and strike.
+Stage & Scenic	SH Lead	Lead Stagehand	Supervises stagehands and coordinates assigned labor tasks.
+Stage & Scenic	SC	Stage Carpenter	Builds, assembles and dismantles stage structures.
+Stage & Scenic	Scenic Lead	Lead Scenic Carpenter	Supervises scenic construction and installation.
+Stage & Scenic	Scenic Tech	Scenic Technician	Installs and maintains scenic elements and event sets.
+Stage & Scenic	Stage Tech	Staging Technician	Installs stages, risers, platforms and accessories.
+Stage & Scenic	Deck Tech	Stage Deck Technician	Supports stage deck installation and backstage operations.
+Stage & Scenic	Deck Lead	Stage Deck Lead	Coordinates stage deck crew and backstage technical activities.
+Stage & Scenic	P&D	Pipe and Drape Technician	Installs and dismantles pipe and drape systems.
+Stage & Scenic	P&D Lead	Pipe and Drape Lead	Supervises pipe and drape installation crews.
+Stage & Scenic	Set Tech	Set Installation Technician	Assembles and installs production sets and scenic elements.
+Stage & Scenic	Props Tech	Props Technician	Prepares, maintains and manages production props.
+Stage & Scenic	Scenic Painter	Scenic Painter	Applies decorative finishes to scenic elements.
+Stage & Scenic	Scenic Fabricator	Scenic Fabrication Technician	Manufactures custom scenic and production structures.
+Stage & Scenic	Soft Goods	Soft Goods Technician	Installs curtains, fabrics, backdrops and theatrical drapery.
+Stage & Scenic	Backstage Tech	Backstage Technician	Supports backstage equipment, transitions and technical operations.
+Stage & Scenic	Stage Utility	Stage Utility Technician	Provides general technical assistance for stage operations.
+Stage & Scenic	Stage Crew	Stage Crew Member	Assists with stage setup, transitions and dismantling.
+Show Operations & Presentation	SC	Show Caller	Calls production cues and coordinates live show execution.
+Show Operations & Presentation	SM	Stage Manager	Manages stage activities, speakers and backstage timing.
+Show Operations & Presentation	ASM	Assistant Stage Manager	Assists the stage manager with talent and backstage coordination.
+Show Operations & Presentation	DSM	Deputy Stage Manager	Supports show documentation, rehearsals and cue execution.
+Show Operations & Presentation	PM	Production Manager	Oversees production logistics, staffing and technical delivery.
+Show Operations & Presentation	TM	Technical Manager	Coordinates technical departments and production requirements.
+Show Operations & Presentation	TD	Technical Director	Oversees technical planning, integration and execution.
+Show Operations & Presentation	AD	Assistant Director	Assists the director with production coordination and execution.
+Show Operations & Presentation	DIR	Show Director	Directs the creative and operational execution of the show.
+Show Operations & Presentation	SP	Show Producer	Oversees show content, programming and production delivery.
+Show Operations & Presentation	AP	Associate Producer	Supports production planning, content and coordination.
+Show Operations & Presentation	TP	Technical Producer	Translates production requirements into technical execution plans.
+Show Operations & Presentation	PA	Production Assistant	Provides administrative, logistical and on-site production support.
+Show Operations & Presentation	Teleprompter	Teleprompter Operator	Operates scrolling scripts for presenters and speakers.
+Show Operations & Presentation	Timer Op	Speaker Timer Operator	Manages presentation countdowns and timing displays.
+Show Operations & Presentation	Cue Tech	Presentation Cue Technician	Manages presenter cueing devices and presentation controls.
+Show Operations & Presentation	Talent Wrangler	Speaker/Talent Coordinator	Coordinates speaker readiness, movement and stage appearances.
+Show Operations & Presentation	Backstage Manager	Backstage Manager	Oversees backstage personnel, activities and transitions.
+Show Operations & Presentation	Content Manager	Presentation Content Manager	Organizes, verifies and distributes event presentation assets.
+Show Operations & Presentation	Content Tech	Presentation Content Technician	Formats, tests and prepares presentation files for playback.
+Show Operations & Presentation	Show Control	Show Control Operator	Operates integrated systems that trigger synchronized production cues.
+Show Operations & Presentation	Rehearsal Tech	Rehearsal Technician	Provides technical support during rehearsals and presentation testing.
+Power & Electrical	ELEC	Event Electrician	Installs and maintains authorized temporary event electrical systems.
+Power & Electrical	PE	Production Electrician	Plans and implements production electrical requirements.
+Power & Electrical	Power Lead	Lead Power Technician	Supervises temporary power distribution and electrical crews.
+Power & Electrical	Power Tech	Power Distribution Technician	Installs and monitors approved temporary power distribution systems.
+Power & Electrical	Distro Tech	Electrical Distribution Technician	Configures and maintains electrical distribution equipment.
+Power & Electrical	GEN Tech	Generator Technician	Installs, maintains and troubleshoots generator equipment.
+Power & Electrical	GEN Op	Generator Operator	Operates and monitors temporary power generators.
+Power & Electrical	Cable Tech	Cable Technician	Installs, organizes, labels and tests production cabling.
+Power & Electrical	Power Utility	Power Utility Technician	Assists qualified personnel with power equipment and cable management.
+Labor & Logistics	CL	Crew Lead	Directs assigned technicians and coordinates daily crew activities.
+Labor & Logistics	LC	Labor Coordinator	Schedules, books and communicates with production personnel.
+Labor & Logistics	LS	Labor Supervisor	Supervises on-site labor performance and assignments.
+Labor & Logistics	LM	Labor Manager	Oversees staffing operations, scheduling and labor resources.
+Labor & Logistics	GL	General Labor	Performs general equipment handling and production support tasks.
+Labor & Logistics	Loader	Truck Loader/Unloader	Loads and unloads production equipment safely.
+Labor & Logistics	Truck Lead	Truck Loading Lead	Coordinates truck packing, unloading and equipment placement.
+Labor & Logistics	Dock Lead	Loading Dock Lead	Coordinates loading dock personnel and equipment movement.
+Labor & Logistics	Dock Master	Loading Dock Manager	Manages dock scheduling, vehicle access and loading operations.
+Labor & Logistics	Forklift Op	Forklift Operator	Operates forklifts to transport approved equipment and materials.
+Labor & Logistics	Scissor Op	Scissor Lift Operator	Operates scissor lifts for authorized elevated production work.
+Labor & Logistics	Boom Op	Boom Lift Operator	Operates boom lifts for authorized elevated production work.
+Labor & Logistics	Runner	Production Runner	Handles production errands, deliveries and logistical requests.
+Labor & Logistics	Driver	Production Driver	Transports production equipment or personnel.
+Labor & Logistics	WH Tech	Warehouse Technician	Prepares, organizes and maintains production inventory.
+Labor & Logistics	WH Lead	Warehouse Lead	Supervises warehouse operations and equipment preparation.
+Labor & Logistics	QC Tech	Quality Control Technician	Inspects and tests equipment for operational readiness.
+Labor & Logistics	Prep Tech	Equipment Preparation Technician	Tests, configures and packages equipment for events.
+Labor & Logistics	Cable Utility	Cable Utility Technician	Assists with cable installation, organization and removal.
+Labor & Logistics	Logistics Lead	Logistics Lead	Oversees equipment movement and production logistics.
+Labor & Logistics	Logistics Coordinator	Logistics Coordinator	Coordinates transportation, deliveries and equipment schedules.
+Labor & Logistics	Site Supervisor	On-Site Supervisor	Oversees on-site personnel, assignments and operational compliance.
+Specialty AV & Event Technology	SFX	Special Effects Technician	Installs and maintains approved special effects equipment.
+Specialty AV & Event Technology	Laser Tech	Laser Technician	Configures and maintains entertainment laser systems.
+Specialty AV & Event Technology	Laser Op	Laser Operator	Operates authorized laser effects according to safety requirements.
+Specialty AV & Event Technology	FX Op	Special Effects Operator	Executes approved special effects during live productions.
+Specialty AV & Event Technology	PMAP	Projection Mapping Technician	Aligns and maps projected content onto physical surfaces.
+Specialty AV & Event Technology	XR Tech	Extended Reality Technician	Configures and supports extended reality production environments.
+Specialty AV & Event Technology	AR Tech	Augmented Reality Technician	Integrates digital overlays into live production environments.
+Specialty AV & Event Technology	VR Tech	Virtual Reality Technician	Installs and supports virtual reality experiences.
+Specialty AV & Event Technology	VP Tech	Virtual Production Technician	Supports real-time virtual environments and production systems.
+Specialty AV & Event Technology	Simul Tech	Simultaneous Interpretation Technician	Configures multilingual interpretation and distribution systems.
+Specialty AV & Event Technology	Interpreter Audio	Interpretation Audio Technician	Manages audio feeds for interpreters and multilingual audiences.
+Specialty AV & Event Technology	ALD Tech	Assistive Listening Technician	Configures and supports accessible listening systems.
+Specialty AV & Event Technology	Silent Disco	Wireless Headphone Technician	Manages wireless headphone audio distribution systems.
+Specialty AV & Event Technology	Interactive Tech	Interactive Technology Technician	Configures and supports interactive event experiences.
+Specialty AV & Event Technology	Touchscreen Tech	Touchscreen Systems Technician	Installs and maintains interactive touchscreen displays.
+Specialty AV & Event Technology	Drone Op	Drone Camera Operator	Captures authorized aerial footage using drone systems.
+Specialty AV & Event Technology	Hologram Tech	Holographic Display Technician	Installs and operates holographic or hologram-style display systems.
+Production Management & Coordination	EP	Executive Producer	Oversees overall production strategy, budget and delivery.
+Production Management & Coordination	PD	Production Director	Directs production operations and departmental execution.
+Production Management & Coordination	PM	Production Manager	Manages production schedules, resources, budgets and personnel.
+Production Management & Coordination	APM	Assistant Production Manager	Supports production planning, scheduling and logistics.
+Production Management & Coordination	PC	Production Coordinator	Coordinates production documentation, schedules and communication.
+Production Management & Coordination	TD	Technical Director	Oversees technical design, planning and production execution.
+Production Management & Coordination	ATD	Assistant Technical Director	Assists with technical planning and departmental coordination.
+Production Management & Coordination	OM	Operations Manager	Oversees operational resources, personnel and business processes.
+Production Management & Coordination	EM	Event Manager	Coordinates overall event logistics and operational delivery.
+Production Management & Coordination	AVM	AV Manager	Manages audiovisual services, equipment and technical personnel.
+Production Management & Coordination	DOAV	Director of Audio Visual	Oversees audiovisual department operations and service delivery.
+Production Management & Coordination	DSM	Director of Show Management	Oversees show management personnel and operational standards.
+Production Management & Coordination	AM	Account Manager	Manages client relationships, production requirements and service coordination.
+Production Management & Coordination	TPM	Technical Project Manager	Manages technical project scope, schedules and deliverables.
+Production Management & Coordination	Site Lead	Event Site Lead	Serves as the primary on-site operational point of contact.
+Production Management & Coordination	Safety Officer	Event Safety Officer	Monitors workplace safety and compliance with applicable requirements.
