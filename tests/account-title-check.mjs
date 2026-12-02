@@ -17,6 +17,6 @@ for(const [u,name,title] of cases){
   await c.close();
 }
 const pc=await b.newContext({...devices['iPhone 13']});const pp=await login(pc,'labor.taylor@example.com');await pp.click('[data-testid=hamb]');await pp.waitForTimeout(350);
-const dt=await pp.locator('[data-testid=drawer] .dr-user span').innerText();chk('Phone drawer shows the job title next to Sign out',dt.trim()==='Crew Coordinator',dt);
+const dt=await pp.locator('[data-testid=drawer] .dr-user span:not(.av)').innerText();chk('Phone drawer shows the job title next to Sign out',dt.trim()==='Crew Coordinator',dt);
 }catch(e){chk('No crash',false,String(e).slice(0,400));}
 console.log(`${out.filter(Boolean).length}/${out.length} account title checks`);await b.close();process.exit(out.every(Boolean)?0:1);
