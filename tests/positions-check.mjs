@@ -19,6 +19,7 @@ chk('Every position has its responsibility overview',pos.every(x=>x.overview&&x.
 chk('Ids are unique; duplicate acronyms are kept (3 TDs, 2 SEs)',new Set(pos.map(x=>x.id)).size===257&&pos.filter(x=>x.acronym==='TD').length===3&&pos.filter(x=>x.acronym==='SE').length===2);
 chk('Overlapping positions are flagged for review, not removed',pos.filter(x=>x.review_flag).length>=10&&pos.some(x=>x.acronym==='Audio Assist'&&x.review_flag),String(pos.filter(x=>x.review_flag).length)+' flagged');
 const A2=pos.find(x=>x.acronym==='A2'), GAV=pos.find(x=>x.acronym==='GAV'), BO=pos.find(x=>x.acronym==='BO'), CAM=pos.find(x=>x.acronym==='CAM');
+await sa.rpc('save_my_positions',{p_rows:[{position_id:CAM.id}],p_preferred:CAM.id}); // start from Sam's known state
 const ins=await sa.from('user_positions').insert({user_id:(await sa.auth.getUser()).data.user.id,position_id:A2.id,is_preferred:true});chk('Direct table writes are refused',!!ins.error,ins.error?.message);
 const dirw=await sa.from('av_positions').update({title:'Hacked'}).eq('id',A2.id).select();chk('Non-admins cannot change the master directory',(dirw.data??[]).length===0);
 
