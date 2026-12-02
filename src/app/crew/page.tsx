@@ -106,7 +106,7 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
         <>
           {shown.length === 0 ? <div className="empty">{crew.length ? "No one on the crew list matches." : "No freelancers on your crew list yet. Invite them from Team & invites."}</div> : (
             <div className="cards sec">{shown.map((c) => (
-              <div key={c.user_id} className="box" data-testid="crew-card">
+              <div key={c.user_id} className="box" data-testid="crew-card" data-name={c.full_name}>
                 <div className="row"><Avatar name={c.full_name} /><div style={{ minWidth: 0 }}><b>{c.full_name}</b><div className="small mut" data-testid="under-name">{underName(pro.get(c.user_id), c.role_title) ?? "Freelancer"}</div>{c.city && <div className="small mut">{c.city}</div>}</div>
                   {c.upcoming > 0 && <span className="chip green" style={{ marginLeft: "auto" }}>{c.upcoming} upcoming</span>}</div>
                 {(c.skills ?? []).length > 0 && <div className="row" style={{ gap: 4, marginTop: 10 }}>{c.skills.map((k) => <span key={k} className="chip">{k}</span>)}</div>}
