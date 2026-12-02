@@ -1,6 +1,6 @@
 // Every visible button, avatar and image uses 2px corners, on desktop and phone.
 import { chromium } from 'playwright';
-const B=process.env.BASE_URL.replace(/\/$/,''), PW=process.env.PILOT_PW, RAD=process.env.RAD||'4px';
+const B=process.env.BASE_URL.replace(/\/$/,''), PW=process.env.PILOT_PW, RAD=process.env.RAD||'6px';
 const b=await chromium.launch({args:['--no-sandbox']});const out=[];
 const chk=(n,ok,d='')=>{out.push(!!ok);console.log((ok?'PASS ':'FAIL ')+n+(d?' | '+d:''))};
 try{
