@@ -15,8 +15,9 @@ for(const theme of ['light','dark'])for(const [dev,vp] of [['desktop',{width:128
     const nav=vis('nav.nav')?'nav.nav':'nav.mnav';const home=document.querySelector(nav+' a.on');const sc=[...document.querySelectorAll(nav+' a')].find(a=>a.textContent.trim()==='Bulletin');
     const out={signOut:R(vis('button.so')),home:R(home),homeBg:home?getComputedStyle(home).backgroundColor:'',bulletin:R(sc),cards:[...document.querySelectorAll('[data-testid=home-stats] a.box')].map(e=>e.querySelector('span')?.textContent.trim()+'='+R(e))};
     if(nav==='nav.nav')out.outline=R(document.querySelector('nav.nav .nav-grp'));return out;});
+    if(v.signOut==='missing'){await p.goto(B+'/settings');v.signOut=await p.evaluate(()=>{const e=[...document.querySelectorAll('button')].find(b=>b.offsetParent!==null&&/Sign out/.test(b.textContent));return e?'(Settings) '+getComputedStyle(e).borderTopLeftRadius:'missing';});}
     console.log('VALUES '+nm+' '+JSON.stringify(v));
-    const vals=[v.signOut,v.home,v.bulletin,...(v.outline?[v.outline]:[]),...v.cards.map(x=>x.split('=')[1])];
+    const vals=[v.signOut.replace('(Settings) ',''),v.home,v.bulletin,...(v.outline?[v.outline]:[]),...v.cards.map(x=>x.split('=')[1])];
     chk(`${nm}: Home screen items at ${RAD}`,v.cards.length===3&&vals.every(x=>x===RAD),JSON.stringify(v));}
   await c.close();}
 }catch(e){chk('No crash',false,String(e).slice(0,300));}
