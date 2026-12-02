@@ -7,3 +7,4 @@ language sql stable security definer set search_path = '' as $$
 $$;
 alter policy up_read on public.user_positions using ((user_id = auth.uid()) or public.is_pilot_admin() or exists (select 1 from public.profiles p where p.id = user_positions.user_id) or public.sees_discoverable(user_id));
 alter policy us_read on public.user_skills using ((user_id = auth.uid()) or public.is_pilot_admin() or exists (select 1 from public.profiles p where p.id = user_skills.user_id) or public.sees_discoverable(user_id));
+revoke execute on function public.sees_discoverable(uuid) from public, anon;
