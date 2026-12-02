@@ -100,3 +100,12 @@ html:root[data-app-theme=dark] .wm-anchor .wm{background-image:url(/brand/logo-w
 .req-list{margin:4px 0 0 18px;padding:0}
 .matches{margin-top:6px}.matches .hrow{flex-wrap:wrap;gap:6px}
 @media(max-width:700px){.posreq-grid{grid-template-columns:1fr 1fr}}
+/* Position Directory admin */
+.dir-stats{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));margin-bottom:14px}
+.dir-dept>summary{cursor:pointer}
+.dir-row{border-top:1px solid var(--line);padding:8px 0}.dir-row:first-child{border-top:0}
+.dir-row .hrow{align-items:flex-start;gap:10px}
+.dir-acts{flex:none;gap:4px}.dir-acts form{margin:0}
+.dir-form{margin-top:8px}
+.dir-row details>summary{cursor:pointer;color:var(--blue);margin-top:4px}
+@media(max-width:700px){.dir-row .hrow{flex-wrap:wrap}.dir-acts{width:100%;justify-content:flex-end}}

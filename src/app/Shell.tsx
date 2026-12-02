@@ -45,10 +45,11 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   // Job title from the profile; if blank, the role in the active workspace.
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
-  const [{ data: me }, { data: pref }] = user ? await Promise.all([
+  const [{ data: me }, { data: pref }, { data: pilotAdmin }] = user ? await Promise.all([
     sb.from("profiles").select("role_title").eq("id", user.id).maybeSingle(),
     sb.from("user_positions").select("av_positions(acronym, title)").eq("user_id", user.id).eq("is_preferred", true).is("removed_at", null).maybeSingle(),
-  ]) : [{ data: null }, { data: null }];
+    sb.rpc("is_pilot_admin"),
+  ]) : [{ data: null }, { data: null }, { data: false }];
   // Preferred master position first ("A2 — Audio Technician"), then the free-text title, then the workspace role.
   const pp = (pref as { av_positions: { acronym: string; title: string } | null } | null)?.av_positions;
   const prefLabel = pp ? (pp.acronym.toLowerCase() === pp.title.toLowerCase() ? pp.title : `${pp.acronym} — ${pp.title}`) : null;
@@ -74,6 +75,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/find", "Find freelancers", "find", kind === "labor" || kind === "production"],
     ["/billing", "Billing", "invoices", !free],
     ["/team", "Team & invites", "team", isAdmin],
+    ["/admin/directory", "Position Directory", "crew", !!pilotAdmin],
     ["/suggest", "Suggest a Change", "suggest", true],
     ["/profile", "Profile", "profile", true],
     ["/plans", "Plans & Billing", "plans", true],
