@@ -22,7 +22,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const first = (s.profile?.full_name ?? "").split(" ")[0];
   return (
     <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
-      <div className="head"><div><h1>{first ? `Hi ${first}` : "Shows"}</h1><p className="sub">{todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} need${todo.length === 1 ? "s" : ""} you` : "You're all caught up"} · {list.length} show{list.length === 1 ? "" : "s"} shared with you</p></div></div>
+      <div className="home-hero">
+        <span className="wm" aria-hidden="true" data-testid="watermark" />
+        <div className="head"><div><h1>{first ? `Hi ${first}` : "Shows"}</h1><p className="sub">{todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} need${todo.length === 1 ? "s" : ""} you` : "You're all caught up"} · {list.length} show{list.length === 1 ? "" : "s"} shared with you</p></div></div>
+      </div>
       <div className="sim-note pilot-note">Invite-only pilot. Every company, person and show here is fictional.</div>
       <Flash msg={sp.msg} err={sp.err} />
       {s.isFreelancer && (pending ?? 0) > 0 && (
