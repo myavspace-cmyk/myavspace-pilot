@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Membership } from "@/lib/session";
 import Bell from "@/app/Bell";
+import MobileMenu from "@/app/MobileMenu";
 
 // Icons copied from the demo's ICON set.
 const ICON: Record<string, string> = {
@@ -69,6 +70,7 @@ export default function Shell({ name, memberships, isFreelancer, active, title, 
   const shown = tabs.filter((t) => t[3]);
   const GROUP = ["/bulletin", "/tasks", "/classes", "/gigs", "/jobs"];
   const grouped = shown.filter((t) => GROUP.includes(t[0]));
+  const mi = ([href, label, icon]: [string, string, string, boolean]) => ({ href, label, icon: ICON[icon] });
   const link = ([href, label, icon]: [string, string, string, boolean]) => (
     <Link key={href} href={href} className={active === href ? "on" : ""} aria-current={active === href ? "page" : undefined}><Svg k={icon} />{label}</Link>
   );
@@ -96,10 +98,11 @@ export default function Shell({ name, memberships, isFreelancer, active, title, 
           <div className="who"><Bell /><Avatar name={name} /><span className="nm">{name}</span>
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
           </div>
+          <MobileMenu active={active} name={name} role={typeL} avatar={<Avatar name={name} />}
+            top={shown.filter((t) => t[0] === "/notifications" || t[0] === "/").map(mi)}
+            group={grouped.map(mi)}
+            rest={shown.filter((t) => t[0] !== "/notifications" && t[0] !== "/" && !GROUP.includes(t[0])).map(mi)} />
         </header>
-        <nav className="mnav">
-          {shown.map(([href, label]) => <Link key={href} href={href} className={active === href ? "on" : ""}>{label}</Link>)}
-        </nav>
         <main>{children}</main>
       </div>
     </div>
