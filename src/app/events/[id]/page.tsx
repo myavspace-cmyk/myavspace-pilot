@@ -60,7 +60,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     sb.from("av_skills").select("id, name").order("name"),
     sb.from("av_certifications").select("id, name").order("name"),
     role === "production"
-      ? Promise.all([sb.from("av_departments").select("id, name").order("display_order"),
+      ? Promise.all([sb.from("av_departments").select("id, name").eq("active", true).order("display_order"),
           sb.from("av_positions").select("id, department_id, acronym, title, overview, aliases, qualification_note").eq("active", true).order("display_order")])
       : Promise.resolve(null),
   ]);

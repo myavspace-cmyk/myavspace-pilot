@@ -12,7 +12,9 @@ const row=(p,acr,title)=>p.locator(`[data-testid=pp-row][data-acronym="${acr}"]$
 try{
 // 1. Directory contents
 const sa=await api('tech.sam@example.com');
-const {data:depts}=await sa.from('av_departments').select('id,name').order('display_order');const {data:pos}=await sa.from('av_positions').select('id,acronym,title,overview,aliases,department_id,review_flag,import_key');
+const {data:depts0}=await sa.from('av_departments').select('id,name').order('display_order');const {data:pos0}=await sa.from('av_positions').select('id,acronym,title,overview,aliases,department_id,review_flag,import_key');
+// QA records made by the directory admin test are named 'QA ...' and kept inactive; leave them out of the supplied-list counts.
+const depts=depts0.filter(d=>!d.name.startsWith('QA ')), pos=pos0.filter(x=>!x.title.startsWith('QA '));
 chk('All 14 departments are available',depts.length===14,depts.map(d=>d.name).join(', '));
 chk('All 257 supplied positions are imported',pos.length===257,String(pos.length));
 chk('Every position has its responsibility overview',pos.every(x=>x.overview&&x.overview.length>5));
