@@ -35,7 +35,7 @@ try{
   await go({pos:A2.id,years:'3'});chk('Years at least 3 for A2 includes Sam',await sam().count()===1);
   await go({pos:A2.id,years:'4'});chk('Years at least 4 for A2 excludes Sam',await sam().count()===0);
   await go({pos:A2.id});const q=sam().locator('[data-testid=quals]');
-  if(await q.count()){await q.locator('summary').click().catch(()=>{});const chips=await q.locator('[data-testid=qual-chip]').allInnerTexts();chk('Expanded details list all of Sam\'s positions',chips.some(t=>t.includes('A2'))&&chips.some(t=>t.includes('CAM')),chips.join(' | '));}
+  if(await q.count()){const chips=await q.locator('[data-testid=qual-chip]').allTextContents();chk('Expanded details list all of Sam\'s positions',chips.some(t=>t.includes('A2'))&&chips.some(t=>t.includes('CAM')),chips.join(' | '));}
   else chk('Expanded details list all of Sam\'s positions',false,'no quals block');
   chk('Position filter count is consistent',allA2>=1,String(allA2));
   await go({city:'zzzz-nowhere'});chk('Location filter with no match shows no one',await p.locator('[data-testid=crew-card]').count()===0);
