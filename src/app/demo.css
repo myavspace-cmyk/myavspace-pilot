@@ -674,7 +674,7 @@ html:root[data-app-theme=dark]{--pri:#9333ea;--prih:#a24ff0;--prit:#cf9dff;--pri
  .dash-cal .weekbar .vseg,.dash-cal #pc-views{order:-1;width:100%}
  .dash-cal .weekbar .vseg button,.dash-cal #pc-views button{flex:1}
 }
-.nav-grp{display:flex;flex-direction:column;gap:2px;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:5px;margin:6px 0}
+.nav-grp{display:flex;flex-direction:column;gap:2px;border:1px solid rgba(255,255,255,.24);border-radius:14px;padding:5px;margin:4px 0}
 .nav-grp a{min-height:40px}
 /* workspace accent */
 :root{--onpri:#fff;--pril:#7a12c9}

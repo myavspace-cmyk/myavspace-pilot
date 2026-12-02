@@ -44,19 +44,20 @@ export default function Shell({ name, memberships, isFreelancer, active, title, 
   const free = !org;
   // Menu order follows the demo. Each item shows only for the roles that have it.
   const tabs: [string, string, string, boolean][] = [
-    ["/", "Home", "dashboard", true],
     ["/notifications", "Notifications", "bell", true],
-    ["/schedule", free ? "My Schedule" : kind === "labor" ? "Crew Schedule" : "Show Schedule", "schedule", true],
+    ["/", "Home", "dashboard", true],
+    // Grouped in one outlined box in the desktop sidebar (see GROUP below).
     ["/bulletin", "Bulletin", "bulletin", kind !== "planner"],
     ["/tasks", "Tasks", "tasks", kind !== "planner"],
     ["/classes", "Classes", "classes", kind !== "planner"],
+    ["/gigs", "Gigs", "gigs", free || kind === "labor"],
     ["/jobs", "Jobs", "jobs", kind !== "planner"],
+    ["/schedule", free ? "My Schedule" : kind === "labor" ? "Crew Schedule" : "Show Schedule", "schedule", true],
     ["/invoices", "Invoices", "invoices", free],
     ["/history", "History", "history", true],
     ["/find-av", "Find AV Services", "find", kind === "planner"],
     ["/requests", "Quote requests", "invoices", kind === "planner" || kind === "production"],
     ["/crew", kind === "labor" ? "Crew Roster" : "Staff Roster", "crew", kind === "labor" || kind === "production"],
-    ["/gigs", "Gigs", "gigs", free || kind === "labor"],
     ["/find", "Find freelancers", "find", kind === "labor" || kind === "production"],
     ["/billing", "Billing", "invoices", !free],
     ["/team", "Team & invites", "team", isAdmin],
@@ -66,14 +67,22 @@ export default function Shell({ name, memberships, isFreelancer, active, title, 
     ["/settings", "Settings", "settings", true],
   ];
   const shown = tabs.filter((t) => t[3]);
+  const GROUP = ["/bulletin", "/tasks", "/classes", "/gigs", "/jobs"];
+  const grouped = shown.filter((t) => GROUP.includes(t[0]));
+  const link = ([href, label, icon]: [string, string, string, boolean]) => (
+    <Link key={href} href={href} className={active === href ? "on" : ""} aria-current={active === href ? "page" : undefined}><Svg k={icon} />{label}</Link>
+  );
   return (
     <div className="app">
       <aside className="side">
         <div className="logo"><i></i>MyAVSpace <small>Pilot</small></div>
         <nav className="nav">
-          {shown.map(([href, label, icon]) => (
-            <Link key={href} href={href} className={active === href ? "on" : ""}><Svg k={icon} />{label}</Link>
-          ))}
+          {shown.map((t) => {
+            if (grouped.length > 1 && GROUP.includes(t[0])) {
+              return t[0] === grouped[0][0] ? <div key="grp" className="nav-grp" role="group" aria-label="Work shortcuts" data-testid="nav-grp">{grouped.map(link)}</div> : null;
+            }
+            return link(t);
+          })}
         </nav>
         <div className="side-user"><Avatar name={name} /><div style={{ minWidth: 0 }}><b>{name}</b><span>{typeL}</span></div></div>
         <div className="foot">Invite-only pilot. Every company, person and show is fictional. Billing is off.
