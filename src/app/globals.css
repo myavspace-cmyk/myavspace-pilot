@@ -39,3 +39,5 @@ details.pw summary{cursor:pointer;color:var(--mut);font-weight:600;margin:14px 0
 button,.btn,.btn.sm,input[type=submit],input[type=button],.so,.side .so,.top .so,.seg button,.seg a,.tabs a,.tabs button,.fchips button,
 .side .foot button,#toast button,.hamb,.dr-x,.tm-bar,.mnav a.btn{border-radius:var(--r-btn)!important}
 .av,.av.big,.av.big.logo,img,.bm-photo,.bm-pini,.bm-logo img,.bm-co .bm-logo.sq img,.md-thumb,.md-thumb img,.plan-img,.plan-img img,.photo,.thumb{border-radius:var(--r-btn)!important}
+/* Sidebar items (incl. selected/hover) and clickable dashboard cards share the 2px corner. The .nav-grp outline keeps its 14px. */
+.nav a,.nav a.on,.nav a:hover,.nav-grp a,.mnav a,.mnav .dr-nav a,a.box,a.box.stat,a.box:hover,.home-card{border-radius:var(--r-btn)!important}
