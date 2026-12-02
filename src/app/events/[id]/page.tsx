@@ -5,8 +5,8 @@ import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import CheckIn from "./CheckIn";
 import Changes, { changeTotals } from "./Changes";
-import PositionRequestForm, { ASSIGNMENTS } from "./PositionRequestForm";
-import { LEVEL_LABEL } from "@/lib/positions";
+import PositionRequestForm from "./PositionRequestForm";
+import { ASSIGNMENTS, LEVEL_LABEL } from "@/lib/positions";
 import { approveQuote, changeCall, postGig, reviewHours, routeStaffing, sendOffer, uploadFile } from "./actions";
 
 type Req = { id: string; position: string; work_date: string; call_time: string; hours: number; headcount: number; status: string; labor_org: string | null; change_id: string | null;

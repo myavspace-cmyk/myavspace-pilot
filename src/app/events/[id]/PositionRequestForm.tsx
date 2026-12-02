@@ -1,15 +1,12 @@
 "use client";
 import { useMemo, useState } from "react";
 import { addPosition } from "./actions";
+import { ASSIGNMENTS } from "@/lib/positions";
 
 type Dept = { id: string; name: string };
 type Pos = { id: string; department_id: string; acronym: string; title: string; overview: string; aliases: string[]; qualification_note: string | null };
 type Opt = { id: string; name: string };
 
-export const ASSIGNMENTS: [string, string][] = [
-  ["load_in", "Load-in"], ["setup", "Setup"], ["rehearsal", "Rehearsal"], ["show", "Show"],
-  ["standby", "Standby"], ["strike", "Load-out / Strike"], ["prep", "Equipment preparation"],
-];
 const LEVELS: [string, string][] = [["entry", "Entry Level"], ["intermediate", "Intermediate"], ["advanced", "Advanced"], ["expert", "Expert"]];
 const label = (p: { acronym: string; title: string }) => (p.acronym.toLowerCase() === p.title.toLowerCase() ? p.title : `${p.acronym} — ${p.title}`);
 

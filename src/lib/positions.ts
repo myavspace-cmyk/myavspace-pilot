@@ -7,6 +7,10 @@ export type PersonCert = { certification_id: string | null; name: string; status
 export type PersonPro = { positions: PersonPos[]; preferred: PersonPos | null; skills: { id: string; name: string }[]; certs: PersonCert[] };
 
 export const LEVEL_LABEL: Record<string, string> = { entry: "Entry Level", intermediate: "Intermediate", advanced: "Advanced", expert: "Expert" };
+export const ASSIGNMENTS: [string, string][] = [
+  ["load_in", "Load-in"], ["setup", "Setup"], ["rehearsal", "Rehearsal"], ["show", "Show"],
+  ["standby", "Standby"], ["strike", "Load-out / Strike"], ["prep", "Equipment preparation"],
+];
 export const LEVEL_RANK: Record<string, number> = { entry: 1, intermediate: 2, advanced: 3, expert: 4 };
 export const posLabel = (p: { acronym: string; title: string }) => (p.acronym.toLowerCase() === p.title.toLowerCase() ? p.title : `${p.acronym} — ${p.title}`);
 
