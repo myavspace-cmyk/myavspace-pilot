@@ -45,8 +45,14 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   // Job title from the profile; if blank, the role in the active workspace.
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
-  const { data: me } = user ? await sb.from("profiles").select("role_title").eq("id", user.id).maybeSingle() : { data: null };
-  const jobTitle = me?.role_title?.trim() || (org ? KIND[org.kind] : "Freelancer");
+  const [{ data: me }, { data: pref }] = user ? await Promise.all([
+    sb.from("profiles").select("role_title").eq("id", user.id).maybeSingle(),
+    sb.from("user_positions").select("av_positions(acronym, title)").eq("user_id", user.id).eq("is_preferred", true).is("removed_at", null).maybeSingle(),
+  ]) : [{ data: null }, { data: null }];
+  // Preferred master position first ("A2 — Audio Technician"), then the free-text title, then the workspace role.
+  const pp = (pref as { av_positions: { acronym: string; title: string } | null } | null)?.av_positions;
+  const prefLabel = pp ? (pp.acronym.toLowerCase() === pp.title.toLowerCase() ? pp.title : `${pp.acronym} — ${pp.title}`) : null;
+  const jobTitle = prefLabel || me?.role_title?.trim() || (org ? KIND[org.kind] : "Freelancer");
   const kind = org?.kind;
   const free = !org;
   // Menu order follows the demo. Each item shows only for the roles that have it.

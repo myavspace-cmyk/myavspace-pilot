@@ -4,7 +4,7 @@ const B=process.env.BASE_URL.replace(/\/$/,''), PW=process.env.PILOT_PW;
 const b=await chromium.launch({args:['--no-sandbox']});const out=[];
 const chk=(n,ok,d='')=>{out.push(!!ok);console.log((ok?'PASS ':'FAIL ')+n+(d?' | '+d:''))};
 async function login(c,email){const p=await c.newPage();await p.goto(B+'/login');await p.click('summary');const f=p.locator('details form');await f.locator('input[name=email]').fill(email);await f.locator('input[name=password]').fill(PW);await Promise.all([p.waitForURL(u=>!u.pathname.startsWith('/login')),f.locator('button').click()]);return p;}
-const cases=[['labor.taylor','Taylor Brooks','Crew Coordinator'],['tech.jordan','Jordan Reyes','A1 Audio Engineer'],['production.riley','Riley Chen','Production Manager'],['planner.avery','Avery Holt','Event Planner'],['outsider.casey','Casey Lin','Event Planner (role fallback)']];
+const cases=[['labor.taylor','Taylor Brooks','Crew Coordinator'],['tech.jordan','Jordan Reyes','A1 — Lead Audio Engineer'],['production.riley','Riley Chen','Production Manager'],['planner.avery','Avery Holt','Event Planner'],['outsider.casey','Casey Lin','Event Planner (role fallback)']];
 try{
 for(const [u,name,title] of cases){
   const c=await b.newContext({viewport:{width:1280,height:900}});const p=await login(c,u+'@example.com');await p.goto(B+'/');
