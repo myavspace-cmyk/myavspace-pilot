@@ -697,9 +697,9 @@ html:root[data-app-theme=dark]{--pri:#9333ea;--prih:#a24ff0;--prit:#cf9dff;--pri
 .bm-pltxt b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .logo .bm-pltxt small,.bm-pltxt small{font:500 12px Inter,sans-serif;color:var(--mut);margin:3px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:0}
 .side .bm-pltxt small{color:#b4afc4}
-/* buttons: one corner shape (6px), colors untouched */
+/* buttons: one corner shape (4px), colors untouched */
 .btn,button.btn,a.btn,label.btn,select.btn,.btn.sm,.btn.pri,.btn.blue,.btn.ghost,.btn.r,.next .btn,
-.tabs button,.fchips button,.seg button,.hamb,.dr-x,.side .foot button,#toast button{border-radius:6px!important}
+.tabs button,.fchips button,.seg button,.hamb,.dr-x,.side .foot button,#toast button{border-radius:4px!important}
 .rk-skillf{display:flex;align-items:center;gap:10px;font:600 14px Inter,sans-serif;color:var(--ink)}
 .rk-skillf span{white-space:nowrap}
 .rk-skill,.rk-sel{min-height:46px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);padding:0 14px;font:600 14px Inter,sans-serif;cursor:pointer}

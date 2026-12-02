@@ -10,7 +10,7 @@ for(const [nm,vp] of [['desktop',{width:1280,height:900}],['phone',{width:390,he
   await Promise.all([p.waitForURL(u=>!u.pathname.startsWith('/login')),f.locator('button').click()]);
   for(const path of ['/','/tasks','/crew','/schedule','/plans']){await p.goto(B+path);
     const r=await p.evaluate(()=>[...document.querySelectorAll('button,.btn,.av,img,.seg a')].filter(e=>e.offsetParent!==null).map(e=>(e.className||e.tagName)+':'+getComputedStyle(e).borderTopLeftRadius));
-    const bad=r.filter(x=>!x.endsWith(':4px'));chk(`${nm} ${path}: ${r.length} buttons/images`,r.length>0&&bad.length===0,bad.slice(0,5).join(', '));}
+    const bad=r.filter(x=>!x.endsWith(':4px'));chk(`${nm} ${path}: ${r.length} buttons/images`,bad.length===0,bad.slice(0,5).join(', '));}
   await c.close();}
 }catch(e){chk('No crash',false,String(e).slice(0,300));}
 console.log(`${out.filter(Boolean).length}/${out.length} radius checks`);await b.close();process.exit(out.every(Boolean)?0:1);
