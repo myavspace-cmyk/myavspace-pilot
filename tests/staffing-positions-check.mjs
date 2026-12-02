@@ -54,7 +54,8 @@ try{
   // 2. Labor: matches and the certification gate
   const m=await ta.rpc('staffing_matches',{p_request:a2Req.id});
   const samM=(m.data??[]).find(x=>x.user_id===samId);
-  chk('Matches rank people with the position first',samM?.has_position&&(m.data??[]).findIndex(x=>x.user_id===samId)<=(m.data??[]).findIndex(x=>!x.has_position||x.user_id===samId)+(m.data??[]).filter(x=>x.has_position&&x.score>samM.score).length,JSON.stringify((m.data??[]).slice(0,4).map(x=>[x.full_name,x.score])));
+  const ml=m.data??[];const lastHas=ml.map(x=>x.has_position).lastIndexOf(true), firstNo=ml.findIndex(x=>!x.has_position);
+  chk('Matches rank people with the position first',!!samM?.has_position&&(firstNo===-1||lastHas<firstNo),JSON.stringify(ml.slice(0,4).map(x=>[x.full_name,x.score])));
   chk('Missing required specialization is flagged',samM&&(samM.missing_skills.length===0||samM.missing_skills.includes('Dante')));
   const outsiderM=await sa.rpc('staffing_matches',{p_request:a2Req.id});chk('Only the assigned labor company sees matches',!!outsiderM.error);
   const lc=await b.newContext({viewport:{width:1280,height:900}});const lp=await login(lc,'labor.taylor@example.com');await lp.goto(url);
