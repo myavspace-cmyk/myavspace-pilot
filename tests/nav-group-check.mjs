@@ -15,7 +15,7 @@ for(const theme of ['light','dark']){
   const before=await p.locator('nav.nav > *').evaluateAll(es=>{const i=es.findIndex(e=>e.matches('[data-testid=nav-grp]'));return es[i-1]?.textContent?.trim();});
   chk(`${theme}: Home sits right above, outside the group`,before==='Home',before);
   const st=await g.evaluate(e=>{const s=getComputedStyle(e);return {w:s.borderTopWidth,c:s.borderTopColor,r:s.borderTopLeftRadius,bg:getComputedStyle(e.closest('.side')).backgroundColor};});
-  chk(`${theme}: thin rounded outline`,st.w==='1px'&&parseFloat(st.r)>=10,JSON.stringify(st));
+  chk(`${theme}: thin rounded outline`,st.w==='1px'&&st.r===(process.env.RAD||'4px'),JSON.stringify(st));
   chk(`${theme}: active item keeps its highlight`,await g.locator('a.on',{hasText:'Tasks'}).count()===1);
   await p.locator('aside.side').screenshot({path:`${OUT}/sidebar-${theme}.png`});
   await c.close();

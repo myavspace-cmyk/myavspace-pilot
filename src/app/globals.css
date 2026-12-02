@@ -42,5 +42,5 @@ button,.btn,.btn.sm,input[type=submit],input[type=button],.so,.side .so,.top .so
 /* Sidebar items (incl. selected/hover) and clickable dashboard cards share the corner, and so does the .nav-grp outline. */
 .nav-grp,.nav a,.nav a.on,.nav a:hover,.nav-grp a,.mnav a,.mnav .dr-nav a,a.box,a.box.stat,a.box:hover,.home-card{border-radius:var(--r-btn)!important}
 /* Phone drawer: shortcuts in one outline (light line so it shows on the card background in both themes). */
-.drawer .dr-shortcuts{border-color:var(--line);margin:6px 0;padding:4px}
+.drawer .dr-shortcuts{border-color:color-mix(in srgb,var(--mut) 45%,transparent);margin:6px 0;padding:4px}
 .drawer .dr-user form{margin-left:auto}
