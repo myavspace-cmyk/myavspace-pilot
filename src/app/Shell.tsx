@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { Membership } from "@/lib/session";
 import Bell from "@/app/Bell";
 import MobileMenu from "@/app/MobileMenu";
+import { createClient } from "@/lib/supabase/server";
 
 // Icons copied from the demo's ICON set.
 const ICON: Record<string, string> = {
@@ -35,12 +36,17 @@ export function Avatar({ name }: { name: string }) {
 
 const KIND: Record<string, string> = { planner: "Event Planner", production: "Production Company", labor: "Labor Provider" };
 
-export default function Shell({ name, memberships, isFreelancer, active, title, children }: {
+export default async function Shell({ name, memberships, isFreelancer, active, title, children }: {
   name: string; memberships: Membership[]; isFreelancer: boolean; active: string; title?: string; children: ReactNode;
 }) {
   const isAdmin = memberships.some((m) => m.role === "admin");
   const org = memberships[0]?.orgs;
   const typeL = org ? `${org.name} · ${KIND[org.kind]}` : "Freelancer";
+  // Job title from the profile; if blank, the role in the active workspace.
+  const sb = await createClient();
+  const { data: { user } } = await sb.auth.getUser();
+  const { data: me } = user ? await sb.from("profiles").select("role_title").eq("id", user.id).maybeSingle() : { data: null };
+  const jobTitle = me?.role_title?.trim() || (org ? KIND[org.kind] : "Freelancer");
   const kind = org?.kind;
   const free = !org;
   // Menu order follows the demo. Each item shows only for the roles that have it.
@@ -95,10 +101,10 @@ export default function Shell({ name, memberships, isFreelancer, active, title, 
         <header className="top">
           <div className="logo mlogo"><i></i>MyAVSpace</div>
           {title && <span className="ptitle">{title}</span>}
-          <div className="who"><Bell /><Avatar name={name} /><span className="nm">{name}</span>
+          <div className="who"><Bell /><Avatar name={name} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span>
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
           </div>
-          <MobileMenu active={active} name={name} role={typeL} barLabel={free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} />}
+          <MobileMenu active={active} name={name} role={jobTitle} barLabel={free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} />}
             top={shown.filter((t) => t[0] === "/notifications" || t[0] === "/").map(mi)}
             group={grouped.map(mi)}
             rest={shown.filter((t) => t[0] !== "/notifications" && t[0] !== "/" && !GROUP.includes(t[0])).map(mi)} />
