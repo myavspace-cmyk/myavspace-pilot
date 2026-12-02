@@ -47,7 +47,7 @@ const wid=(await la.from('suggestions').select('id').eq('title',W)).data?.[0]?.i
 // MyAVSpace admin (only when ADMIN_EMAIL is given; the pilot needs a row in pilot_admins).
 if(process.env.ADMIN_EMAIL){const M=await as(process.env.ADMIN_EMAIL);await M.p.goto(B+'/suggest?tab=review');
   await M.p.fill(`[data-testid=suggestion][data-title="${A}"] [data-testid=sg-decide-note]`,'QA approve');await submit(M.p,card(M.p,A).locator('[data-testid=sg-approve]'));chk('MyAVSpace admin approves',await card(M.p,A).getAttribute('data-status')==='approved');
-  await submit(M.p,card(M.p,A).locator('[data-testid=sg-implemented]'));chk('MyAVSpace admin marks it implemented',await card(M.p,A).getAttribute('data-status')==='implemented');
+  await submit(M.p,card(M.p,A).locator('[data-testid=sg-implemented]'));await M.p.goto(B+'/suggest?tab=app');chk('MyAVSpace admin marks it implemented',await card(M.p,A).getAttribute('data-status')==='implemented');
   const ma=await api(process.env.ADMIN_EMAIL);chk('MyAVSpace admin cannot see company-only ideas',(await ma.from('suggestions').select('id').eq('title',W)).data?.length===0);
   await submit(M.p,card(M.p,A).locator('[data-testid=sg-remove]'));chk('MyAVSpace admin removes the QA idea',await card(M.p,A).count()===0);
 }else console.log('SKIP MyAVSpace admin steps: set ADMIN_EMAIL to an account in pilot_admins');
