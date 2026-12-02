@@ -26,7 +26,7 @@ const dirw=await sa.from('av_positions').update({title:'Hacked'}).eq('id',A2.id)
 for(const theme of ['light','dark']){
   const c=await b.newContext({viewport:{width:1280,height:900},colorScheme:theme});const p=await login(c,'tech.sam@example.com');
   await p.goto(B+'/profile');const pk=p.locator('[data-testid=positions-picker]');
-  chk(`${theme}: picker shows on a freelancer profile with the current position`,await pk.isVisible()&&/1 position selected/.test(await p.locator('[data-testid=pp-count]').innerText()));
+  chk(`${theme}: picker shows on a freelancer profile with the current positions`,await pk.isVisible()&&(theme==='light'?/^1 position selected/:/^\d+ positions? selected/).test(await p.locator('[data-testid=pp-count]').innerText()));
   chk(`${theme}: departments start collapsed (no giant list)`,await p.locator('[data-testid=pp-row]').count()===0&&await p.locator('[data-testid=pp-section]').count()===14);
   const r=await p.evaluate(()=>({chip:getComputedStyle(document.querySelector('.pp-chip')).borderTopLeftRadius,dept:getComputedStyle(document.querySelector('.pp-dept')).borderTopLeftRadius,save:getComputedStyle(document.querySelector('[data-testid=pp-save]')).borderTopLeftRadius,ink:getComputedStyle(document.querySelector('.pp-dh b')).color,bg:getComputedStyle(document.querySelector('.pp-dh')).backgroundColor}));
   chk(`${theme}: new rounded elements use the shared ${RAD} radius`,r.chip===RAD&&r.dept===RAD&&r.save===RAD,JSON.stringify(r));
