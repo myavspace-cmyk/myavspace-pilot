@@ -24,7 +24,7 @@ export default async function CheckIn({ id, sb, files, canUpload }: { id: string
   return (
     <section className="box" data-testid="checkin-box">
       <div className="bh"><h2>Crew check-in</h2></div>
-      <p className="small mut" style={{ marginBottom: 10 }}>Each show day has a Production Lead (covers all crew) and a Labor Lead for each labor company (covers its own crew). Only the assigned lead checks crew in and out.</p>
+      <p className="small mut" style={{ marginBottom: 10 }}>Each show day has a Production Lead (covers all crew, including your in-house team) and a Labor Lead for each outside labor company (covers its own crew). Only the assigned lead checks crew in and out.</p>
       {blocks.map(({ sc, lines, cands }) => {
         const key = `${sc.work_date}-${sc.scope_org}`;
         const sheets = files.filter((f) => f.sheet_date === sc.work_date && f.sheet_scope === sc.scope_org);
@@ -48,7 +48,7 @@ export default async function CheckIn({ id, sb, files, canUpload }: { id: string
             <table className="stack" style={{ marginTop: 8 }}><thead><tr><th>Crew</th><th>Position</th><th>Call</th><th>In</th><th>Out</th>{sc.is_lead && <th></th>}</tr></thead>
               <tbody>{lines.map((l) => (
                 <tr key={l.offer_id} data-testid="checkin-row">
-                  <td data-l="Crew"><b>{l.crew_name}</b>{sc.scope_kind === "production" && l.labor_name ? <div className="small mut">{l.labor_name}</div> : null}</td>
+                  <td data-l="Crew"><b>{l.crew_name}</b>{sc.scope_kind === "production" && l.labor_name ? <div className="small mut" data-testid="checkin-team">{l.labor_name === sc.scope_name ? "In-house team" : l.labor_name}</div> : null}</td>
                   <td data-l="Position">{l.position}</td><td data-l="Call">{fmtTime(l.call_time)}</td>
                   <td data-l="In" data-testid="time-in-cell">{l.time_in ? fmtTime(l.time_in) : "—"}{l.in_source && l.in_source !== "app" ? <div className="small mut">{src(l.in_source)}</div> : null}</td>
                   <td data-l="Out" data-testid="time-out-cell">{l.time_out ? fmtTime(l.time_out) : "—"}{l.out_source && l.out_source !== "app" ? <div className="small mut">{src(l.out_source)}</div> : null}</td>

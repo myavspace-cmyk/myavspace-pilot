@@ -1,4 +1,4 @@
--- Phase 1 check (1a-1c): internal labor, split staffing, per-provider visibility, hand-back.
+-- Phase 1 check (1a-1d): internal labor, split staffing, per-provider visibility, hand-back.
 -- Runs as each fictional user by setting the JWT claims. Staging only; run phase1_cleanup.sql afterward.
 create temp table t_results (n serial, name text, ok boolean, detail text);
 grant all on t_results to authenticated; grant usage on sequence t_results_n_seq to authenticated;
@@ -64,7 +64,7 @@ insert into public.staffing_requests (id, event_id, position, work_date, call_ti
 
 set role authenticated;
 do $t$
-declare ok boolean; n int; v_internal uuid; v_out uuid; v_back uuid; o_team uuid; o_free uuid; msg text;
+declare ok boolean; n int; o_two uuid; D date := current_date + 30; v_internal uuid; v_out uuid; v_back uuid; o_team uuid; o_free uuid; msg text;
   P constant uuid := '00000000-0000-0000-0000-0000000000b1'; C1 constant uuid := '00000000-0000-0000-0000-0000000000c1'; C2 constant uuid := '00000000-0000-0000-0000-0000000000c2';
   E constant uuid := '00000000-0000-0000-0000-0000000000e1'; R constant uuid := '00000000-0000-0000-0000-0000000000f1';
 begin
@@ -185,6 +185,37 @@ begin
   perform pg_temp.as_user('00000000-0000-0000-0000-000000000004');
   select count(*) into n from public.action_items() where kind = 'route';
   perform pg_temp.chk('Ordinary production member has no staffing to-dos', n = 0, n::text);
+  -- 1d: roster and check-in with two teams on the show (in-house + Labor Two)
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000005');
+  perform public.respond_offer(o_team, true);
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000007');
+  o_two := public.send_offer(R, '00000000-0000-0000-0000-000000000009', 40);
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000009');
+  perform public.respond_offer(o_two, true);
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000003');
+  perform pg_temp.chk('Roster labels in-house crew as "In-house team"',
+    (select team = 'In-house team' and team_org = P from public.event_roster(E) where offer_id = o_team));
+  perform pg_temp.chk('Roster labels outside crew with their company',
+    (select team = 'QA Labor Two' and team_org = C2 from public.event_roster(E) where offer_id = o_two));
+  select count(*) into n from public.checkin_scopes(E) where scope_org = P;
+  perform pg_temp.chk('In-house crew are not listed twice at check-in', n = 1, n::text);
+  perform pg_temp.chk('Labor coordinator can assign the Production Lead',
+    (select can_assign from public.checkin_scopes(E) where scope_org = P));
+  select count(*) into n from public.lead_candidates(E, D, P);
+  perform pg_temp.chk('Coordinator gets a list of lead candidates', n >= 1, n::text);
+  perform public.assign_lead(E, D, P, '00000000-0000-0000-0000-000000000005');
+  perform pg_temp.chk('Coordinator assigned the Production Lead',
+    (select lead_user = '00000000-0000-0000-0000-000000000005' from public.checkin_scopes(E) where scope_org = P));
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000004');
+  begin perform public.assign_lead(E, D, P, '00000000-0000-0000-0000-000000000004'); ok := false; exception when others then ok := true; msg := sqlerrm; end;
+  perform pg_temp.chk('Ordinary production member cannot assign a lead', ok, msg);
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000007');
+  select count(*) into n from public.event_roster(E) where team_org = C2;
+  perform pg_temp.chk('Labor Two sees its own crew on the roster', n = 1, n::text);
+  select count(*) into n from public.checkin_scopes(E) where scope_org = C2 and scope_kind = 'labor';
+  perform pg_temp.chk('Labor Two has its own Labor Lead slot and can assign it', n = 1 and (select can_assign from public.checkin_scopes(E) where scope_org = C2), n::text);
+  perform pg_temp.chk('Labor Two cannot assign the Production Lead',
+    not coalesce((select can_assign from public.checkin_scopes(E) where scope_org = P), false));
 end $t$;
 reset role;
 select n, case when ok then 'PASS' else 'FAIL' end as result, name, detail from t_results order by n;

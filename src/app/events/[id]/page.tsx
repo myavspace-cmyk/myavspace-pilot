@@ -19,7 +19,7 @@ const ASSIGN = Object.fromEntries(ASSIGNMENTS);
 type Offer = { id: string; request_id: string; freelancer_id: string; status: string; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean; replaces: string | null; offer_pay: { pay_rate: number } | null };
 type Hours = { offer_id: string; time_in: string; time_out: string; break_min: number; hours: number; note: string | null; status: string; review_note: string | null };
 const ROLE: Record<string, string> = { planner: "Event planner", production: "Production", labor: "Labor provider", freelancer: "Booked crew" };
-type RosterRow = { offer_id: string; position: string; work_date: string; call_time: string; hours: number; crew_name: string; status: string };
+type RosterRow = { offer_id: string; position: string; work_date: string; call_time: string; hours: number; crew_name: string; status: string; team_org: string | null; team: string | null };
 
 const e0Labor = (ev: unknown) => (ev as { labor: { name: string } | null }).labor?.name ?? null;
 
@@ -95,6 +95,9 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   }));
   const phones = new Map(((contacts.data ?? []) as { offer_id: string; phone: string | null }[]).map((c) => [c.offer_id, c.phone]));
   const showPhones = role === "production" || role === "labor";
+  const rosterRows = (roster.data ?? []) as RosterRow[];
+  const multiTeam = new Set(rosterRows.map((x) => x.team_org)).size > 1 || reqList.some((r) => r.labor_org === prodOrg);
+  const teamOf = new Map(rosterRows.map((x) => [x.offer_id, x.team]));
   const approved = (quotes.data ?? []).some((q) => q.status === "approved");
   const offerList = (offers.data ?? []) as unknown as Offer[];
   const totals = role === "planner" || role === "production" ? await changeTotals(sb, id) : { approved: 0, count: 0 };
@@ -306,23 +309,23 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           <section className="box">
             <div className="bh"><h2>Show roster</h2></div>
             {roster.error ? <p className="flash err">{roster.error.message}</p> : ((roster.data ?? []) as RosterRow[]).length === 0 ? <div className="empty">No crew confirmed yet.</div> : (
-              <table className="stack" data-testid="roster"><thead><tr><th>Date</th><th>Call</th><th>Position</th><th>Crew</th>{showPhones && <th>Phone</th>}<th>Status</th></tr></thead>
+              <table className="stack" data-testid="roster"><thead><tr><th>Date</th><th>Call</th><th>Position</th><th>Crew</th>{multiTeam && <th>Team</th>}{showPhones && <th>Phone</th>}<th>Status</th></tr></thead>
                 <tbody>{((roster.data ?? []) as RosterRow[]).map((r) => (
-                  <tr key={r.offer_id} data-testid="roster-row"><td data-l="Date">{fmtDate(r.work_date)}</td><td data-l="Call">{fmtTime(r.call_time)}</td><td data-l="Position">{r.position}</td><td data-l="Crew"><b>{r.crew_name}</b></td>{showPhones && <td data-l="Phone" data-testid="roster-phone">{phones.get(r.offer_id) ? <a href={`tel:${phones.get(r.offer_id)}`}>{phones.get(r.offer_id)}</a> : <span className="mut">—</span>}</td>}<td data-l="Status"><Chip s={r.status} /></td></tr>
+                  <tr key={r.offer_id} data-testid="roster-row"><td data-l="Date">{fmtDate(r.work_date)}</td><td data-l="Call">{fmtTime(r.call_time)}</td><td data-l="Position">{r.position}</td><td data-l="Crew"><b>{r.crew_name}</b></td>{multiTeam && <td data-l="Team" data-testid="roster-team">{r.team ?? "—"}</td>}{showPhones && <td data-l="Phone" data-testid="roster-phone">{phones.get(r.offer_id) ? <a href={`tel:${phones.get(r.offer_id)}`}>{phones.get(r.offer_id)}</a> : <span className="mut">—</span>}</td>}<td data-l="Status"><Chip s={r.status} /></td></tr>
                 ))}</tbody></table>
             )}
           </section>
           {(role === "production" || role === "labor") && offerList.some((o) => o.status === "confirmed") && (
             <section className="box" data-testid="hours-box">
               <div className="bh"><h2>Booked vs worked hours</h2></div>
-              <table className="stack"><thead><tr><th>Crew</th><th>Position</th><th className="num">Booked</th><th className="num">Worked</th><th>Status</th></tr></thead>
+              <table className="stack"><thead><tr><th>Crew</th><th>Position</th>{multiTeam && <th>Team</th>}<th className="num">Booked</th><th className="num">Worked</th><th>Status</th></tr></thead>
                 <tbody>{offerList.filter((o) => o.status === "confirmed").map((o) => {
                   const rq = reqList.find((x) => x.id === o.request_id);
                   const w = ((worked.data ?? []) as Hours[]).find((x) => x.offer_id === o.id);
                   const nm = names.get(o.freelancer_id) ?? ((roster.data ?? []) as RosterRow[]).find((x) => x.offer_id === o.id)?.crew_name ?? "Crew member";
                   return (
                     <tr key={o.id} data-testid="hours-row">
-                      <td data-l="Crew"><b>{nm}</b></td><td data-l="Position">{rq?.position}</td>
+                      <td data-l="Crew"><b>{nm}</b></td><td data-l="Position">{rq?.position}</td>{multiTeam && <td data-l="Team" data-testid="hours-team">{teamOf.get(o.id) ?? "—"}</td>}
                       <td data-l="Booked" className="num">{o.hours ?? rq?.hours} h</td>
                       <td data-l="Worked" className="num">{w ? `${w.hours} h` : "—"}{w && <div className="small mut">{fmtTime(w.time_in)}–{fmtTime(w.time_out)}{w.break_min ? `, ${w.break_min} min break` : ""}</div>}</td>
                       <td data-l="Status">

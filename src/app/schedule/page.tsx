@@ -33,6 +33,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const today = iso(new Date());
 
   let entries: Entry[] = [];
+  const teams = new Map<string, string>();
   if (mode === "me") {
     const { data } = await sb.from("offers")
       .select("id, status, event_id, call_time, hours, location, change_pending, offer_pay(pay_rate), staffing_requests(position, work_date, call_time, hours), events(name, venue, city), worked_hours(time_in, time_out, break_min, hours, status, review_note), attendance(time_in, time_out, in_source, out_source)")
@@ -63,9 +64,14 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
     } else {
       const rosters = await Promise.all(list.map(async (e) => ({ e, r: (await sb.rpc("event_roster", { p_event: e.id })).data ?? [] })));
       for (const { e, r } of rosters) {
-        for (const x of r as { offer_id: string; position: string; work_date: string; call_time: string; hours: number; crew_name: string; status: string }[]) {
+        for (const x of r as { offer_id: string; position: string; work_date: string; call_time: string; hours: number; crew_name: string; status: string; team_org: string | null; team: string | null }[]) {
           if (x.status === "declined") continue;
-          entries.push({ key: x.offer_id, date: x.work_date, time: x.call_time, hours: Number(x.hours), title: x.crew_name ?? "Crew member", sub: `${x.position} · ${e.name}`, status: x.status, href: `/events/${e.id}` });
+          if (x.team_org && x.team) teams.set(x.team_org === org?.id ? "inhouse" : x.team_org, x.team);
+          // A labor company's crew schedule shows its own crew only; production sees every team, labelled.
+          if (org?.kind === "labor" && x.team_org !== org.id) continue;
+          if (org?.kind === "production" && sp.team && (sp.team === "inhouse" ? x.team_org !== org.id : x.team_org !== sp.team)) continue;
+          entries.push({ key: x.offer_id, date: x.work_date, time: x.call_time, hours: Number(x.hours), title: x.crew_name ?? "Crew member",
+            sub: org?.kind === "production" && x.team ? `${x.position} · ${x.team} · ${e.name}` : `${x.position} · ${e.name}`, status: x.status, href: `/events/${e.id}` });
         }
       }
     }
@@ -234,6 +240,13 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
         )}
       </div>
       <Flash msg={sp.msg} err={sp.err} />
+      {mode === "crew" && org?.kind === "production" && (teams.size > 1 || sp.team) && (
+        <div className="row sec" data-testid="team-filter">
+          <span className="small mut">Team:</span>
+          <Link className={`btn sm ${!sp.team ? "" : "ghost"}`} href={q({ mode: "crew" })}>All teams</Link>
+          {[...teams].map(([k, n]) => <Link key={k} className={`btn sm ${sp.team === k ? "" : "ghost"}`} href={q({ mode: "crew", team: k })}>{n}</Link>)}
+        </div>
+      )}
       {mode === "me" && (() => {
         const n = entries.find((e) => (e.status === "confirmed" || e.status === "change") && e.date >= today);
         return n ? (
