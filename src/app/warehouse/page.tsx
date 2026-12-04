@@ -73,7 +73,7 @@ export default async function Warehouse({ searchParams }: { searchParams: Promis
               <label className="f">Category<select name="department" defaultValue={edit?.department_id ?? ""} data-testid="item-dept"><option value="">No category</option>{(depts ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
               <label className="f">Quantity owned<input name="quantity" type="number" min={0} max={100000} step={1} required defaultValue={edit?.quantity ?? 1} data-testid="item-qty" /></label>
               <label className="f">Notes<input name="notes" maxLength={1000} defaultValue={edit?.notes ?? ""} placeholder="Optional" data-testid="item-notes" /></label>
-              {edit && <label className="row small full"><input type="checkbox" name="active" defaultChecked={edit.active} data-testid="item-active" /> In use (untick to retire it; retired items are left out of new kits and gear lists)</label>}
+              {edit && <label className="small chk full"><input type="checkbox" name="active" defaultChecked={edit.active} data-testid="item-active" /> In use (untick to retire it; retired items are left out of new kits and gear lists)</label>}
               <div className="full"><button className="btn pri" data-testid="item-save">{edit ? "Save item" : "Add item"}</button></div>
             </form>
           </section>
@@ -153,7 +153,7 @@ export default async function Warehouse({ searchParams }: { searchParams: Promis
                   {can && <details className="small" style={{ marginTop: 6 }}><summary>Delete kit</summary>
                     <form action={deleteKit} className="row" style={{ gap: 8, marginTop: 6, flexWrap: "wrap" }}>
                       <input type="hidden" name="id" value={k.id} /><input type="hidden" name="name" value={k.name} />
-                      <label className="row small"><input type="checkbox" name="confirm" data-testid="kit-delete-confirm" /> Yes, delete {k.name}. Shows that used it keep their gear.</label>
+                      <label className="small chk"><input type="checkbox" name="confirm" data-testid="kit-delete-confirm" /> Yes, delete {k.name}. Shows that used it keep their gear.</label>
                       <button className="btn sm" data-testid="kit-delete">Delete</button>
                     </form></details>}
                 </div>);
