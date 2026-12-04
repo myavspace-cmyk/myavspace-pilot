@@ -1,4 +1,5 @@
 -- Removes the Phase 1a check's fictional data (staging only).
+delete from public.crew_invoices where user_id in (select id from auth.users where email like 'qa.%@example.com');
 delete from public.events where id = '00000000-0000-0000-0000-0000000000e1';
 delete from public.notifications where user_id in (select id from auth.users where email like 'qa.%@example.com');
 delete from public.labor_roster where user_id in (select id from auth.users where email like 'qa.%@example.com');

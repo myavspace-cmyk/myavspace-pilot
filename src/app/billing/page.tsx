@@ -10,7 +10,13 @@ type Row = { id: string; number: string; kind: string; total: number; status: st
 export default async function Billing({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireUser();
-  const labor = s.memberships.find((m) => m.orgs?.kind === "labor");
+  // Crew invoices: an outside labor company's members, or a production company's admins and labor coordinators
+  // (in-house freelancers bill the production company directly).
+  const outside = s.memberships.find((m) => m.orgs?.kind === "labor");
+  const prod = outside ? undefined : s.memberships.find((m) => m.orgs?.kind === "production");
+  const prodHandles = prod ? (await s.supabase.rpc("handles_crew", { p_org: prod.org_id })).data === true : false;
+  const labor = outside ?? (prodHandles ? prod : undefined);
+  const canPay = outside ? outside.role === "admin" : prodHandles;
   const { data } = await s.supabase.from("invoices").select("id, number, kind, total, status, due_date, event_id, events(name)").neq("status", "void").order("created_at", { ascending: false }).limit(100);
   const rows = (data ?? []) as unknown as Row[];
   const crew = labor ? ((await s.supabase.from("crew_invoices").select("id, number, user_id, lines, total, notes, status, paid_note, created_at, paid_at").eq("labor_org", labor.org_id).neq("status", "void").order("created_at", { ascending: false })).data ?? []) as unknown as (CrewInv & { user_id: string })[] : [];
@@ -34,10 +40,10 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
       {labor && (
         <section className="box sec" data-testid="crew-invoices">
           <div className="bh"><h2>Crew invoices</h2>{crew.length > 0 && <span className="small mut">Open: <b>{money(crew.filter((c) => c.status === "sent").reduce((a, c) => a + Number(c.total), 0))}</b></span>}</div>
-          {crew.length === 0 ? <div className="empty">No crew invoices yet. Freelancers bill you here once you approve their hours.</div> : (
+          {crew.length === 0 ? <div className="empty">{prod ? "No crew invoices yet. Your in-house freelancers bill you here once you approve their hours. Team members on payroll don't send invoices." : "No crew invoices yet. Freelancers bill you here once you approve their hours."}</div> : (
             <div className="list">{crew.map((c) => (
               <CrewInvoice key={c.id} inv={c} who={`from ${sname.get(c.user_id) ?? "crew"}`}>
-                {c.status === "sent" && labor.role === "admin" && (
+                {c.status === "sent" && canPay && (
                   <form action={markCrewPaid} className="inl" style={{ marginTop: 6 }}><input type="hidden" name="invoice" value={c.id} />
                     <input name="note" maxLength={200} placeholder="Payment note, e.g. ACH 12/03" data-testid="paid-note" />
                     <button className="btn sm pri" data-testid="mark-crew-paid">Record paid</button></form>

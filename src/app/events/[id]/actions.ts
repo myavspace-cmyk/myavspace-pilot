@@ -44,7 +44,8 @@ export async function splitStaffing(f: FormData) {
 
 export async function releaseStaffing(f: FormData) {
   const sb = await createClient();
-  done(v(f, "event"), await sb.rpc("release_staffing", { p_request: v(f, "request"), p_count: Number(v(f, "count")), p_note: v(f, "note") }), "Spots handed back.");
+  done(v(f, "event"), await sb.rpc("release_staffing", { p_request: v(f, "request"), p_count: Number(v(f, "count")), p_note: v(f, "note") }),
+    v(f, "decline") === "1" ? "Request declined. Production has been told." : "Spots handed back.");
 }
 
 export async function sendOffer(f: FormData) {

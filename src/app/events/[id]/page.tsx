@@ -19,7 +19,9 @@ const ASSIGN = Object.fromEntries(ASSIGNMENTS);
 type Offer = { id: string; request_id: string; freelancer_id: string; status: string; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean; replaces: string | null; offer_pay: { pay_rate: number } | null };
 type Hours = { offer_id: string; time_in: string; time_out: string; break_min: number; hours: number; note: string | null; status: string; review_note: string | null };
 const ROLE: Record<string, string> = { planner: "Event planner", production: "Production", labor: "Labor provider", freelancer: "Booked crew" };
-type RosterRow = { offer_id: string; position: string; work_date: string; call_time: string; hours: number; crew_name: string; status: string };
+type RosterRow = { offer_id: string; position: string; work_date: string; call_time: string; hours: number; crew_name: string; status: string; team_org: string | null; team: string | null };
+
+const e0Labor = (ev: unknown) => (ev as { labor: { name: string } | null }).labor?.name ?? null;
 
 export default async function EventPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { id } = await params;
@@ -41,7 +43,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const isCoord = !!myMem && (myMem.role === "admin" || myMem.department === "labor");
   const crewOrgs = role === "labor" ? s.memberships.filter((m) => m.orgs.kind === "labor").map((m) => m.org_id) : isCoord ? [prodOrg] : [];
 
-  const [quotes, reqs, offers, worked, roster, contacts, files, labor, crew, activity] = await Promise.all([
+  const [quotes, reqs, offers, worked, roster, contacts, files, labor, crew, activity, tech] = await Promise.all([
     sb.from("quotes").select("id, title, amount, status, approved_at, number, rev").eq("event_id", id).order("created_at"),
     sb.from("staffing_requests").select("id, position, work_date, call_time, hours, headcount, status, labor_org, change_id, returned_by_org, returned_note, position_id, min_level, req_skills, req_certs, assignment_type, room, extra_responsibilities, av_positions(overview, qualification_required, qualification_note)").eq("event_id", id).order("work_date").order("call_time"),
     sb.from("offers").select("id, request_id, freelancer_id, status, call_time, hours, location, change_pending, replaces, offer_pay(pay_rate)").eq("event_id", id),
@@ -54,7 +56,10 @@ export default async function EventPage({ params, searchParams }: { params: Prom
       ? sb.from("labor_roster").select("user_id").in("labor_org", crewOrgs)
       : Promise.resolve({ data: [] as { user_id: string }[] }),
     sb.from("activity").select("id, action, detail, created_at").eq("event_id", id).order("created_at", { ascending: false }).limit(12),
+    role === "production" ? sb.rpc("is_inhouse_tech", { p_org: prodOrg }) : Promise.resolve({ data: false }),
   ]);
+  // In-house technicians see only their own booking, like freelancers.
+  const isTech = tech.data === true;
   const crewIds = (crew.data ?? []).map((c) => c.user_id);
   const { data: crewProfiles } = crewIds.length
     ? await sb.from("profiles").select("id, full_name").in("id", crewIds).order("full_name")
@@ -68,6 +73,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const canCrew = (r: Req | undefined) => !!r?.labor_org && ((role === "labor" && myOrgs.has(r.labor_org)) || (isCoord && r.labor_org === prodOrg));
   const laborName = new Map<string, string>(((labor.data ?? []) as { id: string; name: string }[]).map((l) => [l.id, l.name]));
   laborName.set(prodOrg, "In-house team");
+  // An outside company sees its own name, not the show's first labor company.
+  const myLabor = s.memberships.find((m) => m.orgs.kind === "labor" && reqList.some((r) => r.labor_org === m.org_id))?.orgs.name ?? e0Labor(ev);
   const handledBy = [...new Set(reqList.map((r) => r.labor_org).filter((x): x is string => !!x))].map((x) => laborName.get(x)).filter(Boolean);
   const [{ data: skillRows }, { data: certRows }, dir] = await Promise.all([
     sb.from("av_skills").select("id, name").order("name"),
@@ -90,7 +97,10 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     return { ...f, url: data?.signedUrl };
   }));
   const phones = new Map(((contacts.data ?? []) as { offer_id: string; phone: string | null }[]).map((c) => [c.offer_id, c.phone]));
-  const showPhones = role === "production" || role === "labor";
+  const showPhones = (role === "production" || role === "labor") && !isTech;
+  const rosterRows = (roster.data ?? []) as RosterRow[];
+  const multiTeam = new Set(rosterRows.map((x) => x.team_org)).size > 1 || reqList.some((r) => r.labor_org === prodOrg);
+  const teamOf = new Map(rosterRows.map((x) => [x.offer_id, x.team]));
   const approved = (quotes.data ?? []).some((q) => q.status === "approved");
   const offerList = (offers.data ?? []) as unknown as Offer[];
   const totals = role === "planner" || role === "production" ? await changeTotals(sb, id) : { approved: 0, count: 0 };
@@ -142,7 +152,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
 
           {role !== "freelancer" && (
             <section className="box">
-              <div className="bh"><h2>Staffing</h2>{role === "labor" && e.labor && <span className="chip blue" style={{ marginLeft: "auto" }}>{e.labor.name}</span>}</div>
+              <div className="bh"><h2>Staffing</h2>{role === "labor" && myLabor && <span className="chip blue" style={{ marginLeft: "auto" }} data-testid="my-labor">{myLabor}</span>}</div>
               {reqList.length === 0 && <div className="empty">No positions yet.</div>}
               {reqList.map((r) => {
                 const ro = offerList.filter((o) => o.request_id === r.id);
@@ -155,6 +165,10 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                         {role === "production" && r.labor_org && <span className={`chip${r.labor_org === prodOrg ? " green" : " blue"}`} data-testid="staffing-handler">{laborName.get(r.labor_org) ?? "Labor company"}</span>}
                         <Chip s={r.status} testid="staffing-status" /></span>
                     </div>
+                    {r.status !== "draft" && (role === "production" || canCrew(r)) && (() => {
+                      const booked = ro.filter((o) => o.status === "confirmed").length, out = ro.filter((o) => o.status === "sent").length;
+                      return <p className="small mut" style={{ margin: "2px 0 0" }} data-testid="staffing-progress">{booked} of {r.headcount} booked{out ? ` · ${out} offer${out === 1 ? "" : "s"} waiting` : ""}</p>;
+                    })()}
                     {r.position_id && (
                       <details className="small req-detail" data-testid="staffing-reqs">
                         <summary>Responsibilities and requirements{r.av_positions?.qualification_required ? " · verified certification required" : ""}</summary>
@@ -269,14 +283,15 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                       const active = ro.filter((o) => o.status === "sent" || o.status === "confirmed").length;
                       const max = r.headcount - active;
                       if (max < 1) return null;
+                      const decline = ro.length === 0 && r.labor_org !== prodOrg;
                       return (
                         <details className="small" style={{ marginTop: 6 }}>
-                          <summary style={{ cursor: "pointer", color: "var(--blue)" }} data-testid="hand-back-toggle">Can&apos;t fill {max === 1 ? "this spot" : "some spots"}? Hand back</summary>
+                          <summary style={{ cursor: "pointer", color: "var(--blue)" }} data-testid="hand-back-toggle">{decline ? "Can't take this request? Decline it" : `Can't fill ${max === 1 ? "this spot" : "some spots"}? Hand back`}</summary>
                           <form action={releaseStaffing} className="inl">
-                            <input type="hidden" name="event" value={id} /><input type="hidden" name="request" value={r.id} />
+                            <input type="hidden" name="event" value={id} /><input type="hidden" name="request" value={r.id} />{decline && <input type="hidden" name="decline" value="1" />}
                             <label className="f short">How many<input name="count" type="number" min="1" max={max} step="1" required defaultValue={max} data-testid="hand-back-count" /></label>
-                            <label className="f">Note for production<input name="note" maxLength={500} placeholder="e.g. Our A1s are booked that day" data-testid="hand-back-note" /></label>
-                            <button className="btn sm" data-testid="hand-back">Hand back</button>
+                            <label className="f">{decline ? "Reason for production" : "Note for production"}<input name="note" maxLength={500} placeholder="e.g. Our A1s are booked that day" data-testid="hand-back-note" /></label>
+                            <button className="btn sm" data-testid="hand-back">{decline ? "Decline request" : "Hand back"}</button>
                           </form>
                           <p className="mut" style={{ margin: "4px 0 0" }}>{r.labor_org === prodOrg ? "The spots go back to unassigned so you can send them to an outside company." : "Production is notified and can send these spots to another team."} People already offered or booked stay.</p>
                         </details>
@@ -285,7 +300,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                   </div>
                 );
               })}
-              {role === "production" && dir && (
+              {role === "production" && !isTech && dir && (
                 <PositionRequestForm event={id} start={e.start_date} end={e.end_date}
                   depts={(dir[0].data ?? []) as { id: string; name: string }[]}
                   positions={(dir[1].data ?? []) as { id: string; department_id: string; acronym: string; title: string; overview: string; aliases: string[]; qualification_note: string | null }[]}
@@ -297,23 +312,23 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           <section className="box">
             <div className="bh"><h2>Show roster</h2></div>
             {roster.error ? <p className="flash err">{roster.error.message}</p> : ((roster.data ?? []) as RosterRow[]).length === 0 ? <div className="empty">No crew confirmed yet.</div> : (
-              <table className="stack" data-testid="roster"><thead><tr><th>Date</th><th>Call</th><th>Position</th><th>Crew</th>{showPhones && <th>Phone</th>}<th>Status</th></tr></thead>
+              <table className="stack" data-testid="roster"><thead><tr><th>Date</th><th>Call</th><th>Position</th><th>Crew</th>{multiTeam && <th>Team</th>}{showPhones && <th>Phone</th>}<th>Status</th></tr></thead>
                 <tbody>{((roster.data ?? []) as RosterRow[]).map((r) => (
-                  <tr key={r.offer_id} data-testid="roster-row"><td data-l="Date">{fmtDate(r.work_date)}</td><td data-l="Call">{fmtTime(r.call_time)}</td><td data-l="Position">{r.position}</td><td data-l="Crew"><b>{r.crew_name}</b></td>{showPhones && <td data-l="Phone" data-testid="roster-phone">{phones.get(r.offer_id) ? <a href={`tel:${phones.get(r.offer_id)}`}>{phones.get(r.offer_id)}</a> : <span className="mut">—</span>}</td>}<td data-l="Status"><Chip s={r.status} /></td></tr>
+                  <tr key={r.offer_id} data-testid="roster-row"><td data-l="Date">{fmtDate(r.work_date)}</td><td data-l="Call">{fmtTime(r.call_time)}</td><td data-l="Position">{r.position}</td><td data-l="Crew"><b>{r.crew_name}</b></td>{multiTeam && <td data-l="Team" data-testid="roster-team">{r.team ?? "—"}</td>}{showPhones && <td data-l="Phone" data-testid="roster-phone">{phones.get(r.offer_id) ? <a href={`tel:${phones.get(r.offer_id)}`}>{phones.get(r.offer_id)}</a> : <span className="mut">—</span>}</td>}<td data-l="Status"><Chip s={r.status} /></td></tr>
                 ))}</tbody></table>
             )}
           </section>
-          {(role === "production" || role === "labor") && offerList.some((o) => o.status === "confirmed") && (
+          {(role === "production" || role === "labor") && !isTech && offerList.some((o) => o.status === "confirmed" && teamOf.has(o.id)) && (
             <section className="box" data-testid="hours-box">
               <div className="bh"><h2>Booked vs worked hours</h2></div>
-              <table className="stack"><thead><tr><th>Crew</th><th>Position</th><th className="num">Booked</th><th className="num">Worked</th><th>Status</th></tr></thead>
-                <tbody>{offerList.filter((o) => o.status === "confirmed").map((o) => {
+              <table className="stack"><thead><tr><th>Crew</th><th>Position</th>{multiTeam && <th>Team</th>}<th className="num">Booked</th><th className="num">Worked</th><th>Status</th></tr></thead>
+                <tbody>{offerList.filter((o) => o.status === "confirmed" && teamOf.has(o.id)).map((o) => {
                   const rq = reqList.find((x) => x.id === o.request_id);
                   const w = ((worked.data ?? []) as Hours[]).find((x) => x.offer_id === o.id);
                   const nm = names.get(o.freelancer_id) ?? ((roster.data ?? []) as RosterRow[]).find((x) => x.offer_id === o.id)?.crew_name ?? "Crew member";
                   return (
                     <tr key={o.id} data-testid="hours-row">
-                      <td data-l="Crew"><b>{nm}</b></td><td data-l="Position">{rq?.position}</td>
+                      <td data-l="Crew"><b>{nm}</b></td><td data-l="Position">{rq?.position}</td>{multiTeam && <td data-l="Team" data-testid="hours-team">{teamOf.get(o.id) ?? "—"}</td>}
                       <td data-l="Booked" className="num">{o.hours ?? rq?.hours} h</td>
                       <td data-l="Worked" className="num">{w ? `${w.hours} h` : "—"}{w && <div className="small mut">{fmtTime(w.time_in)}–{fmtTime(w.time_out)}{w.break_min ? `, ${w.break_min} min break` : ""}</div>}</td>
                       <td data-l="Status">
@@ -342,7 +357,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
             <div className="kv">
               <span className="mut">Planner</span><span>{e.planner?.name}</span>
               <span className="mut">Production</span><span>{e.production?.name}</span>
-              <span className="mut">Labor</span><span data-testid="labor-teams">{role === "production" ? (handledBy.length ? handledBy.join(", ") : "Not sent yet") : (e.labor?.name ?? "Not routed yet")}</span>
+              <span className="mut">Labor</span><span data-testid="labor-teams">{role === "production" ? (handledBy.length ? handledBy.join(", ") : "Not sent yet") : role === "labor" ? myLabor : (e.labor?.name ?? "Not routed yet")}</span>
               <span className="mut">Venue</span><span>{e.venue}</span>
             </div>
           </section>
