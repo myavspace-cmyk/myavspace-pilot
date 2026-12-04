@@ -1,4 +1,3 @@
--- Phase 9: gigs (labor posts an open spot freelancers can apply to) and Find freelancers.
 alter table public.profiles add column if not exists discoverable boolean not null default false;
 
 create or replace function public.set_discoverable(p_on boolean) returns void
@@ -6,7 +5,6 @@ language sql security definer set search_path = '' as $$
   update public.profiles set discoverable = coalesce(p_on, false) where id = auth.uid();
 $$;
 
--- Discoverable freelancers, without contact details. Labor and production members only.
 create or replace function public.find_freelancers(p_q text)
 returns table (user_id uuid, full_name text, role_title text, city text, skills text[], bio text, on_my_roster boolean)
 language plpgsql stable security definer set search_path = '' as $$
@@ -39,7 +37,6 @@ create table if not exists public.gigs (
   created_at timestamptz not null default now()
 );
 alter table public.gigs enable row level security;
--- The posted rate is freelancer pay, so the table is labor-only; freelancers browse through open_gigs().
 create policy gigs_select on public.gigs for select to authenticated using (public.is_member(labor_org));
 
 create table if not exists public.gig_applications (
@@ -81,7 +78,6 @@ begin
   update public.gig_applications set status = 'not_selected' where gig_id = p_gig and status = 'applied';
 end $$;
 
--- Open gigs for freelancers. Hidden from the planner and production of that show, who never see pay.
 create or replace function public.open_gigs()
 returns table (gig_id uuid, event_name text, venue text, city text, "position" text, work_date date, call_time time, hours numeric,
   rate numeric, notes text, labor_name text, my_status text, created_at timestamptz)
@@ -119,7 +115,6 @@ begin
   if not found then raise exception 'There is no open application to withdraw'; end if;
 end $$;
 
--- Labor picks an applicant: they join the crew list and get an offer at the posted rate.
 create or replace function public.select_applicant(p_gig uuid, p_user uuid) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare g public.gigs; oid uuid;
@@ -134,7 +129,6 @@ begin
   return oid;
 end $$;
 
--- Labor adds a discoverable freelancer (or a gig applicant) to its crew list.
 create or replace function public.add_to_roster(p_labor_org uuid, p_user uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -148,7 +142,6 @@ begin
   insert into public.labor_roster (labor_org, user_id) values (p_labor_org, p_user) on conflict do nothing;
 end $$;
 
--- When a spot fills, its gig closes and other applicants hear back.
 create or replace function public.trg_gig_filled() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare g public.gigs; a record; e public.events;
@@ -176,32 +169,12 @@ begin
     select * into g from public.gigs where id = new.gig_id;
     select * into r from public.staffing_requests where id = g.request_id;
     select full_name into who from public.profiles where id = new.user_id;
-    perform public.notify_org(g.labor_org, g.event_id, 'gig_app', coalesce(who, 'A freelancer') || ' applied for ' || r.position
-      || ' · ' || (select name from public.events where id = g.event_id), '/gigs');
+    perform public.notify_org(g.labor_org, g.event_id, 'gig_app', coalesce(who, 'A freelancer') || ' applied for ' || r.position, '/gigs');
   end if;
   return new;
 end $$;
 create trigger gig_app_notify after insert or update on public.gig_applications for each row execute function public.trg_gig_app_notify();
 
--- Labor to-do: applicants waiting. Patched into the live action_items() so later edits to it are kept.
-do $do$
-declare d text;
-begin
-  d := pg_get_functiondef('public.action_items()'::regprocedure);
-  if position('gig_apps' in d) = 0 then
-    d := regexp_replace(d, '(\s)order by 5 nulls last', '
-  union all
-  select ''gig_apps'', ''Review gig applicants: '' || r.position, e.name, ''/gigs'', r.work_date
-    from public.gigs g join public.staffing_requests r on r.id = g.request_id join public.events e on e.id = g.event_id, me
-    where g.status = ''open'' and public.is_member(g.labor_org)
-      and exists (select 1 from public.gig_applications a where a.gig_id = g.id and a.status = ''applied'')
-\1order by 5 nulls last');
-    if position('gig_apps' in d) = 0 then raise exception 'anchor not found'; end if;
-    execute d;
-  end if;
-end $do$;
-
--- Applicants' profiles are visible to the labor company they applied to.
 alter policy profiles_select on public.profiles using (
   id = auth.uid()
   or exists (select 1 from public.memberships a join public.memberships b on a.org_id = b.org_id where a.user_id = auth.uid() and b.user_id = profiles.id)
@@ -214,3 +187,4 @@ revoke execute on function public.set_discoverable(boolean), public.find_freelan
   public.open_gigs(), public.apply_gig(uuid, text), public.withdraw_application(uuid), public.select_applicant(uuid, uuid), public.add_to_roster(uuid, uuid) from public, anon;
 grant execute on function public.set_discoverable(boolean), public.find_freelancers(text), public.publish_gig(uuid, numeric, text), public.close_gig(uuid),
   public.open_gigs(), public.apply_gig(uuid, text), public.withdraw_application(uuid), public.select_applicant(uuid, uuid), public.add_to_roster(uuid, uuid) to authenticated;
+revoke execute on function public.trg_gig_filled(), public.trg_gig_app_notify() from public, anon, authenticated;

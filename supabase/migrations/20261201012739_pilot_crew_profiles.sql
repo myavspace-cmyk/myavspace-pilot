@@ -1,3 +1,4 @@
+
 alter table public.profiles add column if not exists role_title text;
 alter table public.profiles add column if not exists city text;
 alter table public.profiles add column if not exists skills text[] not null default '{}';

@@ -8,8 +8,8 @@ language sql stable security definer set search_path = '' as $$ select exists (s
 create table if not exists public.suggestions (
   id uuid primary key default gen_random_uuid(),
   scope text not null check (scope in ('workspace','app')),
-  org_id uuid references public.orgs on delete cascade,      -- workspace of a company
-  owner_user uuid references auth.users on delete cascade,   -- workspace of a freelancer (private list)
+  org_id uuid references public.orgs on delete cascade,
+  owner_user uuid references auth.users on delete cascade,
   author uuid references auth.users on delete set null,
   author_label text,
   title text not null check (length(title) between 3 and 140),
@@ -46,7 +46,6 @@ create policy suggestions_select on public.suggestions for select to authenticat
 create policy suggestion_votes_select on public.suggestion_votes for select to authenticated using (
   exists (select 1 from public.suggestions s where s.id = suggestion_votes.suggestion_id and public.can_see_suggestion(s)));
 
--- Reaching the vote threshold moves an idea to Under Review and tells the reviewers.
 create or replace function public.suggestion_check(p_id uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare s public.suggestions; n int;
@@ -95,7 +94,6 @@ begin
   perform public.suggestion_check(p_id);
 end $$;
 
--- Reviewers decide: approve or decline ideas under review, then mark approved ones implemented.
 create or replace function public.decide_suggestion(p_id uuid, p_status text, p_note text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare s public.suggestions; lbl text;
@@ -145,9 +143,8 @@ language sql stable security definer set search_path = '' as $$
   order by case s.status when 'review' then 0 when 'open' then 1 when 'approved' then 2 else 3 end, s.created_at desc;
 $$;
 
--- Plans & Billing sandbox: a chosen plan and simulated charges. Nothing reaches a card or bank.
 create table if not exists public.sandbox_plans (
-  payer uuid primary key,              -- org id for companies, user id for freelancers
+  payer uuid primary key,
   payer_kind text not null check (payer_kind in ('org','user')),
   plan text not null,
   status text not null default 'active' check (status in ('trial','active','canceled')),
@@ -214,7 +211,6 @@ begin
   if not found then raise exception 'There is no plan to cancel'; end if;
 end $$;
 
--- Starter ideas so the page is not empty (fictional, from the demo).
 insert into public.suggestions (scope, author_label, title, body, area, threshold)
 select 'app', '', 'Show travel time between back-to-back calls', 'When two calls on the same day are at different venues, show the estimated drive time between them and flag a gap under 45 minutes.', 'Schedule and calendar', 2
 where not exists (select 1 from public.suggestions where title = 'Show travel time between back-to-back calls');

@@ -11,7 +11,6 @@ create table if not exists public.show_notes (
   primary key (event_id, author)
 );
 alter table public.show_notes enable row level security;
--- Private by default. Shared notes go to the author's company, or for crew, to the labor company that booked them.
 create policy show_notes_select on public.show_notes for select to authenticated using (
   author = auth.uid() or (shared and share_org is not null and public.is_member(share_org)));
 
@@ -77,7 +76,6 @@ alter table public.crew_invoice_items enable row level security;
 create policy crew_invoice_items_select on public.crew_invoice_items for select to authenticated using (
   exists (select 1 from public.crew_invoices i where i.id = crew_invoice_items.invoice_id and (i.user_id = auth.uid() or public.is_member(i.labor_org))));
 
--- Approved hours a freelancer hasn't billed yet (a voided invoice frees its hours again).
 create or replace function public.billable_hours()
 returns table (offer_id uuid, labor_org uuid, labor_name text, event_name text, job_position text, work_date date, hours numeric, rate numeric, amount numeric)
 language sql stable security definer set search_path = '' as $$

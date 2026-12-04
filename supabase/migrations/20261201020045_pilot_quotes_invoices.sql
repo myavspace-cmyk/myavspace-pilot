@@ -1,5 +1,3 @@
--- Phase 7: quote builder (drafts, line items, tax, revisions) and invoices. Live billing stays off:
--- nothing is charged; "paid" is a record that money arrived outside the app.
 create sequence if not exists public.quote_no_seq start 1051;
 create sequence if not exists public.invoice_no_seq start 2215;
 
@@ -19,7 +17,6 @@ alter table public.quotes add constraint quotes_status_check check (status in ('
 update public.quotes set number = 'Q-' || nextval('public.quote_no_seq') where number is null;
 update public.quotes set subtotal = amount where subtotal is null;
 
--- Drafts are production-only.
 alter policy quotes_select on public.quotes using (
   public.event_role(event_id) = 'production' or (public.event_role(event_id) = 'planner' and status <> 'draft')
 );
@@ -53,7 +50,6 @@ create policy invoices_select on public.invoices for select to authenticated usi
   public.event_role(event_id) = 'production' or (public.event_role(event_id) = 'planner' and status <> 'draft')
 );
 
--- Clean and total a list of lines: [{"label","qty","rate"}].
 create or replace function public.money_lines(p_lines jsonb, out clean jsonb, out subtotal numeric)
 language plpgsql immutable set search_path = '' as $$
 declare l jsonb;
@@ -70,7 +66,6 @@ begin
   subtotal := round(subtotal, 2);
 end $$;
 
--- Production creates or edits a quote. Editing a quote the planner has seen makes a new revision.
 create or replace function public.save_quote(p_event uuid, p_quote uuid, p_title text, p_lines jsonb, p_tax numeric, p_valid date, p_notes text, p_send boolean)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare q public.quotes; m record; amt numeric; qid uuid; newrev int;
@@ -110,7 +105,6 @@ begin
   return p_quote;
 end $$;
 
--- The planner approves the exact revision they saw.
 create or replace function public.approve_quote_rev(p_quote uuid, p_rev int) returns void
 language plpgsql security definer set search_path = '' as $$
 declare q public.quotes;
@@ -144,7 +138,6 @@ begin
   perform public.log_activity(q.event_id, 'quote_changes_requested', q.title || ' rev ' || q.rev);
 end $$;
 
--- What the show is worth and what has been invoiced and recorded as paid.
 create or replace function public.event_money(p_event uuid)
 returns table (quote_total numeric, changes_total numeric, revised_total numeric, invoiced numeric, paid numeric, balance numeric)
 language plpgsql stable security definer set search_path = '' as $$

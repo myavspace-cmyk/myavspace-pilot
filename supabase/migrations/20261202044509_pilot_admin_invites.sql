@@ -1,4 +1,3 @@
--- MyAVSpace admin invites: an invite can make someone a platform admin (public.pilot_admins) instead of a company member.
 alter table public.pilot_invites add column if not exists platform_admin boolean not null default false;
 alter table public.pilot_invites drop constraint if exists pilot_invites_check;
 alter table public.pilot_invites add constraint pilot_invites_check check (org_id is not null or freelancer_of is not null or platform_admin);
