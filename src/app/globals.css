@@ -117,3 +117,6 @@ html:root[data-app-theme=dark] .wm-anchor .wm{background-image:url(/brand/logo-w
 .kit-line .f{min-width:0}
 .kit-line .f.item{flex:1 1 auto}
 .kit-line .f.qty{flex:0 0 96px}
+/* Checkbox + text on one line */
+label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:500}
+label.chk input[type=checkbox]{width:auto;min-height:0;flex:none;margin:2px 0 0}

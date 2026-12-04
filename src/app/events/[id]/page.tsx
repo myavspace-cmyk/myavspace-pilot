@@ -105,6 +105,20 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const offerList = (offers.data ?? []) as unknown as Offer[];
   const totals = role === "planner" || role === "production" ? await changeTotals(sb, id) : { approved: 0, count: 0 };
   const original = (quotes.data ?? []).filter((q) => q.status === "approved").reduce((a, q) => a + Number(q.amount), 0);
+  // Gear list card for production office staff (warehouse manager and admins edit on the gear page).
+  const { data: seesGear } = role === "production" && !isTech ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false };
+  const [gearSecs, gearLines, gearAvail] = seesGear ? await Promise.all([
+    sb.from("gear_sections").select("id, flag").eq("event_id", id),
+    sb.from("gear_lines").select("section_id, qty").eq("event_id", id),
+    sb.rpc("gear_availability", { p_event: id }),
+  ]) : [null, null, null];
+  const gear = seesGear ? {
+    sections: (gearSecs?.data ?? []).length,
+    empty: (gearSecs?.data ?? []).filter((g) => !(gearLines?.data ?? []).some((l) => l.section_id === g.id)).length,
+    flags: (gearSecs?.data ?? []).filter((g) => g.flag).length,
+    units: (gearLines?.data ?? []).reduce((t, l) => t + l.qty, 0),
+    short: ((gearAvail?.data ?? []) as { short: number }[]).filter((x) => x.short > 0).length,
+  } : null;
   const e = ev as unknown as { name: string; venue: string; city: string; start_date: string; end_date: string; status: string; planner: { name: string } | null; production: { name: string } | null; labor: { name: string } | null };
 
   return (
@@ -146,6 +160,20 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               )}
               <p style={{ marginTop: 10 }}><Link href={`/events/${id}/money`} className="btn sm" data-testid="open-money">{role === "production" ? "Build quote & invoices" : "View quote & invoices"}</Link></p>
               <p className="note" style={{ marginTop: 10 }}>Approving records your decision only. No payment is taken in the pilot.</p>
+            </section>
+          )}
+          {gear && (
+            <section className="box" data-testid="gear-card">
+              <div className="bh"><h2>Gear list</h2></div>
+              {gear.sections === 0 ? <p className="small mut" style={{ margin: 0 }}>{approved ? "No gear sections yet." : "Starts when the planner approves the quote."}</p> : (
+                <div className="row small" style={{ gap: 6, flexWrap: "wrap" }}>
+                  <span className="chip">{gear.sections} section{gear.sections === 1 ? "" : "s"}</span>
+                  <span className="chip">{gear.units} unit{gear.units === 1 ? "" : "s"}</span>
+                  {gear.empty > 0 && <span className="chip amber">{gear.empty} empty</span>}
+                  {gear.flags > 0 && <span className="chip amber">{gear.flags} to review</span>}
+                  {gear.short > 0 ? <span className="chip red" data-testid="gear-card-short">{gear.short} short</span> : gear.units > 0 && <span className="chip green">Nothing short</span>}
+                </div>)}
+              <p style={{ marginTop: 10 }}><Link href={`/events/${id}/gear`} className="btn sm" data-testid="open-gear">Open gear list</Link></p>
             </section>
           )}
           <Changes id={id} sb={sb} role={role ?? ""} approved={approved} startDate={e.start_date} endDate={e.end_date} positions={reqList} />
