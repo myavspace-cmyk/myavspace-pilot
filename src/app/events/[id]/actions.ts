@@ -37,6 +37,16 @@ export async function routeStaffing(f: FormData) {
   done(v(f, "event"), await sb.rpc("route_staffing", { p_request: v(f, "request"), p_labor_org: v(f, "labor") }), "Staffing routed to the labor company.");
 }
 
+export async function splitStaffing(f: FormData) {
+  const sb = await createClient();
+  done(v(f, "event"), await sb.rpc("split_staffing", { p_request: v(f, "request"), p_labor_org: v(f, "labor"), p_count: Number(v(f, "count")) }), "Staffing sent.");
+}
+
+export async function releaseStaffing(f: FormData) {
+  const sb = await createClient();
+  done(v(f, "event"), await sb.rpc("release_staffing", { p_request: v(f, "request"), p_count: Number(v(f, "count")), p_note: v(f, "note") }), "Spots handed back.");
+}
+
 export async function sendOffer(f: FormData) {
   const sb = await createClient();
   done(v(f, "event"), await sb.rpc("send_offer", { p_request: v(f, "request"), p_freelancer: v(f, "freelancer"), p_pay: Number(v(f, "pay")) }), "Booking offer sent.");
