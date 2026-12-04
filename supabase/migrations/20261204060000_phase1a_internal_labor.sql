@@ -51,7 +51,9 @@ language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.offers o
     join public.staffing_requests r on r.id = o.request_id
     join public.events e on e.id = o.event_id
-    where o.id = p_offer and (public.is_member(e.production_org) or public.is_member(r.labor_org)));
+    where o.id = p_offer and (public.is_member(e.production_org)
+      -- outside providers: only offers their own company sent (a share can be handed back and re-sent elsewhere)
+      or (public.is_member(r.labor_org) and exists (select 1 from public.memberships m where m.org_id = r.labor_org and m.user_id = o.sent_by))));
 $$;
 
 revoke execute on function public.is_labor_coordinator(uuid), public.is_event_provider(uuid), public.manages_offer(uuid) from public, anon;
@@ -83,7 +85,8 @@ alter policy offer_pay_select on public.offer_pay using (
     join public.events e on e.id = o.event_id
     where o.id = offer_pay.offer_id
       and (o.freelancer_id = (select auth.uid())
-        or (s.labor_org <> e.production_org and public.is_member(s.labor_org))
+        or (s.labor_org <> e.production_org and public.is_member(s.labor_org)
+            and exists (select 1 from public.memberships m where m.org_id = s.labor_org and m.user_id = o.sent_by))
         or (s.labor_org = e.production_org and public.is_labor_coordinator(s.labor_org)))
   )
 );

@@ -150,6 +150,10 @@ begin
   perform pg_temp.chk('Labor Two now sees the show', public.event_role(E) = 'labor');
   select count(*) into n from public.staffing_requests where event_id = E;
   perform pg_temp.chk('Labor Two sees only its share', n = 1, n::text);
+  select count(*) into n from public.offers where event_id = E;
+  perform pg_temp.chk('Labor Two cannot see Labor One''s old offer', n = 0, n::text);
+  select count(*) into n from public.offer_pay;
+  perform pg_temp.chk('Labor Two cannot see Labor One''s pay rate', n = 0, n::text);
 
   -- partial hand-back: internal team keeps 1 of its 2
   perform pg_temp.as_user('00000000-0000-0000-0000-000000000003');
