@@ -24,6 +24,7 @@ const ICON: Record<string, string> = {
   history: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   suggest: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0012 3z"/>',
   plans: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
+  warehouse: '<path d="M3 9l9-5 9 5v11H3z"/><path d="M7 20v-7h10v7M7 16h10"/>',
   invoices: '<path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
 };
 const Svg = ({ k }: { k: string }) => <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICON[k] }} />;
@@ -50,6 +51,9 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     sb.from("user_positions").select("av_positions(acronym, title)").eq("user_id", user.id).eq("is_preferred", true).is("removed_at", null).maybeSingle(),
     sb.rpc("is_pilot_admin"),
   ]) : [{ data: null }, { data: null }, { data: false }];
+  // Warehouse shows for production office staff (not in-house technicians).
+  const prodOrg = memberships.find((m) => m.orgs.kind === "production")?.org_id;
+  const { data: seesGear } = user && prodOrg ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false };
   // Preferred master position first ("A2 — Audio Technician"), then the free-text title, then the workspace role.
   const pp = (pref as { av_positions: { acronym: string; title: string } | null } | null)?.av_positions;
   const prefLabel = pp ? (pp.acronym.toLowerCase() === pp.title.toLowerCase() ? pp.title : `${pp.acronym} — ${pp.title}`) : null;
@@ -73,6 +77,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/requests", "Quote requests", "invoices", kind === "planner" || kind === "production"],
     ["/crew", kind === "labor" ? "Crew Roster" : "Staff Roster", "crew", kind === "labor" || kind === "production"],
     ["/find", "Find freelancers", "find", kind === "labor" || kind === "production"],
+    ["/warehouse", "Warehouse", "warehouse", !!seesGear],
     ["/billing", "Billing", "invoices", !free],
     ["/team", "Team & invites", "team", isAdmin],
     ["/admin/directory", "Position Directory", "crew", !!pilotAdmin],

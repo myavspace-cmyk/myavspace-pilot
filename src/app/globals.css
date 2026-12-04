@@ -109,3 +109,11 @@ html:root[data-app-theme=dark] .wm-anchor .wm{background-image:url(/brand/logo-w
 .dir-form{margin-top:8px}
 .dir-row details>summary{cursor:pointer;color:var(--blue);margin-top:4px}
 @media(max-width:700px){.dir-row .hrow{flex-wrap:wrap}.dir-acts{width:100%;justify-content:flex-end}}
+/* Link-style tabs look like the demo's tab buttons */
+.tabs a{display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--card);border-radius:var(--r-btn,999px);padding:7px 14px;font-weight:600;min-height:38px;color:var(--mut);text-decoration:none}
+.tabs a.on{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
+/* Warehouse kit editor: item and quantity stay on one line */
+.kit-line{display:flex;gap:8px;align-items:flex-end;flex-wrap:nowrap}
+.kit-line .f{min-width:0}
+.kit-line .f.item{flex:1 1 auto}
+.kit-line .f.qty{flex:0 0 96px}
