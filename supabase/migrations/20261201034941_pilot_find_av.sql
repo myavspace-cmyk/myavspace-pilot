@@ -1,5 +1,3 @@
--- Phase 10: Find AV Services. Planners search listed production companies, send one brief to several,
--- compare their replies and select one, which creates the show with that quote approved.
 alter table public.orgs
   add column if not exists listed boolean not null default false,
   add column if not exists services text[] not null default '{}',
@@ -18,7 +16,6 @@ begin
   where id = p_org;
 end $$;
 
--- Listed production companies for planners, best match first.
 create or replace function public.av_directory(p_needs text[], p_city text, p_q text)
 returns table (org_id uuid, name text, services text[], coverage text, blurb text, matched int, wanted int, covers_city boolean)
 language plpgsql stable security definer set search_path = '' as $$
@@ -74,7 +71,6 @@ create policy briefs_select on public.briefs for select to authenticated using (
   public.is_member(planner_org)
   or exists (select 1 from public.quote_requests r where r.brief_id = briefs.id and public.is_member(r.production_org))
 );
--- Each company sees only its own request and reply, never the other bids.
 create policy quote_requests_select on public.quote_requests for select to authenticated using (
   public.is_member(production_org) or exists (select 1 from public.briefs b where b.id = quote_requests.brief_id and public.is_member(b.planner_org))
 );
@@ -131,7 +127,6 @@ begin
   update public.quote_requests set status = 'withdrawn' where id = p_req;
 end $$;
 
--- Selecting a reply creates the show with that quote already approved, and closes the other requests.
 create or replace function public.select_quote_request(p_req uuid) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare r public.quote_requests; b public.briefs; eid uuid; qid uuid; ln jsonb;
@@ -219,7 +214,6 @@ grant execute on function public.set_org_listing(uuid, boolean, text[], text, te
   public.withdraw_quote_request(uuid), public.select_quote_request(uuid), public.close_brief(uuid) to authenticated;
 revoke execute on function public.trg_quote_requests_notify() from public, anon, authenticated;
 
--- Fictional listings so the pilot directory isn't empty.
 update public.orgs set listed = true, services = array['Full AV production','Audio and microphones','Lighting','Projection and LED walls','Livestreaming and hybrid events'],
   coverage = 'Chicago, Milwaukee, Indianapolis', blurb = 'Fictional pilot company. Corporate meetings and conferences across the Midwest.'
 where name = 'Brightline Productions' and not listed;
@@ -227,41 +221,3 @@ insert into public.orgs (name, kind, listed, services, coverage, blurb)
 select 'Northlight Productions', 'production', true, array['Full AV production','Lighting','Staging and rigging','Breakout room AV'],
   'Chicago, Detroit', 'Fictional pilot company with no members yet. Use it to see how a second bid looks.'
 where not exists (select 1 from public.orgs where name = 'Northlight Productions');
-
--- Listed production companies are a public directory; a production company asked for a quote can see the planner's name.
-alter policy orgs_select on public.orgs using (
-  public.is_member(id)
-  or exists (select 1 from public.labor_roster r where r.labor_org = orgs.id and r.user_id = auth.uid())
-  or exists (select 1 from public.events e where (e.planner_org = orgs.id or e.production_org = orgs.id or e.labor_org = orgs.id))
-  or (kind = 'labor' and public.is_production_user())
-  or (kind = 'production' and listed)
-  or exists (select 1 from public.briefs b join public.quote_requests q on q.brief_id = b.id where b.planner_org = orgs.id and public.is_member(q.production_org))
-);
-
--- The policies above recursed (orgs -> briefs -> quote_requests -> briefs) and broke every org lookup.
--- Route the cross-table checks through security-definer helpers instead.
-create or replace function public.brief_visible(p_brief uuid) returns boolean
-language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.briefs b where b.id = p_brief and public.is_member(b.planner_org))
-      or exists (select 1 from public.quote_requests r where r.brief_id = p_brief and public.is_member(r.production_org));
-$$;
-create or replace function public.planner_asked_me(p_org uuid) returns boolean
-language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.briefs b join public.quote_requests q on q.brief_id = b.id where b.planner_org = p_org and public.is_member(q.production_org));
-$$;
-create or replace function public.brief_is_mine(p_brief uuid) returns boolean
-language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.briefs b where b.id = p_brief and public.is_member(b.planner_org));
-$$;
-alter policy briefs_select on public.briefs using (public.brief_visible(id));
-alter policy quote_requests_select on public.quote_requests using (public.is_member(production_org) or public.brief_is_mine(brief_id));
-alter policy orgs_select on public.orgs using (
-  public.is_member(id)
-  or exists (select 1 from public.labor_roster r where r.labor_org = orgs.id and r.user_id = auth.uid())
-  or exists (select 1 from public.events e where (e.planner_org = orgs.id or e.production_org = orgs.id or e.labor_org = orgs.id))
-  or (kind = 'labor' and public.is_production_user())
-  or (kind = 'production' and listed)
-  or public.planner_asked_me(id)
-);
-revoke execute on function public.brief_visible(uuid), public.planner_asked_me(uuid), public.brief_is_mine(uuid) from public, anon;
-grant execute on function public.brief_visible(uuid), public.planner_asked_me(uuid), public.brief_is_mine(uuid) to authenticated;

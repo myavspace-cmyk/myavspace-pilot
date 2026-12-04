@@ -1,3 +1,4 @@
+
 create or replace function public.is_production_user() returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.memberships m join public.orgs o on o.id = m.org_id where m.user_id = auth.uid() and o.kind = 'production');

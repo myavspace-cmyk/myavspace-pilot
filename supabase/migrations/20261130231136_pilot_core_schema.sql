@@ -1,3 +1,4 @@
+
 create extension if not exists pgcrypto with schema extensions;
 
 create type public.org_kind as enum ('planner','production','labor');

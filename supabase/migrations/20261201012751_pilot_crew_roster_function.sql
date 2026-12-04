@@ -1,3 +1,4 @@
+
 -- Private crew notes are readable only through labor_crew(), never by the freelancer.
 revoke select on public.labor_roster from authenticated;
 grant select (labor_org, user_id, default_rate, rate_unit, added_at) on public.labor_roster to authenticated;

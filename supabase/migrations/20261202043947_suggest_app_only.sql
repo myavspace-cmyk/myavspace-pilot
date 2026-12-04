@@ -1,7 +1,3 @@
--- Suggest a Change is app-wide only. Every new idea goes to MyAVSpace, and only MyAVSpace platform admins
--- (public.pilot_admins) can review, approve, decline or mark implemented. Older company-only ideas stay private
--- to their company and can still be voted on, but nobody outside MyAVSpace can change their status.
-
 create or replace function public.can_review_suggestion(s public.suggestions) returns boolean
 language sql stable security definer set search_path = '' as $$
   select s.scope = 'app' and public.is_pilot_admin();
@@ -20,7 +16,6 @@ begin
   end if;
 end $$;
 
--- p_scope is kept for older callers but ignored: every new suggestion is app-wide.
 create or replace function public.save_suggestion(p_scope text, p_title text, p_body text, p_area text) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare v_kind text; v_sid uuid; v_lbl text;
@@ -39,7 +34,6 @@ begin
   return v_sid;
 end $$;
 
--- Status changes: MyAVSpace admins only, app-wide ideas only.
 create or replace function public.decide_suggestion(p_id uuid, p_status text, p_note text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare s public.suggestions; v_lbl text;
@@ -66,5 +60,4 @@ begin
   perform public.suggestion_check(p_id);
 end $$;
 
--- suggestion_check is internal; callers go through save/vote/threshold.
 revoke execute on function public.suggestion_check(uuid) from public, anon, authenticated;

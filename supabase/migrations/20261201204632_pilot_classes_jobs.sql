@@ -1,4 +1,3 @@
--- Classes (training listings with registration) and Jobs (staff positions and longer contracts).
 create table if not exists public.classes (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references public.orgs on delete cascade,

@@ -1,4 +1,3 @@
--- Phase 8: notifications (stored, per user) and Action Required (computed live).
 create table if not exists public.notifications (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users on delete cascade,
@@ -30,7 +29,6 @@ language sql security definer set search_path = '' as $$
   update public.notifications set read_at = now() where user_id = auth.uid() and read_at is null and (p_id is null or id = p_id);
 $$;
 
--- Offers: new offer, answers, call changes, unavailable.
 create or replace function public.trg_offers_notify() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare r public.staffing_requests; e public.events; who text; lnk text;
@@ -89,8 +87,6 @@ begin
 end $$;
 create trigger staffing_notify after update on public.staffing_requests for each row execute function public.trg_staffing_notify();
 
-
--- A new revision on an already-proposed change doesn't change its status, so notify from revisions too.
 create or replace function public.trg_change_rev_notify() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare c public.change_requests; e public.events;
@@ -165,12 +161,10 @@ begin
 end $$;
 create trigger leads_notify after insert or update on public.show_leads for each row execute function public.trg_leads_notify();
 
--- Action Required: what the caller needs to do now, computed from live data.
 create or replace function public.action_items()
 returns table (kind text, title text, event_name text, link text, due date)
 language sql stable security definer set search_path = '' as $$
   with me as (select auth.uid() uid, public.pilot_today() today)
-  -- Freelancer
   select 'offer', 'Answer booking offer: ' || r.position, e.name, '/schedule?v=agenda', r.work_date
     from public.offers o join public.staffing_requests r on r.id = o.request_id join public.events e on e.id = o.event_id, me
     where o.freelancer_id = me.uid and o.status = 'sent' and r.work_date >= me.today
@@ -187,7 +181,6 @@ language sql stable security definer set search_path = '' as $$
     from public.offers o join public.staffing_requests r on r.id = o.request_id join public.events e on e.id = o.event_id, me
     where o.freelancer_id = me.uid and o.status = 'confirmed' and r.work_date < me.today
       and not exists (select 1 from public.worked_hours w where w.offer_id = o.id)
-  -- Planner
   union all
   select 'quote', 'Review quote: ' || q.title || ' rev ' || q.rev, e.name, '/events/' || e.id || '/money', q.valid_until
     from public.quotes q join public.events e on e.id = q.event_id, me
@@ -200,7 +193,6 @@ language sql stable security definer set search_path = '' as $$
   select 'invoice', 'Invoice to pay: ' || i.number, e.name, '/events/' || e.id || '/money', i.due_date
     from public.invoices i join public.events e on e.id = i.event_id, me
     where i.status = 'sent' and public.is_member(e.planner_org)
-  -- Production
   union all
   select 'quote_fix', 'Revise quote: ' || q.title, e.name, '/events/' || e.id || '/money', null::date
     from public.quotes q join public.events e on e.id = q.event_id, me
@@ -214,7 +206,6 @@ language sql stable security definer set search_path = '' as $$
     from public.staffing_requests r join public.events e on e.id = r.event_id, me
     where r.status = 'draft' and public.is_member(e.production_org)
       and exists (select 1 from public.quotes q where q.event_id = e.id and q.status = 'approved')
-  -- Labor
   union all
   select 'staff', 'Send an offer: ' || r.position, e.name, '/events/' || e.id, r.work_date
     from public.staffing_requests r join public.events e on e.id = r.event_id, me
@@ -231,7 +222,6 @@ language sql stable security definer set search_path = '' as $$
   select 'hours_review', 'Review worked hours', e.name, '/events/' || e.id, null::date
     from public.worked_hours w join public.offers o on o.id = w.offer_id join public.staffing_requests r on r.id = o.request_id join public.events e on e.id = w.event_id, me
     where w.status = 'submitted' and public.is_member(r.labor_org)
-  -- Check-in lead
   union all
   select 'checkin', 'Check in crew', e.name, '/events/' || e.id, l.work_date
     from public.show_leads l join public.events e on e.id = l.event_id, me

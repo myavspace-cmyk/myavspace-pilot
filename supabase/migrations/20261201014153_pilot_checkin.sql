@@ -1,8 +1,6 @@
 -- Phase 5: lead-managed crew check-in, sign-in sheets and signed sheet uploads.
 insert into public.pilot_settings (key, value) values ('allow_early_checkin', 'true'), ('timezone', 'America/Chicago') on conflict (key) do nothing;
 
--- One lead per show date and scope. Scope = the production company (covers all crew that date)
--- or a labor company (covers its own crew).
 create table if not exists public.show_leads (
   id uuid primary key default gen_random_uuid(),
   event_id uuid not null references public.events on delete cascade,
@@ -49,7 +47,6 @@ create policy attendance_log_select on public.attendance_log for select to authe
 
 alter table public.event_files add column if not exists sheet_date date, add column if not exists sheet_scope uuid references public.orgs;
 
--- Is the caller the assigned lead covering this booking?
 create or replace function public.lead_covers(p_offer uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
@@ -70,7 +67,6 @@ language sql stable security definer set search_path = '' as $$
   select (now() at time zone coalesce((select value from public.pilot_settings where key = 'timezone'), 'America/Chicago'))::date;
 $$;
 
--- Who can lead a scope on a date: members of the scope org, plus (for a labor scope) its crew confirmed that date.
 create or replace function public.lead_candidates(p_event uuid, p_date date, p_scope uuid)
 returns table (user_id uuid, full_name text)
 language plpgsql stable security definer set search_path = '' as $$
@@ -103,7 +99,6 @@ begin
   perform public.log_activity(p_event, 'lead_assigned', to_char(p_date, 'Mon DD'));
 end $$;
 
--- Check-in scopes the caller can see on a show: one row per date and scope.
 create or replace function public.checkin_scopes(p_event uuid)
 returns table (work_date date, scope_org uuid, scope_name text, scope_kind text, lead_user uuid, lead_name text, can_assign boolean, is_lead boolean, crew int)
 language plpgsql stable security definer set search_path = '' as $$
@@ -130,7 +125,6 @@ begin
     order by 1, 4 desc, 3;
 end $$;
 
--- Crew list for one date and scope, for check-in and the printed sheet.
 create or replace function public.attendance_sheet(p_event uuid, p_date date, p_scope uuid)
 returns table (offer_id uuid, crew_name text, "position" text, labor_name text, call_time time, hours numeric, time_in time, time_out time, in_source text, out_source text, edited boolean)
 language plpgsql stable security definer set search_path = '' as $$
@@ -180,7 +174,6 @@ begin
   values (p_offer, o.event_id, p_action, a.time_in, a.time_out, case when p_action = 'in' then t else a.time_in end, case when p_action = 'out' then t end, auth.uid());
 end $$;
 
--- Fix times or enter paper sign-in sheet times. Corrections need a reason; history keeps the original.
 create or replace function public.correct_attendance(p_offer uuid, p_in time, p_out time, p_reason text, p_paper boolean)
 returns void language plpgsql security definer set search_path = '' as $$
 declare o public.offers; a public.attendance; src text := case when p_paper then 'paper' else 'correction' end;

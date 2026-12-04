@@ -1,4 +1,3 @@
--- Bulletin (posts) and Tasks (checklists with owners and due dates).
 create table if not exists public.posts (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references public.orgs on delete cascade,
@@ -80,7 +79,6 @@ create table if not exists public.tasks (
 alter table public.tasks enable row level security;
 create policy tasks_select on public.tasks for select to authenticated using (removed_at is null and (public.is_member(org_id) or owner = auth.uid()));
 
--- People a company can assign: its members, its crew list, and crew confirmed on its shows.
 create or replace function public.task_assignees(p_org uuid)
 returns table (user_id uuid, full_name text, kind text)
 language sql stable security definer set search_path = '' as $$
@@ -96,7 +94,7 @@ $$;
 
 create or replace function public.save_task(p_org uuid, p_title text, p_owner uuid, p_due date, p_event uuid) returns uuid
 language plpgsql security definer set search_path = '' as $$
-declare tid uuid; who text;
+declare tid uuid;
 begin
   if not public.is_member(p_org) then raise exception 'Only company members can add tasks'; end if;
   if coalesce(trim(p_title), '') = '' then raise exception 'Describe the task'; end if;
@@ -143,12 +141,6 @@ begin
   end if;
 end $do$;
 
-revoke execute on function public.can_see_post(uuid, text), public.save_post(uuid, text, text, text, text, uuid), public.pin_post(uuid, boolean), public.remove_post(uuid),
-  public.task_assignees(uuid), public.save_task(uuid, text, uuid, date, uuid), public.set_task_done(uuid, boolean), public.remove_task(uuid) from public, anon;
-grant execute on function public.can_see_post(uuid, text), public.save_post(uuid, text, text, text, text, uuid), public.pin_post(uuid, boolean), public.remove_post(uuid),
-  public.task_assignees(uuid), public.save_task(uuid, text, uuid, date, uuid), public.set_task_done(uuid, boolean), public.remove_task(uuid) to authenticated;
-
--- Display names for people you see on posts and tasks (names only, never contact details).
 create or replace function public.people_names(p_ids uuid[])
 returns table (id uuid, full_name text)
 language sql stable security definer set search_path = '' as $$
@@ -157,5 +149,8 @@ language sql stable security definer set search_path = '' as $$
     and (exists (select 1 from public.posts x where x.author = p.id and x.removed_at is null and public.can_see_post(x.org_id, x.audience))
       or exists (select 1 from public.tasks t where t.owner = p.id and t.removed_at is null and (public.is_member(t.org_id) or t.owner = auth.uid())));
 $$;
-revoke execute on function public.people_names(uuid[]) from public, anon;
-grant execute on function public.people_names(uuid[]) to authenticated;
+
+revoke execute on function public.can_see_post(uuid, text), public.save_post(uuid, text, text, text, text, uuid), public.pin_post(uuid, boolean), public.remove_post(uuid),
+  public.task_assignees(uuid), public.save_task(uuid, text, uuid, date, uuid), public.set_task_done(uuid, boolean), public.remove_task(uuid), public.people_names(uuid[]) from public, anon;
+grant execute on function public.can_see_post(uuid, text), public.save_post(uuid, text, text, text, text, uuid), public.pin_post(uuid, boolean), public.remove_post(uuid),
+  public.task_assignees(uuid), public.save_task(uuid, text, uuid, date, uuid), public.set_task_done(uuid, boolean), public.remove_task(uuid), public.people_names(uuid[]) to authenticated;

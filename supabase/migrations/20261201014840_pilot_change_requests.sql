@@ -1,5 +1,3 @@
--- Phase 6: change requests after quote approval. The approved quote never changes;
--- approved changes add to it (original + approved changes = revised total).
 create table if not exists public.change_requests (
   id uuid primary key default gen_random_uuid(),
   event_id uuid not null references public.events on delete cascade,
@@ -30,7 +28,6 @@ create table if not exists public.change_revisions (
 alter table public.change_revisions enable row level security;
 create policy change_revisions_select on public.change_revisions for select to authenticated using (public.event_role(event_id) in ('planner','production'));
 
--- Production-only note on a revision. The planner never sees it.
 create table if not exists public.change_notes (
   revision_id uuid primary key references public.change_revisions on delete cascade,
   event_id uuid not null references public.events on delete cascade,
@@ -53,7 +50,6 @@ begin
   return cid;
 end $$;
 
--- Production prepares a numbered revision. p_lines: [{"label":text,"qty":number,"rate":number}, ...]
 create or replace function public.propose_change(p_change uuid, p_lines jsonb, p_tax numeric, p_crew_need text, p_impact text, p_note text)
 returns int language plpgsql security definer set search_path = '' as $$
 declare c public.change_requests; n int; sub numeric := 0; l jsonb; clean jsonb := '[]'; rid uuid;
@@ -80,7 +76,6 @@ begin
   return n;
 end $$;
 
--- The planner answers one exact revision. A stale revision is refused.
 create or replace function public.respond_change(p_change uuid, p_rev int, p_action text, p_note text)
 returns void language plpgsql security definer set search_path = '' as $$
 declare c public.change_requests; latest int;
@@ -98,7 +93,6 @@ begin
   perform public.log_activity(c.event_id, 'change_' || case p_action when 'approve' then 'approved' when 'decline' then 'declined' else 'revisions_asked' end, c.title || ' (rev ' || latest || ')');
 end $$;
 
--- Approved change adds a position to staff through Labor.
 create or replace function public.add_change_position(p_change uuid, p_position text, p_date date, p_call time, p_hours numeric, p_headcount int)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare c public.change_requests; rid uuid; e public.events;
