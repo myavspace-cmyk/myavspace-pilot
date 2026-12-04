@@ -220,7 +220,10 @@ begin
   perform pg_temp.chk('In-house technician sees only themselves on the roster', n = 1 and (select offer_id from public.event_roster(E)) = o_team, n::text);
   select count(*) into n from public.event_crew_contacts(E);
   perform pg_temp.chk('In-house technician sees no crew phone numbers', n = 0, n::text);
+  begin perform public.create_staffing_request(E, 'QA Stagehand', D, '08:00', 8, 1); ok := false; exception when others then ok := true; msg := sqlerrm; end;
+  perform pg_temp.chk('In-house technician cannot add a position', ok, msg);
   perform pg_temp.as_user('00000000-0000-0000-0000-000000000004');
+  perform pg_temp.chk('Production office staff can add a position', public.create_staffing_request(E, 'QA Stagehand', D, '08:00', 8, 1) is not null);
   select count(*) into n from public.event_roster(E);
   perform pg_temp.chk('Production office staff see every team', n = 2, n::text);
   perform pg_temp.as_user('00000000-0000-0000-0000-000000000007');

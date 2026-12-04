@@ -300,7 +300,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                   </div>
                 );
               })}
-              {role === "production" && dir && (
+              {role === "production" && !isTech && dir && (
                 <PositionRequestForm event={id} start={e.start_date} end={e.end_date}
                   depts={(dir[0].data ?? []) as { id: string; name: string }[]}
                   positions={(dir[1].data ?? []) as { id: string; department_id: string; acronym: string; title: string; overview: string; aliases: string[]; qualification_note: string | null }[]}
