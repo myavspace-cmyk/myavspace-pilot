@@ -1,5 +1,5 @@
--- Phase 1a check: internal labor, split staffing, per-provider visibility, hand-back.
--- Runs as each fictional user by setting the JWT claims. Staging only; run phase1a_cleanup.sql afterward.
+-- Phase 1 check (1a-1c): internal labor, split staffing, per-provider visibility, hand-back.
+-- Runs as each fictional user by setting the JWT claims. Staging only; run phase1_cleanup.sql afterward.
 create temp table t_results (n serial, name text, ok boolean, detail text);
 grant all on t_results to authenticated; grant usage on sequence t_results_n_seq to authenticated;
 
@@ -154,6 +154,24 @@ begin
   perform pg_temp.chk('Labor Two cannot see Labor One''s old offer', n = 0, n::text);
   select count(*) into n from public.offer_pay;
   perform pg_temp.chk('Labor Two cannot see Labor One''s pay rate', n = 0, n::text);
+  select count(*) into n from public.action_items() where kind = 'staff';
+  perform pg_temp.chk('Labor Two has "Send an offer" on its to-do list', n = 1, n::text);
+  select count(*) into n from public.activity where event_id = E and detail like '%QA Labor One%';
+  perform pg_temp.chk('Labor Two can''t see what Labor One was sent in show activity', n = 0, n::text);
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000006');
+  perform pg_temp.chk('Labor One dropped off the show after handing everything back', public.event_role(E) is null);
+  select count(*) into n from public.action_items() where kind = 'staff';
+  perform pg_temp.chk('Labor One has nothing left to staff', n = 0, n::text);
+  -- notices: in-house and hand-back notices reach coordinators, not every production member
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000004');
+  select count(*) into n from public.notifications where user_id = '00000000-0000-0000-0000-000000000004' and kind in ('staffing', 'staffing_returned');
+  perform pg_temp.chk('Ordinary production member gets no staffing notices', n = 0, n::text);
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000002');
+  select count(*) into n from public.notifications where user_id = '00000000-0000-0000-0000-000000000002' and kind = 'staffing' and title like 'In-house staffing:%';
+  perform pg_temp.chk('Admin (a coordinator) was told about the in-house share', n = 1, n::text);
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000006');
+  select count(*) into n from public.notifications where user_id = '00000000-0000-0000-0000-000000000006' and kind = 'staffing';
+  perform pg_temp.chk('Labor One was told about its request', n = 1, n::text);
 
   -- partial hand-back: internal team keeps 1 of its 2
   perform pg_temp.as_user('00000000-0000-0000-0000-000000000003');
@@ -162,6 +180,11 @@ begin
     (select headcount from public.staffing_requests where id = v_internal) = 1
     and (select headcount from public.staffing_requests where id = v_back) = 1
     and (select status from public.staffing_requests where id = v_back) = 'draft');
+  select count(*) into n from public.action_items() where kind = 'route' and title like 'Resend handed-back spots:%';
+  perform pg_temp.chk('Coordinator has "Resend handed-back spots" on the to-do list', n >= 1, n::text);
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000004');
+  select count(*) into n from public.action_items() where kind = 'route';
+  perform pg_temp.chk('Ordinary production member has no staffing to-dos', n = 0, n::text);
 end $t$;
 reset role;
 select n, case when ok then 'PASS' else 'FAIL' end as result, name, detail from t_results order by n;

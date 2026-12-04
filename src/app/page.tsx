@@ -7,7 +7,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   const s = await requireUser();
   const { data: events } = await s.supabase.from("events")
-    .select("id, name, venue, city, start_date, end_date, status, planner:planner_org(name), production:production_org(name), labor:labor_org(name)")
+    .select("id, name, venue, city, start_date, end_date, status, production_org, planner:planner_org(name), production:production_org(name), labor:labor_org(name)")
     .order("start_date");
   const [{ count: pending }, { data: acts }, { count: unread }] = await Promise.all([
     s.supabase.from("offers").select("id", { count: "exact", head: true }).eq("freelancer_id", s.user.id).eq("status", "sent"),
@@ -16,9 +16,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   ]);
   type Act = { kind: string; title: string; event_name: string; link: string; due: string | null };
   const todo = (acts ?? []) as Act[];
-  type Ev = { id: string; name: string; venue: string; city: string; start_date: string; end_date: string; status: string;
+  type Ev = { id: string; name: string; venue: string; city: string; start_date: string; end_date: string; status: string; production_org: string;
     planner: { name: string } | null; production: { name: string } | null; labor: { name: string } | null };
   const list = (events ?? []) as unknown as Ev[];
+  // Every team on each show you can see: in-house, outside companies, or (for an outside company) just your own.
+  const { data: shares } = list.length
+    ? await s.supabase.from("staffing_requests").select("event_id, labor_org").in("event_id", list.map((e) => e.id)).not("labor_org", "is", null)
+    : { data: [] as { event_id: string; labor_org: string }[] };
+  const shareOrgs = [...new Set((shares ?? []).map((x) => x.labor_org as string))];
+  const { data: shareNames } = shareOrgs.length ? await s.supabase.from("orgs").select("id, name").in("id", shareOrgs) : { data: [] as { id: string; name: string }[] };
+  const orgName = new Map((shareNames ?? []).map((o) => [o.id, o.name]));
+  const teams = (e: Ev) => [...new Set((shares ?? []).filter((x) => x.event_id === e.id).map((x) => x.labor_org === e.production_org ? "In-house team" : orgName.get(x.labor_org) ?? null).filter(Boolean))];
   const first = (s.profile?.full_name ?? "").split(" ")[0];
   return (
     <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
@@ -54,7 +62,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
               <div className="kv small" style={{ marginTop: 4 }}>
                 <span className="mut">Planner</span><span>{e.planner?.name ?? "—"}</span>
                 <span className="mut">Production</span><span>{e.production?.name ?? "—"}</span>
-                <span className="mut">Labor</span><span>{e.labor?.name ?? "Not routed"}</span>
+                <span className="mut">Labor</span><span data-testid="card-labor">{teams(e).length ? teams(e).join(", ") : e.labor?.name ?? "Not routed"}</span>
               </div>
             </Link>
           ))}

@@ -21,6 +21,8 @@ type Hours = { offer_id: string; time_in: string; time_out: string; break_min: n
 const ROLE: Record<string, string> = { planner: "Event planner", production: "Production", labor: "Labor provider", freelancer: "Booked crew" };
 type RosterRow = { offer_id: string; position: string; work_date: string; call_time: string; hours: number; crew_name: string; status: string };
 
+const e0Labor = (ev: unknown) => (ev as { labor: { name: string } | null }).labor?.name ?? null;
+
 export default async function EventPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -68,6 +70,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const canCrew = (r: Req | undefined) => !!r?.labor_org && ((role === "labor" && myOrgs.has(r.labor_org)) || (isCoord && r.labor_org === prodOrg));
   const laborName = new Map<string, string>(((labor.data ?? []) as { id: string; name: string }[]).map((l) => [l.id, l.name]));
   laborName.set(prodOrg, "In-house team");
+  // An outside company sees its own name, not the show's first labor company.
+  const myLabor = s.memberships.find((m) => m.orgs.kind === "labor" && reqList.some((r) => r.labor_org === m.org_id))?.orgs.name ?? e0Labor(ev);
   const handledBy = [...new Set(reqList.map((r) => r.labor_org).filter((x): x is string => !!x))].map((x) => laborName.get(x)).filter(Boolean);
   const [{ data: skillRows }, { data: certRows }, dir] = await Promise.all([
     sb.from("av_skills").select("id, name").order("name"),
@@ -142,7 +146,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
 
           {role !== "freelancer" && (
             <section className="box">
-              <div className="bh"><h2>Staffing</h2>{role === "labor" && e.labor && <span className="chip blue" style={{ marginLeft: "auto" }}>{e.labor.name}</span>}</div>
+              <div className="bh"><h2>Staffing</h2>{role === "labor" && myLabor && <span className="chip blue" style={{ marginLeft: "auto" }} data-testid="my-labor">{myLabor}</span>}</div>
               {reqList.length === 0 && <div className="empty">No positions yet.</div>}
               {reqList.map((r) => {
                 const ro = offerList.filter((o) => o.request_id === r.id);
@@ -155,6 +159,10 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                         {role === "production" && r.labor_org && <span className={`chip${r.labor_org === prodOrg ? " green" : " blue"}`} data-testid="staffing-handler">{laborName.get(r.labor_org) ?? "Labor company"}</span>}
                         <Chip s={r.status} testid="staffing-status" /></span>
                     </div>
+                    {r.status !== "draft" && (role === "production" || canCrew(r)) && (() => {
+                      const booked = ro.filter((o) => o.status === "confirmed").length, out = ro.filter((o) => o.status === "sent").length;
+                      return <p className="small mut" style={{ margin: "2px 0 0" }} data-testid="staffing-progress">{booked} of {r.headcount} booked{out ? ` · ${out} offer${out === 1 ? "" : "s"} waiting` : ""}</p>;
+                    })()}
                     {r.position_id && (
                       <details className="small req-detail" data-testid="staffing-reqs">
                         <summary>Responsibilities and requirements{r.av_positions?.qualification_required ? " · verified certification required" : ""}</summary>
@@ -269,14 +277,15 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                       const active = ro.filter((o) => o.status === "sent" || o.status === "confirmed").length;
                       const max = r.headcount - active;
                       if (max < 1) return null;
+                      const decline = ro.length === 0 && r.labor_org !== prodOrg;
                       return (
                         <details className="small" style={{ marginTop: 6 }}>
-                          <summary style={{ cursor: "pointer", color: "var(--blue)" }} data-testid="hand-back-toggle">Can&apos;t fill {max === 1 ? "this spot" : "some spots"}? Hand back</summary>
+                          <summary style={{ cursor: "pointer", color: "var(--blue)" }} data-testid="hand-back-toggle">{decline ? "Can't take this request? Decline it" : `Can't fill ${max === 1 ? "this spot" : "some spots"}? Hand back`}</summary>
                           <form action={releaseStaffing} className="inl">
-                            <input type="hidden" name="event" value={id} /><input type="hidden" name="request" value={r.id} />
+                            <input type="hidden" name="event" value={id} /><input type="hidden" name="request" value={r.id} />{decline && <input type="hidden" name="decline" value="1" />}
                             <label className="f short">How many<input name="count" type="number" min="1" max={max} step="1" required defaultValue={max} data-testid="hand-back-count" /></label>
-                            <label className="f">Note for production<input name="note" maxLength={500} placeholder="e.g. Our A1s are booked that day" data-testid="hand-back-note" /></label>
-                            <button className="btn sm" data-testid="hand-back">Hand back</button>
+                            <label className="f">{decline ? "Reason for production" : "Note for production"}<input name="note" maxLength={500} placeholder="e.g. Our A1s are booked that day" data-testid="hand-back-note" /></label>
+                            <button className="btn sm" data-testid="hand-back">{decline ? "Decline request" : "Hand back"}</button>
                           </form>
                           <p className="mut" style={{ margin: "4px 0 0" }}>{r.labor_org === prodOrg ? "The spots go back to unassigned so you can send them to an outside company." : "Production is notified and can send these spots to another team."} People already offered or booked stay.</p>
                         </details>
@@ -342,7 +351,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
             <div className="kv">
               <span className="mut">Planner</span><span>{e.planner?.name}</span>
               <span className="mut">Production</span><span>{e.production?.name}</span>
-              <span className="mut">Labor</span><span data-testid="labor-teams">{role === "production" ? (handledBy.length ? handledBy.join(", ") : "Not sent yet") : (e.labor?.name ?? "Not routed yet")}</span>
+              <span className="mut">Labor</span><span data-testid="labor-teams">{role === "production" ? (handledBy.length ? handledBy.join(", ") : "Not sent yet") : role === "labor" ? myLabor : (e.labor?.name ?? "Not routed yet")}</span>
               <span className="mut">Venue</span><span>{e.venue}</span>
             </div>
           </section>
