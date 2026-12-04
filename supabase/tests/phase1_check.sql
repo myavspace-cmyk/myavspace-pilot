@@ -62,9 +62,11 @@ insert into public.quotes (event_id, title, amount, status) values ('00000000-00
 insert into public.staffing_requests (id, event_id, position, work_date, call_time, hours, headcount) values
  ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000e1', 'A1 — Audio Engineer', current_date + 30, '08:00', 10, 3);
 
+-- QA Freelancer One also freelances for the production company's own crew list
+insert into public.labor_roster (labor_org, user_id, staff) values ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-000000000008', false);
 set role authenticated;
 do $t$
-declare ok boolean; n int; o_two uuid; D date := current_date + 30; v_internal uuid; v_out uuid; v_back uuid; o_team uuid; o_free uuid; msg text;
+declare ok boolean; n int; o_two uuid; o_ih uuid; v_ih uuid; v_inv uuid; D date := current_date + 30; v_internal uuid; v_out uuid; v_back uuid; o_team uuid; o_free uuid; msg text;
   P constant uuid := '00000000-0000-0000-0000-0000000000b1'; C1 constant uuid := '00000000-0000-0000-0000-0000000000c1'; C2 constant uuid := '00000000-0000-0000-0000-0000000000c2';
   E constant uuid := '00000000-0000-0000-0000-0000000000e1'; R constant uuid := '00000000-0000-0000-0000-0000000000f1';
 begin
@@ -231,6 +233,44 @@ begin
   perform pg_temp.chk('Labor Two has its own Labor Lead slot and can assign it', n = 1 and (select can_assign from public.checkin_scopes(E) where scope_org = C2), n::text);
   perform pg_temp.chk('Labor Two cannot assign the Production Lead',
     not coalesce((select can_assign from public.checkin_scopes(E) where scope_org = P), false));
+  -- 1d: crew invoices from an in-house freelancer reach production's admins and labor coordinators only
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000003');
+  v_ih := public.split_staffing(v_back, P, 1);
+  o_ih := public.send_offer(v_ih, '00000000-0000-0000-0000-000000000008', 35);
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000008');
+  perform public.respond_offer(o_ih, true);
+  perform public.submit_hours(o_ih, '08:00', '18:00', 0, '');
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000005');
+  perform public.submit_hours(o_team, '08:00', '18:00', 0, '');
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000003');
+  perform public.review_hours(o_ih, true, '');
+  perform public.review_hours(o_team, true, '');
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000008');
+  v_inv := public.create_crew_invoice(array[o_ih], 'QA in-house invoice');
+  perform pg_temp.chk('In-house freelancer billed the production company',
+    (select labor_org = P and total = 350 from public.crew_invoices where id = v_inv));
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000005');
+  select count(*) into n from public.billable_hours();
+  perform pg_temp.chk('In-house team member (employee) has no shifts to invoice', n = 0, n::text);
+  select count(*) into n from public.crew_invoices;
+  perform pg_temp.chk('In-house technician cannot see crew invoices', n = 0, n::text);
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000004');
+  select count(*) into n from public.crew_invoices;
+  perform pg_temp.chk('Ordinary production member cannot see crew invoices', n = 0, n::text);
+  select count(*) into n from public.notifications where user_id = '00000000-0000-0000-0000-000000000004' and kind = 'crew_invoice';
+  perform pg_temp.chk('Ordinary production member is not notified about crew invoices', n = 0, n::text);
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000003');
+  select count(*) into n from public.crew_invoices where labor_org = P;
+  perform pg_temp.chk('Labor coordinator sees the in-house crew invoice', n = 1, n::text);
+  select count(*) into n from public.notifications where user_id = '00000000-0000-0000-0000-000000000003' and kind = 'crew_invoice';
+  perform pg_temp.chk('Labor coordinator was notified about the invoice', n = 1, n::text);
+  select count(*) into n from public.crew_invoice_senders(P);
+  perform pg_temp.chk('Labor coordinator sees who sent it', n = 1, n::text);
+  perform public.set_crew_invoice(v_inv, 'paid', 'ACH QA');
+  perform pg_temp.chk('Labor coordinator recorded it paid', (select status = 'paid' from public.crew_invoices where id = v_inv));
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000006');
+  select count(*) into n from public.crew_invoices;
+  perform pg_temp.chk('Outside company cannot see the in-house invoice', n = 0, n::text);
 end $t$;
 reset role;
 select n, case when ok then 'PASS' else 'FAIL' end as result, name, detail from t_results order by n;
