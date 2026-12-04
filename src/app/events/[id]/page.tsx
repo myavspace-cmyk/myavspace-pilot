@@ -43,7 +43,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const isCoord = !!myMem && (myMem.role === "admin" || myMem.department === "labor");
   const crewOrgs = role === "labor" ? s.memberships.filter((m) => m.orgs.kind === "labor").map((m) => m.org_id) : isCoord ? [prodOrg] : [];
 
-  const [quotes, reqs, offers, worked, roster, contacts, files, labor, crew, activity] = await Promise.all([
+  const [quotes, reqs, offers, worked, roster, contacts, files, labor, crew, activity, tech] = await Promise.all([
     sb.from("quotes").select("id, title, amount, status, approved_at, number, rev").eq("event_id", id).order("created_at"),
     sb.from("staffing_requests").select("id, position, work_date, call_time, hours, headcount, status, labor_org, change_id, returned_by_org, returned_note, position_id, min_level, req_skills, req_certs, assignment_type, room, extra_responsibilities, av_positions(overview, qualification_required, qualification_note)").eq("event_id", id).order("work_date").order("call_time"),
     sb.from("offers").select("id, request_id, freelancer_id, status, call_time, hours, location, change_pending, replaces, offer_pay(pay_rate)").eq("event_id", id),
@@ -56,7 +56,10 @@ export default async function EventPage({ params, searchParams }: { params: Prom
       ? sb.from("labor_roster").select("user_id").in("labor_org", crewOrgs)
       : Promise.resolve({ data: [] as { user_id: string }[] }),
     sb.from("activity").select("id, action, detail, created_at").eq("event_id", id).order("created_at", { ascending: false }).limit(12),
+    role === "production" ? sb.rpc("is_inhouse_tech", { p_org: prodOrg }) : Promise.resolve({ data: false }),
   ]);
+  // In-house technicians see only their own booking, like freelancers.
+  const isTech = tech.data === true;
   const crewIds = (crew.data ?? []).map((c) => c.user_id);
   const { data: crewProfiles } = crewIds.length
     ? await sb.from("profiles").select("id, full_name").in("id", crewIds).order("full_name")
@@ -94,7 +97,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     return { ...f, url: data?.signedUrl };
   }));
   const phones = new Map(((contacts.data ?? []) as { offer_id: string; phone: string | null }[]).map((c) => [c.offer_id, c.phone]));
-  const showPhones = role === "production" || role === "labor";
+  const showPhones = (role === "production" || role === "labor") && !isTech;
   const rosterRows = (roster.data ?? []) as RosterRow[];
   const multiTeam = new Set(rosterRows.map((x) => x.team_org)).size > 1 || reqList.some((r) => r.labor_org === prodOrg);
   const teamOf = new Map(rosterRows.map((x) => [x.offer_id, x.team]));
@@ -315,11 +318,11 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                 ))}</tbody></table>
             )}
           </section>
-          {(role === "production" || role === "labor") && offerList.some((o) => o.status === "confirmed") && (
+          {(role === "production" || role === "labor") && !isTech && offerList.some((o) => o.status === "confirmed" && teamOf.has(o.id)) && (
             <section className="box" data-testid="hours-box">
               <div className="bh"><h2>Booked vs worked hours</h2></div>
               <table className="stack"><thead><tr><th>Crew</th><th>Position</th>{multiTeam && <th>Team</th>}<th className="num">Booked</th><th className="num">Worked</th><th>Status</th></tr></thead>
-                <tbody>{offerList.filter((o) => o.status === "confirmed").map((o) => {
+                <tbody>{offerList.filter((o) => o.status === "confirmed" && teamOf.has(o.id)).map((o) => {
                   const rq = reqList.find((x) => x.id === o.request_id);
                   const w = ((worked.data ?? []) as Hours[]).find((x) => x.offer_id === o.id);
                   const nm = names.get(o.freelancer_id) ?? ((roster.data ?? []) as RosterRow[]).find((x) => x.offer_id === o.id)?.crew_name ?? "Crew member";

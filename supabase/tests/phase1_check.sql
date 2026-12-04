@@ -210,8 +210,20 @@ begin
   begin perform public.assign_lead(E, D, P, '00000000-0000-0000-0000-000000000004'); ok := false; exception when others then ok := true; msg := sqlerrm; end;
   perform pg_temp.chk('Ordinary production member cannot assign a lead', ok, msg);
   perform pg_temp.as_user('00000000-0000-0000-0000-000000000007');
-  select count(*) into n from public.event_roster(E) where team_org = C2;
-  perform pg_temp.chk('Labor Two sees its own crew on the roster', n = 1, n::text);
+  select count(*) into n from public.event_roster(E);
+  perform pg_temp.chk('Labor Two sees only its own crew on the roster', n = 1 and (select team_org from public.event_roster(E)) = C2, n::text);
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000009');
+  select count(*) into n from public.event_roster(E);
+  perform pg_temp.chk('Freelancer sees only themselves on the roster', n = 1 and (select offer_id from public.event_roster(E)) = o_two, n::text);
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000005');
+  select count(*) into n from public.event_roster(E);
+  perform pg_temp.chk('In-house technician sees only themselves on the roster', n = 1 and (select offer_id from public.event_roster(E)) = o_team, n::text);
+  select count(*) into n from public.event_crew_contacts(E);
+  perform pg_temp.chk('In-house technician sees no crew phone numbers', n = 0, n::text);
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000004');
+  select count(*) into n from public.event_roster(E);
+  perform pg_temp.chk('Production office staff see every team', n = 2, n::text);
+  perform pg_temp.as_user('00000000-0000-0000-0000-000000000007');
   select count(*) into n from public.checkin_scopes(E) where scope_org = C2 and scope_kind = 'labor';
   perform pg_temp.chk('Labor Two has its own Labor Lead slot and can assign it', n = 1 and (select can_assign from public.checkin_scopes(E) where scope_org = C2), n::text);
   perform pg_temp.chk('Labor Two cannot assign the Production Lead',
