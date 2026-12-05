@@ -120,3 +120,12 @@ html:root[data-app-theme=dark] .wm-anchor .wm{background-image:url(/brand/logo-w
 /* Checkbox + text on one line */
 label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:500}
 label.chk input[type=checkbox]{width:auto;min-height:0;flex:none;margin:2px 0 0}
+
+/* Edit a draft position */
+.edit-pos { margin-top: 6px; }
+.edit-pos > summary { list-style: none; display: inline-flex; }
+.edit-pos > summary::-webkit-details-marker { display: none; }
+.edit-pos[open] > summary { background: var(--pribg); }
+.edit-pos > form { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+.edit-pos .f.full { flex-basis: 100%; }
+.edit-pos .f.full textarea { width: 100%; }
