@@ -7,7 +7,7 @@ import CheckIn from "./CheckIn";
 import Changes, { changeTotals } from "./Changes";
 import PositionRequestForm from "./PositionRequestForm";
 import { ASSIGNMENTS, LEVEL_LABEL } from "@/lib/positions";
-import { approveQuote, changeCall, postGig, releaseStaffing, reviewHours, sendOffer, splitStaffing, uploadFile } from "./actions";
+import { approveQuote, changeCall, editPosition, postGig, releaseStaffing, reviewHours, sendOffer, splitStaffing, uploadFile } from "./actions";
 
 type Req = { id: string; position: string; work_date: string; call_time: string; hours: number; headcount: number; status: string; labor_org: string | null; change_id: string | null;
   returned_by_org: string | null; returned_note: string | null;
@@ -208,6 +208,26 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                           {r.req_certs.length > 0 && <li data-testid="staffing-certs">Certifications: {r.req_certs.map((x) => certName.get(x)).filter(Boolean).join(", ")}</li>}
                           {r.av_positions?.qualification_note && <li data-testid="staffing-qual">{r.av_positions.qualification_note} Only verified certifications count.</li>}
                         </ul>
+                      </details>
+                    )}
+                    {role === "production" && !isTech && r.status === "draft" && ro.length === 0 && (
+                      <details className="small edit-pos" data-testid="edit-position">
+                        <summary className="btn sm ghost" data-testid="edit-position-toggle">Edit</summary>
+                        <form action={editPosition} className="inl" style={{ marginTop: 8 }} data-testid="edit-position-form">
+                          <input type="hidden" name="event" value={id} /><input type="hidden" name="request" value={r.id} />
+                          <label className="f">Date<input name="date" type="date" required min={e.start_date} max={e.end_date} defaultValue={r.work_date} data-testid="ep-date" /></label>
+                          <label className="f short">Call<input name="call" type="time" required defaultValue={r.call_time?.slice(0, 5)} data-testid="ep-call" /></label>
+                          <label className="f short">Hours<input name="hours" type="number" min="0.5" max="24" step="0.5" required defaultValue={r.hours} data-testid="ep-hours" /></label>
+                          <label className="f short">Need<input name="headcount" type="number" min="1" max="50" required defaultValue={r.headcount} data-testid="ep-need" /></label>
+                          <label className="f">Assignment
+                            <select name="assignment_type" defaultValue={r.assignment_type ?? ""} data-testid="ep-type">
+                              <option value="">Not set</option>
+                              {ASSIGNMENTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                            </select></label>
+                          <label className="f">Room<input name="room" maxLength={120} defaultValue={r.room ?? ""} data-testid="ep-room" /></label>
+                          {r.position_id && <label className="f full">For this assignment<textarea name="extra" rows={2} maxLength={1000} defaultValue={r.extra_responsibilities ?? ""} data-testid="ep-extra" /></label>}
+                          <button className="btn pri sm" data-testid="ep-save">Save changes</button>
+                        </form>
                       </details>
                     )}
                     {role === "production" && r.status === "draft" && r.returned_by_org && (

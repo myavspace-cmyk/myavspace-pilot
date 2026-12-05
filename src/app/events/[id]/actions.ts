@@ -132,3 +132,11 @@ export async function addChangePosition(f: FormData) {
     p_change: v(f, "change"), p_position: v(f, "position"), p_date: v(f, "date"), p_call: v(f, "call"), p_hours: Number(v(f, "hours") || 10), p_headcount: Number(v(f, "headcount") || 1),
   }), "Position added. Route it to labor to staff it.");
 }
+
+export async function editPosition(f: FormData) {
+  const sb = await createClient();
+  done(v(f, "event"), await sb.rpc("update_position_request", {
+    p_request: v(f, "request"), p_date: v(f, "date"), p_call: v(f, "call"), p_hours: Number(v(f, "hours")),
+    p_headcount: Number(v(f, "headcount")), p_assignment_type: v(f, "assignment_type"), p_room: v(f, "room"), p_extra: v(f, "extra"),
+  }), "Position updated.");
+}
