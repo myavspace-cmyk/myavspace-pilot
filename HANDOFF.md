@@ -1,0 +1,66 @@
+# MyAVSpace pilot: handoff to Perplexity (takes over Dec 10, 2026)
+
+Written by Claude on Sat Dec 5, 2026 (ET) for Kevin. This note covers where things stood on Dec 5. If anyone worked on the repo between Dec 6 and Dec 9, run `git log` on main since Dec 5 and trust that history over this note.
+
+## Start here
+1. `git pull` on main first. Claude and Perplexity have both pushed to this repo (Perplexity's PRs come from myavspace-cmyk).
+2. Kevin's full handoff bundle (START-HERE.md, notes/pilot-technical-notes.md, the demo and design screenshots) lives on his computer in Desktop\MAVS-project. The parts you need are summarized below; ask Kevin for anything else.
+3. Check that the latest Vercel production deployment of myavspace-pilot is green. As of the night of Dec 5, it was: the last 6 production deploys were all READY, the newest being commit 33a206d ("Password-lock the click-through demo"). The earlier "Production deployment failed" emails were for older builds and are resolved.
+
+## Where everything lives
+- Live pilot: https://myavspace-pilot.vercel.app
+- Code: GitHub myavspace-cmyk/myavspace-pilot (Next.js 16 App Router + Supabase)
+- Hosting: Vercel team "My AV Space". Pilot project prj_JCGgIccTPKZykOmuFZav3myIvoQq. Demo project mavs-demo prj_A8bnKMJ99lvwNZwOmK6x8HSnuhVe (password-locked, reference only).
+- Database and sign-in: Supabase project vfegzpurhlsdansctrpl
+- Deploy: push to main, then create a Vercel production deployment from GitHub main.
+
+## Kevin's standing rules (please keep these)
+- Build only in the pilot. The demo (mavs-demo.vercel.app and av-app-demo/index.html) is reference only.
+- Tests use fictional example.com accounts and fictional companies (Coastline Crew Co, Brightline, Northlight, Harbor & Pine, Summit Ridge). Never route tests to MAVS Ventures, never touch real users, and never assume roster counts.
+- The test password is in Kevin's test-accounts.txt (in his MAVS-project folder, not in this repo). Never put it in the repo, in notes or in a PR.
+- Supabase: no DELETE or DROP (the confirm prompt may not reach Kevin). Use soft deletes (removed_at) and run SQL in small execute_sql chunks.
+- Corner radius is 6px (--r-btn in src/app/globals.css) until Kevin decides (see open items).
+- Notifications page: Action Required goes at the bottom.
+- Suggest a Change is app-wide, and only MyAVSpace admins review it. The admin test account is admin.jamie@example.com.
+
+## What's built in the pilot
+- Phases 1–10: look and feel, schedules, crew, call changes, check-in, change requests, quotes and invoices, notifications, gigs with Find freelancers, and Find AV Services.
+- Menu sections ported from the demo: Home, Bulletin, Tasks, Classes, Jobs, History, Invoices, Suggest a Change, Plans & Billing.
+- Master AV Position Directory: 14 departments and 257 positions, admin page at /admin/directory. 19 safety-sensitive positions need a verified certification before an offer can be sent, and 15 are flagged as possible duplicates.
+- Perplexity's in-house labor teams and warehouse/gear lists.
+- Claude's warehouse Shortages tab and gear prep tracking.
+- Billing is off. Invoices can be sent and marked paid, but nothing is ever charged.
+- Sign-up is invite-only, enforced by a database trigger that checks public.pilot_invites.
+
+## Open items on Dec 5 (most need a decision from Kevin)
+| # | Item | Status | Next step |
+|---|---|---|---|
+| 1 | Phase 3 rental requests | Plan written, waiting on Kevin's choice. Recommended: companies opt in with "We rent gear". | Build once Kevin picks. |
+| 2 | production.riley@example.com password | Changed on Dec 5, probably during Perplexity's own testing. | Get Kevin's OK to reset it, then run tests/warehouse-prep-check.mjs (Riley on QA Check Show 17). |
+| 3 | Corner radius | Kevin's directory spec said 4px; the pilot uses 6px. | Waiting on Kevin's pick. |
+| 4 | Kevin's own admin account | Waiting on which email to use. | Add it to pilot_invites with platform_admin once he says. |
+| 5 | Email sending | Supabase's built-in sender is rate-limited and only reaches team members. | Set up custom SMTP (e.g. Resend) before inviting more testers. |
+| 6 | Read-only Position Directory page for everyone | Offered to Kevin, no answer yet. | Ask Kevin. |
+| 7 | Take the demo down? | Offered to Kevin, no answer yet. | Ask Kevin. |
+
+Also still in the demo only (not in the pilot yet), per Geovani's Dec 1 test guide: Run of Show, rooms and media uploads, the Production Requirements questionnaire, subscription plans and fees, Approved Production Companies, saved crews, staff and PM roles, and the freelancer radius and ads. There's also a small gap: a freelancer who is check-in lead can't upload the signed sheet yet.
+
+## Testing
+- E2E tests are tests/*.mjs with runner tests/run.mjs. They run in a Vercel Sandbox with Playwright. Pass BASE_URL, PILOT_PW, SUPABASE_URL and SUPABASE_KEY (plus ADMIN_EMAIL where needed) as env.
+- `npm run test:safe` runs the read-only checks (your runner).
+- New QA shows are named "QA Check Show N". 17 is the latest in use, so start new ones at 18.
+- tests/seed-demo.mjs is not idempotent, so don't re-run it on the live pilot.
+- Seeded demo shows (all through Coastline Crew Co): Riverside Tech Expo, Maple Leaf Awards Night, Harborview Leadership Retreat, Fall Client Mixer, and the Spring Sales Kickoff brief.
+
+## Technical gotchas
+- src/proxy.ts is Next 16's middleware. Server actions redirect with ?msg= or ?err=.
+- Security-definer RPCs use search_path=''. Constants shared by client and server components belong in src/lib, never in a "use client" file (that broke a build once).
+- Keep Supabase "Allow new users to sign up" ON. The invite trigger does the gating, and turning the switch off breaks magic-link invites.
+- labor_roster.notes is private through column grants, so read it via labor_crew(). Profiles are edited only through update_my_profile().
+- action_items() was patched in place with a DO block. Edit the live definition, not the Phase 8 migration file.
+- RLS policies that reference each other recurse and break org lookups. Use the security-definer helpers (brief_visible, brief_is_mine, planner_asked_me).
+- Position Directory data flows from data/av-master-positions.tsv through scripts/gen-av-directory.py to data/av-master-positions.json, then admin_import_positions(jsonb). Keys are stable, so re-importing updates rows.
+- Geovani Lopez (real person) is the MAVS Ventures admin, and real invited crew are on the MAVS roster. Don't touch them in tests.
+
+## Docs that may not be reachable
+The directory plan, directory report, Phase 3 rental plan and pilot test guide were Claude artifacts in Kevin's old account. Geovani's pilot test guide also went out by email on Dec 1 (subject "Login"). Ask Kevin if you need the others.
