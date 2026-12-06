@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import Shell, { fmtDate } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
-import { addLine, addSection, applyKit, clearFlag, deleteSection, saveAsKit, setQty, setWindow } from "./actions";
+import { addLine, addSection, applyKit, clearFlag, deleteSection, saveAsKit, setQty, setSectionStatus, setStatus, setWindow } from "./actions";
 
 type Section = { id: string; source: "quote" | "change" | "manual"; line_no: number | null; label: string; quote_qty: number | null; position: number;
   kit_id: string | null; suggested_kit: string | null; flag: "change" | "kit_filled" | null };
@@ -46,6 +46,8 @@ export default async function GearPage({ params, searchParams }: { params: Promi
   const empty = sections.filter((x) => !lines.some((l) => l.section_id === x.id)).length;
   const approved = (quotes ?? []).some((q) => q.status === "approved");
   const units = lines.reduce((a, l) => a + l.qty, 0);
+  const byStatus = (st: string) => lines.filter((l) => l.status === st).length;
+  const ORDER = ["planned", "pulled", "packed", "loaded", "returned", "damaged"];
   const H = (sec?: string) => <><input type="hidden" name="event" value={id} />{sec && <input type="hidden" name="section" value={sec} />}</>;
 
   return (
@@ -64,6 +66,7 @@ export default async function GearPage({ params, searchParams }: { params: Promi
             <span className="mut">Sections</span><span>{sections.length}{empty ? ` · ${empty} still empty` : ""}</span>
             <span className="mut">Gear</span><span>{plural(new Set(lines.map((l) => l.item_id)).size, "item")} · {plural(units, "unit")}</span>
             <span className="mut">Needs a look</span><span>{flagged ? <span className="chip amber" data-testid="flag-count">{flagged}</span> : "Nothing"}</span>
+            <span className="mut">Prep</span><span data-testid="prep-progress">{lines.length === 0 ? "Nothing to prep yet" : ORDER.filter((st) => byStatus(st)).map((st) => `${byStatus(st)} ${STATUS[st][0].toLowerCase()}`).join(" · ")}</span>
             <span className="mut">Short</span><span>{shorts.length ? <span className="chip red" data-testid="short-count">{plural(shorts.length, "item")}</span> : "Nothing short"}</span>
           </div>
         </section>
@@ -82,7 +85,7 @@ export default async function GearPage({ params, searchParams }: { params: Promi
           <div className="bh"><h2>Short for this show</h2></div>
           <table className="stack"><thead><tr><th>Item</th><th>Needed</th><th>Owned</th><th>On other shows</th><th>Short</th></tr></thead>
             <tbody>{shorts.map((a) => <tr key={a.item_id} data-testid="short-row"><td data-l="Item"><b>{a.item_name}</b></td><td data-l="Needed">{a.needed}</td><td data-l="Owned">{a.owned}</td><td data-l="On other shows">{a.elsewhere}</td><td data-l="Short"><span className="chip red">{a.short}</span></td></tr>)}</tbody></table>
-          <p className="small mut" style={{ margin: "8px 0 0" }}>Rent or swap these, or lower quantities. Rental requests come in a later phase.</p>
+          <p className="small mut" style={{ margin: "8px 0 0" }}>Rent or swap these, or lower quantities. Rental requests to other AV companies are coming next.</p>
         </section>
       )}
 
@@ -129,11 +132,22 @@ export default async function GearPage({ params, searchParams }: { params: Promi
                       <td data-l="Availability" className="small">{a ? (a.short > 0
                         ? <span className="chip red" data-testid="line-short">{a.short} short</span>
                         : <span className="mut">{a.available} free of {a.owned}{a.needed > l.qty ? ` · ${a.needed} on this show` : ""}</span>) : null}</td>
-                      <td data-l="Status"><span className={`chip ${STATUS[l.status]?.[1] ?? ""}`}>{STATUS[l.status]?.[0] ?? l.status}</span></td>
+                      <td data-l="Status"><span className={`chip ${STATUS[l.status]?.[1] ?? ""}`} data-testid="line-status">{STATUS[l.status]?.[0] ?? l.status}</span>
+                        {can && <form action={setStatus} className="prep-form" data-testid="status-form">{H(x.id)}<input type="hidden" name="line" value={l.id} />
+                          <select name="status" defaultValue={l.status} aria-label={`Prep status of ${itemName.get(l.item_id)}`} data-testid="status-select">{ORDER.map((st) => <option key={st} value={st}>{STATUS[st][0]}</option>)}</select>
+                          <input name="note" maxLength={500} placeholder="Note (required if damaged)" aria-label="Note" data-testid="status-note" />
+                          <button className="btn sm" data-testid="status-save">Update</button></form>}</td>
                       {can && <td data-l="">{l.status === "planned" && <form action={setQty}>{H(x.id)}<input type="hidden" name="item" value={l.item_id} /><input type="hidden" name="remove" value="1" />
                         <button className="btn sm ghost" data-testid="line-remove">Remove</button></form>}</td>}
                     </tr>);
                 })}</tbody></table>
+            )}
+            {can && ls.length > 0 && (
+              <div className="row small prep-bulk" style={{ gap: 6, marginTop: 10, flexWrap: "wrap" }} data-testid="section-bulk">
+                <span className="mut">Mark all in this section:</span>
+                {(["pulled", "packed", "loaded", "returned"] as const).map((st) => <form key={st} action={setSectionStatus}>{H(x.id)}<input type="hidden" name="status" value={st} />
+                  <button className="btn sm" data-testid={`bulk-${st}`}>{STATUS[st][0]}</button></form>)}
+              </div>
             )}
             {can && (
               <div className="grid g2" style={{ marginTop: 12, gap: 12 }}>

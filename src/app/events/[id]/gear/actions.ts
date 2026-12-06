@@ -67,3 +67,28 @@ export async function deleteSection(f: FormData) {
   const sec = v(f, "section"); f.delete("section");
   done(f, await sb.rpc("delete_gear_section", { p_section: sec }), "Section deleted.");
 }
+
+const STEPS = ["planned", "pulled", "packed", "loaded", "returned", "damaged"];
+
+export async function setStatus(f: FormData) {
+  const sb = await createClient();
+  const status = v(f, "status");
+  if (!STEPS.includes(status)) done(f, { error: "Choose a status." }, "");
+  done(f, await sb.rpc("set_gear_status", { p_line: v(f, "line"), p_status: status, p_note: v(f, "note") }),
+    status === "damaged" ? "Marked as damaged." : `Marked as ${status}.`);
+}
+
+// Move every line in a section that's behind the chosen step up to it (damaged lines are left alone).
+export async function setSectionStatus(f: FormData) {
+  const sb = await createClient();
+  const status = v(f, "status");
+  if (!["pulled", "packed", "loaded", "returned"].includes(status)) done(f, { error: "Choose a status." }, "");
+  const { data: ls } = await sb.from("gear_lines").select("id, status").eq("section_id", v(f, "section"));
+  const rank = (x: string) => STEPS.indexOf(x);
+  const todo = (ls ?? []).filter((l) => l.status !== "damaged" && rank(l.status) < rank(status));
+  for (const l of todo) {
+    const r = await sb.rpc("set_gear_status", { p_line: l.id, p_status: status, p_note: "" });
+    if (r.error) done(f, r, "");
+  }
+  done(f, null, todo.length ? `${todo.length} item${todo.length === 1 ? "" : "s"} marked as ${status}.` : `Everything here is already ${status} or further along.`);
+}

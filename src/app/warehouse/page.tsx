@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import Shell from "@/app/Shell";
+import Shell, { fmtDate } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { saveItem, saveKit, deleteKit } from "./actions";
@@ -17,7 +17,7 @@ export default async function Warehouse({ searchParams }: { searchParams: Promis
   for (const m of prod) { const { data } = await s.supabase.rpc("sees_gear", { p_org: m.org_id }); if (data) { org = m; break; } }
   if (!org) redirect("/");
   const P = org.org_id;
-  const tab = sp.tab === "kits" ? "kits" : "inventory";
+  const tab = sp.tab === "kits" ? "kits" : sp.tab === "short" ? "short" : "inventory";
   const today = new Date().toISOString().slice(0, 10);
   const [{ data: manage }, { data: depts }, { data: itemsRaw }, { data: kitsRaw }, { data: matches }, { data: upcoming }] = await Promise.all([
     s.supabase.rpc("is_warehouse", { p_org: P }),
@@ -27,6 +27,10 @@ export default async function Warehouse({ searchParams }: { searchParams: Promis
     s.supabase.from("kit_matches").select("kit_id, label_norm").eq("org_id", P).order("label_norm"),
     s.supabase.from("events").select("id").eq("production_org", P).gte("end_date", today),
   ]);
+  type Short = { event_id: string; event_name: string; start_date: string; item_id: string; item_name: string; needed: number; available: number; short: number };
+  const { data: shortRaw, error: shortErr } = await s.supabase.rpc("warehouse_shortages", { p_org: P });
+  const shorts = (shortRaw ?? []) as Short[];
+  const shortShows = [...new Map(shorts.map((x) => [x.event_id, x])).values()];
   const items = (itemsRaw ?? []) as Item[];
   const kits = (kitsRaw ?? []) as unknown as Kit[];
   const ids = (upcoming ?? []).map((e) => e.id);
@@ -61,7 +65,28 @@ export default async function Warehouse({ searchParams }: { searchParams: Promis
       <div className="tabs">
         <Link href="/warehouse" className={tab === "inventory" ? "on" : ""} data-testid="wtab-inventory">Inventory ({items.filter((i) => i.active).length})</Link>
         <Link href="/warehouse?tab=kits" className={tab === "kits" ? "on" : ""} data-testid="wtab-kits">Kits ({kits.length})</Link>
+        <Link href="/warehouse?tab=short" className={tab === "short" ? "on" : ""} data-testid="wtab-short">Shortages ({shortShows.length})</Link>
       </div>
+
+      {tab === "short" && (
+        <section className="box sec" data-testid="shortages-tab">
+          <div className="bh"><h2>Upcoming shows short on gear</h2></div>
+          <p className="small mut" style={{ marginTop: 0 }}>Counted against everything you own and every other show holding the same gear on overlapping dates, including prep and return days.</p>
+          {shortErr && <div className="flash err small">{shortErr.message}</div>}
+          {!shortErr && shortShows.length === 0 && <div className="empty" data-testid="shortages-empty">Nothing is short on any upcoming show.</div>}
+          {shortShows.map((sh) => {
+            const rows = shorts.filter((x) => x.event_id === sh.event_id);
+            return (
+              <div key={sh.event_id} className="short-show" data-testid="short-show" data-name={sh.event_name}>
+                <div className="hrow"><span><b>{sh.event_name}</b> <span className="small mut">· {fmtDate(sh.start_date)} · {rows.length} item{rows.length === 1 ? "" : "s"} short</span></span>
+                  <Link href={`/events/${sh.event_id}/gear`} className="btn sm" data-testid="short-open">Open gear list</Link></div>
+                <table className="stack"><thead><tr><th>Item</th><th>Needed</th><th>Free for this show</th><th>Short</th></tr></thead>
+                  <tbody>{rows.map((x) => <tr key={x.item_id} data-testid="short-item"><td data-l="Item">{x.item_name}</td><td data-l="Needed">{x.needed}</td><td data-l="Free for this show">{x.available}</td><td data-l="Short"><span className="chip red">{x.short}</span></td></tr>)}</tbody></table>
+              </div>
+            );
+          })}
+        </section>
+      )}
 
       {tab === "inventory" && <>
         {can && (

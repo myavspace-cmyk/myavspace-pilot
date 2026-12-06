@@ -129,3 +129,8 @@ label.chk input[type=checkbox]{width:auto;min-height:0;flex:none;margin:2px 0 0}
 .edit-pos > form { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
 .edit-pos .f.full { flex-basis: 100%; }
 .edit-pos .f.full textarea { width: 100%; }
+/* Gear prep tracking */
+.prep-form{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.prep-form select{width:auto}.prep-form input{flex:1 1 140px;min-width:0}
+.short-show{border-top:1px solid var(--line);padding:10px 0}.short-show:first-of-type{border-top:0}
+.short-show table{margin-top:6px}

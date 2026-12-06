@@ -38,6 +38,7 @@ const CHECKS = {
   "notify-check": "writes (needs a fresh SHOW with a sent quote)",
   "quotes-check": "writes (needs a fresh SHOW with no quote)",
   "gigs-check": "writes (needs a fresh SHOW and LABOR company)",
+  "warehouse-prep-check": "writes (adds and removes a QA gear section on SHOW, default QA Check Show 17)",
 };
 
 const args = process.argv.slice(2);
