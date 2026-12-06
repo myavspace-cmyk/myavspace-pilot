@@ -41,9 +41,9 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
           {!org && <label className="f full">Skills (comma separated)<input name="skills" defaultValue={(p?.skills ?? []).join(", ")} placeholder="A1 mixing, RF coordination" /></label>}
           {!org && <label className="f full">Short bio<textarea name="bio" rows={3} defaultValue={p?.bio ?? ""} maxLength={600} /></label>}
           {!!org && <><input type="hidden" name="skills" value={(p?.skills ?? []).join(", ")} /><input type="hidden" name="bio" value={p?.bio ?? ""} /></>}
-          {!org && <label className="full row small" style={{ gap: 8 }}><input type="hidden" name="disc_field" value="1" />
-            <input type="checkbox" name="discoverable" defaultChecked={!!p?.discoverable} data-testid="discoverable" style={{ width: "auto" }} />
-            Let production and labor companies find me in Find freelancers (they see your name, role, city, skills and bio, never your phone or email)</label>}
+          {!org && <label className="full small" style={{ display: "flex", gap: 8, alignItems: "flex-start" }}><input type="hidden" name="disc_field" value="1" />
+            <input type="checkbox" name="discoverable" defaultChecked={!!p?.discoverable} data-testid="discoverable" style={{ width: "auto", flex: "none", marginTop: 2 }} />
+            <span>Let production and labor companies find me in Find freelancers (they see your name, role, city, skills and bio, never your phone or email)</span></label>}
           <div className="full"><button className="btn pri" data-testid="save-profile">Save profile</button></div>
         </form>
         <div className="box" style={{ alignSelf: "start" }}>

@@ -151,3 +151,6 @@ label.chk input[type=checkbox]{width:auto;min-height:0;flex:none;margin:2px 0 0}
  .checkin-t td.ci-act .row form,.checkin-t td.ci-act .row{width:100%}
  .checkin-t td.ci-act .btn{width:100%;min-height:44px;white-space:nowrap;font-size:15px}
 }
+/* Positions picker header: let the count chip drop under the title on phones */
+.pp .bh{flex-wrap:wrap;row-gap:6px}
+.pp .pp-tools input[type=search]{padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-btn);font:inherit}
