@@ -120,6 +120,10 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     short: ((gearAvail?.data ?? []) as { short: number }[]).filter((x) => x.short > 0).length,
   } : null;
   const e = ev as unknown as { name: string; venue: string; city: string; start_date: string; end_date: string; status: string; planner: { name: string } | null; production: { name: string } | null; labor: { name: string } | null };
+  // Notes from earlier shows at this venue or for this client ("remember for next time").
+  const [{ data: todayStr }, { data: remRaw }] = await Promise.all([sb.rpc("pilot_today"), sb.rpc("remember_notes", { p_event: id })]);
+  type Rem = { from_event: string; from_name: string; from_date: string; match: string; author_name: string | null; mine: boolean; remember: string | null; improve: string | null };
+  const remember = ((remRaw ?? []) as Rem[]);
 
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title={e.name}>
@@ -129,9 +133,21 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           <h1 data-testid="event-name" style={{ marginTop: 6 }}>{e.name}</h1>
           <p className="sub">{fmtDate(e.start_date)}{e.end_date !== e.start_date ? ` – ${fmtDate(e.end_date)}` : ""} · {[e.venue, e.city].filter(Boolean).join(", ")}</p>
         </div>
-        <div className="acts"><Chip s={e.status} testid="event-status" /><span className="chip blue">You: {ROLE[role ?? ""] ?? role}</span></div>
+        <div className="acts">{(role === "labor" || (role === "production" && !isTech)) && <Link href={`/events/${id}/day`} className="btn sm pri" data-testid="open-show-day">Show day</Link>}
+          {role === "labor" && <Link href={`/events/${id}/bill`} className="btn sm" data-testid="open-bill">Bill for hours</Link>}
+          {role && e.end_date < String(todayStr ?? "") && <Link href={`/events/${id}/recap`} className="btn sm" data-testid="open-recap">Recap</Link>}<Chip s={e.status} testid="event-status" /><span className="chip blue">You: {ROLE[role ?? ""] ?? role}</span></div>
       </div>
       <Flash msg={sp.msg} err={sp.err} />
+      {remember.length > 0 && e.end_date >= String(todayStr ?? "") && (
+        <section className="box sec" data-testid="remember-box">
+          <div className="bh"><h2>Remember from last time</h2><span className="small mut">Notes from earlier shows at this venue or for this client</span></div>
+          <div className="list">{remember.map((n, i) => (
+            <div key={i} className="small" style={{ padding: "6px 0", borderBottom: "1px solid var(--line)" }} data-testid="remember-note">
+              <span className="chip" style={{ marginRight: 6 }}>{n.match}</span><b>{n.from_name}</b> <span className="mut">· {fmtDate(n.from_date)} · {n.mine ? "you" : n.author_name ?? "your team"}</span>
+              {n.remember && <div>Remember: {n.remember}</div>}
+              {n.improve && <div>Improve: {n.improve}</div>}
+            </div>))}</div>
+        </section>)}
 
       <div className="grid g2">
         <div className="grid" style={{ alignContent: "start" }}>

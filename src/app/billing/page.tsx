@@ -4,6 +4,8 @@ import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import CrewInvoice, { type CrewInv } from "@/app/invoices/CrewInvoice";
 import { markCrewPaid } from "@/app/invoices/actions";
+import LaborInvoice, { type LaborInv } from "./LaborInvoice";
+import { payLaborInvoice, saveBillRate, voidLaborInvoice } from "./labor-actions";
 
 type Row = { id: string; number: string; kind: string; total: number; status: string; due_date: string | null; event_id: string; events: { name: string } | null };
 
@@ -23,6 +25,20 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
   const { data: senders } = labor && crew.length ? await s.supabase.rpc("crew_invoice_senders", { p_org: labor.org_id }) : { data: [] };
   const sname = new Map(((senders ?? []) as { user_id: string; full_name: string }[]).map((p) => [p.user_id, p.full_name]));
   const open = rows.filter((r) => r.status === "sent").reduce((a, r) => a + Number(r.total), 0);
+  // Labor invoices: outside labor companies bill production companies for approved hours.
+  type Rate = { id: string; position: string; rate: number; min_hours: number | null };
+  const LI_COLS = "id, number, event_id, total, status, notes, due_date, created_at, paid_note, lines, events(name)";
+  const prodMem = s.memberships.find((m) => m.orgs?.kind === "production");
+  const prodCoord = prodMem ? (await s.supabase.rpc("is_labor_coordinator", { p_org: prodMem.org_id })).data === true : false;
+  const [rateRes, sentRes, toPayRes] = await Promise.all([
+    outside ? s.supabase.from("labor_bill_rates").select("id, position, rate, min_hours").eq("labor_org", outside.org_id).is("removed_at", null).order("position") : Promise.resolve({ data: [] }),
+    outside ? s.supabase.from("labor_invoices").select(LI_COLS).eq("labor_org", outside.org_id).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
+    prodMem && prodCoord ? s.supabase.from("labor_invoices").select(LI_COLS).eq("production_org", prodMem.org_id).neq("status", "void").order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
+  ]);
+  const rates = (rateRes.data ?? []) as Rate[];
+  const laborSent = (sentRes.data ?? []) as unknown as LaborInv[];
+  const toPay = (toPayRes.data ?? []) as unknown as (LaborInv & { labor_org?: string })[];
+  const laborAdmin = outside?.role === "admin";
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/billing" title="Billing">
       <div className="head"><div><h1>Billing</h1><p className="sub">Invoices across your shows</p></div></div>
@@ -51,6 +67,53 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
               </CrewInvoice>
             ))}</div>
           )}
+        </section>
+      )}
+      {prodMem && prodCoord && (
+        <section className="box sec" data-testid="labor-to-pay">
+          <div className="bh"><h2>Labor company invoices</h2>{toPay.length > 0 && <span className="small mut">Open: <b>{money(toPay.filter((c) => c.status === "sent").reduce((a, c) => a + Number(c.total), 0))}</b></span>}</div>
+          {toPay.length === 0 ? <div className="empty">No invoices from outside labor companies yet. They bill you here from approved hours.</div> : toPay.map((c) => (
+            <LaborInvoice key={c.id} inv={c} who="from the labor company">
+              {c.status === "sent" && (
+                <form action={payLaborInvoice} className="inl" style={{ marginTop: 6 }}><input type="hidden" name="invoice" value={c.id} />
+                  <input name="note" maxLength={200} placeholder="Payment note, e.g. ACH 12/03" aria-label={`Payment note for ${c.number}`} />
+                  <button className="btn sm pri" data-testid="pay-labor-invoice">Record paid</button></form>)}
+            </LaborInvoice>))}
+        </section>
+      )}
+      {outside && (
+        <section className="box sec" data-testid="bill-rates">
+          <div className="bh"><h2>Bill rates</h2><span className="small mut">What {outside.orgs.name} charges production companies. Only your company sees this.</span></div>
+          {rates.length === 0 && <div className="empty">No bill rates yet. Add a rate per position; invoices fill in from them.</div>}
+          {rates.length > 0 && <table className="stack"><thead><tr><th>Position</th><th>Rate / hour</th><th>Minimum hours</th>{laborAdmin && <th></th>}</tr></thead><tbody>
+            {rates.map((r) => laborAdmin ? (
+              <tr key={r.id} data-testid="bill-rate-row"><td data-l="Position"><b>{r.position}</b></td>
+                <td data-l="Rate / hour" colSpan={3}><form action={saveBillRate} className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                  <input type="hidden" name="org" value={outside.org_id} /><input type="hidden" name="position" value={r.position} />
+                  <input name="rate" type="number" min="0" step="0.01" defaultValue={r.rate} aria-label={`Rate for ${r.position}`} style={{ width: 100 }} />
+                  <input name="min" type="number" min="0" max="24" step="0.5" defaultValue={r.min_hours ?? ""} placeholder="none" aria-label={`Minimum hours for ${r.position}`} style={{ width: 90 }} />
+                  <button className="btn sm">Save</button><span className="small mut">Clear the rate to remove</span></form></td></tr>
+            ) : (
+              <tr key={r.id}><td data-l="Position">{r.position}</td><td data-l="Rate / hour">{money(r.rate)}</td><td data-l="Minimum hours">{r.min_hours ?? "—"}</td></tr>))}
+          </tbody></table>}
+          {laborAdmin && <form action={saveBillRate} className="inl" style={{ marginTop: 10 }} data-testid="add-bill-rate">
+            <input type="hidden" name="org" value={outside.org_id} />
+            <label className="f">Position<input name="position" maxLength={120} required placeholder="e.g. A1 Audio Engineer" data-testid="rate-position" /></label>
+            <label className="f short">Rate / hour<input name="rate" type="number" min="1" step="0.01" required data-testid="rate-amount" /></label>
+            <label className="f short">Min. hours<input name="min" type="number" min="0" max="24" step="0.5" placeholder="none" /></label>
+            <button className="btn sm pri" data-testid="rate-add">Add rate</button></form>}
+          <p className="small mut" style={{ margin: "8px 0 0" }}>Rates match a show&apos;s position names (capitals don&apos;t matter). A shift shorter than the minimum is billed at the minimum.</p>
+        </section>
+      )}
+      {outside && (
+        <section className="box sec" data-testid="labor-sent">
+          <div className="bh"><h2>Invoices to production companies</h2></div>
+          {laborSent.length === 0 ? <div className="empty">None yet. After a show, open it and choose Bill for hours.</div> : laborSent.map((c) => (
+            <LaborInvoice key={c.id} inv={c} who="to the production company">
+              {c.status === "sent" && laborAdmin && (
+                <form action={voidLaborInvoice} style={{ marginTop: 6 }}><input type="hidden" name="invoice" value={c.id} />
+                  <button className="btn sm ghost" data-testid="void-labor-invoice">Void</button></form>)}
+            </LaborInvoice>))}
         </section>
       )}
     </Shell>

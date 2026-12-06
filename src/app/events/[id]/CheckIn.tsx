@@ -22,7 +22,7 @@ export default async function CheckIn({ id, sb, files, canUpload }: { id: string
   }));
 
   return (
-    <section className="box" data-testid="checkin-box">
+    <section className="box" id="checkin" data-testid="checkin-box">
       <div className="bh"><h2>Crew check-in</h2></div>
       <p className="small mut" style={{ marginBottom: 10 }}>Each show day has a Production Lead (covers all crew, including your in-house team) and a Labor Lead for each outside labor company (covers its own crew). Only the assigned lead checks crew in and out.</p>
       {blocks.map(({ sc, lines, cands }) => {
