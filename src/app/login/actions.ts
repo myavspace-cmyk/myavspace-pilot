@@ -27,7 +27,7 @@ export async function sendSignInLink(form: FormData) {
   });
   if (error) {
     const invite = /database error|invite/i.test(error.message);
-    back({ err: invite ? "This pilot is invite-only, and that email hasn't been invited. Ask your company admin to invite you." : error.message, email });
+    back({ err: invite ? "That email isn't approved yet. Ask your company admin to invite you, or request access from the sign-in page." : error.message, email });
   }
   back({ sent: "1", email });
 }

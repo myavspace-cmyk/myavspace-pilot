@@ -4,6 +4,7 @@ import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { SITE_URL } from "@/lib/env";
 import { invite, setDepartment, setInHouse } from "./actions";
+import { decideSignup } from "@/app/admin/signups/actions";
 
 export default async function Team({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -11,18 +12,39 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
   const admin = s.memberships.filter((m) => m.role === "admin");
   if (admin.length === 0) redirect("/");
   const orgIds = admin.map((m) => m.org_id);
-  const [{ data: invites }, { data: members }, { data: crew }] = await Promise.all([
+  const [{ data: invites }, { data: members }, { data: crew }, { data: joins }] = await Promise.all([
     s.supabase.from("pilot_invites").select("email, full_name, role, org_id, freelancer_of, accepted_at, created_at").order("created_at", { ascending: false }),
     s.supabase.from("memberships").select("org_id, role, user_id, department").in("org_id", orgIds),
     s.supabase.from("labor_roster").select("labor_org, user_id, staff").in("labor_org", orgIds),
+    s.supabase.from("signup_requests").select("id, org_id, email, full_name, phone, city, note, created_at").eq("kind", "join").eq("status", "pending").in("org_id", orgIds).order("created_at"),
   ]);
+  type Join = { id: string; org_id: string; email: string; full_name: string; phone: string | null; city: string | null; note: string | null; created_at: string };
+  const joinList = (joins ?? []) as Join[];
   const ids = [...new Set([...(members ?? []).map((m) => m.user_id), ...(crew ?? []).map((c) => c.user_id)])];
   const { data: profiles } = ids.length ? await s.supabase.from("profiles").select("id, full_name, email").in("id", ids) : { data: [] };
   const pn = new Map((profiles ?? []).map((p) => [p.id, p]));
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/team" title="Team & invites">
-      <div className="head"><div><h1>Team &amp; invites</h1><p className="sub">Only invited emails can create an account.</p></div></div>
+      <div className="head"><div><h1>Team &amp; invites</h1><p className="sub">Invite people, or approve people who asked to join from the sign-up page.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
+      {joinList.length > 0 && (
+        <section className="box sec" data-testid="join-requests">
+          <div className="bh"><h2>Asking to join</h2><span className="chip amber">{joinList.length}</span></div>
+          {joinList.map((j) => (
+            <div key={j.id} className="box flat" style={{ marginBottom: 8 }} data-testid="join-row" data-email={j.email}>
+              <div><b>{j.full_name}</b> <span className="small mut">{j.email}{j.phone ? ` · ${j.phone}` : ""}{j.city ? ` · ${j.city}` : ""} · wants to join {admin.find((m) => m.org_id === j.org_id)?.orgs.name}</span></div>
+              {j.note && <p className="small mut" style={{ margin: "4px 0 0" }}>{j.note}</p>}
+              <div className="row" style={{ gap: 8, marginTop: 6, flexWrap: "wrap" }}>
+                <form action={decideSignup} className="row" style={{ gap: 6 }}>
+                  <input type="hidden" name="id" value={j.id} /><input type="hidden" name="approve" value="1" /><input type="hidden" name="back" value="/team" /><input type="hidden" name="email" value={j.email} />
+                  <select name="role" aria-label={`Role for ${j.full_name}`} data-testid="join-role"><option value="member">Member</option><option value="admin">Admin</option></select>
+                  <button className="btn sm pri" data-testid="join-approve">Approve</button></form>
+                <form action={decideSignup}><input type="hidden" name="id" value={j.id} /><input type="hidden" name="approve" value="0" /><input type="hidden" name="back" value="/team" />
+                  <button className="btn sm ghost" data-testid="join-decline">Decline</button></form>
+              </div>
+            </div>))}
+          <p className="small mut" style={{ margin: "6px 0 0" }}>Only approve people you know work with you. Approved people sign in at {SITE_URL}/login with that email.</p>
+        </section>)}
       <section className="box sec">
         <div className="bh"><h2>Invite someone</h2></div>
         <p className="small mut" style={{ marginBottom: 12 }}>After inviting, send them <b>{SITE_URL}/login</b>. They request a sign-in link with the invited email.</p>

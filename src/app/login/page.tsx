@@ -9,7 +9,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
       <div className="box">
         <div className="logo"><i></i>MyAVSpace <span className="chip amber">Pilot</span></div>
         <h2 style={{ marginTop: 8 }}>Sign in</h2>
-        <p className="mut small" style={{ margin: "6px 0 14px" }}>Invite-only. Use the email your company admin invited.</p>
+        <p className="mut small" style={{ margin: "6px 0 14px" }}>Use the email you were invited or approved with. New here? <a href="/signup" data-testid="to-signup">Request access</a>.</p>
         {sp.err && <p className="flash err" role="alert">{sp.err}</p>}
         {sp.sent && <p className="flash ok" role="status">Check {sp.email} for a sign-in link. Open it in this same browser.</p>}
         <form action={sendSignInLink} className="grid" style={{ gap: 12 }}>
@@ -24,7 +24,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
             <button className="btn">Sign in</button>
           </form>
         </details>
-        <p className="note">There is no public sign-up. All event data in this pilot is fictional.</p>
+        <p className="note">All event data in this pilot is fictional.</p>
       </div>
     </div>
   );

@@ -1,0 +1,78 @@
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import { submitSignup } from "./actions";
+
+export const metadata = { title: "Request access · MyAVSpace" };
+
+const KINDS: [string, string, string][] = [
+  ["company", "My company is new to MyAVSpace", "Event planner, production company or labor company. We review it, then you become its admin."],
+  ["join", "I'm joining my company", "Your company already uses MyAVSpace. Its admins approve you."],
+  ["freelancer", "I'm a freelance technician", "We review it, then companies can find you and add you to their crew lists."],
+];
+const CKIND: [string, string][] = [["planner", "Event planner"], ["production", "AV production company"], ["labor", "Labor / crew company"]];
+
+export default async function Signup({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const sp = await searchParams;
+  const kind = KINDS.some(([k]) => k === sp.kind) ? sp.kind! : "";
+  if (sp.sent) {
+    return (
+      <div className="auth"><div className="box">
+        <div className="logo"><i></i>MyAVSpace</div>
+        <h2 style={{ marginTop: 8 }}>Request sent</h2>
+        <p className="small" data-testid="signup-sent">{sp.kind === "join" ? "Your company's admins will review it." : "The MyAVSpace team will review it."} Once you're approved, sign in with the same email from the sign-in page.</p>
+        <p><Link href="/login" className="btn">Go to sign in</Link></p>
+      </div></div>);
+  }
+  // Company search for "join" (server-side, at least 3 letters)
+  const q = (sp.q ?? "").trim();
+  const matches = kind === "join" && q.length >= 3
+    ? (((await (await createClient()).rpc("signup_company_search", { p_q: q })).data ?? []) as { org_id: string; name: string; kind: string; coverage: string | null }[])
+    : [];
+  const ck = Object.fromEntries(CKIND);
+  const keep = (k: string) => sp[k] ?? "";
+
+  return (
+    <div className="auth"><div className="box" style={{ maxWidth: 560 }}>
+      <div className="logo"><i></i>MyAVSpace</div>
+      <h2 style={{ marginTop: 8 }}>Request access</h2>
+      <p className="mut small" style={{ margin: "6px 0 14px" }}>Already have an account? <Link href="/login">Sign in</Link>.</p>
+      {sp.err && <p className="flash err" role="alert" data-testid="signup-err">{sp.err}</p>}
+
+      <div className="list" style={{ marginBottom: 14 }}>{KINDS.map(([k, label, hint]) => (
+        <Link key={k} href={`/signup?kind=${k}`} className="hrow" style={{ textDecoration: "none", color: "inherit", fontWeight: kind === k ? 700 : 400, borderLeft: kind === k ? "3px solid var(--blue)" : "3px solid transparent", paddingLeft: 8 }} data-testid={`signup-kind-${k}`}>
+          <span>{label}<div className="small mut" style={{ fontWeight: 400 }}>{hint}</div></span><span>{kind === k ? "✓" : "→"}</span></Link>))}</div>
+
+      {kind === "join" && (
+        <form method="get" action="/signup" className="row" style={{ gap: 6, marginBottom: 10 }}>
+          <input type="hidden" name="kind" value="join" />
+          {["name", "email", "phone", "city", "note"].map((k) => <input key={k} type="hidden" name={k} value={keep(k)} />)}
+          <label className="f" style={{ flex: 1 }}>Find your company<input name="q" defaultValue={q} minLength={3} placeholder="At least 3 letters" data-testid="signup-q" /></label>
+          <button className="btn" style={{ alignSelf: "end" }}>Search</button>
+        </form>)}
+
+      {kind && (kind !== "join" || matches.length > 0) && (
+        <form action={submitSignup} className="grid" style={{ gap: 10 }} data-testid="signup-form">
+          <input type="hidden" name="kind" value={kind} /><input type="hidden" name="q" value={q} />
+          <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: "absolute", left: -9999, width: 1, height: 1 }} />
+          {kind === "join" && (
+            <fieldset style={{ border: 0, padding: 0, margin: 0 }}><legend className="small"><b>Your company</b></legend>
+              {matches.map((m) => (
+                <label key={m.org_id} className="chk small" style={{ marginTop: 4 }}><input type="radio" name="org" value={m.org_id} required defaultChecked={keep("org") === m.org_id || matches.length === 1} />
+                  <span>{m.name} <span className="mut">· {ck[m.kind] ?? m.kind}{m.coverage ? ` · ${m.coverage}` : ""}</span></span></label>))}
+            </fieldset>)}
+          {kind === "company" && <>
+            <label className="f">Company name<input name="company" required maxLength={160} defaultValue={keep("company")} data-testid="signup-company" /></label>
+            <label className="f">Company type<select name="ckind" required defaultValue={keep("ckind")} data-testid="signup-ckind"><option value="">Choose…</option>{CKIND.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          </>}
+          <label className="f">Your full name<input name="name" required maxLength={120} autoComplete="name" defaultValue={keep("name")} data-testid="signup-name" /></label>
+          <label className="f">Work email<input name="email" type="email" required maxLength={254} autoComplete="email" defaultValue={keep("email")} data-testid="signup-email" /></label>
+          <div className="row" style={{ gap: 8 }}>
+            <label className="f" style={{ flex: 1 }}>Phone (optional)<input name="phone" maxLength={40} autoComplete="tel" defaultValue={keep("phone")} /></label>
+            <label className="f" style={{ flex: 1 }}>City<input name="city" maxLength={120} defaultValue={keep("city")} /></label></div>
+          <label className="f">{kind === "freelancer" ? "Your positions and experience" : kind === "company" ? "What your company does" : "Note for your admins (optional)"}<textarea name="note" rows={3} maxLength={1000} defaultValue={keep("note")} placeholder={kind === "freelancer" ? "e.g. A1 and V1, 8 years, Chicago and Milwaukee" : ""} /></label>
+          <button className="btn pri" data-testid="signup-submit">Send request</button>
+        </form>)}
+      {kind === "join" && q.length >= 3 && matches.length === 0 && <p className="small mut" data-testid="signup-nomatch">No company matches “{q}”. Check the spelling, or choose “My company is new to MyAVSpace”.</p>}
+      <p className="note">We use your email only to sign you in and for messages about your account.</p>
+    </div></div>);
+}
