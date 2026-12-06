@@ -25,6 +25,7 @@ const ICON: Record<string, string> = {
   suggest: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0012 3z"/>',
   plans: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
   warehouse: '<path d="M3 9l9-5 9 5v11H3z"/><path d="M7 20v-7h10v7M7 16h10"/>',
+  rentals: '<path d="M2 7h12v9H2z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
   invoices: '<path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
 };
 const Svg = ({ k }: { k: string }) => <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICON[k] }} />;
@@ -78,6 +79,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/crew", kind === "labor" ? "Crew Roster" : "Staff Roster", "crew", kind === "labor" || kind === "production"],
     ["/find", "Find freelancers", "find", kind === "labor" || kind === "production"],
     ["/warehouse", "Warehouse", "warehouse", !!seesGear],
+    ["/rentals", "Rentals", "rentals", !!seesGear],
     ["/billing", "Billing", "invoices", !free],
     ["/team", "Team & invites", "team", isAdmin],
     ["/admin/directory", "Position Directory", "crew", !!pilotAdmin],

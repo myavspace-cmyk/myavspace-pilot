@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import Shell, { fmtDate } from "@/app/Shell";
+import Shell, { fmtDate, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { addLine, addSection, applyKit, clearFlag, deleteSection, saveAsKit, setQty, setSectionStatus, setStatus, setWindow } from "./actions";
@@ -21,7 +21,7 @@ export default async function GearPage({ params, searchParams }: { params: Promi
   if (!ev) notFound();
   const { data: sees } = await sb.rpc("sees_gear", { p_org: ev.production_org });
   if (!sees) notFound();
-  const [{ data: manage }, { data: win }, { data: secRaw }, { data: lineRaw }, { data: items }, { data: kits }, { data: avail }, { data: quotes }] = await Promise.all([
+  const [{ data: manage }, { data: win }, { data: secRaw }, { data: lineRaw }, { data: items }, { data: kits }, { data: avail }, { data: quotes }, { data: rentRaw }] = await Promise.all([
     sb.rpc("is_warehouse", { p_org: ev.production_org }),
     sb.from("event_gear").select("prep_days, return_days").eq("event_id", id).maybeSingle(),
     sb.from("gear_sections").select("id, source, line_no, label, quote_qty, position, kit_id, suggested_kit, flag").eq("event_id", id).order("position"),
@@ -30,8 +30,21 @@ export default async function GearPage({ params, searchParams }: { params: Promi
     sb.from("kits").select("id, name, kit_items(item_id, qty)").eq("org_id", ev.production_org).order("name"),
     sb.rpc("gear_availability", { p_event: id }),
     sb.from("quotes").select("status").eq("event_id", id),
+    sb.from("rental_requests").select("id, status, rental_request_lines(item_id, qty), rental_offers(status, quote_total, orgs(name))").eq("event_id", id).order("created_at"),
   ]);
   const can = !!manage;
+  type Rent = { id: string; status: string; rental_request_lines: { item_id: string | null; qty: number }[]; rental_offers: { status: string; quote_total: number | null; orgs: { name: string } | null }[] };
+  const rentals = (rentRaw ?? []) as unknown as Rent[];
+  const BOOKED = ["accepted", "delivered", "returned"];
+  // units of each item covered by a booked rental (already counted in availability)
+  const rentedQty = new Map<string, number>();
+  for (const r of rentals) if (r.rental_offers.some((o) => BOOKED.includes(o.status))) for (const l of r.rental_request_lines) if (l.item_id) rentedQty.set(l.item_id, (rentedQty.get(l.item_id) ?? 0) + l.qty);
+  const rentalLine = (r: Rent) => {
+    const b = r.rental_offers.find((o) => BOOKED.includes(o.status));
+    if (b) return `${b.status === "accepted" ? "Booked" : b.status === "delivered" ? "Delivered" : "Returned"} with ${b.orgs?.name ?? "a rental company"}${b.quote_total != null ? ` · ${money(b.quote_total)}` : ""}`;
+    if (r.status === "open") { const q = r.rental_offers.filter((o) => o.status === "quoted").length; return q ? `${q} quote${q === 1 ? "" : "s"} to compare` : "Waiting for quotes"; }
+    return "Closed";
+  };
   const sections = (secRaw ?? []) as Section[];
   const lines = (lineRaw ?? []) as Line[];
   const itemName = new Map((items ?? []).map((i) => [i.id, i.name]));
@@ -85,7 +98,22 @@ export default async function GearPage({ params, searchParams }: { params: Promi
           <div className="bh"><h2>Short for this show</h2></div>
           <table className="stack"><thead><tr><th>Item</th><th>Needed</th><th>Owned</th><th>On other shows</th><th>Short</th></tr></thead>
             <tbody>{shorts.map((a) => <tr key={a.item_id} data-testid="short-row"><td data-l="Item"><b>{a.item_name}</b></td><td data-l="Needed">{a.needed}</td><td data-l="Owned">{a.owned}</td><td data-l="On other shows">{a.elsewhere}</td><td data-l="Short"><span className="chip red">{a.short}</span></td></tr>)}</tbody></table>
-          <p className="small mut" style={{ margin: "8px 0 0" }}>Rent or swap these, or lower quantities. Rental requests to other AV companies are coming next.</p>
+          <div className="row small" style={{ gap: 10, marginTop: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <span className="mut">Rent these from another AV company, swap them, or lower quantities.</span>
+            {can && <Link href={`/rentals?event=${id}`} className="btn sm pri" data-testid="request-rental">Request a rental</Link>}
+          </div>
+        </section>
+      )}
+
+      {rentals.length > 0 && (
+        <section className="box sec" data-testid="show-rentals">
+          <div className="bh"><h2>Rentals for this show</h2><Link href="/rentals" className="r small">Open Rentals</Link></div>
+          <div className="list">{rentals.map((r) => (
+            <div key={r.id} className="hrow small" data-testid="show-rental">
+              <span>{r.rental_request_lines.reduce((a, l) => a + l.qty, 0)} units · {r.rental_request_lines.length} line{r.rental_request_lines.length === 1 ? "" : "s"}</span>
+              <span>{rentalLine(r)}</span>
+            </div>))}</div>
+          {shorts.length === 0 && can && <p className="small mut" style={{ margin: "8px 0 0" }}>Need more? <Link href={`/rentals?event=${id}`}>Request another rental</Link>.</p>}
         </section>
       )}
 
@@ -131,7 +159,7 @@ export default async function GearPage({ params, searchParams }: { params: Promi
                           <button className="btn sm" data-testid="line-save">Save</button></form>) : l.qty}</td>
                       <td data-l="Availability" className="small">{a ? (a.short > 0
                         ? <span className="chip red" data-testid="line-short">{a.short} short</span>
-                        : <span className="mut">{a.available} free of {a.owned}{a.needed > l.qty ? ` · ${a.needed} on this show` : ""}</span>) : null}</td>
+                        : <span className="mut">{a.available} free{rentedQty.get(l.item_id) ? ` (${a.owned} owned + ${rentedQty.get(l.item_id)} rented)` : ` of ${a.owned}`}{a.needed > l.qty ? ` · ${a.needed} on this show` : ""}</span>) : null}</td>
                       <td data-l="Status"><span className={`chip ${STATUS[l.status]?.[1] ?? ""}`} data-testid="line-status">{STATUS[l.status]?.[0] ?? l.status}</span>
                         {can && <form action={setStatus} className="prep-form" data-testid="status-form">{H(x.id)}<input type="hidden" name="line" value={l.id} />
                           <select name="status" defaultValue={l.status} aria-label={`Prep status of ${itemName.get(l.item_id)}`} data-testid="status-select">{ORDER.map((st) => <option key={st} value={st}>{STATUS[st][0]}</option>)}</select>

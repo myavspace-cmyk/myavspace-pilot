@@ -79,7 +79,8 @@ export default async function Warehouse({ searchParams }: { searchParams: Promis
             return (
               <div key={sh.event_id} className="short-show" data-testid="short-show" data-name={sh.event_name}>
                 <div className="hrow"><span><b>{sh.event_name}</b> <span className="small mut">· {fmtDate(sh.start_date)} · {rows.length} item{rows.length === 1 ? "" : "s"} short</span></span>
-                  <Link href={`/events/${sh.event_id}/gear`} className="btn sm" data-testid="short-open">Open gear list</Link></div>
+                  <span className="row" style={{ gap: 6 }}>{can && <Link href={`/rentals?event=${sh.event_id}`} className="btn sm pri" data-testid="short-rent">Request a rental</Link>}
+                    <Link href={`/events/${sh.event_id}/gear`} className="btn sm" data-testid="short-open">Open gear list</Link></span></div>
                 <table className="stack"><thead><tr><th>Item</th><th>Needed</th><th>Free for this show</th><th>Short</th></tr></thead>
                   <tbody>{rows.map((x) => <tr key={x.item_id} data-testid="short-item"><td data-l="Item">{x.item_name}</td><td data-l="Needed">{x.needed}</td><td data-l="Free for this show">{x.available}</td><td data-l="Short"><span className="chip red">{x.short}</span></td></tr>)}</tbody></table>
               </div>
