@@ -43,7 +43,9 @@ Kevin's decisions:
 Status:
 - Security review DONE (docs/security-review-2026-12.md). One fix applied: migration 20261206160000_security_tighten_grants. Read its "Before real customers" list.
 - Waiting on Kevin's accounts: email sender (Resend or similar, plus DNS on his domain), texting (Twilio or similar), payments (Stripe Connect or similar).
-- Not started: sign-up and approval per company type (replacing invite-only), mobile polish for technicians, switch to real data (last).
+- Sign-up and approval DONE (Dec 6): public /signup (new company, join my company, freelance technician); MyAVSpace admins approve companies and freelancers at /admin/signups; company admins approve coworkers on Team & invites. Approval writes a pilot_invites row (new column `independent` for freelancers), so the invite gate and first-sign-in trigger do the rest. Migration 20261206170000_phase5_signup, check supabase/tests/phase5_signup_check.sql. Clicked through: signed-out sign-up (company, join, error case) and Taylor approving a coworker. Known limits: signed-out sign-up reveals whether an email already has an account; no CAPTCHA yet (honeypot field + 500-pending cap); approved people sign in by email link, so custom email (Resend) matters.
+- New fictional test login: qa.rentals@example.com (Morgan Vale), admin of QA Rental Partners, a production company made through sign-up. Use it for the rental company side. Also a fictional approved coworker invite: qa.drew@example.com at Coastline (never signed in).
+- Not started: mobile polish for technicians, switch to real data (last).
 
 ## Phase 4 follow-ups
 - Show day, wrap, recap and billing were clicked through as Riley; rate card, Bill for hours, void and re-bill were clicked through as Taylor (Dec 6). The rental company side (quote, deliver, return) is SQL-tested only: no second production test login exists.
