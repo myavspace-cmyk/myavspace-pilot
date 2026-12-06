@@ -24,6 +24,7 @@ Written by Claude on Sat Dec 5, 2026 (ET) for Kevin. This note covers where thin
 - Suggest a Change is app-wide, and only MyAVSpace admins review it. The admin test account is admin.jamie@example.com.
 
 ## What's built in the pilot
+- Rentals (Phase 3, Dec 6): /rentals page, Request a rental on gear lists and Warehouse > Shortages. Booked rentals count in gear_availability. A closed "QA test" rental on Riverside Tech Expo is leftover test data.
 - Phases 1–10: look and feel, schedules, crew, call changes, check-in, change requests, quotes and invoices, notifications, gigs with Find freelancers, and Find AV Services.
 - Menu sections ported from the demo: Home, Bulletin, Tasks, Classes, Jobs, History, Invoices, Suggest a Change, Plans & Billing.
 - Master AV Position Directory: 14 departments and 257 positions, admin page at /admin/directory. 19 safety-sensitive positions need a verified certification before an offer can be sent, and 15 are flagged as possible duplicates.
@@ -35,8 +36,8 @@ Written by Claude on Sat Dec 5, 2026 (ET) for Kevin. This note covers where thin
 ## Open items on Dec 5 (most need a decision from Kevin)
 | # | Item | Status | Next step |
 |---|---|---|---|
-| 1 | Phase 3 rental requests | Plan written, waiting on Kevin's choice. Recommended: companies opt in with "We rent gear". | Build once Kevin picks. |
-| 2 | production.riley@example.com password | Changed on Dec 5, probably during Perplexity's own testing. | Get Kevin's OK to reset it, then run tests/warehouse-prep-check.mjs (Riley on QA Check Show 17). |
+| 1 | Phase 3 rental requests | DONE Dec 6 (Claude). Opt-in "We rent gear", request from shortages, quote total + note, book one, delivered/returned. Migration 20261206060000, check supabase/tests/phase3_rental_check.sql, page /rentals. | Vendor-side screens (quote, deliver, return) were checked by SQL only: no second production test account exists yet. |
+| 2 | production.riley@example.com password | DONE Dec 6: reset to the shared test password with Kevin's OK. | Run tests/warehouse-prep-check.mjs if you want the warehouse-prep check. |
 | 3 | Corner radius | Kevin's directory spec said 4px; the pilot uses 6px. | Waiting on Kevin's pick. |
 | 4 | Kevin's own admin account | Waiting on which email to use. | Add it to pilot_invites with platform_admin once he says. |
 | 5 | Email sending | Supabase's built-in sender is rate-limited and only reaches team members. | Set up custom SMTP (e.g. Resend) before inviting more testers. |
