@@ -45,7 +45,7 @@ button,.btn,.btn.sm,input[type=submit],input[type=button],.so,.side .so,.top .so
 /* Home watermark: decorative MyAVSpace logo at the right end of the content, just under the header's Sign out. Dark logo in Light mode, white in Dark. */
 .wm-anchor{position:relative;height:0;z-index:0}
 .wm-anchor~main{position:relative;z-index:1}
-.wm-anchor .wm{position:absolute;top:8px;right:max(3vw,16px);width:170px;aspect-ratio:640/331;opacity:.08;pointer-events:none;user-select:none;
+.wm-anchor .wm{position:absolute;top:8px;right:max(3vw,16px);width:170px;aspect-ratio:640/331;opacity:.35;pointer-events:none;user-select:none;
   background:url(/brand/logo-watermark-dark.png) no-repeat right top/contain}
 html:root[data-app-theme=dark] .wm-anchor .wm{background-image:url(/brand/logo-watermark-white.png)}
 @media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]) .wm-anchor .wm{background-image:url(/brand/logo-watermark-white.png)}}

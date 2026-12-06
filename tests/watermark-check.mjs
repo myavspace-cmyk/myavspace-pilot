@@ -19,7 +19,7 @@ for(const theme of ['light','dark'])for(const dev of ['desktop','phone']){
   const img=await p.request.get(url);const ct=img.headers()['content-type'];
   console.log('VALUES '+nm+' '+JSON.stringify({file:url?.split('/').pop(),opacity:v.op,size:`${v.w}x${v.h}`,rightGap:v.rightGap,pointer:v.pe,aria:v.aria}));
   chk(`${nm}: right logo for the theme, loads as a transparent PNG`,url?.endsWith(want)&&img.ok()&&/png/.test(ct),`${url} ${img.status()} ${ct}`);
-  chk(`${nm}: 8% opacity`,v.op==='0.08');
+  chk(`${nm}: 35% opacity`,v.op==='0.35');
   chk(`${nm}: size (${dev==='phone'?'96':'170'}px wide)`,v.w===(dev==='phone'?96:170),`${v.w}x${v.h}`);
   chk(`${nm}: right end, directly under ${dev==='phone'?'the menu button':'Sign out'}`,v.underHeader&&Math.abs(v.rightGap)<=2,JSON.stringify({rightEdgeOffset:v.rightGap}));
   chk(`${nm}: decorative (no clicks, hidden from screen readers)`,v.pe==='none'&&v.aria==='true'&&!v.hitIsWm);
