@@ -96,7 +96,7 @@ export default async function Rentals({ searchParams }: { searchParams: Promise<
                 <b className="small">Ask these companies</b>
                 <div className="list" style={{ marginTop: 4 }}>{vendors.map((x) => (
                   <label key={x.org_id} className="hrow small" style={{ cursor: "pointer" }} data-testid="vendor-option" data-name={x.name}>
-                    <span className="row" style={{ gap: 8 }}><input type="checkbox" name="vendor" value={x.org_id} style={{ width: "auto" }} />
+                    <span className="row" style={{ gap: 8 }}><input type="checkbox" name="vendor" value={x.org_id} aria-label={`Ask ${x.name}`} style={{ width: "auto" }} />
                       <span><b>{x.name}</b>{(x.rental_note || x.coverage) && <div className="mut">{[x.rental_note, x.coverage].filter(Boolean).join(" · ")}</div>}</span></span>
                   </label>))}</div>
               </div>
@@ -163,8 +163,8 @@ export default async function Rentals({ searchParams }: { searchParams: Promise<
           <form action={saveRentals} className="box form sec" data-testid="rent-settings">
             <input type="hidden" name="org" value={P} /><input type="hidden" name="tab" value="received" />
             <h2 className="full" style={{ margin: 0 }}>We rent gear</h2>
-            <label className="full row small" style={{ gap: 8 }}><input type="checkbox" name="on" defaultChecked={!!me?.rents_gear} style={{ width: "auto" }} data-testid="rents-gear" />
-              Let other AV companies on MyAVSpace send {org.orgs.name} rental requests</label>
+            <label className="full chk small"><input type="checkbox" name="on" defaultChecked={!!me?.rents_gear} data-testid="rents-gear" />
+              <span>Let other AV companies on MyAVSpace send {org.orgs.name} rental requests</span></label>
             <label className="f full">What you rent (shown to companies asking)<input name="note" maxLength={400} defaultValue={me?.rental_note ?? ""} placeholder="e.g. Audio, LED walls and staging. Delivery in Chicago." data-testid="rental-blurb" /></label>
             <div className="full"><button className="btn" data-testid="save-rent-settings">Save</button></div>
           </form>
