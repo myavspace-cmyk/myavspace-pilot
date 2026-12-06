@@ -134,3 +134,6 @@ label.chk input[type=checkbox]{width:auto;min-height:0;flex:none;margin:2px 0 0}
 .prep-form select{width:auto}.prep-form input{flex:1 1 140px;min-width:0}
 .short-show{border-top:1px solid var(--line);padding:10px 0}.short-show:first-of-type{border-top:0}
 .short-show table{margin-top:6px}
+
+/* Mobile polish (Dec 6): the page title repeats the h1 and collided with the logo on phones */
+@media (max-width:760px){.top .ptitle{display:none}}

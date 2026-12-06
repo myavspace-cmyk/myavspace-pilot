@@ -142,8 +142,8 @@ export default async function ShowDay({ params, searchParams }: { params: Promis
                     <tr key={c.offer_id} data-testid="day-crew-row">
                       <td data-l="Call">{fmtTime(c.call_time)}<div className="small mut">{c.hours} h</div></td>
                       <td data-l="Position">{c.position}</td>
-                      <td data-l="Name">{c.crew_name}{phones.get(c.offer_id) && <div className="small"><a href={`tel:${phones.get(c.offer_id)}`}>{phones.get(c.offer_id)}</a></div>}
-                        {c.status !== "confirmed" && <div><Chip s={c.status === "sent" ? "sent" : c.status} label={c.status === "sent" ? "Offer sent" : c.status} /></div>}</td>
+                      <td data-l="Name"><div>{c.crew_name}{phones.get(c.offer_id) && <div className="small"><a href={`tel:${phones.get(c.offer_id)}`} style={{ whiteSpace: "nowrap" }}>{phones.get(c.offer_id)}</a></div>}
+                        {c.status !== "confirmed" && <div><Chip s={c.status === "sent" ? "sent" : c.status} label={c.status === "sent" ? "Offer sent" : c.status} /></div>}</div></td>
                       <td data-l="Check-in" className="small">{!a ? <span className="mut">–</span> : a.time_out ? `Out ${fmtTime(a.time_out)}` : a.time_in ? <span style={{ color: "var(--green, #15803d)" }}>In {fmtTime(a.time_in)}</span> : <span className="mut">Not in yet</span>}</td>
                     </tr>); })}
                 </tbody></table></div>))}
