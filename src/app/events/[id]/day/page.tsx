@@ -35,12 +35,13 @@ export default async function ShowDay({ params, searchParams }: { params: Promis
   if (tech) redirect(`/events/${id}`);
   const { data: seesGear } = role === "production" ? await sb.rpc("sees_gear", { p_org: ev.production_org }) : { data: false };
 
-  const [roster, reqs, scopes, gearWin, contacts] = await Promise.all([
+  const [roster, reqs, scopes, gearWin, contacts, offerRows] = await Promise.all([
     sb.rpc("event_roster", { p_event: id }),
     sb.from("staffing_requests").select("id, position, work_date, call_time, headcount, status, labor_org").eq("event_id", id).order("work_date").order("call_time"),
     sb.rpc("checkin_scopes", { p_event: id }),
     seesGear ? sb.from("event_gear").select("prep_days, return_days").eq("event_id", id).maybeSingle() : Promise.resolve({ data: null }),
     sb.rpc("event_crew_contacts", { p_event: id }),
+    sb.from("offers").select("request_id, status").eq("event_id", id).in("status", ["sent", "confirmed"]),
   ]);
   const crew = ((roster.data ?? []) as Roster[]).filter((r) => r.status !== "declined" && r.status !== "unavailable");
   const reqList = (reqs.data ?? []) as Req[];
@@ -56,7 +57,8 @@ export default async function ShowDay({ params, searchParams }: { params: Promis
   if (prep) days.add(prep); if (ret) days.add(ret);
   const dayList = [...days].sort();
   const t = String(today ?? "");
-  const date = sp.date && dayList.includes(sp.date) ? sp.date : dayList.find((d) => d >= t) ?? dayList[dayList.length - 1];
+  // Default: today or the next day ahead; for a finished show, its first show day.
+  const date = sp.date && dayList.includes(sp.date) ? sp.date : dayList.find((d) => d >= t) ?? ev.start_date;
 
   // Check-in times for the scopes this person can see (their own company, or as a show lead).
   const myScopes = scopeList.filter((x) => x.work_date === date);
@@ -73,7 +75,7 @@ export default async function ShowDay({ params, searchParams }: { params: Promis
   const outNow = confirmed.filter((c) => att.get(c.offer_id)?.time_out).length;
   // Open spots: requested headcount minus people confirmed or offered for that position and call.
   const open = reqList.filter((r) => r.work_date === date && r.status !== "cancelled").map((r) => {
-    const taken = todays.filter((c) => c.position === r.position && c.call_time === r.call_time && (c.status === "confirmed" || c.status === "sent" || c.status === "change pending")).length;
+    const taken = ((offerRows.data ?? []) as { request_id: string }[]).filter((o) => o.request_id === r.id).length;
     return { ...r, gap: Math.max(r.headcount - taken, 0) };
   }).filter((r) => r.gap > 0);
   const openTotal = open.reduce((a, r) => a + r.gap, 0);

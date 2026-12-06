@@ -24,6 +24,7 @@ Written by Claude on Sat Dec 5, 2026 (ET) for Kevin. This note covers where thin
 - Suggest a Change is app-wide, and only MyAVSpace admins review it. The admin test account is admin.jamie@example.com.
 
 ## What's built in the pilot
+- Phase 4 (Dec 6, show day and wrap): Show day /events/[id]/day; Wrap check-in /events/[id]/wrap (bulk return, damage needs a note, rentals due back); labor company bill rates per position on Billing and Bill for hours /events/[id]/bill (labor invoices LI-xxx to the production company, recorded paid there; planners never see them); Recap /events/[id]/recap and "Remember from last time" on upcoming shows (same venue or same client). Migrations 20261206120000/130000/140000, check supabase/tests/phase4_check.sql. Demo data: Coastline rate card has one position, LI-301 on Fall Client Mixer is open, and a shared QA note on Fall Client Mixer.
 - Rentals (Phase 3, Dec 6): /rentals page, Request a rental on gear lists and Warehouse > Shortages. Booked rentals count in gear_availability. A closed "QA test" rental on Riverside Tech Expo is leftover test data.
 - Phases 1–10: look and feel, schedules, crew, call changes, check-in, change requests, quotes and invoices, notifications, gigs with Find freelancers, and Find AV Services.
 - Menu sections ported from the demo: Home, Bulletin, Tasks, Classes, Jobs, History, Invoices, Suggest a Change, Plans & Billing.
@@ -32,6 +33,10 @@ Written by Claude on Sat Dec 5, 2026 (ET) for Kevin. This note covers where thin
 - Claude's warehouse Shortages tab and gear prep tracking.
 - Billing is off. Invoices can be sent and marked paid, but nothing is ever charged.
 - Sign-up is invite-only, enforced by a database trigger that checks public.pilot_invites.
+
+## Phase 4 follow-ups
+- Show day and wrap screens were clicked through as Riley. The labor company side (rate card, Bill for hours, void) was checked by SQL only, as Taylor.
+- Ideas not built: wrap check-in on a phone layout pass, PDF export of labor invoices, a recap rollup across many shows.
 
 ## Open items on Dec 5 (most need a decision from Kevin)
 | # | Item | Status | Next step |

@@ -82,7 +82,7 @@ export default async function Wrap({ params, searchParams }: { params: Promise<{
                     <tr key={l.id} data-testid="wrap-line">
                       <td data-l="Item"><b>{itemName.get(l.item_id) ?? "Item"}</b><div className="small mut">{l.status}</div></td>
                       <td data-l="Qty">{l.qty}</td>
-                      <td data-l="Coming back"><select name={`s_${l.id}`} defaultValue="returned" aria-label={`${itemName.get(l.item_id) ?? "Item"} comes back`} data-testid="wrap-status">
+                      <td data-l="Coming back"><select name={`s_${l.id}`} defaultValue={ended ? "returned" : "out"} aria-label={`${itemName.get(l.item_id) ?? "Item"} comes back`} data-testid="wrap-status">
                         <option value="returned">Returned OK</option><option value="damaged">Damaged</option><option value="out">Still out</option></select></td>
                       <td data-l="Damage note"><input name={`n_${l.id}`} maxLength={500} placeholder="Required if damaged" aria-label={`Damage note for ${itemName.get(l.item_id) ?? "item"}`} data-testid="wrap-note" /></td>
                     </tr>))}
@@ -91,7 +91,7 @@ export default async function Wrap({ params, searchParams }: { params: Promise<{
           })}
           <div className="row" style={{ gap: 10, marginTop: 4 }}>
             <button className="btn pri" data-testid="wrap-submit">Check in gear</button>
-            <span className="small mut">Everything set to Returned OK or Damaged is checked in. Still out stays as it is.</span>
+            <span className="small mut">Everything set to Returned OK or Damaged is checked in. Still out stays as it is.{ended ? "" : " Before the show ends, every line starts as Still out."}</span>
           </div>
         </form>
       ) : null}
