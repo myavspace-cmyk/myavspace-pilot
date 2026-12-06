@@ -34,6 +34,17 @@ Written by Claude on Sat Dec 5, 2026 (ET) for Kevin. This note covers where thin
 - Billing is off. Invoices can be sent and marked paid, but nothing is ever charged.
 - Sign-up is invite-only, enforced by a database trigger that checks public.pilot_invites.
 
+## Phase 5 (ready for real customers): decisions and status, Dec 6
+Kevin's decisions:
+- In-house team members: hours are tracked and approved only; pay stays in the company's own payroll.
+- Rental companies do NOT see each other's availability; rentals stay request-and-quote.
+- Money flows in the app (when billing is on): planner pays production, production pays outside labor, labor pays freelancers, renters pay rental companies.
+
+Status:
+- Security review DONE (docs/security-review-2026-12.md). One fix applied: migration 20261206160000_security_tighten_grants. Read its "Before real customers" list.
+- Waiting on Kevin's accounts: email sender (Resend or similar, plus DNS on his domain), texting (Twilio or similar), payments (Stripe Connect or similar).
+- Not started: sign-up and approval per company type (replacing invite-only), mobile polish for technicians, switch to real data (last).
+
 ## Phase 4 follow-ups
 - Show day and wrap screens were clicked through as Riley. The labor company side (rate card, Bill for hours, void) was checked by SQL only, as Taylor.
 - Ideas not built: wrap check-in on a phone layout pass, PDF export of labor invoices, a recap rollup across many shows.
