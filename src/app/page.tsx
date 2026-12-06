@@ -33,12 +33,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       <div className="home-hero">
         <div className="head"><div><h1>{first ? `Hi ${first}` : "Shows"}</h1><p className="sub">{todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} need${todo.length === 1 ? "s" : ""} you` : "You're all caught up"} · {list.length} show{list.length === 1 ? "" : "s"} shared with you</p></div></div>
       </div>
-      <div className="sim-note pilot-note">Invite-only pilot. Every company, person and show here is fictional.</div>
+      <div className="sim-note pilot-note">Pilot. Every company, person and show here is fictional.</div>
       <Flash msg={sp.msg} err={sp.err} />
       {s.isFreelancer && (pending ?? 0) > 0 && (
         <div className="box sec"><div className="row"><b>You have {pending} booking offer{pending === 1 ? "" : "s"} waiting.</b><Link className="btn pri sm" href="/schedule?v=agenda" style={{ marginLeft: "auto" }}>Review offers</Link></div></div>
       )}
-      <div className="grid g3 sec" data-testid="home-stats">
+      <div className="grid g3 sec home-stats" data-testid="home-stats">
         <Link href="/notifications" className="box stat"><span className="small mut">Action required</span><b style={{ fontSize: 26 }} data-testid="stat-actions">{todo.length}</b></Link>
         <Link href="/notifications" className="box stat"><span className="small mut">Unread notices</span><b style={{ fontSize: 26 }}>{unread ?? 0}</b></Link>
         <Link href="/schedule" className="box stat"><span className="small mut">Upcoming shows</span><b style={{ fontSize: 26 }}>{list.filter((e) => e.end_date >= new Date().toISOString().slice(0, 10)).length}</b></Link>

@@ -164,12 +164,14 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
       ))}</div>
     );
   } else {
-    const up = entries.filter((e) => e.date >= today || e.status === "sent");
+    // Upcoming shifts, open offers, and past shifts that still need worked hours (so the to-do link lands on them).
+    const up = entries.filter((e) => e.date >= today || e.status === "sent"
+      || (mode === "me" && e.status === "confirmed" && (!e.worked || e.worked.status === "correction")));
     body = up.length === 0 ? <div className="empty">Nothing on the schedule yet.</div> : (
       <div className="grid" style={{ gap: 12 }}>{up.map((e) => mode === "me" ? (
         <div key={e.key} className={`box calrow ${e.status}`} data-testid="calendar-item">
           <div className="row">
-            <b>{fmtDate(e.date)} · call {fmtTime(e.time!)}</b>
+            <b>{fmtDate(e.date)} · call {fmtTime(e.time!)}</b>{e.date < today && <span className="chip amber" style={{ marginLeft: 6 }} data-testid="hours-needed">Hours needed</span>}
             <span style={{ marginLeft: "auto" }}><Chip s={e.status === "change" ? "sent" : e.status} label={e.status === "sent" ? "offer" : e.status === "change" ? "call changed" : e.status} testid="calendar-status" /></span>
           </div>
           <div style={{ marginTop: 4 }}>{e.position} · {e.hours} h · <Link href={e.href}>{e.title}</Link></div>

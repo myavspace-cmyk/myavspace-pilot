@@ -137,3 +137,17 @@ label.chk input[type=checkbox]{width:auto;min-height:0;flex:none;margin:2px 0 0}
 
 /* Mobile polish (Dec 6): the page title repeats the h1 and collided with the logo on phones */
 @media (max-width:760px){.top .ptitle{display:none}}
+/* Home stats: three small tiles in one row on phones instead of three full-width cards */
+@media (max-width:760px){.home-stats{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+ .home-stats .stat{padding:10px!important;text-decoration:none}.home-stats .stat .small{font-size:11.5px;line-height:1.2}.home-stats .stat b{font-size:22px!important}}
+/* Check-in on phones: name with position and call on one card line, big buttons that don't wrap */
+.ci-m{display:none}
+@media (max-width:760px){
+ .checkin-t .ci-m{display:block;margin-top:2px}
+ .checkin-t td.ci-d{display:none!important}
+ .checkin-t td[data-l="Crew"]{text-align:left}
+ .checkin-t td[data-l="Crew"]::before{display:none}
+ .checkin-t td.ci-act{display:block;text-align:left}
+ .checkin-t td.ci-act .row form,.checkin-t td.ci-act .row{width:100%}
+ .checkin-t td.ci-act .btn{width:100%;min-height:44px;white-space:nowrap;font-size:15px}
+}

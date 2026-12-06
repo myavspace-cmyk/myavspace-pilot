@@ -45,15 +45,15 @@ export default async function CheckIn({ id, sb, files, canUpload }: { id: string
                 <button className="btn sm" data-testid="assign-lead">Save lead</button>
               </form>
             )}
-            <table className="stack" style={{ marginTop: 8 }}><thead><tr><th>Crew</th><th>Position</th><th>Call</th><th>In</th><th>Out</th>{sc.is_lead && <th></th>}</tr></thead>
+            <table className="stack checkin-t" style={{ marginTop: 8 }}><thead><tr><th>Crew</th><th>Position</th><th>Call</th><th>In</th><th>Out</th>{sc.is_lead && <th></th>}</tr></thead>
               <tbody>{lines.map((l) => (
                 <tr key={l.offer_id} data-testid="checkin-row">
-                  <td data-l="Crew"><b>{l.crew_name}</b>{sc.scope_kind === "production" && l.labor_name ? <div className="small mut" data-testid="checkin-team">{l.labor_name === sc.scope_name ? "In-house team" : l.labor_name}</div> : null}</td>
-                  <td data-l="Position">{l.position}</td><td data-l="Call">{fmtTime(l.call_time)}</td>
+                  <td data-l="Crew"><div><b>{l.crew_name}</b><div className="small mut ci-m">{l.position} · call {fmtTime(l.call_time)}</div></div>{sc.scope_kind === "production" && l.labor_name ? <div className="small mut" data-testid="checkin-team">{l.labor_name === sc.scope_name ? "In-house team" : l.labor_name}</div> : null}</td>
+                  <td data-l="Position" className="ci-d">{l.position}</td><td data-l="Call" className="ci-d">{fmtTime(l.call_time)}</td>
                   <td data-l="In" data-testid="time-in-cell">{l.time_in ? fmtTime(l.time_in) : "—"}{l.in_source && l.in_source !== "app" ? <div className="small mut">{src(l.in_source)}</div> : null}</td>
                   <td data-l="Out" data-testid="time-out-cell">{l.time_out ? fmtTime(l.time_out) : "—"}{l.out_source && l.out_source !== "app" ? <div className="small mut">{src(l.out_source)}</div> : null}</td>
                   {sc.is_lead && (
-                    <td>
+                    <td className="ci-act">
                       <div className="row">
                         {!l.time_in && <form action={checkCrew}><input type="hidden" name="event" value={id} /><input type="hidden" name="offer" value={l.offer_id} /><input type="hidden" name="act" value="in" /><button className="btn ok sm" data-testid="check-in">Check in</button></form>}
                         {l.time_in && !l.time_out && <form action={checkCrew}><input type="hidden" name="event" value={id} /><input type="hidden" name="offer" value={l.offer_id} /><input type="hidden" name="act" value="out" /><button className="btn sm" data-testid="check-out">Check out</button></form>}

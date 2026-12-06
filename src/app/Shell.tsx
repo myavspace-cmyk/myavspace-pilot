@@ -109,7 +109,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
           })}
         </nav>
         <div className="side-user"><Avatar name={name} /><div style={{ minWidth: 0 }}><b>{name}</b><span>{typeL}</span></div></div>
-        <div className="foot">Invite-only pilot. Every company, person and show is fictional. Billing is off.
+        <div className="foot">Pilot. Every company, person and show is fictional. Billing is off.
           <form action="/auth/signout" method="post"><button className="so" style={{ marginTop: 10 }}>Sign out</button></form>
         </div>
       </aside>
