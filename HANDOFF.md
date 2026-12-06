@@ -48,7 +48,7 @@ Status:
 - Not started: mobile polish for technicians, switch to real data (last).
 
 ## Phase 4 follow-ups
-- Show day, wrap, recap and billing were clicked through as Riley; rate card, Bill for hours, void and re-bill were clicked through as Taylor (Dec 6). The rental company side (quote, deliver, return) is SQL-tested only: no second production test login exists.
+- Show day, wrap, recap and billing were clicked through as Riley; rate card, Bill for hours, void and re-bill were clicked through as Taylor (Dec 6). The rental company side (opt in, quote, deliver, return) was clicked through as Morgan Vale (qa.rentals@example.com, QA Rental Partners) with Riley booking (Dec 6). A returned QA rental from QA Rental Partners now sits on Riverside Tech Expo.
 - Ideas not built: wrap check-in on a phone layout pass, PDF export of labor invoices, a recap rollup across many shows.
 
 ## Open items on Dec 5 (most need a decision from Kevin)
