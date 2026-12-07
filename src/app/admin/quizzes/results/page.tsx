@@ -15,7 +15,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "sh
 export default async function Results({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireUser();
-  const { data: isAdmin } = await s.supabase.rpc("is_pilot_admin");
+  const { data: isAdmin } = await s.supabase.rpc("admin_can", { p_perm: "content" });
   const shell = (c: React.ReactNode) => (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/admin/quizzes" title="Quiz results">
       <div className="head"><div><h1>Quiz results</h1><p className="sub"><Link href="/admin/quizzes">← Quiz Management</Link></p></div></div>

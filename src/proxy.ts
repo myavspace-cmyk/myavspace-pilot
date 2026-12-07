@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = ["/login", "/auth/", "/signup"];
+const PUBLIC = ["/login", "/auth/", "/signup", "/mavs-admin/login", "/mavs-admin/accept"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -23,8 +23,9 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   if (!user && !PUBLIC.some((p) => path.startsWith(p))) {
     const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    url.search = "";
+    const adminArea = path === "/admin" || path.startsWith("/admin/") || path.startsWith("/mavs-admin/");
+    url.pathname = adminArea ? "/mavs-admin/login" : "/login";
+    url.search = adminArea && path.startsWith("/admin") ? `?next=${encodeURIComponent(path + request.nextUrl.search)}` : "";
     return NextResponse.redirect(url);
   }
   // Accounts that are blocked, suspended, pending approval or rejected can't use the app (sign-in is also refused
@@ -36,6 +37,24 @@ export async function proxy(request: NextRequest) {
       const url = request.nextUrl.clone();
       url.pathname = "/account-status";
       url.search = "";
+      return NextResponse.redirect(url);
+    }
+  }
+  // MAVS Admin area: the database decides (admin membership, AAL2, 15-minute idle lock, 8-hour limit) and keeps the
+  // admin session alive on each request. Anything but "ok" goes to the matching admin sign-in step.
+  if (user && (path === "/admin" || path.startsWith("/admin/"))) {
+    const { data: st } = await supabase.rpc("admin_gate");
+    const state = typeof st === "string" ? st : "login";
+    if (state !== "ok") {
+      const next = path + request.nextUrl.search;
+      const q = `next=${encodeURIComponent(next)}`;
+      const to = state === "not_admin" ? "/" : state === "blocked" ? "/account-status" : state === "mfa" ? `/mavs-admin/verify?${q}`
+        : state === "enroll" ? `/mavs-admin/setup?${q}` : state === "locked" ? `/mavs-admin/verify?mode=unlock&${q}`
+        : `/mavs-admin/login?${q}${state === "expired" ? "&expired=1" : ""}`;
+      const url = request.nextUrl.clone();
+      const [p0, s0] = to.split("?");
+      url.pathname = p0;
+      url.search = s0 ? `?${s0}` : "";
       return NextResponse.redirect(url);
     }
   }

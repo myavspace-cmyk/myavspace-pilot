@@ -24,7 +24,7 @@ export default async function EditQuiz({ params, searchParams }: { params: Promi
   const sp = await searchParams;
   const tab = TABS.some(([k]) => k === sp.tab) ? sp.tab! : "questions";
   const s = await requireUser();
-  const { data: isAdmin } = await s.supabase.rpc("is_pilot_admin");
+  const { data: isAdmin } = await s.supabase.rpc("admin_can", { p_perm: "content" });
   const shell = (title: string, c: React.ReactNode) => (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/admin/quizzes" title="Quiz Management">
       <div className="head"><div><h1>{title}</h1><p className="sub"><Link href="/admin/quizzes">← Quiz Management</Link></p></div></div>

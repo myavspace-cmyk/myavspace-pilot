@@ -5,7 +5,7 @@ const esc = (s: unknown) => { const t = s == null ? "" : String(s); return /[",\
 // CSV export of the whole directory, in the same columns the importer reads (plus id and status columns).
 export async function GET() {
   const sb = await createClient();
-  const { data: ok } = await sb.rpc("is_pilot_admin");
+  const { data: ok } = await sb.rpc("admin_can", { p_perm: "content" });
   if (!ok) return new Response("Only MyAVSpace admins can export the directory.", { status: 403 });
   const { data } = await sb.from("av_positions")
     .select("id, acronym, title, overview, aliases, qualification_note, active, display_order, review_flag, review_resolved, review_note, av_departments(name, display_order)");

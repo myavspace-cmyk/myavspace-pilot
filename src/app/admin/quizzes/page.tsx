@@ -13,7 +13,7 @@ type Row = { position_id: string; acronym: string | null; title: string; departm
 export default async function QuizManagement({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireUser();
-  const { data: isAdmin } = await s.supabase.rpc("is_pilot_admin");
+  const { data: isAdmin } = await s.supabase.rpc("admin_can", { p_perm: "content" });
   const shell = (c: React.ReactNode) => (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/admin/quizzes" title="Quiz Management">
       <div className="head"><div><h1>Quiz Management</h1><p className="sub">Official skills quizzes, study materials and hands-on requirements for every position. Only MyAVSpace admins can change them.</p></div></div>

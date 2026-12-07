@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
+import { adminRedirectFor } from "@/lib/admin";
 
 // Every action calls an admin-only database function; the database refuses anyone who isn't a MyAVSpace admin.
 const v = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -10,7 +11,11 @@ function back(f: FormData, err: unknown, msg: string): never {
   revalidatePath("/admin/signups");
   const keep = new URLSearchParams();
   for (const k of ["q", "cat", "approval", "status", "plan"]) if (v(f, `keep_${k}`)) keep.set(k, v(f, `keep_${k}`));
-  if (err) keep.set("err", errMsg(err)); else keep.set("msg", msg);
+  if (err) {
+    const k = new URLSearchParams(keep);
+    adminRedirectFor(err, `/admin/signups${k.size ? `?${k}` : ""}`);
+    keep.set("err", errMsg(err));
+  } else keep.set("msg", msg);
   redirect(`/admin/signups?${keep}${v(f, "user") ? `#a-${v(f, "user")}` : ""}`);
 }
 // "2026-12-10T14:00" typed as Eastern time -> ISO timestamp
