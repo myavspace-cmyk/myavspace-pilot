@@ -27,7 +27,7 @@ export default async function Signups({ searchParams }: { searchParams: Promise<
   return shell(<>
     <section className="box sec" data-testid="signups-pending">
       <div className="bh"><h2>Waiting for you</h2><span className="chip amber">{pending.length}</span></div>
-      {pending.length === 0 ? <div className="empty">No sign-ups waiting.</div> : pending.map((r) => (
+      {pending.length === 0 ? <div className="empty">Nothing waiting. New companies and freelancers join on their own.</div> : pending.map((r) => (
         <div key={r.id} className="box flat" style={{ marginBottom: 10 }} data-testid="signup-row" data-email={r.email}>
           <div className="hrow" style={{ border: 0, padding: 0 }}>
             <span><b>{r.kind === "company" ? r.company_name : r.full_name}</b> <span className="chip">{r.kind === "company" ? CK[r.company_kind ?? ""] ?? "Company" : "Freelancer"}</span></span>
@@ -46,7 +46,7 @@ export default async function Signups({ searchParams }: { searchParams: Promise<
     </section>
     {done.length > 0 && (
       <section className="box sec" data-testid="signups-done">
-        <div className="bh"><h2>Recently decided</h2></div>
+        <div className="bh"><h2>Recent sign-ups</h2></div>
         <table className="stack"><thead><tr><th>Who</th><th>Type</th><th>Decision</th></tr></thead><tbody>
           {done.map((r) => <tr key={r.id}><td data-l="Who">{r.kind === "company" ? `${r.company_name} (${r.full_name})` : r.full_name}<div className="small mut">{r.email}</div></td>
             <td data-l="Type">{r.kind === "company" ? "Company" : "Freelancer"}</td>

@@ -2,12 +2,12 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { submitSignup } from "./actions";
 
-export const metadata = { title: "Request access · MyAVSpace" };
+export const metadata = { title: "Join · MyAVSpace" };
 
 const KINDS: [string, string, string][] = [
-  ["company", "My company is new to MyAVSpace", "Event planner, production company or labor company. We review it, then you become its admin."],
-  ["join", "I'm joining my company", "Your company already uses MyAVSpace. Its admins approve you."],
-  ["freelancer", "I'm a freelance technician", "We review it, then companies can find you and add you to their crew lists."],
+  ["company", "My company is new to MyAVSpace", "Event planner, production company or labor company. Your company is set up right away and you're its admin."],
+  ["join", "I'm joining my company", "Your company already uses MyAVSpace. Your account is ready right away; you see the company's shows once one of its admins confirms you."],
+  ["freelancer", "I'm a freelance technician", "Your account is ready right away. Labor and production companies can find you and add you to their crew lists."],
 ];
 const CKIND: [string, string][] = [["planner", "Event planner"], ["production", "AV production company"], ["labor", "Labor / crew company"]];
 
@@ -18,8 +18,11 @@ export default async function Signup({ searchParams }: { searchParams: Promise<R
     return (
       <div className="auth"><div className="box">
         <div className="logo"><i></i>MyAVSpace</div>
-        <h2 style={{ marginTop: 8 }}>Request sent</h2>
-        <p className="small" data-testid="signup-sent">{sp.kind === "join" ? "Your company's admins will review it." : "The MyAVSpace team will review it."} Once you're approved, sign in with the same email from the sign-in page. If that email already has an account or an invite, you don't need to wait: just sign in.</p>
+        <h2 style={{ marginTop: 8 }}>Check your email</h2>
+        <p className="small" data-testid="signup-sent">{sp.mail === "0"
+          ? "You're all set, but we couldn't send your sign-in link just now. Use \"Email me a sign-in link\" on the sign-in page in a few minutes."
+          : "We sent you a sign-in link. Open it on this device to get started."}
+          {sp.kind === "join" ? " You'll see your company's shows once one of its admins confirms you." : ""}</p>
         <p><Link href="/login" className="btn">Go to sign in</Link></p>
       </div></div>);
   }
@@ -34,7 +37,7 @@ export default async function Signup({ searchParams }: { searchParams: Promise<R
   return (
     <div className="auth"><div className="box" style={{ maxWidth: 560 }}>
       <div className="logo"><i></i>MyAVSpace</div>
-      <h2 style={{ marginTop: 8 }}>Request access</h2>
+      <h2 style={{ marginTop: 8 }}>Join MyAVSpace</h2>
       <p className="mut small" style={{ margin: "6px 0 14px" }}>Already have an account? <Link href="/login">Sign in</Link>.</p>
       {sp.err && <p className="flash err" role="alert" data-testid="signup-err">{sp.err}</p>}
 

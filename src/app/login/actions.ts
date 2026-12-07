@@ -20,14 +20,14 @@ export async function sendSignInLink(form: FormData) {
   const h = await headers();
   const origin = h.get("origin") ?? `https://${h.get("host")}`;
   const supabase = await createClient();
-  // Accounts are only created for invited emails: a database rule rejects everyone else.
+  // Accounts are only created for emails that joined or were invited: a database rule rejects everyone else.
   const { error } = await supabase.auth.signInWithOtp({
     email,
     options: { shouldCreateUser: true, emailRedirectTo: `${origin}/auth/callback` },
   });
   if (error) {
     const invite = /database error|invite/i.test(error.message);
-    back({ err: invite ? "That email isn't approved yet. Ask your company admin to invite you, or request access from the sign-in page." : error.message, email });
+    back({ err: invite ? "There's no account for that email yet. Join from the sign-in page first." : error.message, email });
   }
   back({ sent: "1", email });
 }
