@@ -1,4 +1,5 @@
 import Link from "next/link";
+import EvalBadge from "@/app/EvalBadge";
 import Shell, { Avatar, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
@@ -107,7 +108,7 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
           {shown.length === 0 ? <div className="empty">{crew.length ? "No one on the crew list matches." : "No freelancers on your crew list yet. Invite them from Team & invites."}</div> : (
             <div className="cards sec">{shown.map((c) => (
               <div key={c.user_id} className="box" data-testid="crew-card" data-name={c.full_name}>
-                <div className="row"><Avatar name={c.full_name} /><div style={{ minWidth: 0 }}><b>{c.full_name}</b><div className="small mut" data-testid="under-name">{underName(pro.get(c.user_id), c.role_title) ?? "Freelancer"}</div>{c.city && <div className="small mut">{c.city}</div>}</div>
+                <div className="row"><Avatar name={c.full_name} /><div style={{ minWidth: 0 }}><b>{c.full_name}</b> <EvalBadge pro={pro.get(c.user_id)} /><div className="small mut" data-testid="under-name">{underName(pro.get(c.user_id), c.role_title) ?? "Freelancer"}</div>{c.city && <div className="small mut">{c.city}</div>}</div>
                   {c.upcoming > 0 && <span className="chip green" style={{ marginLeft: "auto" }}>{c.upcoming} upcoming</span>}</div>
                 {(c.skills ?? []).length > 0 && <div className="row" style={{ gap: 4, marginTop: 10 }}>{c.skills.map((k) => <span key={k} className="chip">{k}</span>)}</div>}
                 <Quals pro={pro.get(c.user_id)} hit={f.pos} />
@@ -145,7 +146,7 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
           const role = (staffRows ?? []).find((r) => r.user_id === p.id)?.role;
           return (
             <div key={p.id} className="li" data-testid="staff-row" data-name={p.full_name}><Avatar name={p.full_name ?? "?"} />
-              <div style={{ minWidth: 0 }}><b>{p.full_name}</b><div className="small mut" data-testid="under-name">{[underName(pro.get(p.id), p.role_title), p.phone].filter(Boolean).join(" · ")}</div>
+              <div style={{ minWidth: 0 }}><b>{p.full_name}</b> <EvalBadge pro={pro.get(p.id)} /><div className="small mut" data-testid="under-name">{[underName(pro.get(p.id), p.role_title), p.phone].filter(Boolean).join(" · ")}</div>
                 <Quals pro={pro.get(p.id)} hit={f.pos} /></div>
               <span className={`chip ${role === "admin" ? "blue" : ""}`}>{role}</span></div>
           );

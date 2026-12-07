@@ -1,4 +1,5 @@
 import { loadPeoplePro, underName } from "@/lib/positions";
+import EvalBadge from "@/app/EvalBadge";
 import GigReqs, { type GigReq } from "./GigReqs";
 import Link from "next/link";
 import Shell, { Avatar, Chip, fmtDate, fmtTime, money } from "@/app/Shell";
@@ -99,7 +100,7 @@ export default async function Gigs({ searchParams }: { searchParams: Promise<Rec
             const p = prof.get(a.user_id);
             return (
               <div key={a.user_id} className="hrow" data-testid="applicant" data-name={p?.full_name}>
-                <span className="row"><Avatar name={p?.full_name ?? "?"} /><span><b>{p?.full_name ?? "Freelancer"}</b>
+                <span className="row"><Avatar name={p?.full_name ?? "?"} /><span><b>{p?.full_name ?? "Freelancer"}</b> <EvalBadge pro={pro.get(a.user_id)} />
                   <span className="small mut" data-testid="under-name"> · {[underName(pro.get(a.user_id), p?.role_title), p?.city].filter(Boolean).join(" · ")}</span>
                   {p?.skills?.length ? <div className="small mut">{p.skills.join(", ")}</div> : null}
                   {a.note && <div className="small">&ldquo;{a.note}&rdquo;</div>}</span></span>

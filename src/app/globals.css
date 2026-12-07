@@ -154,3 +154,9 @@ label.chk input[type=checkbox]{width:auto;min-height:0;flex:none;margin:2px 0 0}
 /* Positions picker header: let the count chip drop under the title on phones */
 .pp .bh{flex-wrap:wrap;row-gap:6px}
 .pp .pp-tools input[type=search]{padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-btn);font:inherit}
+/* Skills quiz */
+.quiz-q{border:1px solid var(--line);border-radius:var(--r-btn);padding:12px 14px;margin:0 0 12px}
+.quiz-q legend{padding:0 4px;font-weight:500;line-height:1.4}
+.quiz-opt{display:flex;gap:10px;align-items:flex-start;padding:8px 4px;cursor:pointer;font-weight:400}
+.quiz-opt input{width:auto;min-height:0;flex:none;margin-top:3px}
+@media (max-width:760px){.quiz-opt{padding:10px 2px;min-height:44px}}

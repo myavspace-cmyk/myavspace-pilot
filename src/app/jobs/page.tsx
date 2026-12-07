@@ -1,4 +1,5 @@
 import { loadPeoplePro, posLabel, underName } from "@/lib/positions";
+import EvalBadge from "@/app/EvalBadge";
 import Shell, { Avatar, Chip } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
@@ -77,7 +78,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
                 {apps.length === 0 && <div className="small mut">No applicants yet.</div>}
                 {apps.map((a) => (
                   <div key={a.user_id} className="hrow" data-testid="job-applicant" data-name={a.full_name}>
-                    <span><b>{a.full_name}</b> <span className="small mut" data-testid="under-name">· {[underName(pro.get(a.user_id), a.role_title), a.city].filter(Boolean).join(" · ")}</span>{a.note && <div className="small">&ldquo;{a.note}&rdquo;</div>}</span>
+                    <span><b>{a.full_name}</b> <EvalBadge pro={pro.get(a.user_id)} /> <span className="small mut" data-testid="under-name">· {[underName(pro.get(a.user_id), a.role_title), a.city].filter(Boolean).join(" · ")}</span>{a.note && <div className="small">&ldquo;{a.note}&rdquo;</div>}</span>
                     <span className="row"><Chip s={CHIPS[a.status]} label={LABEL[a.status]} />
                       {(a.status === "applied" || a.status === "reviewing") && (["reviewing", "hired", "declined"] as const).filter((x) => x !== a.status).map((x) => (
                         <form key={x} action={setApplicant}><input type="hidden" name="job" value={j.id} /><input type="hidden" name="user" value={a.user_id} /><input type="hidden" name="status" value={x} />
