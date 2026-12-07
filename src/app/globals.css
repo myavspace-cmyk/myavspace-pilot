@@ -165,3 +165,11 @@ label.chk input[type=checkbox]{width:auto;min-height:0;flex:none;margin:2px 0 0}
 .study-tip{background:var(--panel);border-left:3px solid var(--green);padding:8px 10px;border-radius:4px}
 .study-sec{scroll-margin-top:70px}
 @media (max-width:760px){.study-toc{columns:1}}
+.chip.purple{background:color-mix(in srgb,#7c3aed 12%,transparent);color:#6d28d9}
+/* Skills quiz rows: name, then Study / Take quiz / Get evaluated */
+.qz-row{padding:12px 0;border-top:1px solid var(--line)}.qz-row:first-child{border-top:0}
+.qz-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.qz-acts .btn,.qz-acts .qz-done{width:100%;justify-content:center;text-align:center;min-height:40px;white-space:nowrap}
+.qz-done{display:inline-flex;align-items:center;border-radius:var(--r-btn,10px);font-size:13px;font-weight:600;background:var(--greenbg);color:var(--green);padding:0 8px}
+.qz-done.wait{background:var(--panel);color:var(--mut);white-space:normal;line-height:1.2;font-size:12px}
+.qz-done.purple{background:color-mix(in srgb,#7c3aed 12%,transparent);color:#6d28d9}
