@@ -1,5 +1,5 @@
--- Phase 5 sign-up check. Safe on LIVE: everything rolls back. Apply 20261206170000_phase5_signup.sql first.
--- Expected (Dec 6, 2026): search=1 short_search=0 dup_pending_blocked=true existing_user_blocked=true dup_company_blocked=true
+-- Phase 5 sign-up check. Safe on LIVE: everything rolls back. Apply 20261206170000_phase5_signup.sql and 20261206200000_signup_no_email_probe.sql first.
+-- Expected (Dec 6, 2026): search=1 short_search=0 dup_pending_quiet=true existing_user_quiet=true dup_company_blocked=true
 --   anon_cant_read=true jamie_sees=2 jamie_todo=2 jamie_cant_join_decide=true casey_sees=0 riley_sees=1 riley_todo=1 riley_notif=1
 --   join=approved/member first_signin=admin phone=555-0100 city=Denver declined_cant_signin=true (org_created=0 only because Jamie can't see orgs)
 begin;
@@ -15,8 +15,11 @@ begin
   perform public.submit_signup('company', 'qa.newco@example.com', 'Quinn Ames', '555-0100', 'Denver', 'QA Signup Sound Co', 'production', null, 'We rent audio');
   perform public.submit_signup('join', 'qa.coworker@example.com', 'Pat Lee', null, null, null, null, bl, null);
   perform public.submit_signup('freelancer', 'qa.freelance@example.com', 'Robin Diaz', '555-0101', 'Chicago', null, null, null, 'A1 and V1');
-  ok := false; begin perform public.submit_signup('company', 'qa.newco@example.com', 'Quinn Ames', null, null, 'Other', 'labor', null, null); exception when others then ok := true; end; out := out || ' dup_pending_blocked=' || ok;
-  ok := false; begin perform public.submit_signup('freelancer', 'production.riley@example.com', 'Riley', null, null, null, null, null, null); exception when others then ok := true; end; out := out || ' existing_user_blocked=' || ok;
+  -- existing emails get the same quiet "sent" answer and no new request (no email probing)
+  ok := false; begin perform public.submit_signup('company', 'qa.newco@example.com', 'Quinn Ames', null, null, 'Other', 'labor', null, null); ok := true; exception when others then ok := false; end;
+  perform set_config('role', 'postgres', true); out := out || ' dup_pending_quiet=' || (ok and (select count(*) from public.signup_requests where email = 'qa.newco@example.com') = 1); perform set_config('role', 'anon', true);
+  ok := false; begin perform public.submit_signup('freelancer', 'production.riley@example.com', 'Riley', null, null, null, null, null, null); ok := true; exception when others then ok := false; end;
+  perform set_config('role', 'postgres', true); out := out || ' existing_user_quiet=' || (ok and (select count(*) from public.signup_requests where email = 'production.riley@example.com') = 0); perform set_config('role', 'anon', true);
   ok := false; begin perform public.submit_signup('company', 'qa.x@example.com', 'X Y', null, null, 'Brightline Productions', 'production', null, null); exception when others then ok := true; end; out := out || ' dup_company_blocked=' || ok;
   ok := false; begin select count(*) into n from public.signup_requests; exception when others then ok := true; end; out := out || ' anon_cant_read=' || ok;
   perform set_config('role', 'authenticated', true);

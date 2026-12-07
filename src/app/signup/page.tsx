@@ -19,7 +19,7 @@ export default async function Signup({ searchParams }: { searchParams: Promise<R
       <div className="auth"><div className="box">
         <div className="logo"><i></i>MyAVSpace</div>
         <h2 style={{ marginTop: 8 }}>Request sent</h2>
-        <p className="small" data-testid="signup-sent">{sp.kind === "join" ? "Your company's admins will review it." : "The MyAVSpace team will review it."} Once you're approved, sign in with the same email from the sign-in page.</p>
+        <p className="small" data-testid="signup-sent">{sp.kind === "join" ? "Your company's admins will review it." : "The MyAVSpace team will review it."} Once you're approved, sign in with the same email from the sign-in page. If that email already has an account or an invite, you don't need to wait: just sign in.</p>
         <p><Link href="/login" className="btn">Go to sign in</Link></p>
       </div></div>);
   }
