@@ -1,3 +1,4 @@
+import AdSlot from "@/app/AdSlot";
 import Shell from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
@@ -20,6 +21,7 @@ export default async function FindAV({ searchParams }: { searchParams: Promise<R
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/find-av" title="Find AV Services">
       <div className="head"><div><h1>Find AV Services</h1><p className="sub">Tell us what your event needs, pick companies, and send them one request.</p></div></div>
       <Flash msg={one("msg")} err={one("err")} />
+      <AdSlot placement="marketplace" />
       {!isPlanner ? <div className="empty">Find AV Services is for event planners. Production companies answer requests under Quote requests.</div> : <>
         <form className="box sec" action="/find-av">
           <div className="small mut" style={{ marginBottom: 6 }}>What do you need?</div>

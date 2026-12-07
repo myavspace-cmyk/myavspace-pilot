@@ -1,3 +1,4 @@
+import AdSlot from "@/app/AdSlot";
 import Link from "next/link";
 import Shell, { Chip, fmtDate } from "./Shell";
 import Flash from "./Flash";
@@ -35,6 +36,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       </div>
       <div className="sim-note pilot-note">Pilot. Every company, person and show here is fictional.</div>
       <Flash msg={sp.msg} err={sp.err} />
+      <AdSlot placement="dashboard" />
       {s.isFreelancer && (pending ?? 0) > 0 && (
         <div className="box sec"><div className="row"><b>You have {pending} booking offer{pending === 1 ? "" : "s"} waiting.</b><Link className="btn pri sm" href="/schedule?v=agenda" style={{ marginLeft: "auto" }}>Review offers</Link></div></div>
       )}
