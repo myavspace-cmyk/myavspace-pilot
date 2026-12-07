@@ -9,11 +9,11 @@ export const ADMIN_GROUPS: { title: string; items: Item[] }[] = [
   { title: "Overview", items: [{ label: "Overview", href: "/admin", icon: "presentation", ok: () => true }] },
   { title: "People", items: [
     { label: "Accounts & Sign-ups", href: "/admin/signups", icon: "users", ok: any("accounts", "billing", "support") },
-    { label: "Memberships & Plans", href: "/admin/memberships", icon: "package", ok: any("billing", "support"), match: ["/admin/plans", "/admin/batches"] },
+    { label: "Memberships & Plans", href: "/admin/memberships", icon: "package", ok: any("billing", "support"), match: ["/admin/plans", "/admin/batches", "/admin/promos"] },
   ] },
   { title: "Revenue", items: [
     { label: "Advertising", href: null, icon: "presentation", ok: any("advertising"), soon: "Phase 5" },
-    { label: "Revenue & Billing", href: null, icon: "award", ok: any("billing"), soon: "Phase 8" },
+    { label: "Revenue & Billing", href: "/admin/fees", icon: "award", ok: any("billing", "support") },
   ] },
   { title: "Content", items: [
     { label: "Position Directory", href: "/admin/directory", icon: "list-checks", ok: any("content") },

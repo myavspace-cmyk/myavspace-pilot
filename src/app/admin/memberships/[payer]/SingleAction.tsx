@@ -16,7 +16,8 @@ export default function SingleAction({ payer, actions, plans, action }: { payer:
       {show("interval") && <label className="f">Billing<select name="interval" defaultValue=""><option value="">Keep current</option><option value="month">Monthly</option><option value="year">Annual</option></select></label>}
       {show("until") && <label className="f">Until<input type="date" name="until" required /></label>}
       {show("until_opt") && <label className="f">Until (optional)<input type="date" name="until_opt" /></label>}
-      {show("days") && <label className="f">Extra days<input type="number" name="days" min={1} max={365} required /></label>}
+      {show("code") && <label className="f">Promo code<input name="code" required maxLength={32} style={{ textTransform: "uppercase" }} /></label>}
+        {show("days") && <label className="f">Extra days<input type="number" name="days" min={1} max={365} required /></label>}
       {show("pct") && <label className="f">Percent off<input type="number" name="pct" min={0} max={100} step="0.01" /></label>}
       {show("amount") && <label className="f">Amount off ($ per billing period)<input type="number" name="amount" min={0} step="0.01" /></label>}
       {show("auto_renew") && <label className="f">Auto-renew<select name="auto_renew" defaultValue=""><option value="">Keep</option><option value="on">On</option><option value="off">Off</option></select></label>}

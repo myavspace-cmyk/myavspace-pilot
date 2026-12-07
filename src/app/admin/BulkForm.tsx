@@ -47,6 +47,7 @@ export default function BulkForm({ kind, filteredIds, filterLabel, total, plans 
         {show("until") && <label className="f">Until<input type="date" name="until" required /></label>}
         {show("until_opt") && <label className="f">Until (optional)<input type="date" name="until_opt" /></label>}
         {show("until_dt") && <label className="f">Suspend until<input type="date" name="until_dt" required /></label>}
+        {show("code") && <label className="f">Promo code<input name="code" required maxLength={32} style={{ textTransform: "uppercase" }} /></label>}
         {show("days") && <label className="f">Extra days<input type="number" name="days" min={1} max={365} required /></label>}
         {show("pct") && <label className="f">Percent off<input type="number" name="pct" min={0} max={100} step="0.01" /></label>}
         {show("amount") && <label className="f">Amount off ($ per billing period)<input type="number" name="amount" min={0} step="0.01" /></label>}

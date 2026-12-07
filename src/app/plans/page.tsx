@@ -2,9 +2,9 @@ import Shell, { Chip, fmtDate, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { annualText, priceText, type Plan } from "@/lib/plans";
-import { cancelPlan, choosePlan } from "./actions";
+import { cancelPlan, choosePlan, redeemPromo } from "./actions";
 
-type Sub = { plan: string; status: string; started_on: string; renews_on: string | null; trial_ends: string | null; billing_interval: string; locked_price: number | null };
+type Sub = { plan: string; status: string; started_on: string; renews_on: string | null; trial_ends: string | null; billing_interval: string; locked_price: number | null; discount_pct: number | null; discount_amount: number | null; discount_until: string | null; comp_until: string | null };
 type Charge = { id: string; on_date: string; descr: string; amount: number };
 
 export default async function Plans({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -15,7 +15,7 @@ export default async function Plans({ searchParams }: { searchParams: Promise<Re
   const payer = m ? m.org_id : s.user.id;
   const can = !m || m.role === "admin";
   const [{ data: sub }, { data: ch }, { data: cat }] = await Promise.all([
-    s.supabase.from("sandbox_plans").select("plan, status, started_on, renews_on, trial_ends, billing_interval, locked_price").eq("payer", payer).maybeSingle(),
+    s.supabase.from("sandbox_plans").select("plan, status, started_on, renews_on, trial_ends, billing_interval, locked_price, discount_pct, discount_amount, discount_until, comp_until").eq("payer", payer).maybeSingle(),
     can ? s.supabase.from("sandbox_charges").select("id, on_date, descr, amount").eq("payer", payer).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
     s.supabase.rpc("plan_catalog"),
   ]);
@@ -35,8 +35,16 @@ export default async function Plans({ searchParams }: { searchParams: Promise<Re
         <div className="bh"><h2>Current plan</h2>{cur && <Chip s={cur.status === "canceled" ? "declined" : cur.status === "trial" ? "pending" : "approved"} label={cur.status === "trial" ? "free trial" : cur.status} />}</div>
         {curPlan ? (
           <p style={{ margin: 0 }}><b data-testid="plan-name">{curPlan.name}</b> · {cur?.locked_price !== null && cur?.locked_price !== undefined && !Number(curPlan.pct) ? `$${Number(cur.locked_price).toFixed(2)}/${cur.billing_interval === "year" ? "year" : "month"}` : priceText(curPlan)}{cur?.trial_ends ? ` · trial ends ${fmtDate(cur.trial_ends)}` : ""}{cur?.renews_on ? ` · renews ${fmtDate(cur.renews_on)}` : ""}</p>
-        ) : <p style={{ margin: 0 }}><b data-testid="plan-name">Pilot access</b> · free while the pilot runs{cur?.status === "canceled" ? " (your last plan was canceled)" : ""}</p>}
+        ) : null}
+        {curPlan && cur && ((cur.discount_pct || cur.discount_amount) && (!cur.discount_until || cur.discount_until >= todayEt)) ? (
+          <p className="small" style={{ margin: "6px 0 0" }} data-testid="plan-discount">Discount: {cur.discount_pct ? `${Number(cur.discount_pct)}% off` : `$${Number(cur.discount_amount).toFixed(2)} off`}{cur.discount_until ? ` until ${fmtDate(cur.discount_until)}` : ""}</p>
+        ) : null}
+        {curPlan && cur?.comp_until && cur.comp_until >= todayEt ? <p className="small" style={{ margin: "6px 0 0" }}>Complimentary until {fmtDate(cur.comp_until)}</p> : null}
+        {!curPlan && <p style={{ margin: 0 }}><b data-testid="plan-name">Pilot access</b> · free while the pilot runs{cur?.status === "canceled" ? " (your last plan was canceled)" : ""}</p>}
         {can && curPlan && <form action={cancelPlan} style={{ marginTop: 8 }}><button className="btn sm" data-testid="cancel-plan">Cancel plan</button></form>}
+        {can && curPlan && <form action={redeemPromo} className="row" style={{ gap: 6, marginTop: 10, flexWrap: "wrap" }} data-testid="promo-form">
+          <input name="code" placeholder="Promo code" required maxLength={32} aria-label="Promo code" style={{ flex: "0 1 200px", textTransform: "uppercase" }} />
+          <button className="btn sm">Apply code</button></form>}
       </section>
       <div className="grid sec" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>{plans.map((p) => (
         <section key={p.code} className="box" data-testid="plan-card" data-plan={p.code}>

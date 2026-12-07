@@ -16,3 +16,10 @@ export async function cancelPlan() {
   const sb = await createClient();
   done(await sb.rpc("cancel_sandbox_plan"), "Plan canceled in the sandbox.");
 }
+export async function redeemPromo(f: FormData) {
+  const sb = await createClient();
+  const { data, error } = await sb.rpc("redeem_promo", { p_code: String(f.get("code") ?? "") });
+  const msg = typeof data === "string" ? data : "";
+  if (!error && msg.startsWith("error: ")) done({ error: { message: msg.slice(7) } }, "");
+  done({ error }, `Promo code ${msg} applied. Billing is off, so it shows on your next invoice once payments start.`);
+}
