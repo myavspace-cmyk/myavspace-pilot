@@ -12,6 +12,7 @@ export const MEMBERSHIP_ACTIONS: Record<string, string> = {
   waive_fees: "Waive platform fees until a date",
   premium_access: "Grant temporary premium features",
   renewal: "Change renewal settings",
+  apply_promo: "Apply a promo code",
   lock_price: "Keep current (legacy) price",
   pause: "Suspend membership access",
   resume: "Restore membership access",
@@ -24,7 +25,7 @@ export const ACCOUNT_ACTIONS: Record<string, string> = {
 // Which inputs each action shows.
 export const FIELDS: Record<string, string[]> = {
   change_plan: ["plan", "interval", "consent", "start_trial"], comp: ["until"], extend_trial: ["days"], discount: ["pct", "amount", "until_opt"],
-  waive_fees: ["until"], premium_access: ["plan", "until"], renewal: ["auto_renew", "renews_on", "expires_on"], lock_price: [],
+  waive_fees: ["until"], apply_promo: ["code"], premium_access: ["plan", "until"], renewal: ["auto_renew", "renews_on", "expires_on"], lock_price: [],
   pause: [], resume: [], cancel: [], end_comp: [], end_discount: [],
   approve: ["note"], pending: ["note"], reject: ["note"], block: [], unblock: [], suspend: ["until_dt"], reactivate: [], add_note: ["note_req"],
 };
@@ -57,6 +58,7 @@ export function paramsFrom(action: string, f: FormData): Record<string, unknown>
     else if (k === "auto_renew" && x) p.auto_renew = x === "on";
     else if ((k === "renews_on" || k === "expires_on") && x) p[k] = x;
     else if ((k === "note" || k === "note_req") && x) p.note = x;
+    else if (k === "code" && x) p.code = x.toUpperCase();
   }
   return p;
 }

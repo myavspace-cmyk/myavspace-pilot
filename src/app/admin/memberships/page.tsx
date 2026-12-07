@@ -19,7 +19,7 @@ export default async function Memberships({ searchParams }: { searchParams: Prom
   const shell = (c: React.ReactNode) => (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/admin/memberships" title="Memberships">
       <div className="head"><div><h1>Memberships</h1><p className="sub">Every paying account: plan, price, trials, discounts and perks. Billing is off, so changes are records only.</p></div>
-        <a className="qz-btn" href="/admin/plans"><LucideIcon name="package" /><span>Plans &amp; pricing</span></a></div>
+        <div className="row" style={{ gap: 8 }}><a className="qz-btn" href="/admin/plans"><LucideIcon name="package" /><span>Plans &amp; pricing</span></a><a className="qz-btn" href="/admin/promos"><LucideIcon name="award" /><span>Promo codes</span></a></div></div>
       <Flash msg={sp.msg} err={sp.err} />{c}
     </Shell>);
   const [{ data, error }, { data: planData }, { data: batches }] = await Promise.all([
