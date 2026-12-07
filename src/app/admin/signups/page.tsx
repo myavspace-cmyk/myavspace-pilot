@@ -1,6 +1,7 @@
 import Shell from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
+import { myAdmin } from "@/lib/admin";
 import { PLANS, priceText } from "@/lib/plans";
 import LucideIcon from "@/app/LucideIcon";
 import { setApproval, setAutoApprove, setBlocked, setPlan, setSuspended, updateAccount } from "./actions";
@@ -23,13 +24,15 @@ const accessOf = (a: Acct) => a.blocked ? "blocked" : a.suspended_until ? "suspe
 export default async function Signups({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireUser();
-  const { data: isAdmin } = await s.supabase.rpc("is_pilot_admin");
+  const adm = await myAdmin();
+  const canAcct = !!adm?.permissions.includes("accounts"); const canBill = !!adm?.permissions.includes("billing");
+  const isAdmin = canAcct || canBill || !!adm?.permissions.includes("support");
   const shell = (c: React.ReactNode) => (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/admin/signups" title="Sign-ups">
       <div className="head"><div><h1>Sign-ups</h1><p className="sub">Every registered account, sorted by type. Approval, access and membership are separate: changing one never changes the others.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />{c}
     </Shell>);
-  if (!isAdmin) return shell(<div className="empty">Only MyAVSpace admins manage accounts.</div>);
+  if (!isAdmin) return shell(<div className="empty">Your admin role doesn't include accounts.</div>);
 
   const [{ data, error }, { data: set }, { data: reqs }] = await Promise.all([
     s.supabase.rpc("admin_accounts"),
@@ -51,8 +54,8 @@ export default async function Signups({ searchParams }: { searchParams: Promise<
     <section className="box sec" data-testid="signups-settings">
       <div className="qm-bar">
         <div><b>New accounts</b><div className="small mut">{autoOn ? "Approved automatically as they sign up." : "Wait for your approval before they can sign in."}{pending ? ` ${pending} waiting now.` : ""}</div></div>
-        <form action={setAutoApprove}>{keep}<input type="hidden" name="on" value={autoOn ? "0" : "1"} />
-          <button className={`qz-btn${autoOn ? "" : " pri"}`} style={{ height: 38 }} data-testid="auto-approve">{autoOn ? "Switch to manual approval" : "Approve new accounts automatically"}</button></form>
+        {canAcct && <form action={setAutoApprove}>{keep}<input type="hidden" name="on" value={autoOn ? "0" : "1"} />
+          <button className={`qz-btn${autoOn ? "" : " pri"}`} style={{ height: 38 }} data-testid="auto-approve">{autoOn ? "Switch to manual approval" : "Approve new accounts automatically"}</button></form>}
       </div>
     </section>
 
@@ -102,7 +105,7 @@ export default async function Signups({ searchParams }: { searchParams: Promise<
                   <dl className="acct-dl small">
                     <dt>Registered</dt><dd>{day(a.registered_at)}</dd><dt>Last sign-in</dt><dd>{day(a.last_sign_in_at)}</dd>
                     <dt>Type</dt><dd>{CAT_LABEL[a.category]}{a.org_name ? ` · ${a.org_name}` : ""}</dd></dl>
-                  <form action={updateAccount} className="form">{keep}<input type="hidden" name="user" value={a.user_id} />
+                  {canAcct ? <form action={updateAccount} className="form">{keep}<input type="hidden" name="user" value={a.user_id} />
                     <label className="f">Full name<input name="full_name" defaultValue={a.full_name} required maxLength={120} /></label>
                     <label className="f">Phone<input name="phone" defaultValue={a.phone ?? ""} maxLength={40} /></label>
                     <label className="f">City<input name="city" defaultValue={a.city ?? ""} maxLength={120} /></label>
@@ -111,11 +114,11 @@ export default async function Signups({ searchParams }: { searchParams: Promise<
                     <label className="f full">Admin note (only admins see it)<textarea name="admin_note" rows={2} maxLength={1000} defaultValue={a.admin_note ?? ""} /></label>
                     <label className="f full row small" style={{ gap: 6 }}><input type="checkbox" name="internal_staff" value="1" defaultChecked={a.internal_staff} style={{ width: "auto" }} />MyAVSpace internal staff</label>
                     <div className="row full"><button className="btn sm pri">Save account</button><span className="small mut">Email is the sign-in and can&apos;t be changed here.</span></div>
-                  </form></div>
+                  </form> : <p className="small mut">View only. {a.admin_note ? `Admin note: ${a.admin_note}` : ""}</p>}</div>
 
                 <div className="acct-panel"><h3>Approval</h3>
                   <p className="small" style={{ marginTop: 0 }}>Now: <b>{a.approval}</b>{a.approval_note ? ` · ${a.approval_note}` : ""}</p>
-                  {!self && <form action={setApproval} className="form">{keep}<input type="hidden" name="user" value={a.user_id} />
+                  {!self && canAcct && <form action={setApproval} className="form">{keep}<input type="hidden" name="user" value={a.user_id} />
                     <label className="f full">Note (shown to them if rejected)<input name="note" maxLength={400} /></label>
                     <div className="row full" style={{ gap: 6 }}>
                       {a.approval !== "approved" && <button className="btn sm pri" name="approval" value="approved" data-testid="acct-approve">Approve</button>}
@@ -124,7 +127,7 @@ export default async function Signups({ searchParams }: { searchParams: Promise<
                     </div></form>}
                   <h3 style={{ marginTop: 18 }}>Access</h3>
                   <p className="small" style={{ marginTop: 0 }}>{a.blocked ? <>Blocked{a.blocked_reason ? `: ${a.blocked_reason}` : ""}</> : "Not blocked"} · {a.suspended_until ? <>Suspended until {day(a.suspended_until)}{a.suspend_reason ? `: ${a.suspend_reason}` : ""}</> : "Not suspended"}</p>
-                  {!self && <>
+                  {!self && canAcct && <>
                     <form action={setBlocked} className="row" style={{ gap: 6, marginBottom: 8 }}>{keep}<input type="hidden" name="user" value={a.user_id} /><input type="hidden" name="on" value={a.blocked ? "0" : "1"} />
                       {!a.blocked && <input name="reason" placeholder="Reason (optional)" maxLength={400} style={{ flex: "1 1 160px", minWidth: 0 }} />}
                       <button className={`btn sm${a.blocked ? " pri" : ""}`} data-testid="acct-block">{a.blocked ? "Unblock" : "Block"}</button></form>
@@ -143,7 +146,7 @@ export default async function Signups({ searchParams }: { searchParams: Promise<
                     <dt>Plan</dt><dd>{a.plan ? `${planName(a.plan)} · ${priceText(PLANS.find((p) => p.code === a.plan) ?? PLANS[0])}` : "No plan"}</dd>
                     <dt>Status</dt><dd>{a.plan_status ?? "—"}</dd><dt>Started</dt><dd>{dateOnly(a.started_on)}</dd>
                     <dt>Renews</dt><dd>{dateOnly(a.renews_on)}</dd><dt>Trial ends</dt><dd>{dateOnly(a.trial_ends)}</dd><dt>Expires</dt><dd>{dateOnly(a.expires_on)}</dd></dl>
-                  <form action={setPlan} className="form">{keep}<input type="hidden" name="user" value={a.user_id} /><input type="hidden" name="payer" value={a.payer} />
+                  {canBill ? <form action={setPlan} className="form">{keep}<input type="hidden" name="user" value={a.user_id} /><input type="hidden" name="payer" value={a.payer} />
                     <label className="f full">Plan<select name="plan" defaultValue={a.plan ?? "none"} data-testid="acct-plan">
                       <option value="none">No plan</option>{plans.map((p) => <option key={p.code} value={p.code}>{p.name}: {priceText(p)}{p.price === 0 && !p.pct ? " (free)" : " (paid)"}</option>)}</select></label>
                     <label className="f">Status<select name="plan_status" defaultValue={a.plan_status ?? "active"}><option value="active">Active</option><option value="trial">Trial</option><option value="canceled">Canceled</option><option value="expired">Expired</option></select></label>
@@ -151,7 +154,7 @@ export default async function Signups({ searchParams }: { searchParams: Promise<
                     <label className="f">Trial ends<input name="trial_ends" type="date" defaultValue={a.trial_ends ?? ""} /></label>
                     <label className="f">Expires on<input name="expires_on" type="date" defaultValue={a.expires_on ?? ""} /></label>
                     <div className="row full"><button className="btn sm pri">Save membership</button><span className="small mut">Billing is off: changing a plan charges nothing.</span></div>
-                  </form></div>
+                  </form> : <p className="small mut">Plan changes need the Billing permission.</p>}</div>
               </div>
             </div>
           </details>);

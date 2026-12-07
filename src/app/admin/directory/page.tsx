@@ -12,7 +12,7 @@ type Pos = { id: string; department_id: string; acronym: string; title: string; 
 export default async function DirectoryAdmin({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireUser();
-  const { data: isAdmin } = await s.supabase.rpc("is_pilot_admin");
+  const { data: isAdmin } = await s.supabase.rpc("admin_can", { p_perm: "content" });
   const shell = (c: React.ReactNode) => (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/admin/directory" title="Position Directory">
       <div className="head"><div><h1>Position Directory</h1><p className="sub">The master list of AV departments and positions used across MyAVSpace.</p></div>

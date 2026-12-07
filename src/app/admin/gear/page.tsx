@@ -13,7 +13,7 @@ type P = { position_id: string; acronym: string; title: string };
 export default async function AdminGear({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireUser();
-  const { data: isAdmin } = await s.supabase.rpc("is_pilot_admin");
+  const { data: isAdmin } = await s.supabase.rpc("admin_can", { p_perm: "content" });
   const shell = (c: React.ReactNode) => (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/admin/gear" title="Gear lists">
       <div className="head"><div><h1>Gear lists</h1><p className="sub">The gear techs study for each position, and the gear-quiz questions about it. A position&apos;s gear quiz opens once it has at least 5 questions; techs get up to 10 at random.</p></div></div>

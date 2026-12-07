@@ -12,7 +12,7 @@ export default async function Preview({ params, searchParams }: { params: Promis
   const { id } = await params;
   const sp = await searchParams;
   const s = await requireUser();
-  const { data: isAdmin } = await s.supabase.rpc("is_pilot_admin");
+  const { data: isAdmin } = await s.supabase.rpc("admin_can", { p_perm: "content" });
   const shell = (title: string, c: React.ReactNode) => (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/admin/quizzes" title="Preview">
       <div className="head"><div><h1>{title}</h1><p className="sub"><Link href={`/admin/quizzes/${id}`}>← Back to the editor</Link></p></div></div>

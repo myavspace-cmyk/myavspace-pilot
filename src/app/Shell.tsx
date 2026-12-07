@@ -1,3 +1,4 @@
+import AdminIdle from "./AdminIdle";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Membership } from "@/lib/session";
@@ -47,11 +48,14 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   // Job title from the profile; if blank, the role in the active workspace.
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
-  const [{ data: me }, { data: pref }, { data: pilotAdmin }] = user ? await Promise.all([
+  const [{ data: me }, { data: pref }, { data: adminRows }] = user ? await Promise.all([
     sb.from("profiles").select("role_title").eq("id", user.id).maybeSingle(),
     sb.from("user_positions").select("av_positions(acronym, title)").eq("user_id", user.id).eq("is_preferred", true).is("removed_at", null).maybeSingle(),
-    sb.rpc("is_pilot_admin"),
-  ]) : [{ data: null }, { data: null }, { data: false }];
+    sb.rpc("my_admin"),
+  ]) : [{ data: null }, { data: null }, { data: null }];
+  // MAVS Admin menu items follow the admin's permissions (the admin area itself re-checks everything on each request).
+  const adm = ((adminRows as { role: string; permissions: string[] }[] | null) ?? [])[0];
+  const can = (p: string) => !!adm?.permissions.includes(p);
   // Warehouse shows for production office staff (not in-house technicians).
   const prodOrg = memberships.find((m) => m.orgs.kind === "production")?.org_id;
   const { data: seesGear } = user && prodOrg ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false };
@@ -82,12 +86,13 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/rentals", "Rentals", "rentals", !!seesGear],
     ["/billing", "Billing", "invoices", !free],
     ["/team", "Team & invites", "team", isAdmin],
-    ["/admin/directory", "Position Directory", "crew", !!pilotAdmin],
-    ["/admin/signups", "Sign-ups", "team", !!pilotAdmin],
+    ["/admin/directory", "Position Directory", "crew", can("content")],
+    ["/admin/signups", "Sign-ups", "team", can("accounts") || can("billing") || can("support")],
+    ["/admin/security", "Security Center", "settings", adm?.role === "super_admin"],
     ["/quiz", "Skills quiz", "classes", kind !== "planner"],
     ["/evaluations", "Evaluations", "classes", kind === "production"],
-    ["/admin/quizzes", "Quiz Management", "classes", !!pilotAdmin],
-    ["/admin/gear", "Gear lists", "classes", !!pilotAdmin],
+    ["/admin/quizzes", "Quiz Management", "classes", can("content")],
+    ["/admin/gear", "Gear lists", "classes", can("content")],
     ["/suggest", "Suggest a Change", "suggest", true],
     ["/profile", "Profile", "profile", true],
     ["/plans", "Plans & Billing", "plans", true],
@@ -131,6 +136,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
         </header>
         {active === "/" && <div className="wm-anchor"><span className="wm" aria-hidden="true" data-testid="watermark" /></div>}
         <main>{children}</main>
+        {adm && active.startsWith("/admin") && <AdminIdle />}
       </div>
     </div>
   );
