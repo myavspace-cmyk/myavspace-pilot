@@ -18,7 +18,8 @@ export async function saveClass(f: FormData) {
   const sb = await createClient();
   done(await sb.rpc("save_class", { p_org: v(f, "org"), p_title: v(f, "title"), p_instructor: v(f, "instructor"), p_provider: v(f, "provider"), p_date: v(f, "date") || null,
     p_time: v(f, "time") || null, p_duration: v(f, "duration"), p_format: v(f, "format"), p_location: v(f, "location"), p_price: Number(v(f, "price") || 0),
-    p_seats: Number(v(f, "seats") || 20), p_level: v(f, "level"), p_description: v(f, "description") }), "Class listed.");
+    p_seats: Number(v(f, "seats") || 20), p_level: v(f, "level"), p_description: v(f, "description"),
+    p_position: /^[0-9a-f-]{36}$/i.test(v(f, "position")) ? v(f, "position") : null }), "Class listed.");
 }
 export async function cancelClass(f: FormData) {
   const sb = await createClient();

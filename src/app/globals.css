@@ -160,3 +160,8 @@ label.chk input[type=checkbox]{width:auto;min-height:0;flex:none;margin:2px 0 0}
 .quiz-opt{display:flex;gap:10px;align-items:flex-start;padding:8px 4px;cursor:pointer;font-weight:400}
 .quiz-opt input{width:auto;min-height:0;flex:none;margin-top:3px}
 @media (max-width:760px){.quiz-opt{padding:10px 2px;min-height:44px}}
+.study h3{margin:18px 0 6px;font-size:16px}.study p{line-height:1.55;margin:0 0 8px}
+.study-toc{columns:2;column-gap:24px;margin:0 0 6px;padding-left:20px}.study-toc li{margin-bottom:4px}
+.study-tip{background:var(--panel);border-left:3px solid var(--green);padding:8px 10px;border-radius:4px}
+.study-sec{scroll-margin-top:70px}
+@media (max-width:760px){.study-toc{columns:1}}

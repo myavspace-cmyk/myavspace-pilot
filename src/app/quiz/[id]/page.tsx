@@ -29,6 +29,7 @@ export default async function TakeQuiz({ params, searchParams }: { params: Promi
         <p data-testid="quiz-score">You got <b>{sp.score} of {sp.total}</b> right.</p>
         <p className="small mut">{ok ? `You now show as verified for ${pos?.acronym ?? "this position"}. Companies see it next to your name.`
           : "You need 8 or more to pass. You can try again in 24 hours. The questions and answers come in a different order each time."}</p>
+        {!ok && <p><Link className="btn" href={`/quiz/${id}/study`}>Read the study guide</Link></p>}
         <Link className="btn" href="/quiz">Back to quizzes</Link>
       </section>);
   }
@@ -39,7 +40,7 @@ export default async function TakeQuiz({ params, searchParams }: { params: Promi
   return shell(
     <form action={submitQuiz} className="box sec" data-testid="quiz-form">
       <input type="hidden" name="position" value={id} />
-      <p className="small mut" style={{ marginTop: 0 }}>{qs.length} questions. Pick one answer for each. Pass with 8 or more.</p>
+      <p className="small mut" style={{ marginTop: 0 }}>{qs.length} questions. Pick one answer for each. Pass with 8 or more. Not ready? <Link href={`/quiz/${id}/study`}>Read the study guide first</Link>.</p>
       {qs.map((q, n) => (
         <fieldset key={q.id} className="quiz-q" data-testid="quiz-q">
           <legend><b>{n + 1}.</b> {q.prompt}</legend>
