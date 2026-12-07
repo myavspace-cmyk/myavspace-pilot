@@ -24,7 +24,7 @@ export default async function Quiz({ searchParams }: { searchParams: Promise<Rec
       <div className="head"><div><h1>Skills quiz</h1>
         <p className="sub">Study, pass the online quiz to show as <b>Verified</b>, then book a hands-on evaluation with a production company to show as <b>Evaluated</b>.</p></div></div>
       <Flash msg={sp.msg} err={sp.err ?? (error ? error.message : undefined)} />
-      <section className="box sec" data-testid="quiz-list">
+      <section className="box sec qz-list" data-testid="quiz-list">
         <div className="bh"><h2>Positions</h2>
           {evaluated > 0 && <span className="qz-badge purple" data-testid="quiz-evaluated-count"><LucideIcon name="award" size={16} />{evaluated} evaluated</span>}
           <span className={`qz-badge ${passed ? "" : "none"}`} data-testid="quiz-verified-count"><LucideIcon name={passed ? "circle-check" : "clock"} size={16} />{passed ? `${passed} verified` : "Not yet evaluated"}</span></div>
