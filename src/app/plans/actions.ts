@@ -10,7 +10,7 @@ function done(r: { error: unknown }, msg: string): never {
 }
 export async function choosePlan(f: FormData) {
   const sb = await createClient();
-  done(await sb.rpc("choose_sandbox_plan", { p_plan: String(f.get("plan") ?? "") }), "Plan changed in the sandbox. No card was charged.");
+  done(await sb.rpc("choose_sandbox_plan", { p_plan: String(f.get("plan") ?? ""), p_interval: String(f.get("interval") ?? "") || "month" }), "Plan changed in the sandbox. No card was charged.");
 }
 export async function cancelPlan() {
   const sb = await createClient();

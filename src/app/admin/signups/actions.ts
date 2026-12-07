@@ -71,3 +71,13 @@ export async function decideSignup(f: FormData) {
     ? `Approved. ${v(f, "email")} can now sign in on the sign-in page with that email.`
     : "Request declined.")}`}`);
 }
+
+export async function setApprovalRule(f: FormData) {
+  const sb = await createClient();
+  back(f, (await sb.rpc("admin_set_approval_rule", { p_category: v(f, "category"), p_rule: v(f, "rule") })).error,
+    v(f, "rule") === "manual" ? "New accounts of this type now wait for approval." : "New accounts of this type are approved automatically.");
+}
+export async function verifyCompany(f: FormData) {
+  const sb = await createClient(); const on = v(f, "on") === "1";
+  back(f, (await sb.rpc("admin_company_verify", { p_org: v(f, "org"), p_verified: on, p_note: v(f, "note") })).error, on ? "Company marked verified." : "Company verification removed.");
+}

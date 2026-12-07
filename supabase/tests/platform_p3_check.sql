@@ -1,0 +1,7 @@
+-- Phase 2-3 checks (run inside a rolled-back transaction; ended with TESTRESULT). 48 checks passed on Dec 7, 2026:
+-- members denied all admin functions and the plans table; annual Pro locks 99.90 (8.33/month); comp -> $0 and a member notice;
+-- raising price refused without consent or 30 days' notice, allowed with consent or a 31-day schedule; preview changes nothing;
+-- wrong confirmation count refused; submit/execute can't run twice; >25 accounts waits for a different admin; account bulk skips self and admins;
+-- scheduled batch runs via run_due_admin_jobs; new plans start as drafts; price raise for existing subscribers needs 30 days;
+-- bulk changes need a fresh sign-in; Billing Admin can't reach Content functions; cron job registered.
+-- The full script is in the chat history of Dec 7; rerun the same steps with pg_temp.act()/pg_temp.fails() helpers as in admin_security_check.sql.

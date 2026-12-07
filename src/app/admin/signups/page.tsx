@@ -2,9 +2,10 @@ import Shell from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { myAdmin } from "@/lib/admin";
-import { PLANS, priceText } from "@/lib/plans";
+import { priceText, type Plan } from "@/lib/plans";
+import BulkForm from "../BulkForm";
 import LucideIcon from "@/app/LucideIcon";
-import { setApproval, setAutoApprove, setBlocked, setPlan, setSuspended, updateAccount } from "./actions";
+import { setApproval, setApprovalRule, setBlocked, setPlan, setSuspended, updateAccount, verifyCompany } from "./actions";
 
 // MyAVSpace admins: every registered account, sorted by category, with approval, access and membership controls.
 type Acct = { user_id: string; full_name: string; email: string; phone: string | null; city: string | null; role_title: string | null;
@@ -34,14 +35,18 @@ export default async function Signups({ searchParams }: { searchParams: Promise<
     </Shell>);
   if (!isAdmin) return shell(<div className="empty">Your admin role doesn't include accounts.</div>);
 
-  const [{ data, error }, { data: set }, { data: reqs }] = await Promise.all([
+  const [{ data, error }, { data: set }, { data: reqs }, { data: catData }, { data: coData }] = await Promise.all([
     s.supabase.rpc("admin_accounts"),
-    s.supabase.from("pilot_settings").select("value").eq("key", "auto_approve").maybeSingle(),
+    s.supabase.from("pilot_settings").select("key, value").like("key", "approval_%"),
     s.supabase.from("signup_requests").select("id, kind, email, full_name, company_name, status, created_at").order("created_at", { ascending: false }).limit(15),
+    s.supabase.rpc("plan_catalog"),
+    s.supabase.rpc("admin_companies"),
   ]);
+  const PLANS = (catData ?? []) as Plan[];
+  const companies = new Map(((coData ?? []) as { org_id: string; verified_at: string | null; verify_note: string | null }[]).map((c) => [c.org_id, c]));
   if (error) return shell(<div className="empty">{error.message}</div>);
   const all = (data ?? []) as Acct[];
-  const autoOn = (set as { value: string } | null)?.value !== "false";
+  const rules = Object.fromEntries(((set ?? []) as { key: string; value: string }[]).map((r) => [r.key.replace("approval_", ""), r.value]));
   const f = { q: (sp.q ?? "").trim(), cat: sp.cat ?? "", approval: sp.approval ?? "", status: sp.status ?? "", plan: sp.plan ?? "" };
   const rows = all.filter((a) => (!f.cat || a.category === f.cat) && (!f.approval || a.approval === f.approval) && (!f.status || accessOf(a) === f.status)
     && (!f.plan || (f.plan === "none" ? !a.plan : a.plan === f.plan))
@@ -52,10 +57,16 @@ export default async function Signups({ searchParams }: { searchParams: Promise<
 
   return shell(<>
     <section className="box sec" data-testid="signups-settings">
-      <div className="qm-bar">
-        <div><b>New accounts</b><div className="small mut">{autoOn ? "Approved automatically as they sign up." : "Wait for your approval before they can sign in."}{pending ? ` ${pending} waiting now.` : ""}</div></div>
-        {canAcct && <form action={setAutoApprove}>{keep}<input type="hidden" name="on" value={autoOn ? "0" : "1"} />
-          <button className={`qz-btn${autoOn ? "" : " pri"}`} style={{ height: 38 }} data-testid="auto-approve">{autoOn ? "Switch to manual approval" : "Approve new accounts automatically"}</button></form>}
+      <div className="qm-bar" style={{ alignItems: "flex-start" }}>
+        <div><b>Approval for new accounts</b><div className="small mut">Per account type. Manual means new accounts wait for your approval before they can sign in.{pending ? ` ${pending} waiting now.` : ""}</div></div>
+        <div className="row" style={{ gap: 8 }}><a className="qz-btn" href={`/admin/signups/export?${new URLSearchParams(Object.fromEntries(Object.entries(f).filter(([, x]) => x)))}`} data-testid="acct-export"><LucideIcon name="external-link" /><span>Export CSV</span></a></div>
+      </div>
+      <div className="appr-rules">
+        {CATS.map(([k, label]) => <form key={k} action={setApprovalRule} className="appr-rule">{keep}<input type="hidden" name="category" value={k} />
+          <span className="small"><b>{label}</b></span>
+          <span className={`chip ${rules[k] === "manual" ? "amber" : "green"}`}>{rules[k] === "manual" ? "Manual" : "Automatic"}</span>
+          {canAcct && <><input type="hidden" name="rule" value={rules[k] === "manual" ? "auto" : "manual"} /><button className="btn sm" data-testid="approval-rule">{rules[k] === "manual" ? "Make automatic" : "Make manual"}</button></>}
+        </form>)}
       </div>
     </section>
 
@@ -79,19 +90,26 @@ export default async function Signups({ searchParams }: { searchParams: Promise<
       <p className="small mut" style={{ margin: "8px 0 0" }}>{rows.length} of {all.length} accounts</p>
     </section>
 
+    {canAcct && <section className="box sec"><BulkForm kind="account" filteredIds={rows.filter((a) => a.user_id !== s.user.id && !a.is_admin).map((a) => a.user_id)}
+      filterLabel={[f.cat && CAT_LABEL[f.cat], f.approval, f.status, f.plan, f.q && `"${f.q}"`].filter(Boolean).join(", ") || "no filters"}
+      total={all.filter((a) => a.user_id !== s.user.id && !a.is_admin).length} back="/admin/signups" /></section>}
+
     <section className="box sec" data-testid="accounts">
       {rows.length === 0 ? <div className="empty">No accounts match.</div> : rows.map((a) => {
         const access = accessOf(a);
         const acct = a.payer_kind === "org" ? (a.org_kind ?? "free") : "free";
-        const plans = PLANS.filter((p) => p.acct === acct);
+        const plans = PLANS.filter((p) => p.acct === acct && p.status === "active");
+        const co = a.org_id ? companies.get(a.org_id) : undefined;
         const self = a.user_id === s.user.id;
         return (
           <details key={a.user_id} id={`a-${a.user_id}`} className="acct" data-testid="account" data-email={a.email}>
             <summary className="acct-sum">
+              {canAcct && <input type="checkbox" name="t" value={a.user_id} form="bulk" aria-label={`Select ${a.full_name}`} className="acct-pick" disabled={self || a.is_admin} />}
               <span className="acct-who"><b>{a.full_name}</b>{a.is_admin && <span className="chip purple" style={{ marginLeft: 6 }}>MyAVSpace admin</span>}
                 <span className="small mut" style={{ display: "block" }}>{a.email}{a.org_name ? ` · ${a.org_name}${a.org_role === "admin" ? " (admin)" : ""}` : ""}</span></span>
               <span className="acct-chips">
                 <span className="chip">{CAT_LABEL[a.category]}</span>
+                {co?.verified_at && <span className="chip blue">Verified company</span>}
                 <span className={`chip ${a.approval === "approved" ? "green" : a.approval === "pending" ? "amber" : "red"}`}>{a.approval === "approved" ? "Approved" : a.approval === "pending" ? "Pending" : "Rejected"}</span>
                 <span className={`chip ${access === "active" ? "green" : access === "suspended" ? "amber" : "red"}`}>{access === "active" ? "Active" : access === "suspended" ? "Suspended" : "Blocked"}</span>
                 <span className={`chip ${a.plan ? "blue" : ""}`}>{a.plan ? `${planName(a.plan)}${a.plan_status && a.plan_status !== "active" ? ` · ${a.plan_status}` : ""}` : "No plan"}</span>
@@ -105,6 +123,13 @@ export default async function Signups({ searchParams }: { searchParams: Promise<
                   <dl className="acct-dl small">
                     <dt>Registered</dt><dd>{day(a.registered_at)}</dd><dt>Last sign-in</dt><dd>{day(a.last_sign_in_at)}</dd>
                     <dt>Type</dt><dd>{CAT_LABEL[a.category]}{a.org_name ? ` · ${a.org_name}` : ""}</dd></dl>
+                  <p className="small" style={{ margin: "0 0 10px" }}><a href={`/admin/signups/activity?user=${a.user_id}`} data-testid="acct-activity">Activity and admin history</a>
+                    {a.payer ? <> · <a href={`/admin/memberships/${a.payer}`}>Membership</a></> : null}</p>
+                  {a.org_id && canAcct && <form action={verifyCompany} className="row" style={{ gap: 6, marginBottom: 10, flexWrap: "wrap" }}>{keep}
+                    <input type="hidden" name="user" value={a.user_id} /><input type="hidden" name="org" value={a.org_id} /><input type="hidden" name="on" value={co?.verified_at ? "0" : "1"} />
+                    <span className="small">{co?.verified_at ? <>Company verified {day(co.verified_at)}{co.verify_note ? `: ${co.verify_note}` : ""}</> : "Company not verified"}</span>
+                    {!co?.verified_at && <input name="note" placeholder="How it was verified" maxLength={400} style={{ flex: "1 1 160px", minWidth: 0 }} />}
+                    <button className="btn sm" data-testid="company-verify">{co?.verified_at ? "Remove verification" : "Mark company verified"}</button></form>}
                   {canAcct ? <form action={updateAccount} className="form">{keep}<input type="hidden" name="user" value={a.user_id} />
                     <label className="f">Full name<input name="full_name" defaultValue={a.full_name} required maxLength={120} /></label>
                     <label className="f">Phone<input name="phone" defaultValue={a.phone ?? ""} maxLength={40} /></label>
