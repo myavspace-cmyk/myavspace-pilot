@@ -24,6 +24,7 @@ Written by Claude on Sat Dec 5, 2026 (ET) for Kevin. This note covers where thin
 - Suggest a Change is app-wide, and only MyAVSpace admins review it. The admin test account is admin.jamie@example.com.
 
 ## What's built in the pilot
+- Sign-ups admin (Dec 7) at /admin/signups, MyAVSpace admins only (page check plus admin_require() in every RPC). Every account sorted into Freelancers, Production Companies, Labor Providers, Internal Staff (MyAVSpace admins plus accounts marked internal) and Event Planners. Per account: edit details, approve/pending/reject, block/unblock, suspend until a date/reactivate, and set membership plan, status, trial end, renewal and expiry from the existing plan catalog (company plans apply to the whole company). Approval, access and membership are stored separately in public.account_controls; a trigger keeps auth.users.banned_until in sync, so pending, rejected, blocked and suspended accounts cannot sign in, and src/proxy.ts sends any that are still signed in to /account-status. Auto-approve is on by default (pilot_settings auto_approve); turning it off makes new sign-ups wait as pending. Admins cannot act on their own account. Migration 20261207170000_account_admin, expected results in supabase/tests/account_admin_check.sql. Billing is still off: plans are records only.
 - Phase 4 (Dec 6, show day and wrap): Show day /events/[id]/day; Wrap check-in /events/[id]/wrap (bulk return, damage needs a note, rentals due back); labor company bill rates per position on Billing and Bill for hours /events/[id]/bill (labor invoices LI-xxx to the production company, recorded paid there; planners never see them); Recap /events/[id]/recap and "Remember from last time" on upcoming shows (same venue or same client). Migrations 20261206120000/130000/140000, check supabase/tests/phase4_check.sql. Demo data: Coastline rate card has two positions, LI-301 on Fall Client Mixer is void and LI-302 ($462) is open, and a shared QA note on Fall Client Mixer.
 - Rentals (Phase 3, Dec 6): /rentals page, Request a rental on gear lists and Warehouse > Shortages. Booked rentals count in gear_availability. A closed "QA test" rental on Riverside Tech Expo is leftover test data.
 - Phases 1–10: look and feel, schedules, crew, call changes, check-in, change requests, quotes and invoices, notifications, gigs with Find freelancers, and Find AV Services.
@@ -32,7 +33,7 @@ Written by Claude on Sat Dec 5, 2026 (ET) for Kevin. This note covers where thin
 - Perplexity's in-house labor teams and warehouse/gear lists.
 - Claude's warehouse Shortages tab and gear prep tracking.
 - Billing is off. Invoices can be sent and marked paid, but nothing is ever charged.
-- Sign-up is invite-only, enforced by a database trigger that checks public.pilot_invites.
+- Sign-up is open to everyone (Dec 6). People joining an existing company are confirmed by that company's admin; techs prove skills through the in-app quiz.
 
 ## Phase 5 (ready for real customers): decisions and status, Dec 6
 Kevin's decisions:

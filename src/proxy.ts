@@ -27,6 +27,18 @@ export async function proxy(request: NextRequest) {
     url.search = "";
     return NextResponse.redirect(url);
   }
+  // Accounts that are blocked, suspended, pending approval or rejected can't use the app (sign-in is also refused
+  // by the auth server; this turns away a session that was already open).
+  if (user && !path.startsWith("/account-status") && !path.startsWith("/auth/")) {
+    const { data } = await supabase.rpc("my_account_state");
+    const st = (data as { approval: string; blocked: boolean; suspended_until: string | null }[] | null)?.[0];
+    if (st && (st.blocked || st.approval !== "approved" || st.suspended_until)) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/account-status";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+  }
   return response;
 }
 

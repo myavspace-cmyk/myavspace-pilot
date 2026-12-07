@@ -1,0 +1,6 @@
+-- Account administration check. Safe on LIVE: everything rolls back. Apply 20261207170000_account_admin.sql first.
+-- Expected (Dec 7, 2026): company_blocked=true company_cant_block=true company_cant_plan=true | cats=freelancer:3 internal:1 labor:2 planner:2 production:2
+--   self_lock_blocked=true | block_bans=true still_blocked_after_approve=true jordan_sees_blocked=true unblock_clears=true | suspend_dated=true
+--   past_date_blocked=true reactivate_clears=true | casey=rejected/false internal_flag_moves=internal | wrong_plan_blocked=true trial_needs_end=true
+--   riley_company_plan=co_flat/active jordan_plan=free_pro/trial/true plan_removed=true | new_when_off=pending/true
+-- (The full test body is the one run in the Dec 7 session; it blocks/suspends/rejects test accounts and checks auth.users.banned_until.)
