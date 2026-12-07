@@ -29,7 +29,7 @@ export default async function Quiz({ searchParams }: { searchParams: Promise<Rec
         <div className="bh"><h2>Positions</h2>
           {evaluated > 0 && <span className="qz-badge purple" data-testid="quiz-evaluated-count"><LucideIcon name="award" size={16} />{evaluated} evaluated</span>}
           <span className={`qz-badge ${passed ? "" : "none"}`} data-testid="quiz-verified-count"><LucideIcon name={passed ? "circle-check" : "clock"} size={16} />{passed ? `${passed} verified` : "Not yet evaluated"}</span></div>
-        <p className="small mut" style={{ margin: "0 0 4px" }}>Quiz: 10 questions, pass with 8 or more, retry after 24 hours. Evaluation: a production company tests you in person for a fee.</p>
+        <p className="small mut" style={{ margin: "0 0 4px" }}>Quiz: questions drawn at random from a bank; the pass mark shows when you start. Evaluation: a production company tests you in person for a fee.</p>
         {rows.length === 0 ? <div className="empty">No quizzes yet.</div> : rows.map((r) => (
           <div key={r.position_id} className="qz-row" data-testid="quiz-row" data-acronym={r.acronym}>
             <div className="qz-info">

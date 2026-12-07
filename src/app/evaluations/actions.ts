@@ -48,3 +48,9 @@ export async function updateEvaluation(f: FormData) {
   done("/evaluations", await sb.rpc("update_evaluation", { p_id: v(f, "id"), p_action: action, p_when: action === "schedule" ? etToIso(v(f, "when")) : null,
     p_location: v(f, "location"), p_note: v(f, "note") }), msgs[action] ?? "Saved.");
 }
+
+// Company admin: tick or untick a hands-on requirement during a scheduled evaluation.
+export async function toggleCheck(f: FormData) {
+  const sb = await createClient();
+  done("/evaluations", await sb.rpc("set_evaluation_check", { p_request: v(f, "request"), p_requirement: v(f, "requirement"), p_checked: v(f, "on") === "1" }), "Checklist updated.");
+}

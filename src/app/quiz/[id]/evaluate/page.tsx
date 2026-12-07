@@ -23,6 +23,8 @@ export default async function Evaluate({ params, searchParams }: { params: Promi
     s.supabase.rpc("evaluation_offer_list", { p_position: id }),
     s.supabase.rpc("my_evaluations", { p_position: id }),
   ]);
+  const { data: reqData } = await s.supabase.from("evaluation_requirements").select("id, text, required").eq("position_id", id).is("removed_at", null).order("sort");
+  const reqs = (reqData ?? []) as { id: string; text: string; required: boolean }[];
   const me = ((ov ?? []) as { position_id: string; passed_at: string | null; evaluated_at: string | null; evaluated_by: string | null }[]).find((r) => r.position_id === id);
   const list = (offers ?? []) as Offer[];
   const reqs = (mine ?? []) as Mine[];
@@ -38,6 +40,13 @@ export default async function Evaluate({ params, searchParams }: { params: Promi
         <p style={{ margin: 0 }}>A production company tests you hands-on for {pos?.acronym ?? "this position"}. Pass and companies see <span className="chip purple">Evaluated {pos?.acronym}</span> next to your name.</p>
         <p className="small mut" style={{ margin: "8px 0 0" }}>You pay the company&apos;s fee directly (cash, card or transfer, their way); they mark it paid here. When you ask, the company sees your name, email, phone and city so they can set it up.</p>
       </section>
+
+      {reqs.length > 0 && (
+        <section className="box sec" data-testid="eval-requirements">
+          <div className="bh"><h2>What you&apos;ll be asked to do</h2></div>
+          <ol style={{ margin: 0, paddingLeft: 20 }}>{reqs.map((r) => <li key={r.id} style={{ marginBottom: 4 }}>{r.text}{!r.required && <span className="small mut"> (optional)</span>}</li>)}</ol>
+          <p className="small mut" style={{ margin: "8px 0 0" }}>The company ticks each item during the evaluation. You pass when every required item is done.</p>
+        </section>)}
 
       {me?.evaluated_at ? <div className="box sec" data-testid="eval-done"><b>You&apos;re evaluated for {pos?.acronym}</b>{me.evaluated_by ? ` by ${me.evaluated_by}` : ""}.</div>
         : !me?.passed_at ? (
