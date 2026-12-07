@@ -1,10 +1,10 @@
 import Shell, { Chip, fmtDate, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
-import { PLANS, priceText } from "@/lib/plans";
+import { annualText, priceText, type Plan } from "@/lib/plans";
 import { cancelPlan, choosePlan } from "./actions";
 
-type Sub = { plan: string; status: string; started_on: string; renews_on: string | null; trial_ends: string | null };
+type Sub = { plan: string; status: string; started_on: string; renews_on: string | null; trial_ends: string | null; billing_interval: string; locked_price: number | null };
 type Charge = { id: string; on_date: string; descr: string; amount: number };
 
 export default async function Plans({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -14,14 +14,17 @@ export default async function Plans({ searchParams }: { searchParams: Promise<Re
   const acct = m ? m.orgs.kind : "free";
   const payer = m ? m.org_id : s.user.id;
   const can = !m || m.role === "admin";
-  const [{ data: sub }, { data: ch }] = await Promise.all([
-    s.supabase.from("sandbox_plans").select("plan, status, started_on, renews_on, trial_ends").eq("payer", payer).maybeSingle(),
+  const [{ data: sub }, { data: ch }, { data: cat }] = await Promise.all([
+    s.supabase.from("sandbox_plans").select("plan, status, started_on, renews_on, trial_ends, billing_interval, locked_price").eq("payer", payer).maybeSingle(),
     can ? s.supabase.from("sandbox_charges").select("id, on_date, descr, amount").eq("payer", payer).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
+    s.supabase.rpc("plan_catalog"),
   ]);
+  const catalog = (cat ?? []) as Plan[];
+  const todayEt = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
   const cur = sub as Sub | null;
-  const active = cur && cur.status !== "canceled" ? cur.plan : null;
-  const plans = PLANS.filter((p) => p.acct === acct);
-  const curPlan = PLANS.find((p) => p.code === active);
+  const active = cur && !["canceled", "expired"].includes(cur.status) ? cur.plan : null;
+  const plans = catalog.filter((p) => p.acct === acct && p.status === "active" && (!p.promo || !p.promo_ends || p.promo_ends >= todayEt));
+  const curPlan = catalog.find((p) => p.code === active);
   const charges = (ch ?? []) as Charge[];
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/plans" title="Plans & Billing">
@@ -31,7 +34,7 @@ export default async function Plans({ searchParams }: { searchParams: Promise<Re
       <section className="box sec" data-testid="current-plan">
         <div className="bh"><h2>Current plan</h2>{cur && <Chip s={cur.status === "canceled" ? "declined" : cur.status === "trial" ? "pending" : "approved"} label={cur.status === "trial" ? "free trial" : cur.status} />}</div>
         {curPlan ? (
-          <p style={{ margin: 0 }}><b data-testid="plan-name">{curPlan.name}</b> · {priceText(curPlan)}{cur?.trial_ends ? ` · trial ends ${fmtDate(cur.trial_ends)}` : ""}{cur?.renews_on ? ` · renews ${fmtDate(cur.renews_on)}` : ""}</p>
+          <p style={{ margin: 0 }}><b data-testid="plan-name">{curPlan.name}</b> · {cur?.locked_price !== null && cur?.locked_price !== undefined && !Number(curPlan.pct) ? `$${Number(cur.locked_price).toFixed(2)}/${cur.billing_interval === "year" ? "year" : "month"}` : priceText(curPlan)}{cur?.trial_ends ? ` · trial ends ${fmtDate(cur.trial_ends)}` : ""}{cur?.renews_on ? ` · renews ${fmtDate(cur.renews_on)}` : ""}</p>
         ) : <p style={{ margin: 0 }}><b data-testid="plan-name">Pilot access</b> · free while the pilot runs{cur?.status === "canceled" ? " (your last plan was canceled)" : ""}</p>}
         {can && curPlan && <form action={cancelPlan} style={{ marginTop: 8 }}><button className="btn sm" data-testid="cancel-plan">Cancel plan</button></form>}
       </section>
@@ -39,10 +42,14 @@ export default async function Plans({ searchParams }: { searchParams: Promise<Re
         <section key={p.code} className="box" data-testid="plan-card" data-plan={p.code}>
           <div className="bh"><h2>{p.name}</h2>{active === p.code && <Chip s="approved" label="current" />}</div>
           <div style={{ fontSize: 22, fontWeight: 700 }}>{priceText(p)}</div>
+          {annualText(p) && <div className="small mut">or {annualText(p)} (2 months free)</div>}
+          {p.description && <p className="small" style={{ margin: "6px 0 0" }}>{p.description}</p>}
           <ul className="small">{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
           {p.pct ? <div className="small mut">Quotes and unpaid invoices never trigger a fee.</div> : null}
-          {can && active !== p.code && <form action={choosePlan} style={{ marginTop: 8 }}><input type="hidden" name="plan" value={p.code} />
-            <button className="btn pri sm" data-testid="choose-plan">{p.trialMonths && !cur ? `Start ${p.trialMonths}-month free trial` : `Switch to ${p.name}`}</button></form>}
+          {can && !(active === p.code && cur?.billing_interval !== "year") && <form action={choosePlan} style={{ marginTop: 8 }}><input type="hidden" name="plan" value={p.code} />
+            <button className="btn pri sm" data-testid="choose-plan">{p.trial_days && !cur ? `Start ${p.trial_days}-day free trial` : `Switch to ${p.name}`}</button></form>}
+          {can && annualText(p) && !(active === p.code && cur?.billing_interval === "year") && <form action={choosePlan} style={{ marginTop: 6 }}><input type="hidden" name="plan" value={p.code} /><input type="hidden" name="interval" value="year" />
+            <button className="btn sm" data-testid="choose-annual">Pay yearly</button></form>}
         </section>
       ))}</div>
       {can && (

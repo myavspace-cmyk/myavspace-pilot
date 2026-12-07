@@ -1,4 +1,5 @@
 import AdminIdle from "./AdminIdle";
+import AdminNav from "./admin/AdminNav";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Membership } from "@/lib/session";
@@ -55,7 +56,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   ]) : [{ data: null }, { data: null }, { data: null }];
   // MAVS Admin menu items follow the admin's permissions (the admin area itself re-checks everything on each request).
   const adm = ((adminRows as { role: string; permissions: string[] }[] | null) ?? [])[0];
-  const can = (p: string) => !!adm?.permissions.includes(p);
+  const inAdmin = !!adm && active.startsWith("/admin");
   // Warehouse shows for production office staff (not in-house technicians).
   const prodOrg = memberships.find((m) => m.orgs.kind === "production")?.org_id;
   const { data: seesGear } = user && prodOrg ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false };
@@ -86,13 +87,9 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/rentals", "Rentals", "rentals", !!seesGear],
     ["/billing", "Billing", "invoices", !free],
     ["/team", "Team & invites", "team", isAdmin],
-    ["/admin/directory", "Position Directory", "crew", can("content")],
-    ["/admin/signups", "Sign-ups", "team", can("accounts") || can("billing") || can("support")],
-    ["/admin/security", "Security Center", "settings", adm?.role === "super_admin"],
+    ["/admin", "MAVS Admin", "settings", !!adm],
     ["/quiz", "Skills quiz", "classes", kind !== "planner"],
     ["/evaluations", "Evaluations", "classes", kind === "production"],
-    ["/admin/quizzes", "Quiz Management", "classes", can("content")],
-    ["/admin/gear", "Gear lists", "classes", can("content")],
     ["/suggest", "Suggest a Change", "suggest", true],
     ["/profile", "Profile", "profile", true],
     ["/plans", "Plans & Billing", "plans", true],
@@ -103,7 +100,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   const grouped = shown.filter((t) => GROUP.includes(t[0]));
   const mi = ([href, label, icon]: [string, string, string, boolean]) => ({ href, label, icon: ICON[icon] });
   const link = ([href, label, icon]: [string, string, string, boolean]) => (
-    <Link key={href} href={href} className={active === href ? "on" : ""} aria-current={active === href ? "page" : undefined}><Svg k={icon} />{label}</Link>
+    <Link key={href} href={href} className={active === href || (href === "/admin" && active.startsWith("/admin")) ? "on" : ""} aria-current={active === href ? "page" : undefined}><Svg k={icon} />{label}</Link>
   );
   return (
     <div className="app">
@@ -135,8 +132,8 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
             rest={shown.filter((t) => t[0] !== "/notifications" && t[0] !== "/" && !GROUP.includes(t[0])).map(mi)} />
         </header>
         {active === "/" && <div className="wm-anchor"><span className="wm" aria-hidden="true" data-testid="watermark" /></div>}
-        <main>{children}</main>
-        {adm && active.startsWith("/admin") && <AdminIdle />}
+        <main>{inAdmin ? <div className="adm-layout"><AdminNav active={active} perms={adm!.permissions} isSuper={adm!.role === "super_admin"} /><div className="adm-main">{children}</div></div> : children}</main>
+        {inAdmin && <AdminIdle />}
       </div>
     </div>
   );
