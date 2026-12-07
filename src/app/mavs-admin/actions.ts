@@ -26,25 +26,25 @@ export async function adminSignIn(f: FormData) {
   const back = (err: string): never => redirect(`/mavs-admin/login?${new URLSearchParams({ err, email, next, ...(invite ? { invite } : {}) })}`);
   const sb = await createClient();
   const { data: lockedUntil } = await sb.rpc("admin_login_locked_until", { p_email: email, p_ip: ip });
-  if (lockedUntil) back(`Too many attempts. Sign-in from here is paused until ${when(String(lockedUntil))}.`);
+  if (lockedUntil) return back(`Too many attempts. Sign-in from here is paused until ${when(String(lockedUntil))}.`);
   // A fresh session for the admin area, separate from any ordinary sign-in in this browser.
   await sb.auth.signOut({ scope: "local" });
   const { error } = await sb.auth.signInWithPassword({ email, password });
   if (error) {
     const { data: lu } = await sb.rpc("admin_login_failed", { p_email: email, p_ip: ip, p_user_agent: ua, p_reason: /confirm/i.test(error.message) ? "email not confirmed" : "wrong password" });
-    back(lu ? `Too many attempts. Sign-in from here is paused until ${when(String(lu))}.` : /confirm/i.test(error.message) ? "Confirm your email address first, then sign in." : GENERIC);
+    return back(lu ? `Too many attempts. Sign-in from here is paused until ${when(String(lu))}.` : /confirm/i.test(error.message) ? "Confirm your email address first, then sign in." : GENERIC);
   }
   if (invite) {
     const { error: ce } = await sb.rpc("admin_claim_invite", { p_token: invite });
-    if (ce) { await sb.auth.signOut({ scope: "local" }); back(errMsg(ce)); }
+    if (ce) { await sb.auth.signOut({ scope: "local" }); return back(errMsg(ce)); }
   }
   const me = await myAdmin();
   if (!me) {
     await sb.auth.signOut({ scope: "local" });
     await sb.rpc("admin_login_failed", { p_email: email, p_ip: ip, p_user_agent: ua, p_reason: "not an administrator" });
-    back(GENERIC);
+    return back(GENERIC);
   }
-  if (me.state === "unverified") { await sb.auth.signOut({ scope: "local" }); back("Confirm your email address before signing in as an admin."); }
+  if (me.state === "unverified") { await sb.auth.signOut({ scope: "local" }); return back("Confirm your email address before signing in as an admin."); }
   await goOn(sb, next);
 }
 
@@ -64,7 +64,7 @@ export async function confirmWithPassword(f: FormData) {
   const { ip, ua } = await clientInfo();
   const back = (err: string): never => redirect(`/mavs-admin/verify?${new URLSearchParams({ mode, next, err })}`);
   const { data: lockedUntil } = await sb.rpc("admin_login_locked_until", { p_email: email, p_ip: ip });
-  if (lockedUntil) back(`Too many attempts. Try again after ${when(String(lockedUntil))}.`);
+  if (lockedUntil) return back(`Too many attempts. Try again after ${when(String(lockedUntil))}.`);
   await sb.auth.signOut({ scope: "local" });
   const { error } = await sb.auth.signInWithPassword({ email, password: String(f.get("password") ?? "") });
   if (error) {
@@ -90,13 +90,13 @@ export async function registerForInvite(f: FormData) {
   const sb = await createClient();
   const { data: info } = await sb.rpc("admin_invite_info", { p_token: token });
   const inv = ((info as { email: string | null; state: string }[] | null) ?? [])[0];
-  if (!inv || inv.state !== "open") back("This invite link is no longer valid.");
+  if (!inv || inv.state !== "open") return back("This invite link is no longer valid.");
   const email = (inv.email ?? v(f, "email")).toLowerCase();
-  if (password.length < 12) back("Use a password of at least 12 characters.");
-  if (password !== confirm) back("The two passwords don't match.");
+  if (password.length < 12) return back("Use a password of at least 12 characters.");
+  if (password !== confirm) return back("The two passwords don't match.");
   if (!inv.email) {
     const { error } = await sb.rpc("admin_invite_register", { p_token: token, p_email: email });
-    if (error) back(errMsg(error));
+    if (error) return back(errMsg(error));
   }
   const { origin } = await clientInfo();
   await sb.auth.signOut({ scope: "local" });
@@ -104,10 +104,10 @@ export async function registerForInvite(f: FormData) {
     email, password,
     options: { emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(`/mavs-admin/accept?token=${token}`)}` },
   });
-  if (error) back(/registered|exists/i.test(error.message) ? "That email already has a sign-in. Use \"I already have a sign-in\" below." : errMsg(error));
+  if (error) return back(/registered|exists/i.test(error.message) ? "That email already has a sign-in. Use \"I already have a sign-in\" below." : errMsg(error));
   if (data.session) {
     const { error: ce } = await sb.rpc("admin_claim_invite", { p_token: token });
-    if (ce) back(errMsg(ce));
+    if (ce) return back(errMsg(ce));
     await sb.auth.signOut({ scope: "local" });
     redirect(`/mavs-admin/login?${new URLSearchParams({ email, msg: "You're now a MAVS administrator. Sign in to finish setting up." })}`);
   }
