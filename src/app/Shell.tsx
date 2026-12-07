@@ -87,6 +87,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/quiz", "Skills quiz", "classes", kind !== "planner"],
     ["/evaluations", "Evaluations", "classes", kind === "production"],
     ["/admin/quiz", "Quiz questions", "classes", !!pilotAdmin],
+    ["/admin/gear", "Gear lists", "classes", !!pilotAdmin],
     ["/suggest", "Suggest a Change", "suggest", true],
     ["/profile", "Profile", "profile", true],
     ["/plans", "Plans & Billing", "plans", true],

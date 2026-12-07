@@ -15,7 +15,8 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "sh
 export default async function Quiz({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireUser();
-  const { data, error } = await s.supabase.rpc("quiz_overview");
+  const [{ data, error }, { data: gs }] = await Promise.all([s.supabase.rpc("quiz_overview"), s.supabase.rpc("gear_status")]);
+  const gear = new Map(((gs ?? []) as { position_id: string; items: number; questions: number; passed_at: string | null; next_try: string | null; last_total: number | null; can_run: number }[]).map((g) => [g.position_id, g]));
   const rows = (data ?? []) as Row[];
   const evaluated = rows.filter((r) => r.evaluated_at).length;
   const passed = rows.filter((r) => r.passed_at).length;
@@ -46,6 +47,15 @@ export default async function Quiz({ searchParams }: { searchParams: Promise<Rec
               {r.evaluated_at ? <span className="qz-btn evald" data-testid="quiz-evaluated"><LucideIcon name="award" />Evaluated</span>
                 : <Link className="qz-btn" href={`/quiz/${r.position_id}/evaluate`} data-testid="quiz-evaluate"><LucideIcon name="clipboard-check" />Get evaluated</Link>}
             </div>
+            {(() => { const g = gear.get(r.position_id); if (!g) return null; return (
+              <div className="qz-gear" data-testid="quiz-gear">
+                <span className="qz-gear-lbl"><LucideIcon name="package" size={16} />Gear · {g.items} item{g.items === 1 ? "" : "s"}{g.can_run ? ` · you run ${g.can_run}` : ""}</span>
+                <Link href={`/quiz/${r.position_id}/gear`} data-testid="quiz-gear-list"><LucideIcon name="list-checks" size={15} />Gear list</Link>
+                {g.passed_at ? <span className="qz-gear-ok"><LucideIcon name="circle-check" size={15} />Gear quiz passed</span>
+                  : g.next_try ? <span className="mut"><LucideIcon name="clock" size={15} />Gear quiz retry {when(g.next_try)}</span>
+                  : g.questions >= 5 ? <Link href={`/quiz/${r.position_id}/gear/quiz`} data-testid="quiz-gear-quiz"><LucideIcon name="play" size={15} />{g.last_total ? "Retry gear quiz" : "Gear quiz"}</Link>
+                  : <span className="mut">Gear quiz coming soon</span>}
+              </div>); })()}
           </div>))}
       </section>
     </Shell>
