@@ -256,3 +256,19 @@ a.qz-btn.pri:active{background:var(--qz-pur-a);border-color:var(--qz-pur-a)}
 .eval-tick{width:28px;height:28px;flex:none;border:1.5px solid var(--qz-line);border-radius:4px;background:var(--card,#fff);color:#fff;font-weight:700;cursor:pointer;padding:0}
 .eval-tick.on{background:var(--qz-pur);border-color:var(--qz-pur)}
 .qm-tabs{flex-wrap:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:thin}.qm-tabs a{flex:none;display:inline-block}
+/* Sign-ups (account administration) */
+.acct-cats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.acct-cat{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:4px;background:var(--card,#fff);color:inherit;text-decoration:none;box-shadow:var(--shadow)}
+.acct-cat b{font-size:20px;line-height:1}.acct-cat:hover{border-color:var(--qz-line)}.acct-cat.on{border-color:var(--qz-pur);box-shadow:0 0 0 1px var(--qz-pur)}
+.acct-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.acct-filters input{flex:1 1 220px;min-width:0}.acct-filters select{flex:0 1 auto;width:auto}
+.acct{border-top:1px solid var(--line);scroll-margin-top:70px}.acct:first-child{border-top:0}
+.acct-sum{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:12px 2px;cursor:pointer;list-style:none}
+.acct-sum::-webkit-details-marker{display:none}.acct-sum:hover{background:var(--qz-tint)}
+.acct-who{flex:1 1 240px;min-width:0;overflow-wrap:anywhere}.acct-chips{display:flex;flex-wrap:wrap;gap:6px}.acct-date{flex:none}
+.acct-body{padding:4px 0 16px}
+.acct-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.acct-panel{border:1px solid var(--line);border-radius:4px;padding:12px 14px;background:var(--panel);min-width:0}
+.acct-panel h3{margin:0 0 8px;font-size:15px}
+.acct-dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0 0 10px}.acct-dl dt{color:var(--mut)}.acct-dl dd{margin:0}
+@media (max-width:1100px){.acct-grid{grid-template-columns:1fr}.acct-cats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.acct-cats{grid-template-columns:repeat(2,minmax(0,1fr))}.acct-date{display:none}}
