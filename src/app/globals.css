@@ -166,10 +166,38 @@ label.chk input[type=checkbox]{width:auto;min-height:0;flex:none;margin:2px 0 0}
 .study-sec{scroll-margin-top:70px}
 @media (max-width:760px){.study-toc{columns:1}}
 .chip.purple{background:color-mix(in srgb,#7c3aed 12%,transparent);color:#6d28d9}
-/* Skills quiz rows: name, then Study / Take quiz / Get evaluated */
-.qz-row{padding:12px 0;border-top:1px solid var(--line)}.qz-row:first-child{border-top:0}
-.qz-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
-.qz-acts .btn,.qz-acts .qz-done{width:100%;justify-content:center;text-align:center;min-height:40px;white-space:nowrap}
-.qz-done{display:inline-flex;align-items:center;border-radius:var(--r-btn,10px);font-size:13px;font-weight:600;background:var(--greenbg);color:var(--green);padding:0 8px}
-.qz-done.wait{background:var(--panel);color:var(--mut);white-space:normal;line-height:1.2;font-size:12px}
-.qz-done.purple{background:color-mix(in srgb,#7c3aed 12%,transparent);color:#6d28d9}
+/* ===== Skills quiz page (Dec 7 design): position rows with Study / Take quiz / Get evaluated ===== */
+:root{--qz-pur:#8208C9;--qz-pur-h:#6e07ab;--qz-pur-a:#5c0690;--qz-ink:#8208C9;--qz-soft:#f3e8fc;--qz-tint:color-mix(in srgb,#8208C9 7%,transparent)}
+@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]){--qz-pur:#8208C9;--qz-pur-h:#9524dc;--qz-pur-a:#a43de6;--qz-ink:#d1a6ff;--qz-soft:#2a1542;--qz-tint:color-mix(in srgb,#c084fc 12%,transparent)}}
+.qz-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:600;background:var(--greenbg);color:var(--green)}
+.qz-badge.purple{background:var(--qz-soft);color:var(--qz-ink)}.qz-badge.none{background:var(--amberbg);color:var(--amber)}
+.qz-row{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;padding:14px 0;border-top:1px solid var(--line)}
+.qz-info{display:flex;align-items:center;gap:14px;min-width:0;flex:1 1 260px}
+.qz-ico{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:10px;background:var(--qz-soft);color:var(--qz-ink);flex:none}
+.qz-name{font-weight:700;font-size:16px;line-height:1.3;overflow-wrap:anywhere}
+.qz-sub{font-size:13.5px;color:var(--mut);margin-top:2px}
+.qz-acts{display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end;align-items:center;flex:0 1 auto}
+.qz-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 16px;border-radius:4px;border:1.5px solid var(--qz-pur);
+  background:transparent;color:var(--qz-ink);font:inherit;font-size:14.5px;font-weight:500;line-height:1;white-space:nowrap;text-decoration:none;box-sizing:border-box;
+  cursor:pointer;transition:background-color .15s,border-color .15s,box-shadow .15s,transform .05s;box-shadow:0 1px 2px rgba(22,19,31,.06)}
+.qz-row .qz-btn{border-radius:4px!important}
+a.qz-btn:hover{background:var(--qz-tint);text-decoration:none}
+a.qz-btn:active{transform:translateY(1px);box-shadow:none;background:color-mix(in srgb,var(--qz-pur) 14%,transparent)}
+a.qz-btn:focus-visible{outline:2px solid var(--qz-pur);outline-offset:2px}
+.qz-btn.pri{background:var(--qz-pur);border-color:var(--qz-pur);color:#fff;box-shadow:0 1px 3px rgba(130,8,201,.3)}
+a.qz-btn.pri:hover{background:var(--qz-pur-h);border-color:var(--qz-pur-h)}
+a.qz-btn.pri:active{background:var(--qz-pur-a);border-color:var(--qz-pur-a)}
+.qz-btn.done{border-color:color-mix(in srgb,var(--green) 45%,transparent);background:var(--greenbg);color:var(--green);cursor:default;box-shadow:none}
+.qz-btn.wait{border-color:var(--line);background:var(--panel);color:var(--mut);cursor:default;box-shadow:none;font-size:13px}
+.qz-btn.evald{border-color:transparent;background:var(--qz-soft);color:var(--qz-ink);cursor:default;box-shadow:none}
+/* Tablet: buttons wrap under the position when the row gets tight */
+@media (max-width:1100px){.qz-acts{justify-content:flex-start}}
+/* Mobile: info on top, buttons below with no sideways scrolling (Study | Take quiz, then Get evaluated full width) */
+@media (max-width:640px){
+ .qz-row{flex-direction:column;align-items:stretch}
+ .qz-info{flex:none}
+ .qz-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .qz-acts .qz-btn{width:100%;min-width:0;padding:0 10px}
+ .qz-acts .qz-btn:last-child{grid-column:1 / -1}
+}
+.ev-offer{padding:12px 0;border-top:1px solid var(--line)}

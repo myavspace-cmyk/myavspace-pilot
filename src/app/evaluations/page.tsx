@@ -86,7 +86,7 @@ export default async function Evaluations({ searchParams }: { searchParams: Prom
       <div className="bh"><h2>What you evaluate</h2></div>
       <p className="small mut" style={{ margin: "0 0 10px" }}>Turn on the positions you test and set your fee. Techs pay you directly until card payments are switched on. Only techs who passed that position&apos;s online quiz can ask.</p>
       {positions.map((p) => { const o = mine.get(p.position_id); return (
-        <form key={p.position_id} action={saveOffer} className="qz-row" data-testid="eval-offer-form" data-acronym={p.acronym}>
+        <form key={p.position_id} action={saveOffer} className="ev-offer" data-testid="eval-offer-form" data-acronym={p.acronym}>
           <input type="hidden" name="org" value={m.org_id} /><input type="hidden" name="position" value={p.position_id} />
           <div className="row" style={{ justifyContent: "space-between" }}><span><b>{p.acronym}</b> · {p.title}</span>
             {o?.active ? <span className="chip purple">Offered · {money(o.fee)}</span> : <span className="chip">Not offered</span>}</div>
