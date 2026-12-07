@@ -315,7 +315,7 @@ a.qz-btn.pri:active{background:var(--qz-pur-a);border-color:var(--qz-pur-a)}
 @media (max-width:820px){.sc-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.sc-search{width:100%}.sc-search input{flex:1;width:auto}}
 
 /* MAVS Admin layout: grouped section menu beside the page (stacks on phones) */
-.adm-layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:20px;align-items:start}
+.adm-layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:20px;align-items:start}
 .adm-nav{position:sticky;top:76px;border:1px solid var(--line);border-radius:4px;background:var(--card);padding:10px;display:grid;gap:10px;font-size:13.5px}
 .adm-nav-title{display:flex;align-items:center;gap:6px;font-weight:700;color:var(--qz-ink);padding:2px 6px}
 .adm-nav-group{display:grid;gap:2px}
@@ -346,5 +346,5 @@ a.qz-btn.pri:active{background:var(--qz-pur-a);border-color:var(--qz-pur-a)}
 .bt-fail td{background:color-mix(in srgb,var(--red,#dc2626) 6%,transparent)}
 .bt-err{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
 @media (max-width:1100px){.adm-ov-grid{grid-template-columns:1fr 1fr}}
-@media (max-width:900px){.adm-layout{grid-template-columns:1fr}.adm-nav{position:static;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}.adm-nav-title{grid-column:1/-1}}
-@media (max-width:640px){.adm-ov-grid{grid-template-columns:1fr}.bt-grid{grid-template-columns:1fr 1fr}.adm-nav{grid-template-columns:1fr}}
+@media (max-width:900px){.adm-layout{grid-template-columns:1fr;gap:12px}.adm-nav{position:static;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:6px;-webkit-overflow-scrolling:touch}.adm-nav-group{display:contents}.adm-nav-h,.adm-nav-title,.adm-nav .soon{display:none}.adm-nav a{white-space:nowrap;flex:none;border:1px solid var(--line)}}
+@media (max-width:640px){.adm-ov-grid{grid-template-columns:1fr}.bt-grid{grid-template-columns:1fr 1fr}}
