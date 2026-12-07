@@ -1,3 +1,4 @@
+import AdSlot from "@/app/AdSlot";
 import Link from "next/link";
 import Shell, { Avatar } from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -27,6 +28,7 @@ export default async function Bulletin({ searchParams }: { searchParams: Promise
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/bulletin" title="Bulletin">
       <div className="head"><div><h1>Bulletin</h1><p className="sub">Industry news, last-minute crew notices and company updates. You see posts meant for you.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
+      <AdSlot placement="bulletin" />
       <div className="tabs">{TABS.map(([k, l]) => <Link key={k} href={k === "all" ? "/bulletin" : `/bulletin?tab=${k}`} className={tab === k ? "on" : ""} data-testid={`btab-${k}`}>{l}</Link>)}</div>
       {m && (
         <details className="box sec"><summary style={{ cursor: "pointer" }} data-testid="new-post"><b>New post</b></summary>

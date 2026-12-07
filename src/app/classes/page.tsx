@@ -1,3 +1,4 @@
+import AdSlot from "@/app/AdSlot";
 import Shell, { fmtDate, fmtTime, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
@@ -25,6 +26,7 @@ export default async function Classes({ searchParams }: { searchParams: Promise<
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/classes" title="Classes">
       <div className="head"><div><h1>Classes</h1><p className="sub">AV training sessions from local and online providers. Payment is handled by the provider; MyAVSpace never charges during the pilot.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
+      <AdSlot placement="classes" />
       {m?.role === "admin" && (
         <details className="box sec"><summary style={{ cursor: "pointer" }} data-testid="new-class"><b>List a class</b></summary>
           <form action={saveClass} className="form" style={{ marginTop: 10 }}>

@@ -1,3 +1,4 @@
+import AdSlot from "@/app/AdSlot";
 import { loadPeoplePro, underName } from "@/lib/positions";
 import EvalBadge from "@/app/EvalBadge";
 import GigReqs, { type GigReq } from "./GigReqs";
@@ -25,6 +26,7 @@ export default async function Gigs({ searchParams }: { searchParams: Promise<Rec
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/gigs" title="Gigs">
       <div className="head"><div><h1>Gigs</h1><p className="sub">{isLabor ? `Open spots ${m.orgs.name} posted for freelancers` : "Open spots labor companies need filled"}</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
+      <AdSlot placement="gigs_jobs" />
       {body}
     </Shell>
   );

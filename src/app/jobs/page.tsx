@@ -1,3 +1,4 @@
+import AdSlot from "@/app/AdSlot";
 import { loadPeoplePro, posLabel, underName } from "@/lib/positions";
 import EvalBadge from "@/app/EvalBadge";
 import Shell, { Avatar, Chip } from "@/app/Shell";
@@ -33,6 +34,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/jobs" title="Jobs">
       <div className="head"><div><h1>Jobs</h1><p className="sub">Staff positions and longer-term contracts.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
+      <AdSlot placement="gigs_jobs" />
       {m?.role === "admin" && (
         <details className="box sec"><summary style={{ cursor: "pointer" }} data-testid="new-job"><b>Post a position</b></summary>
           <form action={saveJob} className="form" style={{ marginTop: 10 }}>
