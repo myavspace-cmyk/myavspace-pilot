@@ -24,6 +24,10 @@ Written by Claude on Sat Dec 5, 2026 (ET) for Geovani Lopez, founder of MAVS Ven
 - Suggest a Change is app-wide, and only MyAVSpace admins review it. The admin test account is admin.jamie@example.com.
 
 ## What's built in the pilot
+- PHASE 10 PLATFORM SETTINGS & INTEGRATIONS (Dec 8) — Platform Management Center complete:
+  - /admin/settings (Settings permission, fresh sign-in, audited): name, tagline, support email/phone, website, mailing address (shown on sign-up, help; needed in marketing emails); markets list; registration open/paused, which account types may sign up, paused message (enforced in submit_signup, sign-up page follows it); defaults: platform time zone (pilot_today; currently America/Chicago, Geovani is in New York), early check-in/hours, Communications approval threshold. Only whitelisted keys can be changed.
+  - /admin/integrations (Settings, Billing or Communications): status only, no switches. Supabase, Vercel (env + commit), scheduled jobs (pg_cron last run/failures), Stripe/Resend/Twilio (not connected; shows whether a key is set in Vercel without showing it, what's held, and how to connect).
+  - Migration 20261208160000_platform_settings, rollback in supabase/rollback/, 18 checks passed.
 - PHASE 9 SUPPORT & MODERATION (Dec 8):
   - Members: /support (my requests), /support/new (help, report, dispute, appeal, feedback; ?kind=&type=&id= attaches a gig/job/class/post/org/user, label set by the database), /support/[id] (thread, reply, close). "Report" links on Jobs, Gigs, Classes, Bulletin posts and Find AV Services companies. Support is in the menu; Help links to it. Blocked/rejected/suspended members can send an appeal from /account-status. 10 requests per member per 24 hours.
   - Admins: /admin/support queue (Support or Moderation permission): views (needs attention, mine, unassigned, waiting for member, resolved, all), type filter; reports/appeals start high priority. Ticket page: thread, replies (member notified), internal notes (never shown to member), status/priority/assignee, requester and target info with account links, history.
