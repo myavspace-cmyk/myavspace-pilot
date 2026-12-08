@@ -6,6 +6,7 @@ import type { Membership } from "@/lib/session";
 import Bell from "@/app/Bell";
 import MobileMenu from "@/app/MobileMenu";
 import { createClient } from "@/lib/supabase/server";
+import SiteBanner from "./SiteBanner";
 
 // Icons copied from the demo's ICON set.
 const ICON: Record<string, string> = {
@@ -49,11 +50,17 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   // Job title from the profile; if blank, the role in the active workspace.
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
-  const [{ data: me }, { data: pref }, { data: adminRows }] = user ? await Promise.all([
+  const [{ data: me }, { data: pref }, { data: adminRows }, { data: offData }, { data: notices }] = user ? await Promise.all([
     sb.from("profiles").select("role_title").eq("id", user.id).maybeSingle(),
     sb.from("user_positions").select("av_positions(acronym, title)").eq("user_id", user.id).eq("is_preferred", true).is("removed_at", null).maybeSingle(),
     sb.rpc("my_admin"),
-  ]) : [{ data: null }, { data: null }, { data: null }];
+    sb.rpc("my_features_off"),
+    sb.rpc("content_live", { p_kinds: ["banner", "announcement"] }),
+  ]) : [{ data: null }, { data: null }, { data: null }, { data: null }, { data: null }];
+  // Features switched off for this member (MAVS Admin > Feature Management) drop out of the menu.
+  const off = new Set((offData as string[] | null) ?? []);
+  const FEATURE_OF: Record<string, string> = { "/gigs": "gigs", "/jobs": "jobs", "/classes": "classes", "/bulletin": "bulletin", "/rentals": "rentals", "/warehouse": "warehouse",
+    "/find-av": "find_av", "/requests": "find_av", "/quiz": "quiz", "/evaluations": "evaluations", "/suggest": "suggestions" };
   // MAVS Admin menu items follow the admin's permissions (the admin area itself re-checks everything on each request).
   const adm = ((adminRows as { role: string; permissions: string[] }[] | null) ?? [])[0];
   const inAdmin = !!adm && active.startsWith("/admin");
@@ -91,11 +98,12 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/quiz", "Skills quiz", "classes", kind !== "planner"],
     ["/evaluations", "Evaluations", "classes", kind === "production"],
     ["/suggest", "Suggest a Change", "suggest", true],
+    ["/help", "Help", "suggest", true],
     ["/profile", "Profile", "profile", true],
     ["/plans", "Plans & Billing", "plans", true],
     ["/settings", "Settings", "settings", true],
   ];
-  const shown = tabs.filter((t) => t[3]);
+  const shown = tabs.filter((t) => t[3] && !(FEATURE_OF[t[0]] && off.has(FEATURE_OF[t[0]])));
   const GROUP = ["/bulletin", "/tasks", "/classes", "/gigs", "/jobs"];
   const grouped = shown.filter((t) => GROUP.includes(t[0]));
   const mi = ([href, label, icon]: [string, string, string, boolean]) => ({ href, label, icon: ICON[icon] });
@@ -132,6 +140,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
             rest={shown.filter((t) => t[0] !== "/notifications" && t[0] !== "/" && !GROUP.includes(t[0])).map(mi)} />
         </header>
         {active === "/" && <div className="wm-anchor"><span className="wm" aria-hidden="true" data-testid="watermark" /></div>}
+        {!inAdmin && <SiteBanner items={(notices ?? []) as { id: string; kind: string; title: string; body: string | null; link_url: string | null; link_label: string | null }[]} />}
         <main>{inAdmin ? <div className="adm-layout"><AdminNav active={active} perms={adm!.permissions} isSuper={adm!.role === "super_admin"} /><div className="adm-main">{children}</div></div> : children}</main>
         {inAdmin && <AdminIdle />}
       </div>

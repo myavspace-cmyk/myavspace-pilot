@@ -373,3 +373,13 @@ a.qz-btn.pri:active{background:var(--qz-pur-a);border-color:var(--qz-pur-a)}
 .tg-grid > div{display:grid;gap:4px;align-content:start}
 .ct-row{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:10px}
 @media (max-width:900px){.plc-row{grid-template-columns:1fr 1fr}.tg-grid{grid-template-columns:1fr}}
+/* Phase 6: content and feature pages */
+.md p,.md ul,.md ol{margin:0 0 10px}.md h2,.md h3,.md h4{margin:16px 0 8px}.md ul,.md ol{padding-left:22px}.md li{margin:3px 0}
+.legal-page{min-height:100vh;background:var(--side);padding:24px 16px}.legal-page .box{max-width:760px;margin:0 auto;padding:28px}.legal-page .logo{color:var(--ink);padding:0;margin-bottom:12px}
+.site-banners{display:grid;gap:8px;padding:12px 24px 0}
+.site-banner{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;border-radius:10px;padding:10px 14px;font-size:14px;background:var(--bluebg,#eef3ff);border:1px solid color-mix(in srgb,var(--blue,#2f5bea) 30%,transparent)}
+.site-banner.banner{background:var(--amberbg,#fff5e6);border-color:color-mix(in srgb,var(--amber,#a44b06) 35%,transparent)}
+.site-banner .x{background:none;border:0;font-size:20px;line-height:1;cursor:pointer;color:inherit;padding:0 4px;min-width:32px;min-height:32px}
+.feat-grid{display:grid;gap:10px}.feat-off{opacity:.75}
+.content-preview{border:1px dashed var(--line);border-radius:10px;padding:14px;background:var(--bg)}
+@media(max-width:700px){.site-banners{padding:10px 12px 0}.legal-page .box{padding:18px}}

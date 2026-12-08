@@ -18,14 +18,14 @@ export const ADMIN_GROUPS: { title: string; items: Item[] }[] = [
   { title: "Content", items: [
     { label: "Position Directory", href: "/admin/directory", icon: "list-checks", ok: any("content") },
     { label: "Quiz Management", href: "/admin/quizzes", icon: "clipboard-check", ok: any("content"), match: ["/admin/gear"] },
-    { label: "Content Management", href: null, icon: "book-open", ok: any("content"), soon: "Phase 6" },
+    { label: "Content Management", href: "/admin/content", icon: "book-open", ok: any("content") },
   ] },
   { title: "Engagement", items: [
     { label: "Communications", href: null, icon: "video", ok: any("communications"), soon: "Phase 7" },
     { label: "Marketplace", href: null, icon: "package", ok: any("moderation"), soon: "Phase 9" },
   ] },
   { title: "Platform", items: [
-    { label: "Feature Management", href: null, icon: "lightbulb", ok: any("settings"), soon: "Phase 6" },
+    { label: "Feature Management", href: "/admin/features", icon: "lightbulb", ok: any("settings") },
     { label: "Reports & Analytics", href: null, icon: "presentation", ok: any("analytics"), soon: "Phase 8" },
     { label: "Support & Moderation", href: null, icon: "headphones", ok: any("support", "moderation"), soon: "Phase 9" },
     { label: "Security Center", href: "/admin/security", icon: "shield-check", ok: (_p, s) => s },

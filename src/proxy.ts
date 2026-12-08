@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = ["/login", "/auth/", "/signup", "/mavs-admin/login", "/mavs-admin/accept"];
+const PUBLIC = ["/login", "/auth/", "/signup", "/mavs-admin/login", "/mavs-admin/accept", "/legal", "/p/", "/maintenance"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -37,6 +37,17 @@ export async function proxy(request: NextRequest) {
       const url = request.nextUrl.clone();
       url.pathname = "/account-status";
       url.search = "";
+      return NextResponse.redirect(url);
+    }
+  }
+  // Feature switches and maintenance mode (checked on the server for every member page; the database checks again on writes).
+  const exempt = ["/admin", "/mavs-admin", "/auth/", "/account-status", "/maintenance", "/feature-off", "/legal", "/p/", "/api/", "/login", "/signup"];
+  if (user && !exempt.some((p) => path === p || path.startsWith(p.endsWith("/") ? p : `${p}/`) || path === p.replace(/\/$/, ""))) {
+    const { data: gate } = await supabase.rpc("feature_gate", { p_path: path });
+    if (typeof gate === "string" && gate !== "ok") {
+      const url = request.nextUrl.clone();
+      url.pathname = gate === "maintenance" ? "/maintenance" : "/feature-off";
+      url.search = gate.startsWith("off:") ? `?f=${encodeURIComponent(gate.slice(4))}` : "";
       return NextResponse.redirect(url);
     }
   }
