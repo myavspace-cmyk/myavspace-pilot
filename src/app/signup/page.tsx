@@ -26,6 +26,22 @@ export default async function Signup({ searchParams }: { searchParams: Promise<R
         <p><Link href="/login" className="btn">Go to sign in</Link></p>
       </div></div>);
   }
+  // Platform Settings > Registration: paused, or limited to some account types (the database enforces it too).
+  const { data: pubData } = await (await createClient()).rpc("platform_public");
+  const pub = (pubData ?? { registration_open: true, registration_types: ["freelancer", "planner", "production", "labor"] }) as
+    { registration_open: boolean; registration_types: string[]; registration_closed_message: string | null; support_email: string | null };
+  if (!pub.registration_open) {
+    return (
+      <div className="auth"><div className="box">
+        <div className="logo"><i></i>MyAVSpace</div>
+        <h2 style={{ marginTop: 8 }}>Sign-ups are paused</h2>
+        <p data-testid="signup-closed">{pub.registration_closed_message || "New sign-ups are paused for now."}</p>
+        {pub.support_email && <p className="small">Questions? <a href={`mailto:${pub.support_email}`}>{pub.support_email}</a></p>}
+        <p>Already have an account? <Link href="/login" className="btn">Sign in</Link></p>
+      </div></div>);
+  }
+  const ckinds = CKIND.filter(([v]) => pub.registration_types.includes(v));
+  const kinds = KINDS.filter(([k]) => k === "join" || (k === "freelancer" ? pub.registration_types.includes("freelancer") : ckinds.length > 0));
   // Company search for "join" (server-side, at least 3 letters)
   const q = (sp.q ?? "").trim();
   const matches = kind === "join" && q.length >= 3
@@ -41,7 +57,7 @@ export default async function Signup({ searchParams }: { searchParams: Promise<R
       <p className="mut small" style={{ margin: "6px 0 14px" }}>Already have an account? <Link href="/login">Sign in</Link>.</p>
       {sp.err && <p className="flash err" role="alert" data-testid="signup-err">{sp.err}</p>}
 
-      <div className="list" style={{ marginBottom: 14 }}>{KINDS.map(([k, label, hint]) => (
+      <div className="list" style={{ marginBottom: 14 }}>{kinds.map(([k, label, hint]) => (
         <Link key={k} href={`/signup?kind=${k}`} className="hrow" style={{ textDecoration: "none", color: "inherit", fontWeight: kind === k ? 700 : 400, borderLeft: kind === k ? "3px solid var(--blue)" : "3px solid transparent", paddingLeft: 8 }} data-testid={`signup-kind-${k}`}>
           <span>{label}<div className="small mut" style={{ fontWeight: 400 }}>{hint}</div></span><span>{kind === k ? "✓" : "→"}</span></Link>))}</div>
 
@@ -65,7 +81,7 @@ export default async function Signup({ searchParams }: { searchParams: Promise<R
             </fieldset>)}
           {kind === "company" && <>
             <label className="f">Company name<input name="company" required maxLength={160} defaultValue={keep("company")} data-testid="signup-company" /></label>
-            <label className="f">Company type<select name="ckind" required defaultValue={keep("ckind")} data-testid="signup-ckind"><option value="">Choose…</option>{CKIND.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            <label className="f">Company type<select name="ckind" required defaultValue={keep("ckind")} data-testid="signup-ckind"><option value="">Choose…</option>{ckinds.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           </>}
           <label className="f">Your full name<input name="name" required maxLength={120} autoComplete="name" defaultValue={keep("name")} data-testid="signup-name" /></label>
           <label className="f">Work email<input name="email" type="email" required maxLength={254} autoComplete="email" defaultValue={keep("email")} data-testid="signup-email" /></label>
