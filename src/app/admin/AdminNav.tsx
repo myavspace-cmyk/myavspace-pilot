@@ -21,7 +21,7 @@ export const ADMIN_GROUPS: { title: string; items: Item[] }[] = [
     { label: "Content Management", href: "/admin/content", icon: "book-open", ok: any("content") },
   ] },
   { title: "Engagement", items: [
-    { label: "Communications", href: null, icon: "video", ok: any("communications"), soon: "Phase 7" },
+    { label: "Communications", href: "/admin/comms", icon: "video", ok: any("communications") },
     { label: "Marketplace", href: null, icon: "package", ok: any("moderation"), soon: "Phase 9" },
   ] },
   { title: "Platform", items: [

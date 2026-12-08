@@ -3,7 +3,7 @@ import Link from "next/link";
 import Shell from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
-import { setAdPersonalization, setTheme } from "./actions";
+import { setAdPersonalization, setMessagePrefs, setTheme } from "./actions";
 
 const THEMES: [string, string, string][] = [["light", "Light", "Bright background"], ["dark", "Dark", "Easier on the eyes at load-out"], ["system", "System", "Follow this device"]];
 
@@ -13,6 +13,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const theme = (await cookies()).get("theme")?.value ?? "system";
   const org = s.memberships[0]?.orgs;
   const { data: adPref } = await s.supabase.from("profiles").select("ad_personalization").eq("id", s.user.id).maybeSingle();
+  const { data: cp } = await s.supabase.rpc("my_comm_prefs");
+  const prefs = (cp ?? { marketing_in_app: true, marketing_email: false }) as { marketing_in_app: boolean; marketing_email: boolean };
   const personal = (adPref as { ad_personalization?: boolean } | null)?.ad_personalization !== false;
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/settings" title="Settings">
@@ -38,6 +40,14 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <form action="/auth/signout" method="post" style={{ marginTop: 10 }}><button className="btn">Sign out</button></form>
           <p className="small mut" style={{ marginTop: 14 }}>Closing an account is handled by the pilot team during the pilot. Ask the pilot team to remove an account.</p>
         </div>
+        <form action={setMessagePrefs} className="box" id="messages" style={{ alignSelf: "start" }} data-testid="msg-prefs">
+          <div className="bh"><h2>Messages from MyAVSpace</h2></div>
+          <p className="small" style={{ marginTop: 0 }}>Account, security, billing and maintenance notices always come through. You choose about news and offers.</p>
+          <label className="row small" style={{ gap: 8 }}><input type="checkbox" name="in_app" value="1" defaultChecked={prefs.marketing_in_app} style={{ width: "auto" }} /> News and offers in the app</label>
+          <label className="row small" style={{ gap: 8, marginTop: 6 }}><input type="checkbox" name="email" value="1" defaultChecked={prefs.marketing_email} style={{ width: "auto" }} /> News and offers by email</label>
+          <button className="btn" style={{ marginTop: 10 }}>Save choices</button>
+          <p className="small mut"><Link href="/messages">See your messages</Link></p>
+        </form>
         <form action={setAdPersonalization} className="box" style={{ alignSelf: "start" }} data-testid="ad-pref">
           <div className="bh"><h2>Sponsored messages</h2></div>
           <p className="small" style={{ marginTop: 0 }}>Free plans show a few clearly labelled sponsored messages from AV-industry companies. Paid plans never show them.</p>

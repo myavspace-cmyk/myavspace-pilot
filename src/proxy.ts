@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = ["/login", "/auth/", "/signup", "/mavs-admin/login", "/mavs-admin/accept", "/legal", "/p/", "/maintenance"];
+const PUBLIC = ["/login", "/auth/", "/signup", "/mavs-admin/login", "/mavs-admin/accept", "/legal", "/p/", "/maintenance", "/unsubscribe"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -41,7 +41,7 @@ export async function proxy(request: NextRequest) {
     }
   }
   // Feature switches and maintenance mode (checked on the server for every member page; the database checks again on writes).
-  const exempt = ["/admin", "/mavs-admin", "/auth/", "/account-status", "/maintenance", "/feature-off", "/legal", "/p/", "/api/", "/login", "/signup"];
+  const exempt = ["/admin", "/mavs-admin", "/auth/", "/account-status", "/maintenance", "/feature-off", "/legal", "/p/", "/api/", "/login", "/signup", "/unsubscribe"];
   if (user && !exempt.some((p) => path === p || path.startsWith(p.endsWith("/") ? p : `${p}/`) || path === p.replace(/\/$/, ""))) {
     const { data: gate } = await supabase.rpc("feature_gate", { p_path: path });
     if (typeof gate === "string" && gate !== "ok") {

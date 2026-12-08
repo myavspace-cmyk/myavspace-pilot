@@ -10,6 +10,12 @@ export async function setTheme(f: FormData) {
   redirect("/settings?msg=Theme+saved.");
 }
 
+export async function setMessagePrefs(f: FormData) {
+  const sb = await createClient();
+  const { error } = await sb.rpc("set_comm_prefs", { p_in_app: f.get("in_app") === "1", p_email: f.get("email") === "1" });
+  redirect(`/settings?${error ? `err=${encodeURIComponent(error.message)}` : "msg=Message+choices+saved."}#messages`);
+}
+
 export async function setAdPersonalization(f: FormData) {
   const sb = await createClient();
   const { error } = await sb.rpc("set_ad_personalization", { p_on: f.get("on") === "1" });
