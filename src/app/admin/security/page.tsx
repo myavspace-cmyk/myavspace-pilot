@@ -17,7 +17,7 @@ type Center = { me: string; fresh: boolean; mfa_required: boolean; my_factors: n
 type Audit = { id: number; at: string; admin_email: string | null; action: string; target_type: string | null; target_id: string | null;
   before: Record<string, unknown> | null; after: Record<string, unknown> | null; reason: string | null; aal: string | null; ip: string | null };
 
-const PERMS: AdminPerm[] = ["accounts", "billing", "content", "support"];
+const PERMS: AdminPerm[] = ["accounts", "billing", "content", "support", "advertising", "communications", "moderation", "analytics", "settings"];
 const ROLES = Object.keys(ROLE_LABEL);
 const ALERT_LABEL: Record<string, string> = { new_device: "New device", password_changed: "Password changed", email_changed: "Sign-in email changed",
   suspicious_login: "Repeated failed sign-ins", admin_added: "Administrator added", mfa_reset: "Authenticator reset", emergency_recovery: "Emergency recovery" };
@@ -110,7 +110,7 @@ export default async function SecurityCenter({ searchParams }: { searchParams: P
                 <span className="small mut acct-date">Last sign-in {at(m.last_sign_in)}</span>
               </summary>
               <div className="acct-body">
-                <p className="small" style={{ marginTop: 0 }}>Permissions: {m.permissions.length ? m.permissions.map((p) => PERM_LABEL[p].split(":")[0]).join(", ") : "none"} · Admin since {at(m.since)}
+                <p className="small" style={{ marginTop: 0 }}>Permissions: {m.permissions.length ? m.permissions.map((p) => (PERM_LABEL[p] ?? p).split(":")[0]).join(", ") : "none"} · Admin since {at(m.since)}
                   {m.revoke_reason && <> · Revoked: {m.revoke_reason}</>}</p>
                 {self ? <p className="small mut">Another Super Admin manages your own role, access and authenticator.</p> : m.status !== "active" ? (
                   <form action={restoreAdmin}><input type="hidden" name="user" value={m.user_id} /><button className="btn sm">Restore admin access</button></form>

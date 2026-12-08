@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 
 // MAVS Admin (platform) access. The database decides everything: membership, permissions, AAL2, idle lock,
 // 8-hour limit and blocked status are all checked live in admin_session_state(). These helpers only route people.
-export type AdminPerm = "accounts" | "billing" | "content" | "support";
+export type AdminPerm = "accounts" | "billing" | "content" | "support" | "advertising" | "communications" | "moderation" | "analytics" | "settings";
 export type MyAdmin = { role: string; permissions: AdminPerm[]; state: string; has_factor: boolean; mfa_required: boolean; email_verified: boolean };
 
 export const ROLE_LABEL: Record<string, string> = {
@@ -14,7 +14,12 @@ export const PERM_LABEL: Record<AdminPerm, string> = {
   accounts: "Accounts: sign-ups, approvals, account info, blocking",
   billing: "Billing: plans and memberships",
   content: "Content: positions, quizzes, study materials, gear, evaluation requirements",
-  support: "Support: view accounts for authorized inquiries",
+  support: "Support: view accounts for authorized inquiries, work the support queue",
+  advertising: "Advertising: advertisers, campaigns, placements, ad reports",
+  communications: "Communications: messages and templates to members",
+  moderation: "Moderation: hide or restore listings, reports and appeals",
+  analytics: "Analytics: Reports & Analytics and CSV exports",
+  settings: "Settings: feature switches, maintenance mode, platform settings",
 };
 
 export async function myAdmin(): Promise<MyAdmin | null> {

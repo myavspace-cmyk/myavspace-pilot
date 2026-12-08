@@ -1,3 +1,4 @@
+import ReportLink from "@/app/ReportLink";
 import AdSlot from "@/app/AdSlot";
 import Shell, { fmtDate, fmtTime, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -55,7 +56,7 @@ export default async function Classes({ searchParams }: { searchParams: Promise<
         return (
           <div key={c.id} className="box gig" data-testid="class" data-title={c.title}>
             <div className="row"><span className={`chip ${c.format === "online" ? "blue" : "green"}`}>{c.format === "online" ? "Online" : "In person"}</span>{c.level && <span className="chip">{c.level}</span>}{prepFor.get(c.id) && <span className="chip blue" data-testid="class-prep">{prepFor.get(c.id)} quiz prep</span>}
-              {c.status === "cancelled" && <span className="chip red">Cancelled</span>}</div>
+              {c.status === "cancelled" && <span className="chip red">Cancelled</span>}<span style={{ marginLeft: "auto" }}><ReportLink type="class" id={c.id} /></span></div>
             <h3 style={{ margin: "8px 0 4px" }}>{c.title}</h3>
             {c.description && <p className="small mut" style={{ margin: 0 }}>{c.description}</p>}
             <div className="kv small" style={{ marginTop: 8 }}>

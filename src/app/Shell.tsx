@@ -100,6 +100,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/evaluations", "Evaluations", "classes", kind === "production"],
     ["/suggest", "Suggest a Change", "suggest", true],
     ["/help", "Help", "suggest", true],
+    ["/support", "Support", "bell", true],
     ["/profile", "Profile", "profile", true],
     ["/plans", "Plans & Billing", "plans", true],
     ["/settings", "Settings", "settings", true],

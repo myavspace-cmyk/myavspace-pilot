@@ -1,3 +1,4 @@
+import ReportLink from "@/app/ReportLink";
 import AdSlot from "@/app/AdSlot";
 import { loadPeoplePro, posLabel, underName } from "@/lib/positions";
 import EvalBadge from "@/app/EvalBadge";
@@ -61,7 +62,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
         return (
           <div key={j.id} className="box gig" data-testid="job" data-title={j.title}>
             <div className="row"><Avatar name={j.orgs?.name ?? "?"} /><div><b>{j.orgs?.name}</b><div className="small mut">{j.location}</div></div>
-              <span className={`chip ${/full/i.test(j.job_type) ? "green" : "blue"}`} style={{ marginLeft: "auto" }}>{j.job_type}</span></div>
+              <span className={`chip ${/full/i.test(j.job_type) ? "green" : "blue"}`} style={{ marginLeft: "auto" }}>{j.job_type}</span><ReportLink type="job" id={j.id} /></div>
             <h3 style={{ margin: "8px 0 4px" }}>{j.title}{j.status === "closed" && <span className="chip" style={{ marginLeft: 8 }}>Closed</span>}</h3>
             {j.av_positions && <details className="small req-detail" style={{ margin: "0 0 6px" }} data-testid="job-dir-position"><summary>{posLabel(j.av_positions)} · responsibilities</summary>
               <p style={{ margin: "6px 0" }}>{j.av_positions.overview}</p>{j.av_positions.qualification_note && <p className="pp-q" style={{ margin: 0 }}>{j.av_positions.qualification_note}</p>}</details>}

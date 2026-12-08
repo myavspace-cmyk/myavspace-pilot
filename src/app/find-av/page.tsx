@@ -1,3 +1,4 @@
+import ReportLink from "@/app/ReportLink";
 import AdSlot from "@/app/AdSlot";
 import Shell from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -44,7 +45,7 @@ export default async function FindAV({ searchParams }: { searchParams: Promise<R
               <label key={c.org_id} className="hrow" data-testid="av-company" data-name={c.name} style={{ cursor: "pointer" }}>
                 <span className="row" style={{ alignItems: "flex-start" }}>
                   <input type="checkbox" name="org" value={c.org_id} style={{ width: "auto", marginTop: 4 }} data-testid="pick-company" />
-                  <span><b>{c.name}</b> <span className="small mut">· {c.coverage ?? "Service area not listed"}</span>
+                  <span><b>{c.name}</b> <span className="small mut">· {c.coverage ?? "Service area not listed"}</span> <ReportLink type="org" id={c.org_id} />
                     <div className="small">{c.services.join(", ")}</div>
                     {c.blurb && <div className="small mut">{c.blurb}</div>}</span>
                 </span>
