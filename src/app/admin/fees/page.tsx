@@ -11,6 +11,10 @@ type Rule = { id: string; service: string; category: string | null; kind: string
   starts_on: string | null; ends_on: string | null; active: boolean; note: string | null };
 type Status = { provider: string; held: number; promo_redemptions: number; payers: { payer: string; name: string }[];
   recent: { at: string; event: string; name: string | null; status: string; plan: string | null; price: string | null; sub_status: string | null }[] };
+type Revenue = { provider: string; collected: number; billing_queue_held: number;
+  membership: { paying: number; monthly: number; trials: number; complimentary: number; paused: number; by_plan: { plan: string; n: number; monthly: number | null }[] };
+  marketplace: { client_invoices_sent: number; client_invoices_marked_paid: number; labor_invoices: number; crew_invoices: number; fees_would_apply: number };
+  ads: { agreements_signed: number; invoiced: number; outstanding: number } };
 type Fee = { fee: number; net: number; source: string; category: string };
 
 const SERVICE: Record<string, string> = { completed_payment: "Completed payments (invoices paid)", gig_booking: "Gig bookings (freelancers)",
@@ -41,11 +45,15 @@ export default async function Fees({ searchParams }: { searchParams: Promise<Rec
   const canBill = !!adm?.permissions.includes("billing");
   const shell = (c: React.ReactNode) => (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/admin/fees" title="Revenue & Billing">
-      <div className="head"><div><h1>Revenue &amp; Billing</h1><p className="sub">Platform fees, promo codes and payment syncing. Revenue reports arrive in Phase 8.</p></div>
+      <div className="head"><div><h1>Revenue &amp; Billing</h1><p className="sub">What MyAVSpace has collected, what it would bill, platform fees, promo codes and payment syncing.</p></div>
         <a className="btn sm" href="/admin/promos">Promo codes</a></div>
       <Flash msg={sp.msg} err={sp.err} />{c}
     </Shell>);
-  const [{ data: rulesData, error }, { data: st }] = await Promise.all([s.supabase.rpc("admin_fee_rules"), s.supabase.rpc("admin_billing_status")]);
+  const today = new Date(); const yFrom = sp.rfrom && /^\d{4}-\d{2}-\d{2}$/.test(sp.rfrom) ? sp.rfrom : `${today.getFullYear()}-01-01`;
+  const yTo = sp.rto && /^\d{4}-\d{2}-\d{2}$/.test(sp.rto) ? sp.rto : today.toISOString().slice(0, 10);
+  const [{ data: rulesData, error }, { data: st }, { data: revData }] = await Promise.all([s.supabase.rpc("admin_fee_rules"), s.supabase.rpc("admin_billing_status"),
+    s.supabase.rpc("admin_revenue", { p_from: yFrom, p_to: yTo })]);
+  const rev = revData as Revenue | null;
   if (error || !st) return shell(<div className="empty">Your admin role doesn&apos;t include billing.</div>);
   const rules = (rulesData ?? []) as Rule[];
   const status = st as Status;
@@ -60,6 +68,23 @@ export default async function Fees({ searchParams }: { searchParams: Promise<Rec
       <div style={{ flex: 1, minWidth: 220 }}><b>Payment provider: {status.provider === "none" ? <span className="chip amber">Not connected</span> : <span className="chip green">{status.provider}</span>}</b>
         <div className="small mut">Nothing is charged and nothing is marked paid. {status.held} membership update{status.held === 1 ? "" : "s"} waiting to send once Stripe (or another provider) is connected; each goes once.</div></div>
     </section>
+
+    {rev && <section className="box sec" id="revenue" data-testid="revenue">
+      <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}><h2 style={{ margin: 0 }}>Revenue</h2>
+        <form className="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "flex-end" }} action="/admin/fees#revenue">
+          <label className="small">From<input type="date" name="rfrom" defaultValue={yFrom} /></label><label className="small">To<input type="date" name="rto" defaultValue={yTo} /></label>
+          <button className="btn sm">Apply</button></form></div>
+      <div className="rpt-tiles rev-tiles" style={{ marginTop: 12 }}>
+        <div className="rpt-tile"><span className="small mut">Collected by MyAVSpace</span><b>{money(rev.collected)}</b><span className="small mut">{rev.provider === "none" ? "No payment provider connected yet" : rev.provider}</span></div>
+        <div className="rpt-tile"><span className="small mut">Memberships would bill</span><b>{money(rev.membership.monthly)}/mo</b><span className="small mut">{rev.membership.paying} paying · {rev.membership.trials} on trial · {rev.membership.complimentary} complimentary</span></div>
+        <div className="rpt-tile"><span className="small mut">Platform fees that would apply</span><b>{money(rev.marketplace.fees_would_apply)}</b><span className="small mut">on client invoices marked paid in this period</span></div>
+        <div className="rpt-tile"><span className="small mut">Advertising invoiced</span><b>{money(rev.ads.invoiced)}</b><span className="small mut">{money(rev.ads.outstanding)} outstanding · {money(rev.ads.agreements_signed)} in agreements</span></div>
+      </div>
+      <p className="small mut">Money between members recorded in MyAVSpace (not processed by it): client invoices sent {money(rev.marketplace.client_invoices_sent)}, marked paid {money(rev.marketplace.client_invoices_marked_paid)}; labor company invoices {money(rev.marketplace.labor_invoices)}; crew invoices {money(rev.marketplace.crew_invoices)}.</p>
+      {rev.membership.by_plan.length > 0 && <table className="sc-table small"><thead><tr><th>Plan (active)</th><th>Accounts</th><th>Would bill per month</th></tr></thead>
+        <tbody>{rev.membership.by_plan.map((b) => <tr key={b.plan}><td>{b.plan}</td><td>{b.n}</td><td>{money(b.monthly ?? 0)}</td></tr>)}</tbody></table>}
+      {rev.provider === "none" && <p className="small"><b>Reminder:</b> Stripe isn&apos;t set up yet, so nothing here is real income. Activity charts are under <a href="/admin/reports">Reports &amp; Analytics</a>.</p>}
+    </section>}
 
     <section className="box sec" id="calc"><h2 style={{ marginTop: 0 }}>Fee calculator</h2>
       <p className="small mut" style={{ marginTop: 0 }}>Order: a fee waiver on the account wins; then the account&apos;s plan (usage % on completed payments, booking fee on bookings); then the most specific active rule below.</p>
