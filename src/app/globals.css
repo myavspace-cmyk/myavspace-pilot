@@ -392,7 +392,7 @@ a.qz-btn.pri:active{background:var(--qz-pur-a);border-color:var(--qz-pur-a)}
 .rpt-card figcaption{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--mut);margin-bottom:6px}.rpt-card figcaption b{color:var(--ink);font-size:16px}
 .rpt-card svg{width:100%;height:auto;display:block}
 .rpt-grid line.rpt-grid,.rpt-card .rpt-grid{stroke:var(--line);stroke-width:1}
-.rpt-ax{font-size:11px;fill:var(--mut)}
+.rpt-ax{font-size:19px;fill:var(--mut)}
 .rpt-fill{fill:var(--blue)}.rpt-hit{fill:transparent}.rpt-bar:hover .rpt-fill{fill:var(--pri)}.rpt-bar:hover .rpt-hit{fill:color-mix(in srgb,var(--blue) 8%,transparent)}
 .rpt-empty{height:120px;display:grid;place-items:center;color:var(--mut);font-size:13px;border:1px dashed var(--line);border-radius:8px}
 .rpt-table summary{cursor:pointer;color:var(--mut);margin-top:6px}

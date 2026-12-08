@@ -3,7 +3,7 @@ import { bucketLabel, fmtN } from "@/lib/reports";
 // One-series bar chart drawn as SVG on the server. One color (no legend needed), recessive grid, the total and peak written out,
 // a tooltip on every bar (title), and the numbers as a table underneath for screen readers and copying.
 export default function BarChart({ title, values, buckets, grain, unit }: { title: string; values: number[]; buckets: string[]; grain: string; unit?: string }) {
-  const W = 560, H = 170, padL = 34, padB = 22, padT = 8;
+  const W = 560, H = 190, padL = 50, padB = 30, padT = 12;
   const max = Math.max(...values, 0);
   const top = max <= 4 ? 4 : Math.ceil(max / 4) * 4;
   const n = values.length || 1;
@@ -25,7 +25,7 @@ export default function BarChart({ title, values, buckets, grain, unit }: { titl
               {v > 0 && <path d={`M${x},${y(0)} v${-Math.max(h - 3, 0)} q0,-3 3,-3 h${bw - 6} q3,0 3,3 v${Math.max(h - 3, 0)} z`} className="rpt-fill" />}
               <title>{`${grain === "week" ? "Week of " : ""}${bucketLabel(buckets[i], grain)}: ${fmtN(v, unit)}`}</title></g>;
           })}
-          {buckets.map((b, i) => i % every === 0 ? <text key={b} x={padL + i * slot + slot / 2} y={H - 6} className="rpt-ax" textAnchor="middle">{bucketLabel(b, grain)}</text> : null)}
+          {buckets.map((b, i) => i % every === 0 ? <text key={b} x={padL + i * slot + slot / 2} y={H - 4} className="rpt-ax" textAnchor="middle">{bucketLabel(b, grain)}</text> : null)}
         </svg>
         <details className="rpt-table"><summary className="small">Show numbers</summary>
           <table className="sc-table small"><thead><tr><th>{grain === "week" ? "Week of" : "Month"}</th><th>{title}</th></tr></thead>
