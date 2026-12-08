@@ -26,7 +26,7 @@ export const ADMIN_GROUPS: { title: string; items: Item[] }[] = [
   ] },
   { title: "Platform", items: [
     { label: "Feature Management", href: "/admin/features", icon: "lightbulb", ok: any("settings") },
-    { label: "Reports & Analytics", href: null, icon: "presentation", ok: any("analytics"), soon: "Phase 8" },
+    { label: "Reports & Analytics", href: "/admin/reports", icon: "presentation", ok: any("analytics") },
     { label: "Support & Moderation", href: null, icon: "headphones", ok: any("support", "moderation"), soon: "Phase 9" },
     { label: "Security Center", href: "/admin/security", icon: "shield-check", ok: (_p, s) => s },
     { label: "Integrations", href: null, icon: "external-link", ok: any("settings"), soon: "Phase 10" },

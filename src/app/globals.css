@@ -383,3 +383,20 @@ a.qz-btn.pri:active{background:var(--qz-pur-a);border-color:var(--qz-pur-a)}
 .feat-grid{display:grid;gap:10px}.feat-off{opacity:.75}
 .content-preview{border:1px dashed var(--line);border-radius:10px;padding:14px;background:var(--bg)}
 @media(max-width:700px){.site-banners{padding:10px 12px 0}.legal-page .box{padding:18px}}
+/* Phase 8: reports */
+.rpt-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:16px}
+.rpt-tile{display:flex;flex-direction:column;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.rpt-tile b{font-size:24px;line-height:1.2;color:var(--ink)}
+.rpt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.rpt-card{margin:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.rpt-card figcaption{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--mut);margin-bottom:6px}.rpt-card figcaption b{color:var(--ink);font-size:16px}
+.rpt-card svg{width:100%;height:auto;display:block}
+.rpt-grid line.rpt-grid,.rpt-card .rpt-grid{stroke:var(--line);stroke-width:1}
+.rpt-ax{font-size:19px;fill:var(--mut)}
+.rpt-fill{fill:var(--blue)}.rpt-hit{fill:transparent}.rpt-bar:hover .rpt-fill{fill:var(--pri)}.rpt-bar:hover .rpt-hit{fill:color-mix(in srgb,var(--blue) 8%,transparent)}
+.rpt-empty{height:120px;display:grid;place-items:center;color:var(--mut);font-size:13px;border:1px dashed var(--line);border-radius:8px}
+.rpt-table summary{cursor:pointer;color:var(--mut);margin-top:6px}
+.rpt-hbars{display:grid;gap:8px}.rpt-hbar{display:grid;grid-template-columns:170px 1fr 40px 70px;gap:10px;align-items:center;font-size:14px}
+.rpt-track{height:10px;background:var(--bg);border-radius:6px;overflow:hidden}.rpt-track i{display:block;height:100%;background:var(--blue);border-radius:0 4px 4px 0}
+.rev-tiles .rpt-tile b{font-size:20px}
+@media(max-width:700px){.rpt-hbar{grid-template-columns:110px 1fr 32px}.rpt-hbar>.small{display:none}.rpt-grid{grid-template-columns:1fr}}
