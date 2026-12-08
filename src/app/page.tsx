@@ -1,3 +1,4 @@
+import Markdown from "./Markdown";
 import AdSlot from "@/app/AdSlot";
 import Link from "next/link";
 import Shell, { Chip, fmtDate } from "./Shell";
@@ -29,6 +30,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const orgName = new Map((shareNames ?? []).map((o) => [o.id, o.name]));
   const teams = (e: Ev) => [...new Set((shares ?? []).filter((x) => x.event_id === e.id).map((x) => x.labor_org === e.production_org ? "In-house team" : orgName.get(x.labor_org) ?? null).filter(Boolean))];
   const first = (s.profile?.full_name ?? "").split(" ")[0];
+  // Welcome message written in MAVS Admin > Content Management (shown to the account types it targets).
+  const { data: wData } = await s.supabase.rpc("content_live", { p_kinds: ["welcome"] });
+  const welcome = ((wData ?? []) as { id: string; title: string; body: string | null; link_url: string | null; link_label: string | null }[]).slice(0, 1);
   return (
     <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
       <div className="home-hero">
@@ -36,6 +40,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       </div>
       <div className="sim-note pilot-note">Pilot. Every company, person and show here is fictional.</div>
       <Flash msg={sp.msg} err={sp.err} />
+      {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Get started"}</a>}</section>)}
       <AdSlot placement="dashboard" />
       {s.isFreelancer && (pending ?? 0) > 0 && (
         <div className="box sec"><div className="row"><b>You have {pending} booking offer{pending === 1 ? "" : "s"} waiting.</b><Link className="btn pri sm" href="/schedule?v=agenda" style={{ marginLeft: "auto" }}>Review offers</Link></div></div>
