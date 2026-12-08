@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 // One-click unsubscribe from MyAVSpace marketing email (the link goes in every marketing email once email is connected).
@@ -5,7 +6,6 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 async function unsubscribe(f: FormData) {
   "use server";
-  const { redirect } = await import("next/navigation");
   const sb = await createClient();
   const { data } = await sb.rpc("comm_unsubscribe", { p_token: String(f.get("t") ?? "") });
   redirect(`/unsubscribe?done=${data === "ok" ? "1" : "0"}`);

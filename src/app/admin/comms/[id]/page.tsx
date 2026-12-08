@@ -83,7 +83,7 @@ export default async function CommEdit({ params, searchParams }: { params: Promi
         {m && <>
           <section className="box sec"><h2 style={{ marginTop: 0 }}>Preview</h2>
             <div className="content-preview"><p className="small mut" style={{ marginTop: 0 }}>{CATEGORY[m.category][0]} message</p><h3 style={{ marginTop: 0 }}>{m.subject}</h3>
-              <Markdown text={(m.body ?? "").replaceAll("{{first_name}}", (s.profile?.full_name ?? "there").split(" ")[0])} />
+              <Markdown text={(m.body ?? "").split("{{first_name}}").join((s.profile?.full_name ?? "there").split(" ")[0])} />
               {m.link_url && <span className="btn sm pri">{m.link_label || "Open"}</span>}</div>
           </section>
           {draft && p && <section className="box sec" data-testid="comm-counts"><h2 style={{ marginTop: 0 }}>Recipients</h2>
