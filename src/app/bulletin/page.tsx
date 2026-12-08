@@ -1,3 +1,4 @@
+import ReportLink from "@/app/ReportLink";
 import AdSlot from "@/app/AdSlot";
 import Link from "next/link";
 import Shell, { Avatar } from "@/app/Shell";
@@ -50,7 +51,7 @@ export default async function Bulletin({ searchParams }: { searchParams: Promise
         return (
           <article key={p.id} className="box post" data-testid="post" data-kind={p.kind}>
             <div className="row"><span className={`chip ${kc}`}>{kl}</span>{p.pinned && <span className="chip" data-testid="pinned">Pinned</span>}
-              <span className="small mut" style={{ marginLeft: "auto" }}>{new Date(p.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span></div>
+              <span className="small mut" style={{ marginLeft: "auto" }}>{new Date(p.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span><ReportLink type="post" id={p.id} /></div>
             <h3 style={{ margin: "8px 0 4px" }}>{p.title}</h3>
             {p.body && <p className="small" style={{ margin: 0, whiteSpace: "pre-wrap" }}>{p.body}</p>}
             <div className="row small mut" style={{ marginTop: 8 }}><Avatar name={names.get(p.author) ?? "?"} />{names.get(p.author) ?? "Someone"} · {p.orgs?.name}{p.events ? ` · ${p.events.name}` : ""}{m?.org_id === p.org_id ? ` · ${AUD[p.audience]}` : ""}</div>

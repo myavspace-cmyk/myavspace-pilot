@@ -22,12 +22,12 @@ export const ADMIN_GROUPS: { title: string; items: Item[] }[] = [
   ] },
   { title: "Engagement", items: [
     { label: "Communications", href: "/admin/comms", icon: "video", ok: any("communications") },
-    { label: "Marketplace", href: null, icon: "package", ok: any("moderation"), soon: "Phase 9" },
+    { label: "Marketplace", href: "/admin/marketplace", icon: "package", ok: any("moderation") },
   ] },
   { title: "Platform", items: [
     { label: "Feature Management", href: "/admin/features", icon: "lightbulb", ok: any("settings") },
     { label: "Reports & Analytics", href: "/admin/reports", icon: "presentation", ok: any("analytics") },
-    { label: "Support & Moderation", href: null, icon: "headphones", ok: any("support", "moderation"), soon: "Phase 9" },
+    { label: "Support & Moderation", href: "/admin/support", icon: "headphones", ok: any("support", "moderation") },
     { label: "Security Center", href: "/admin/security", icon: "shield-check", ok: (_p, s) => s },
     { label: "Integrations", href: null, icon: "external-link", ok: any("settings"), soon: "Phase 10" },
     { label: "Platform Settings", href: null, icon: "wrench", ok: any("settings"), soon: "Phase 10" },

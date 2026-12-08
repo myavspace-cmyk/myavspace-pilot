@@ -19,6 +19,7 @@ export default async function Help() {
           {list.map((i) => <details key={i.id} className="acct" open={list.length === 1}><summary className="acct-sum"><b>{i.title}</b></summary>
             <div className="acct-body"><Markdown text={i.body} />{i.link_url && <a className="btn sm" href={i.link_url}>{i.link_label || "Open"}</a>}</div></details>)}
         </section>) : null; })}
+      <p><a className="btn" href="/support/new">Contact support</a> <a className="btn" href="/support">My requests</a></p>
       <p className="small mut"><a href="/legal/terms">Terms of Service</a> · <a href="/legal/privacy">Privacy Policy</a> · <a href="/legal/guidelines">Community Guidelines</a></p>
     </Shell>
   );

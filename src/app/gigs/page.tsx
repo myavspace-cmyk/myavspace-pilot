@@ -1,3 +1,4 @@
+import ReportLink from "@/app/ReportLink";
 import AdSlot from "@/app/AdSlot";
 import { loadPeoplePro, underName } from "@/lib/positions";
 import EvalBadge from "@/app/EvalBadge";
@@ -46,7 +47,7 @@ export default async function Gigs({ searchParams }: { searchParams: Promise<Rec
         <div className="list">{open.map((g) => (
           <div key={g.gig_id} className="req" data-testid="open-gig" data-gig={g.gig_id}>
             <div className="row"><b>{g.position}</b><span className="small mut">{g.event_name} · {[g.venue, g.city].filter(Boolean).join(", ")}</span>
-              <span style={{ marginLeft: "auto" }}><b data-testid="gig-rate-shown">{money(g.rate)}/h</b></span></div>
+              <span style={{ marginLeft: "auto" }}><b data-testid="gig-rate-shown">{money(g.rate)}/h</b></span><ReportLink type="gig" id={g.gig_id} /></div>
             <div className="small mut">{fmtDate(g.work_date)} · call {fmtTime(g.call_time)} · {g.hours} h · posted by {g.labor_name}</div>
             {g.notes && <p className="small" style={{ margin: "4px 0 0" }}>{g.notes}</p>}
             <GigReqs r={reqMap.get(g.gig_id)} />
