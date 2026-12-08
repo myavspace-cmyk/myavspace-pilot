@@ -77,6 +77,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   const tabs: [string, string, string, boolean][] = [
     ["/notifications", "Notifications", "bell", true],
     ["/", "Home", "dashboard", true],
+    ["/messages", "Messages", "bulletin", true],
     // Grouped in one outlined box in the desktop sidebar (see GROUP below).
     ["/bulletin", "Bulletin", "bulletin", kind !== "planner"],
     ["/tasks", "Tasks", "tasks", kind !== "planner"],
