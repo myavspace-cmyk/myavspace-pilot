@@ -39,7 +39,8 @@
 .lg-soc{width:76px;height:56px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;border:1px solid rgba(210,200,230,.35);background:rgba(20,14,32,.6);cursor:pointer}
 .lg-soc:hover{border-color:#c27cff;background:rgba(130,8,201,.25)}
 .lg-foot{width:100%;max-width:520px;text-align:center;padding:12px 0 22px}
-.lg-slogan{display:flex;align-items:center;gap:14px;justify-content:center;font-size:16px;margin:0 0 10px;color:#f2ecfa}
-.lg-slogan i{flex:0 1 72px;height:2px;background:#8208C9;box-shadow:0 0 8px rgba(130,8,201,.8)}
+.lg-slogan{display:flex;align-items:center;gap:14px;justify-content:center;font-size:16px;margin:0 0 10px;color:#f2ecfa;white-space:nowrap}
+@media (max-width:400px){.lg-slogan{font-size:14px;gap:10px}}
+.lg-slogan i{flex:0 1 72px;min-width:20px;height:2px;background:#8208C9;box-shadow:0 0 8px rgba(130,8,201,.8)}
 .lg-links{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;font-size:13px}.lg-links a{color:#b9b0c9;text-decoration:none}.lg-links a:hover{color:#fff;text-decoration:underline}
 @media (prefers-reduced-motion:reduce){.lg *{transition:none!important}.lg-spin{animation-duration:2s}}
