@@ -95,9 +95,8 @@ export default async function LandingEditor({ searchParams }: { searchParams: Pr
           </div></details>
 
           <details className="box sec" id="login"><summary><b>Login page</b> <a href="/login" target="_blank" className="small">open the live login page</a></summary><div className="form" style={{ marginTop: 12 }}>
-            <SiteImageInput name="l_image" label="Background photo (fixed, full screen)" folder="login" defaultValue={lg.image} />
-            <label className="f">Background darkness (black overlay, 40–90%)<input name="l_dark" type="number" min={40} max={90} step={1} defaultValue={lg.darkness} /></label>
-            <SiteImageInput name="l_logo" label="Logo (blank = the standard white MyAVSpace logo)" folder="login" defaultValue={lg.logo} />
+            <input type="hidden" name="l_image" value={lg.image} /><input type="hidden" name="l_dark" value={lg.darkness} />
+            <SiteImageInput name="l_logo" label="Logo (blank = the standard white MyAVSpace logo). The login page background is plain black." folder="login" defaultValue={lg.logo} />
             <label className="f">Heading<input name="l_heading" required minLength={2} maxLength={60} defaultValue={lg.heading} /></label>
             <label className="f">Subtitle<input name="l_sub" maxLength={120} defaultValue={lg.subtitle} /></label>
             <label className="f">Footer slogan<input name="l_slogan" maxLength={80} defaultValue={lg.slogan} /></label>
