@@ -32,6 +32,8 @@ export async function saveLanding(f: FormData) {
     ecosystem: { show: on(f, "eco_show"), nodes: lines(v(f, "eco_nodes")).slice(0, 8) },
     join: { show: on(f, "j_show"), title1: v(f, "j_title1"), title2: v(f, "j_title2"), subtitle: v(f, "j_sub"), body: v(f, "j_body"), benefits: lines(v(f, "j_benefits")), cta_label: v(f, "j_cta") },
     strip: { show: on(f, "s_show"), images: d.strip.images.map((_, i) => ({ image: v(f, `s_${i}_image`), alt: v(f, `s_${i}_alt`), label: v(f, `s_${i}_label`) })) },
+    login: { image: v(f, "l_image"), darkness: Math.round(Number(v(f, "l_dark") || 75)), logo: v(f, "l_logo"), heading: v(f, "l_heading"),
+      subtitle: v(f, "l_sub"), slogan: v(f, "l_slogan"), providers: { google: on(f, "l_google"), apple: on(f, "l_apple"), azure: on(f, "l_azure") } },
     footer: { about: v(f, "f_about"), copyright: v(f, "f_copy"), social: { instagram: v(f, "f_instagram"), linkedin: v(f, "f_linkedin"), facebook: v(f, "f_facebook"), youtube: v(f, "f_youtube") } },
   };
   done((await sb.rpc("admin_landing_save", { p: next })).error, "Draft saved. Preview it, then publish when it's ready.");

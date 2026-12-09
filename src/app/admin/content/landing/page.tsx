@@ -2,7 +2,8 @@ import Link from "next/link";
 import Shell from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
-import type { LandingContent } from "@/lib/landing";
+import { LOGIN_DEFAULT, type LandingContent } from "@/lib/landing";
+import { PROVIDERS, configuredProviders } from "@/lib/auth-providers";
 import SiteImageInput from "./SiteImageInput";
 import { publishLanding, restoreLanding, saveLanding } from "./actions";
 
@@ -14,9 +15,10 @@ const when = (d: string | null) => (d ? new Date(d).toLocaleString("en-US", { mo
 export default async function LandingEditor({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireUser();
-  const { data, error } = await s.supabase.rpc("admin_landing");
+  const [{ data, error }, ready] = await Promise.all([s.supabase.rpc("admin_landing"), configuredProviders()]);
   const a = data as A | null;
   const d = a?.draft;
+  const lg = { ...LOGIN_DEFAULT, ...(d?.login ?? {}) };
   const Show = ({ name, on, label = "Show this section" }: { name: string; on: boolean; label?: string }) =>
     <label className="f row small full" style={{ gap: 6 }}><input type="checkbox" name={name} value="1" defaultChecked={on} style={{ width: "auto" }} /> {label}</label>;
   return (
@@ -90,6 +92,18 @@ export default async function LandingEditor({ searchParams }: { searchParams: Pr
                 <SiteImageInput name={`s_${i}_image`} label="Photo" folder="strip" defaultValue={x.image} />
                 <label className="f">Label<input name={`s_${i}_label`} maxLength={30} defaultValue={x.label} /></label>
                 <label className="f">Photo description<input name={`s_${i}_alt`} maxLength={160} defaultValue={x.alt} /></label></div></fieldset>)}
+          </div></details>
+
+          <details className="box sec" id="login"><summary><b>Login page</b> <a href="/login" target="_blank" className="small">open the live login page</a></summary><div className="form" style={{ marginTop: 12 }}>
+            <SiteImageInput name="l_image" label="Background photo (fixed, full screen)" folder="login" defaultValue={lg.image} />
+            <label className="f">Background darkness (black overlay, 40–90%)<input name="l_dark" type="number" min={40} max={90} step={1} defaultValue={lg.darkness} /></label>
+            <SiteImageInput name="l_logo" label="Logo (blank = the standard white MyAVSpace logo)" folder="login" defaultValue={lg.logo} />
+            <label className="f">Heading<input name="l_heading" required minLength={2} maxLength={60} defaultValue={lg.heading} /></label>
+            <label className="f">Subtitle<input name="l_sub" maxLength={120} defaultValue={lg.subtitle} /></label>
+            <label className="f">Footer slogan<input name="l_slogan" maxLength={80} defaultValue={lg.slogan} /></label>
+            <fieldset className="sc-perms full"><legend className="small">Social sign-in buttons (each shows only when it&apos;s also set up in Supabase &gt; Authentication &gt; Providers)</legend>
+              {PROVIDERS.map((p) => <label key={p.id} className="small"><input type="checkbox" name={`l_${p.id}`} value="1" defaultChecked={!!lg.providers?.[p.id]} /> {p.label}{" "}
+                {ready[p.id] ? <span className="chip green">set up in Supabase</span> : <span className="chip amber">not set up in Supabase yet: hidden</span>}</label>)}</fieldset>
           </div></details>
 
           <details className="box sec"><summary><b>Footer</b></summary><div className="form" style={{ marginTop: 12 }}>
