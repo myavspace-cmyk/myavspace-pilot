@@ -37,7 +37,7 @@ export default async function LandingEditor({ searchParams }: { searchParams: Pr
             <label className="f">Headline, line 2 (purple)<input name="h_title2" required maxLength={40} defaultValue={d.hero.title2} /></label>
             <label className="f">Tagline<input name="h_tagline" maxLength={80} defaultValue={d.hero.tagline} /></label>
             <label className="f full">Description<textarea name="h_body" rows={2} maxLength={300} defaultValue={d.hero.body} /></label>
-            <SiteImageInput name="h_image" label="Background photo (stage, LED walls, lighting, crew)" folder="hero" defaultValue={d.hero.image} />
+            <SiteImageInput name="h_image" label="Page background photo (fixed behind the whole page with a dark overlay)" folder="hero" defaultValue={d.hero.image} />
             <label className="f">Photo description for screen readers<input name="h_image_alt" maxLength={160} defaultValue={d.hero.image_alt} /></label>
             <label className="f">Join button text<input name="h_join" maxLength={24} defaultValue={d.hero.join_label} /></label>
             <label className="f">Login button text<input name="h_login" maxLength={24} defaultValue={d.hero.login_label} /></label>

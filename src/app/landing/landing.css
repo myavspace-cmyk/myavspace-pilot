@@ -1,6 +1,6 @@
 /* Public landing page. Brand purple #8208C9 (buttons, glows); #b066f5 is the same hue lightened so purple TEXT passes contrast on black.
    Interactive elements keep the 4px radius. Scoped under .lp so nothing leaks into the signed-in app. */
-.lp{--p:#8208C9;--pt:#b066f5;--bg:#07050b;--bg2:#0f0818;--line:rgba(176,102,245,.22);--mut:#c3bcd0;background:var(--bg);color:#fff;font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.lp{position:relative;isolation:isolate;--p:#8208C9;--pt:#b066f5;--bg:#07050b;--bg2:#0f0818;--line:rgba(176,102,245,.22);--mut:#c3bcd0;background:var(--bg);color:#fff;font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 .lp *{box-sizing:border-box}
 .lp a{color:inherit}
 .lp-purple{color:var(--pt)}
@@ -13,6 +13,14 @@
 .lp-btn-ghost{border:2px solid #fff;color:#fff;background:rgba(7,5,11,.35)}.lp-btn-ghost:hover{background:#fff;color:#0b0612}
 .lp-btn-sm{min-height:40px;padding:0 18px;font-size:13px}
 
+/* Fixed page background: the photo stays still, a 65% black overlay sits above it and below all content, and it never takes clicks. */
+.lp-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+@supports (height:100lvh){.lp-bg{bottom:auto;height:100lvh}}
+.lp-bg img{width:100%;height:100%;object-fit:cover;object-position:center center;display:block}
+.lp-bg::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.65)}
+.lp-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.lp-fixed .lp-eco-sec{background:radial-gradient(ellipse 50% 60% at 25% 50%,rgba(130,8,201,.16),transparent 70%),rgba(10,5,18,.35)}
+.lp-fixed .lp-foot{background:rgba(0,0,0,.55);backdrop-filter:blur(2px)}
 /* Hero */
 .lp-hero{position:relative;min-height:min(100vh,860px);display:flex;flex-direction:column;isolation:isolate}
 .lp-hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:right center;z-index:-2}

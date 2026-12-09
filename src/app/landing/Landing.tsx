@@ -13,15 +13,16 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
   const year = new Date().getFullYear();
   const nodes = c.ecosystem.nodes.slice(0, 8);
   return (
-    <div className="lp">
+    <div className={`lp${h.image ? " lp-fixed" : ""}`}>
+      {/* Fixed photo behind the whole page (stays put while content scrolls; works on iOS, unlike background-attachment: fixed). */}
+      {h.image && <div className="lp-bg" aria-hidden="true"><img src={h.image} alt="" fetchPriority="high" decoding="async"
+        {...(h.image === "/brand/hero-live-events.webp" ? { srcSet: "/brand/hero-live-events-1000.webp 1000w, /brand/hero-live-events.webp 1672w", sizes: "100vw" } : {})} /></div>}
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&display=swap" precedence="default" />
       {preview && <div className="lp-preview" role="status">Preview of the draft. Visitors still see the published version.</div>}
       {c.banner.show && c.banner.text && <div className="lp-banner">{c.banner.text}{c.banner.link && <> <a href={c.banner.link}>{c.banner.link_label || "Learn more"}</a></>}</div>}
 
       <header className="lp-hero">
-        {h.image ? <img className="lp-hero-img" src={h.image} alt={h.image_alt || ""} fetchPriority="high" decoding="async"
-          {...(h.image === "/brand/hero-live-events.webp" ? { srcSet: "/brand/hero-live-events-1000.webp 1000w, /brand/hero-live-events.webp 1672w", sizes: "100vw" } : {})} /> : <div className="lp-stage" aria-hidden="true"><i /><i /><i /><i /><b /></div>}
-        <div className="lp-hero-shade" aria-hidden="true" />
+        {h.image ? (h.image_alt ? <span className="lp-sr">{h.image_alt}</span> : null) : <><div className="lp-stage" aria-hidden="true"><i /><i /><i /><i /><b /></div><div className="lp-hero-shade" aria-hidden="true" /></>}
         <nav className="lp-top" aria-label="Site">
           <a href="/" className="lp-logo-link"><img src="/brand/logo-watermark-white.png" alt="MyAVSpace" className="lp-logo-sm" /></a>
           <div className="lp-top-links"><a href="#explore">Explore</a><a href="/login" className="lp-btn lp-btn-ghost lp-btn-sm">{h.login_label || "LOGIN"}</a></div>
