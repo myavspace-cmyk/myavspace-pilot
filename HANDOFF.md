@@ -24,6 +24,7 @@ Written by Claude on Sat Dec 5, 2026 (ET) for Geovani Lopez, founder of MAVS Ven
 - Suggest a Change is app-wide, and only MyAVSpace admins review it. The admin test account is admin.jamie@example.com.
 
 ## What's built in the pilot
+- Dec 9: corner radius is 4px everywhere (--r-btn), the email-less Super Admin setup link was revoked, and docs/HANDOFF-PERPLEXITY.md holds the handoff note for Perplexity (takes over Dec 10).
 - PHASE 11 EMAIL NOTIFICATIONS (Dec 8) — built and deployed, sending OFF until Resend is set up (docs/email-setup.md):
   - Emails ride on the existing in-app notifications: trigger notification_email copies each emailable notification to public.email_outbox for the same person, so recipients follow the same access rules (no second permission system). Communications "held" email deliveries flow into the same outbox. Email text is the notification line plus a button back into the app; no contacts, pay, files or notes.
   - New notifications that were missing: show details changed / show canceled (events trigger; there's no cancel button in the app yet, any status 'canceled' triggers it), schedule changes on already-routed positions, booking-confirmed receipt (email only), company invitations to people without an account, and hourly reminders (call tomorrow, check-in due, invoice needed, recap ready; once each via notifications.dedupe_key).
