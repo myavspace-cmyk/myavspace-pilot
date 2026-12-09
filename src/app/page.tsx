@@ -9,8 +9,8 @@ import Flash from "./Flash";
 import { requireUser } from "@/lib/session";
 
 export async function generateMetadata() {
-  const title = "MyAVSpace | The Live Events Marketplace";
-  const description = "Connect with live event professionals, AV production companies, equipment rental providers, venues, business services and industry opportunities through MyAVSpace.";
+  const title = "MyAVSpace | The AV Industry Marketplace";
+  const description = "The AV industry marketplace: connect with AV and live event professionals, AV production companies, equipment rental providers, venues, business services and industry opportunities through MyAVSpace.";
   return { title, description, openGraph: { title, description, type: "website", siteName: "MyAVSpace", images: [{ url: "/brand/logo-watermark-dark.png", width: 640, height: 331, alt: "MyAVSpace" }] },
     twitter: { card: "summary", title, description } };
 }
