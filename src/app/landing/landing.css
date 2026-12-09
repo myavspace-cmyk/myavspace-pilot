@@ -123,3 +123,5 @@ a.lp-cat:hover{transform:translateY(-4px);border-color:rgba(176,102,245,.7);box-
   .lp-benefits{grid-template-columns:minmax(0,1fr)}.lp-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.lp-foot-links{grid-template-columns:repeat(2,minmax(0,1fr))}
   .lp-eco-label{font-size:16px}}
 @media (prefers-reduced-motion:reduce){.lp-eco-line{animation:none}.lp *{transition:none!important}}
+/* Less empty space between the hero and the first section */
+.lp-hero + .lp-sec,.lp-hero + .lp-banner + .lp-sec{padding-top:clamp(24px,3.5vw,44px)}
