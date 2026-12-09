@@ -2,32 +2,67 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { PROVIDERS, configuredProviders, type ProviderId } from "@/lib/auth-providers";
 
-const back = (q: Record<string, string>) => redirect(`/login?${new URLSearchParams(q)}`);
+const back = (q: Record<string, string>, page = "/login") => redirect(`${page}?${new URLSearchParams(q)}`);
+const origin = async () => { const h = await headers(); return h.get("origin") ?? `https://${h.get("host")}`; };
 
 export async function signInWithPassword(form: FormData) {
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   const password = String(form.get("password") ?? "");
+  if (!email.includes("@")) back({ err: "Enter the email you joined with.", email });
+  if (!password) back({ err: "Enter your password, or use “Email me a sign-in link”.", email });
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) back({ err: "Email or password is wrong.", email });
-  redirect("/");
+  if (error) back({ err: /confirm/i.test(error.message) ? "Confirm your email first: use the link we sent you." : "Email or password is wrong.", email });
+  redirect("/");  // "/" sends each person to the right dashboard; blocked, suspended or unapproved accounts go to /account-status
 }
 
 export async function sendSignInLink(form: FormData) {
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   if (!email.includes("@")) back({ err: "Enter your email.", email });
-  const h = await headers();
-  const origin = h.get("origin") ?? `https://${h.get("host")}`;
   const supabase = await createClient();
   // Accounts are only created for emails that joined or were invited: a database rule rejects everyone else.
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    options: { shouldCreateUser: true, emailRedirectTo: `${origin}/auth/callback` },
-  });
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: `${await origin()}/auth/callback` } });
   if (error) {
     const invite = /database error|invite/i.test(error.message);
-    back({ err: invite ? "There's no account for that email yet. Join from the sign-in page first." : error.message, email });
+    back({ err: invite ? "There's no account for that email yet. Sign up first." : error.message, email });
   }
   back({ sent: "1", email });
+}
+
+// Google / Apple / Microsoft through Supabase Auth. Only providers configured in Supabase AND turned on by an admin are accepted.
+// New people still have to sign up first (the same database rule refuses unknown emails); account blocks and admin MFA still apply.
+export async function signInWithProvider(form: FormData) {
+  const provider = String(form.get("provider") ?? "") as ProviderId;
+  if (!PROVIDERS.some((p) => p.id === provider)) back({ err: "That sign-in option isn't available." });
+  const supabase = await createClient();
+  const [{ data: look }, ready] = await Promise.all([supabase.rpc("landing_public"), configuredProviders()]);
+  const on = (look as { login?: { providers?: Record<string, boolean> } } | null)?.login?.providers?.[provider];
+  if (!on || !ready[provider]) back({ err: "That sign-in option isn't available yet." });
+  const { data, error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: `${await origin()}/auth/callback` } });
+  const url = data?.url;
+  if (error || !url) return back({ err: "Couldn't start that sign-in. Try again, or use your email." });
+  redirect(url);
+}
+
+// Forgot password: always the same answer, so the page never reveals whether an email has an account.
+export async function requestPasswordReset(form: FormData) {
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  if (!email.includes("@")) back({ err: "Enter the email you joined with.", email }, "/forgot-password");
+  const supabase = await createClient();
+  await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${await origin()}/auth/callback?next=/reset-password` });
+  back({ sent: "1", email }, "/forgot-password");
+}
+
+export async function setNewPassword(form: FormData) {
+  const pw = String(form.get("password") ?? ""); const pw2 = String(form.get("password2") ?? "");
+  if (pw.length < 8) back({ err: "Use at least 8 characters." }, "/reset-password");
+  if (pw !== pw2) back({ err: "The two passwords don't match." }, "/reset-password");
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) back({ err: "That reset link expired. Request a new one." }, "/forgot-password");
+  const { error } = await supabase.auth.updateUser({ password: pw });
+  if (error) back({ err: /weak|pwned|leaked|compromised/i.test(error.message) ? "That password is too easy to guess or has appeared in a data leak. Pick another." : error.message }, "/reset-password");
+  redirect(`/?msg=${encodeURIComponent("Password updated.")}`);
 }

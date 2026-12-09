@@ -9,8 +9,15 @@ export type LandingContent = {
   join: { show: boolean; title1: string; title2: string; subtitle: string; body: string; benefits: string[]; cta_label: string };
   strip: { show: boolean; images: { image: string; alt: string; label: string }[] };
   footer: { about: string; social: Record<string, string>; copyright: string };
+  login?: LoginLook;
   pages?: string[];
   contact?: { support_email: string | null; support_phone: string | null; website_url: string | null };
 };
 export const NODE_ICONS = ["video", "users", "speaker", "briefcase", "sparkles", "truck", "rigging", "building"];
 export const STRIP_ICONS = ["video", "sparkles", "users", "truck", "speaker", "rigging"];
+
+// Login page look (Content Management > Landing page > Login page).
+export type LoginLook = { image: string; darkness: number; logo: string; heading: string; subtitle: string; slogan: string;
+  providers: { google?: boolean; apple?: boolean; azure?: boolean } };
+export const LOGIN_DEFAULT: LoginLook = { image: "/brand/hero-live-events.webp", darkness: 75, logo: "", heading: "Welcome Back",
+  subtitle: "Log in to your MyAVSpace account.", slogan: "Connect. Collaborate. Create.", providers: {} };

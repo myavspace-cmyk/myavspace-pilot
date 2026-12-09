@@ -1,0 +1,42 @@
+/* Sign-in, forgot password, reset password. Minimal: solid black background, Merriweather heading,
+   #8208C9 buttons, 4px corners on buttons and fields. Scoped under .lg. */
+.lg{position:relative;isolation:isolate;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;background:#000000;color:#fff;font:16px/1.5 Inter,system-ui,sans-serif;padding:0 20px}
+.lg *{box-sizing:border-box}
+.lg-main{width:100%;max-width:440px;display:flex;flex-direction:column;align-items:stretch;padding:clamp(28px,7vh,72px) 0 24px;flex:1}
+.lg-logo-link{align-self:center;display:inline-flex;border-radius:4px}.lg-logo{width:min(230px,62vw);height:auto;display:block}
+.lg-h1{font-family:Merriweather,Georgia,serif;font-weight:900;font-size:clamp(30px,7vw,40px);line-height:1.15;text-align:center;margin:22px 0 6px;letter-spacing:-.005em}
+.lg-sub{text-align:center;color:#e3dcef;margin:0 0 26px;font-size:17px}
+.lg-form{display:flex;flex-direction:column}
+.lg-label{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;margin:0 0 8px}.lg-label svg{color:#c27cff}
+.lg-input{width:100%;min-height:52px;padding:0 16px;border-radius:4px;border:1px solid rgba(210,200,230,.35);background:rgba(20,14,32,.72);color:#fff;font:inherit;font-size:16px;margin-bottom:18px;transition:border-color .15s,box-shadow .15s}
+.lg-input::placeholder{color:#9b92ad}
+.lg-input:focus{outline:none;border-color:#a64ff2;box-shadow:0 0 0 3px rgba(130,8,201,.45)}
+.lg-input:-webkit-autofill{-webkit-text-fill-color:#fff;-webkit-box-shadow:0 0 0 1000px #1a1228 inset;caret-color:#fff}
+.lg-pw{position:relative}.lg-pw .lg-input{padding-right:54px}
+.lg-eye{position:absolute;right:4px;top:4px;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;background:none;border:0;color:#e3dcef;cursor:pointer;border-radius:4px}
+.lg-eye:hover{color:#fff}.lg-eye:focus-visible{outline:2px solid #c27cff}
+.lg-forgot{align-self:flex-end;color:#c98bff;font-weight:600;font-size:15px;text-decoration:none;margin:-6px 0 20px;padding:4px 0}.lg-forgot:hover{text-decoration:underline}
+.lg-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;border-radius:4px;font:inherit;font-weight:800;font-size:17px;letter-spacing:.06em;text-decoration:none;cursor:pointer;transition:background .15s,box-shadow .15s,transform .15s}
+.lg-pri{background:#8208C9;color:#fff;border:0;box-shadow:0 0 0 1px rgba(194,124,255,.35),0 8px 28px rgba(130,8,201,.55)}
+.lg-pri:hover{background:#9314e0;box-shadow:0 0 0 1px rgba(194,124,255,.5),0 10px 34px rgba(130,8,201,.7)}
+.lg-pri:disabled{opacity:.85;cursor:progress}
+.lg-ghost{background:transparent;color:#fff;border:2px solid #fff;margin-top:14px}
+.lg-ghost:hover{background:rgba(130,8,201,.35);border-color:#c27cff}
+.lg-btn:focus-visible,.lg-soc:focus-visible,.lg a:focus-visible,.lg-linkbtn:focus-visible{outline:3px solid #e0b3ff;outline-offset:3px}
+.lg-linkbtn{align-self:center;background:none;border:0;color:#d8cfe6;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;margin-top:12px;padding:6px}
+.lg-linkbtn:hover{color:#fff}
+.lg-spin{width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:lgspin .8s linear infinite}
+@keyframes lgspin{to{transform:rotate(360deg)}}
+.lg-msg{border-radius:4px;padding:10px 14px;font-size:14px;margin:0 0 18px}
+.lg-err{background:rgba(220,38,38,.18);border:1px solid rgba(248,113,113,.6);color:#ffe1e1}
+.lg-ok{background:rgba(16,185,129,.16);border:1px solid rgba(52,211,153,.55);color:#d7fbe9}
+.lg-or{display:flex;align-items:center;gap:14px;color:#b9b0c9;font-size:14px;margin:22px 0 16px}.lg-or::before,.lg-or::after{content:"";flex:1;height:1px;background:rgba(210,200,230,.25)}
+.lg-social{display:flex;justify-content:center;gap:16px}
+.lg-soc{width:76px;height:56px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;border:1px solid rgba(210,200,230,.35);background:rgba(20,14,32,.6);cursor:pointer}
+.lg-soc:hover{border-color:#c27cff;background:rgba(130,8,201,.25)}
+.lg-foot{width:100%;max-width:520px;text-align:center;padding:12px 0 22px}
+.lg-slogan{display:flex;align-items:center;gap:14px;justify-content:center;font-size:16px;margin:0 0 10px;color:#f2ecfa;white-space:nowrap}
+@media (max-width:400px){.lg-slogan{font-size:14px;gap:10px}}
+.lg-slogan i{flex:0 1 72px;min-width:20px;height:2px;background:#8208C9;box-shadow:0 0 8px rgba(130,8,201,.8)}
+.lg-links{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;font-size:13px}.lg-links a{color:#b9b0c9;text-decoration:none}.lg-links a:hover{color:#fff;text-decoration:underline}
+@media (prefers-reduced-motion:reduce){.lg *{transition:none!important}.lg-spin{animation-duration:2s}}
