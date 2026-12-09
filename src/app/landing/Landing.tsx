@@ -24,8 +24,9 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
       <header className="lp-hero">
         {h.image ? (h.image_alt ? <span className="lp-sr">{h.image_alt}</span> : null) : <><div className="lp-stage" aria-hidden="true"><i /><i /><i /><i /><b /></div><div className="lp-hero-shade" aria-hidden="true" /></>}
         <nav className="lp-top" aria-label="Site">
-          <a href="/" className="lp-logo-link"><img src="/brand/logo-watermark-white.png" alt="MyAVSpace" className="lp-logo-sm" /></a>
-          <div className="lp-top-links"><a href="#explore">Explore</a><a href="/login" className="lp-btn lp-btn-ghost lp-btn-sm">{h.login_label || "LOGIN"}</a></div>
+          <div className="lp-top-links"><a href="#explore">Explore</a>
+            <a href="/signup" className="lp-btn lp-btn-pri lp-btn-sm" data-testid="lp-join">{h.join_label || "JOIN MAVS"}</a>
+            <a href="/login" className="lp-btn lp-btn-ghost lp-btn-sm" data-testid="lp-login">{h.login_label || "LOGIN"}</a></div>
         </nav>
         <div className="lp-hero-in">
           <div className="lp-hero-copy">
@@ -33,10 +34,6 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
             <h1 className="lp-h1"><span>{h.title1}</span><span className="lp-purple">{h.title2}</span></h1>
             <p className="lp-tagline">{h.tagline}</p>
             <p className="lp-lead">{h.body}</p>
-            <div className="lp-ctas">
-              <a href="/signup" className="lp-btn lp-btn-pri" data-testid="lp-join">{h.join_label || "JOIN MAVS"}</a>
-              <a href="/login" className="lp-btn lp-btn-ghost" data-testid="lp-login">{h.login_label || "LOGIN"}</a>
-            </div>
           </div>
           {h.show_phones && <div className="lp-phones" aria-label="Example MyAVSpace screens">
             <div className="lp-phone lp-phone-a"><div className="lp-screen">
