@@ -121,5 +121,5 @@ a.lp-cat:hover{transform:translateY(-4px);border-color:rgba(176,102,245,.7);box-
   .ph-tile{padding:7px 6px;gap:4px}.ph-tile span{font-size:9px}.ph-tile svg{width:15px;height:15px}.ph-title{font-size:12px}.ph-h{font-size:10.5px}.ph-chip{font-size:9px;padding:3px 7px}.ph-card-body b{font-size:9.5px}.ph-card-body span{font-size:8.5px}
   .ph-card{grid-template-columns:40px minmax(0,1fr) auto}.ph-img{height:36px}
   .lp-benefits{grid-template-columns:minmax(0,1fr)}.lp-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.lp-foot-links{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .lp-eco-label{font-size:20px}}
+  .lp-eco-label{font-size:16px}}
 @media (prefers-reduced-motion:reduce){.lp-eco-line{animation:none}.lp *{transition:none!important}}
