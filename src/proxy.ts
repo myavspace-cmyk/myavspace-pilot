@@ -21,7 +21,7 @@ export async function proxy(request: NextRequest) {
   );
   const { data: { user } } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
-  if (!user && !PUBLIC.some((p) => path.startsWith(p))) {
+  if (!user && path !== "/" && !PUBLIC.some((p) => path.startsWith(p))) {  // "/" is the public landing page for visitors
     const url = request.nextUrl.clone();
     const adminArea = path === "/admin" || path.startsWith("/admin/") || path.startsWith("/mavs-admin/");
     url.pathname = adminArea ? "/mavs-admin/login" : "/login";
