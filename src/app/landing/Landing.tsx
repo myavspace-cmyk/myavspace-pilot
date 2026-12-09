@@ -19,7 +19,8 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
       {c.banner.show && c.banner.text && <div className="lp-banner">{c.banner.text}{c.banner.link && <> <a href={c.banner.link}>{c.banner.link_label || "Learn more"}</a></>}</div>}
 
       <header className="lp-hero">
-        {h.image ? <img className="lp-hero-img" src={h.image} alt={h.image_alt || ""} fetchPriority="high" /> : <div className="lp-stage" aria-hidden="true"><i /><i /><i /><i /><b /></div>}
+        {h.image ? <img className="lp-hero-img" src={h.image} alt={h.image_alt || ""} fetchPriority="high" decoding="async"
+          {...(h.image === "/brand/hero-live-events.webp" ? { srcSet: "/brand/hero-live-events-1000.webp 1000w, /brand/hero-live-events.webp 1672w", sizes: "100vw" } : {})} /> : <div className="lp-stage" aria-hidden="true"><i /><i /><i /><i /><b /></div>}
         <div className="lp-hero-shade" aria-hidden="true" />
         <nav className="lp-top" aria-label="Site">
           <a href="/" className="lp-logo-link"><img src="/brand/logo-watermark-white.png" alt="MyAVSpace" className="lp-logo-sm" /></a>
