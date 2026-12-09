@@ -41,8 +41,9 @@ export async function signInWithProvider(form: FormData) {
   const on = (look as { login?: { providers?: Record<string, boolean> } } | null)?.login?.providers?.[provider];
   if (!on || !ready[provider]) back({ err: "That sign-in option isn't available yet." });
   const { data, error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: `${await origin()}/auth/callback` } });
-  if (error || !data?.url) back({ err: "Couldn't start that sign-in. Try again, or use your email." });
-  redirect(data.url);
+  const url = data?.url;
+  if (error || !url) return back({ err: "Couldn't start that sign-in. Try again, or use your email." });
+  redirect(url);
 }
 
 // Forgot password: always the same answer, so the page never reveals whether an email has an account.
