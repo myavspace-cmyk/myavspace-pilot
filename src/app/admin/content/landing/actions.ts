@@ -1,0 +1,47 @@
+"use server";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { errMsg } from "@/lib/session";
+import { adminRedirectFor } from "@/lib/admin";
+import type { LandingContent } from "@/lib/landing";
+
+const HERE = "/admin/content/landing";
+const v = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const on = (f: FormData, k: string) => f.get(k) === "1";
+const lines = (s: string) => s.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+function done(err: unknown, msg: string, anchor = ""): never {
+  revalidatePath(HERE); revalidatePath("/");
+  if (err) adminRedirectFor(err, HERE);
+  redirect(`${HERE}?${new URLSearchParams(err ? { err: errMsg(err) } : { msg })}${anchor}`);
+}
+export async function saveLanding(f: FormData) {
+  const sb = await createClient();
+  const { data, error: e0 } = await sb.rpc("admin_landing");
+  if (e0) done(e0, "");
+  const d = (data as { draft: LandingContent }).draft;
+  const cats = d.explore.categories.map((c) => ({
+    ...c, title: v(f, `cat_${c.key}_title`), desc: v(f, `cat_${c.key}_desc`), image: v(f, `cat_${c.key}_image`), image_alt: v(f, `cat_${c.key}_alt`),
+    link: v(f, `cat_${c.key}_link`), show: on(f, `cat_${c.key}_show`), order: Number(v(f, `cat_${c.key}_order`) || 0),
+  })).sort((a, b) => a.order - b.order).map(({ order: _o, ...c }) => c); // eslint-disable-line @typescript-eslint/no-unused-vars
+  const next: LandingContent = {
+    hero: { title1: v(f, "h_title1"), title2: v(f, "h_title2"), tagline: v(f, "h_tagline"), body: v(f, "h_body"), image: v(f, "h_image"), image_alt: v(f, "h_image_alt"),
+      join_label: v(f, "h_join"), login_label: v(f, "h_login"), phone1_image: v(f, "h_phone1"), phone2_image: v(f, "h_phone2"), show_phones: on(f, "h_phones") },
+    banner: { show: on(f, "b_show"), text: v(f, "b_text"), link: v(f, "b_link"), link_label: v(f, "b_label") },
+    explore: { show: on(f, "e_show"), title: v(f, "e_title"), subtitle: v(f, "e_sub"), categories: cats },
+    ecosystem: { show: on(f, "eco_show"), nodes: lines(v(f, "eco_nodes")).slice(0, 8) },
+    join: { show: on(f, "j_show"), title1: v(f, "j_title1"), title2: v(f, "j_title2"), subtitle: v(f, "j_sub"), body: v(f, "j_body"), benefits: lines(v(f, "j_benefits")), cta_label: v(f, "j_cta") },
+    strip: { show: on(f, "s_show"), images: d.strip.images.map((_, i) => ({ image: v(f, `s_${i}_image`), alt: v(f, `s_${i}_alt`), label: v(f, `s_${i}_label`) })) },
+    footer: { about: v(f, "f_about"), copyright: v(f, "f_copy"), social: { instagram: v(f, "f_instagram"), linkedin: v(f, "f_linkedin"), facebook: v(f, "f_facebook"), youtube: v(f, "f_youtube") } },
+  };
+  done((await sb.rpc("admin_landing_save", { p: next })).error, "Draft saved. Preview it, then publish when it's ready.");
+}
+export async function publishLanding() {
+  const sb = await createClient();
+  const { data, error } = await sb.rpc("admin_landing_publish");
+  done(error, `Published (version ${data}). Visitors see it now.`);
+}
+export async function restoreLanding(f: FormData) {
+  const sb = await createClient();
+  done((await sb.rpc("admin_landing_restore", { p_version: Number(v(f, "version")) })).error, `Version ${v(f, "version")} copied into the draft. Publish to make it live.`);
+}

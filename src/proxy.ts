@@ -21,7 +21,7 @@ export async function proxy(request: NextRequest) {
   );
   const { data: { user } } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
-  if (!user && !PUBLIC.some((p) => path.startsWith(p))) {
+  if (!user && path !== "/" && !PUBLIC.some((p) => path.startsWith(p))) {  // "/" is the public landing page for visitors
     const url = request.nextUrl.clone();
     const adminArea = path === "/admin" || path.startsWith("/admin/") || path.startsWith("/mavs-admin/");
     url.pathname = adminArea ? "/mavs-admin/login" : "/login";
@@ -73,5 +73,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|brand/).*)"],  // /brand: public logo files (landing page)
 };

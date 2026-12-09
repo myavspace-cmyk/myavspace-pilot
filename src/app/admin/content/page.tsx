@@ -20,7 +20,7 @@ export default async function Content({ searchParams }: { searchParams: Promise<
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/admin/content" title="Content Management">
       <div className="head"><div><h1>Content Management</h1><p className="sub">Write announcements, the Home welcome message, help articles and legal pages. Every save keeps a version you can go back to.</p></div>
-        <Link className="btn sm pri" href={`/admin/content/new${kind ? `?kind=${kind}` : ""}`} data-testid="content-new">New content</Link></div>
+        <div className="row" style={{ gap: 8 }}><Link className="btn sm" href="/admin/content/landing" data-testid="content-landing">Landing page</Link><Link className="btn sm pri" href={`/admin/content/new${kind ? `?kind=${kind}` : ""}`} data-testid="content-new">New content</Link></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       {error ? <div className="empty">Your admin role doesn&apos;t include content.</div> : <>
         {review.length > 0 && <div className="flash err" style={{ display: "block" }}><b>Waiting for review:</b> {review.map((r, i) => <span key={r.id}>{i ? ", " : " "}<Link href={`/admin/content/${r.id}`}>{r.title}</Link></span>)}. A different administrator from the one who wrote it has to approve.</div>}
