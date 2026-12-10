@@ -41,7 +41,7 @@ html[data-app-theme=dark] .pro{--pp-ink:#c48af0;--pp-soft:color-mix(in srgb,#b06
 .pro-pencil{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:var(--r);border:1px solid transparent;background:transparent;color:var(--pp-ink);cursor:pointer;flex:none}
 .pro-pencil:hover{background:var(--pp-soft)}
 .pro-link{all:unset;color:var(--pp-ink);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
-.pro-viewall{all:unset;cursor:pointer;color:var(--pp-ink);font-weight:600;display:inline-flex;align-items:center;gap:2px;margin-left:auto;font-size:15px}
+.pro-viewall{all:unset;cursor:pointer;color:var(--pp-ink);font-weight:600;display:inline-flex;align-items:center;gap:2px;font-size:15px}
 
 /* tabs */
 .pro-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:6px 0 20px;overflow-x:auto;scrollbar-width:thin;background:var(--card);padding:0 12px;border-radius:0 0 var(--r) var(--r)}
@@ -51,7 +51,7 @@ html[data-app-theme=dark] .pro{--pp-ink:#c48af0;--pp-soft:color-mix(in srgb,#b06
 .pro-tabs button:hover{color:var(--pp-ink)}
 
 /* cards and grid */
-.pro-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;align-items:start;
+.pro-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;align-items:stretch;
   grid-template-areas:"about skills avail" "info certs area" "port port completion"}
 .a-about{grid-area:about}.a-info{grid-area:info}.a-skills{grid-area:skills}.a-certs{grid-area:certs}.a-port{grid-area:port}.a-avail{grid-area:avail}.a-area{grid-area:area}.a-completion{grid-area:completion}
 .pro-grid:not(:has(.a-completion)){grid-template-areas:"about skills avail" "info certs area" "port port area"}

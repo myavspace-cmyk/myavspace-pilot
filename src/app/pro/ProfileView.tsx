@@ -18,7 +18,7 @@ const TAB_ICON: Record<string, string> = { overview: "home", experience: "briefc
 
 function Card({ icon, title, edit, children, id, className, extra }: { icon: string; title: string; edit?: React.ReactNode; children: React.ReactNode; id?: string; className?: string; extra?: React.ReactNode }) {
   return <section className={`pro-card ${className ?? ""}`} id={id} aria-labelledby={id ? `${id}-h` : undefined}>
-    <div className="pro-card-h"><Ico n={icon} size={20} className="pro-ic" /><h2 id={id ? `${id}-h` : undefined}>{title}</h2>{extra}<span className="pro-sp" />{edit}</div>
+    <div className="pro-card-h"><Ico n={icon} size={20} className="pro-ic" /><h2 id={id ? `${id}-h` : undefined}>{title}</h2><span className="pro-sp" />{extra}{edit}</div>
     {children}
   </section>;
 }
