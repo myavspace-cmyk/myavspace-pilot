@@ -4,6 +4,8 @@ import Shell, { fmtDate, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { saveNote } from "@/app/history/actions";
+import { saveCrewReview } from "@/app/pro/actions";
+import { SCORE } from "@/lib/pro";
 
 // Show recap: the numbers for a finished show, plus notes for next time (yours and your company's shared notes).
 type Recap = { crew_people: number; shifts: number; hours_approved: number; hours_waiting: number; late_checkins: number; gear_units: number; gear_returned: number;
@@ -23,6 +25,9 @@ export default async function RecapPage({ params, searchParams }: { params: Prom
     sb.from("show_notes").select("went_well, improve, remember, shared").eq("event_id", id).eq("author", s.user.id).maybeSingle(),
     sb.rpc("shared_show_notes", { p_event: id }),
   ]);
+  const { data: cands } = await sb.rpc("crew_review_candidates", { p_event: id });
+  type Cand = { offer_id: string; name: string; position: string; work_date: string; review: Record<string, number | string | null> | null };
+  const crew = (cands ?? []) as Cand[];
   if (!ev) notFound();
   const r = (Array.isArray(recap.data) ? recap.data[0] : recap.data) as Recap | undefined;
   const ended = (ev.end_date ?? ev.start_date) < String(today ?? "");
@@ -79,6 +84,24 @@ export default async function RecapPage({ params, searchParams }: { params: Prom
             </div>))}</div>}
         </section>
       </div>
+      {crew.length > 0 && (
+        <section className="box sec" id="crew-reviews" data-testid="crew-reviews">
+          <div className="bh"><h2>Rate your crew</h2><span className="small mut">Reviews show on each technician&apos;s profile under your company&apos;s name.</span></div>
+          <div className="list">{crew.map((c) => (
+            <details key={c.offer_id} className="hrow" style={{ display: "block" }} data-testid="crew-review">
+              <summary style={{ cursor: "pointer" }}><b>{c.name}</b> · {c.position} · {c.work_date} {c.review ? <span className="chip green">Reviewed</span> : <span className="chip">Not reviewed</span>}</summary>
+              <form action={saveCrewReview} className="form sec" style={{ marginTop: 8 }}>
+                <input type="hidden" name="offer" value={c.offer_id} /><input type="hidden" name="event" value={id} />
+                {SCORE.map(([k, l]) => (
+                  <label key={k} className="f">{l}<select name={k} required defaultValue={c.review ? String(c.review[k]) : ""}>
+                    <option value="" disabled>Rate 1–5</option>{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} {["", "Poor", "Fair", "Good", "Very good", "Excellent"][n]}</option>)}</select></label>
+                ))}
+                <label className="f full">Written feedback (optional)<textarea name="comment" rows={3} maxLength={1500} defaultValue={c.review ? String(c.review.comment ?? "") : ""} /></label>
+                <div className="full"><button className="btn pri" data-testid="save-review">{c.review ? "Update review" : "Save review"}</button></div>
+              </form>
+            </details>))}</div>
+        </section>
+      )}
     </Shell>
   );
 }
