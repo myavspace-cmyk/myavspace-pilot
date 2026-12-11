@@ -1,0 +1,2 @@
+# Progress
+Design planning complete for 12 pages; implementation and tests unverified. Approved concepts: landing, login, profile, dashboard, gigs. Proposed wireframes: schedule, availability, skills, portfolio, hours/invoices, messages, settings. Track each page, files, tests, blockers and preview URL here. No production merge or deployment without owner approval.
