@@ -54,6 +54,8 @@ refuse "push with --exec"                "$S/git-push.sh" --exec=sh origin
 refuse "push to a non-origin remote"     "$S/git-push.sh" "$T/evil.git" HEAD
 refuse "push to ext:: transport"         "$S/git-push.sh" "ext::sh -c touch% $T/pwn" HEAD
 refuse "push with extra arguments"       "$S/git-push.sh" origin HEAD main
+refuse "push with no arguments"          "$S/git-push.sh"
+refuse "push with only a remote"         "$S/git-push.sh" origin
 [ "$(git --git-dir="$T/remote.git" rev-parse main)" = "$MAIN_BEFORE" ] && pass "remote main unchanged" || fail "remote main changed"
 [ ! -e "$T/pwn" ] && pass "no command ran through push arguments" || fail "command ran through push arguments"
 
