@@ -1,0 +1,60 @@
+# Verifies the Claude engineering workflow's runner setup on pull requests that change it, without any secrets:
+# bubblewrap + socat install, the AppArmor profile for bwrap, a sandboxed command, and the sandbox settings JSON.
+# Claude itself is not run here (its token is only available to the main branch).
+name: Claude runner check
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/claude.yml
+      - .github/workflows/claude-runner-check.yml
+
+permissions:
+  contents: read
+
+jobs:
+  sandbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Same prerequisites step as claude.yml
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends bubblewrap socat
+          if [ -d /etc/apparmor.d ] && [ "$(command -v bwrap)" = /usr/bin/bwrap ]; then
+            printf '%s\n' 'abi <abi/4.0>,' 'include <tunables/global>' '' \
+              'profile bwrap /usr/bin/bwrap flags=(unconfined) {' '  userns,' '  include if exists <local/bwrap>' '}' \
+              | sudo tee /etc/apparmor.d/bwrap > /dev/null
+            sudo apparmor_parser -r /etc/apparmor.d/bwrap
+          fi
+          bwrap --version; socat -V | head -1
+          bwrap --ro-bind / / --dev /dev --proc /proc --unshare-all --die-with-parent true
+          echo "PASS: isolated namespace starts"
+      - name: Sandbox blocks writes outside the workspace and network
+        run: |
+          set -euo pipefail
+          # Read-only root with a writable workspace: writing the workspace works, writing elsewhere fails.
+          bwrap --ro-bind / / --bind "$PWD" "$PWD" --dev /dev --proc /proc --unshare-all --die-with-parent \
+            sh -c "echo ok > '$PWD/.sandbox-probe' && ! (echo x > /etc/sandbox-probe) 2>/dev/null && ! getent hosts github.com"
+          test -f .sandbox-probe && echo "PASS: workspace writable, /etc read-only, no network without the proxy"
+      - name: Sandbox settings in claude.yml are valid and fail closed
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
+          python3 - <<'PY'
+          import json, yaml
+          wf = yaml.safe_load(open(".github/workflows/claude.yml"))
+          step = next(s for s in wf["jobs"]["claude"]["steps"] if str(s.get("uses", "")).startswith("anthropics/claude-code-action"))
+          cfg = json.loads(step["with"]["settings"])["sandbox"]
+          assert cfg["enabled"] is True and cfg["failIfUnavailable"] is True and cfg["allowUnsandboxedCommands"] is False, cfg
+          assert cfg["network"]["allowedDomains"] == ["github.com"], cfg
+          args = step["with"]["claude_args"]
+          assert "Edit,MultiEdit,Write" in args and "Edit(./.github/**)" in args and "Bash(npm:*)" in args
+          assert step["if"] == "steps.sandbox.outcome == 'success'", step["if"]
+          print("PASS: sandbox on, no unsandboxed fallback, GitHub-only network, file tools allowed, .github/ still denied")
+          PY
