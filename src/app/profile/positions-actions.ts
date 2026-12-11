@@ -6,7 +6,7 @@ import { errMsg } from "@/lib/session";
 
 function back(error: unknown, msg: string, anchor = "positions"): never {
   revalidatePath("/", "layout");
-  redirect(`/profile?${error ? `err=${encodeURIComponent(errMsg(error))}` : `msg=${encodeURIComponent(msg)}`}#${anchor}`);
+  redirect(`/profile?tab=skills&${error ? `err=${encodeURIComponent(errMsg(error))}` : `msg=${encodeURIComponent(msg)}`}#${anchor}`);
 }
 
 export async function savePositions(f: FormData) {

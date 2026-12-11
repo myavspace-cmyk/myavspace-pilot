@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = ["/login", "/auth/", "/signup", "/mavs-admin/login", "/mavs-admin/accept", "/legal", "/p/", "/maintenance", "/unsubscribe", "/api/unsubscribe", "/forgot-password"];
+const PUBLIC = ["/login", "/auth/", "/signup", "/mavs-admin/login", "/mavs-admin/accept", "/legal", "/p/", "/maintenance", "/unsubscribe", "/api/unsubscribe", "/forgot-password", "/pro/"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
