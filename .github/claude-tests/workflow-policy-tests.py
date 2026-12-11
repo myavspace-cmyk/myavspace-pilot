@@ -58,6 +58,19 @@ check(J["claude"]["env"].get("CLAUDE_CODE_SUBPROCESS_ENV_SCRUB") == "1", "subpro
 uses = [s["uses"] for j in J.values() for s in j["steps"] if "uses" in s]
 check(all(re.search(r"@[0-9a-f]{40}$", u.split(" ")[0]) for u in uses), "every action in claude.yml is pinned to a full commit SHA")
 
+# --- Export failures are captured and reported, never hidden (run 48859213585)
+exp = next(s for s in claude_steps if s.get("id") == "export")["run"]
+lines_exp = [l.strip() for l in exp.strip().split("\n") if l.strip() and not l.strip().startswith("#")]
+check(lines_exp[0] == "set +e -uo pipefail", "export step runs without -e, so the exit code and diagnostics are captured")
+check("status=exported" in exp and "status=empty" in exp and "status=failed" in exp and "exit 1 ;;" in exp,
+      "export step distinguishes exported, empty and failed, and fails closed on failure")
+check("export_patch.sh exit code:" in exp and "head -n 40" in exp and "tr -cd" in exp, "export step prints sanitized, bounded diagnostics")
+rep = J["report"]["steps"][0]["run"]
+check("failed) CHANGES=\"**export FAILED**" in rep and "empty) CHANGES=\"none (no file changes)\"" in rep,
+      "results comment reports a failed export differently from an empty one")
+check(":(exclude)" not in open(os.path.join(ROOT, ".github/claude-publish/export_patch.sh")).read(),
+      "export_patch.sh does not use an exclude pathspec for ignored paths")
+
 # --- Integrity of the transferred patch
 exp = next(s for s in claude_steps if s.get("id") == "export")["run"]
 check("patch_sha256=" in exp and "meta_sha256=" in exp and "sha256sum" in exp, "trusted export step records SHA-256 of patch and metadata")
