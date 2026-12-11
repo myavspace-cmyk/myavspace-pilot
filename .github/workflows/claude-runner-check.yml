@@ -68,7 +68,8 @@ jobs:
           perms = json.loads(step["with"]["settings"])["permissions"]
           assert perms == {"blockWritesOutsideWorkingDirectories": True, "blockReadsOutsideWorkingDirectories": True}, perms
           allow = args.split('--allowedTools "')[1].split('"')[0].split(",")
-          assert allow[0] == "Edit(*)" and not any(a in ("Edit", "Write", "MultiEdit", "NotebookEdit") for a in allow), allow
+          # The (*) form pre-approves one tool each, only in the working directories; bare names would reach outside.
+          assert allow[:2] == ["Edit(*)", "Write(*)"] and not any(a in ("Edit", "Write", "MultiEdit", "NotebookEdit") for a in allow), allow
           deny = args.split('--disallowedTools "')[1].split('"')[0].split(",")
           for d in ["Edit(//home/runner/work/_actions/**)", "Edit(~/.gitconfig)", "Edit(~/.config/**)", "Edit(./.git/**)", "Read(./.git/**)"]:
               assert d in deny, d
