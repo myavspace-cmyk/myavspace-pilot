@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+# Minimal stand-in for socat's UNIX-LISTEN -> TCP bridge, enough for the sandbox to start. Logs its arguments.
+import os, sys, socket, threading
+open(os.environ.get('REPRO_DIR','/tmp')+'/bwrap.log','a').write('SOCAT '+' '.join(sys.argv[1:])+'\n')
+a=sys.argv[1]; b=sys.argv[2]
+path=a.split(':',1)[1].split(',')[0]
+host,port=b.split(':',1)[1].split(',')[0].rsplit(':',1)
+if os.path.exists(path): os.unlink(path)
+s=socket.socket(socket.AF_UNIX); s.bind(path); s.listen(16)
+def pipe(x,y):
+    try:
+        while True:
+            d=x.recv(65536)
+            if not d: break
+            y.sendall(d)
+    except Exception: pass
+    finally:
+        for z in (x,y):
+            try: z.close()
+            except Exception: pass
+while True:
+    c,_=s.accept()
+    try:
+        t=socket.create_connection((host,int(port)))
+    except Exception:
+        c.close(); continue
+    threading.Thread(target=pipe,args=(c,t),daemon=True).start()
+    threading.Thread(target=pipe,args=(t,c),daemon=True).start()

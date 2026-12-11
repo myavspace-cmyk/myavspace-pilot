@@ -1,0 +1,8 @@
+# Code owners. Takes effect only when the main ruleset turns on "Require review from Code Owners" (owner decision,
+# see .github/claude-publish/APPROVALS.md). The trusted publisher's PRs are authored by github-actions[bot], so the
+# founder is an independent code owner for them. Add the Co-Founder's login here once known, so maintainer PRs
+# opened from the founder's account can also get an independent approval.
+*                         @myavspace-cmyk
+/.github/                 @myavspace-cmyk
+/vercel.json              @myavspace-cmyk
+/supabase/                @myavspace-cmyk

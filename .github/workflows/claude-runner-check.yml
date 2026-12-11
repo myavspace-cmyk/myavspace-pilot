@@ -9,8 +9,10 @@ on:
       - .github/workflows/claude.yml
       - .github/workflows/claude-runner-check.yml
       - .github/workflows/claude-security-selftest.yml
+      - .github/workflows/ci.yml
       - .github/claude-tests/**
-      - .github/claude-hooks/**
+      - .github/claude-publish/**
+      - vercel.json
 
 permissions:
   contents: read
@@ -57,26 +59,38 @@ jobs:
           assert cfg["enabled"] is True and cfg["failIfUnavailable"] is True and cfg["allowUnsandboxedCommands"] is False, cfg
           assert cfg["network"]["allowedDomains"] == ["github.com"], cfg
           sha = step["uses"].split("@")[1].split()[0]
-          base = f"/home/runner/work/_actions/anthropics/claude-code-action/{sha}/scripts/"
-          wrappers = [e for e in cfg["excludedCommands"] if e.startswith("/")]
-          assert wrappers == [base + n + " *" for n in ("git-add.sh", "git-commit.sh", "git-push.sh", "git-rm.sh")], wrappers
-          assert set(cfg["excludedCommands"]) - set(wrappers) == {"git status", "git diff", "git diff --stat", "git log --oneline -20"}, cfg
-          print("PASS: only the pinned action's git wrappers and read-only git commands are exempt from the sandbox")
-          args = step["with"]["claude_args"]
-          assert "Edit(*)" in args and "Edit(./.github/**)" in args and "Bash(npm:*)" in args
-          assert step["if"] == "steps.wrappers.outcome == 'success'", step["if"]
-          print("PASS: sandbox on, no unsandboxed fallback, GitHub-only network, file tools allowed, .github/ still denied")
-          perms = json.loads(step["with"]["settings"])["permissions"]
+          W = f"/home/runner/work/_actions/anthropics/claude-code-action/{sha}/scripts/"
+          assert cfg["excludedCommands"] == [], cfg
+          print("PASS: no command is exempt from the sandbox")
+          settings = json.loads(step["with"]["settings"])
+          assert set(settings) == {"permissions", "sandbox"}, settings
+          perms = settings["permissions"]
           assert perms == {"blockWritesOutsideWorkingDirectories": True, "blockReadsOutsideWorkingDirectories": True}, perms
+          args = step["with"]["claude_args"]
           allow = args.split('--allowedTools "')[1].split('"')[0].split(",")
-          # The (*) form pre-approves one tool each, only in the working directories; bare names would reach outside.
-          assert allow[:2] == ["Edit(*)", "Write(*)"] and not any(a in ("Edit", "Write", "MultiEdit", "NotebookEdit") for a in allow), allow
+          assert allow == ["Edit(*)", "Write(*)"], allow
           deny = args.split('--disallowedTools "')[1].split('"')[0].split(",")
-          for d in ["Edit(//home/runner/work/_actions/**)", "Edit(~/.gitconfig)", "Edit(~/.config/**)", "Edit(./.git/**)", "Read(./.git/**)"]:
+          for d in ["Bash(git:*)"] + [f"Bash({W}{n}:*)" for n in ("git-add.sh", "git-commit.sh", "git-push.sh", "git-rm.sh")] + \
+                   ["Edit(./.github/**)", "Edit(./.git/**)", "Read(./.git/**)", "Edit(//home/runner/work/_actions/**)", "Edit(~/.gitconfig)", "Bash(npm:*)"]:
               assert d in deny, d
-          hooks = next(s for s in wf["jobs"]["claude"]["steps"] if s.get("name") == "Git hooks off for the session")
-          assert "core.hooksPath /dev/null" in hooks["run"]
-          print("PASS: file tools limited to the workspace, explicit denies present, hooks forced off")
+          print("PASS: file tools only; git, the action's git wrappers and npm are denied")
+          job = wf["jobs"]["claude"]
+          assert job["permissions"] == {"contents": "read", "pull-requests": "read", "issues": "write", "actions": "read"}, job["permissions"]
+          assert job["env"]["CLAUDE_CODE_SUBPROCESS_ENV_SCRUB"] == "1"
+          E = "$" + "{{ "  # GitHub would substitute an expression written literally in this script
+          assert step["with"]["github_token"] == E + "github.token }}" and step["if"] == "steps.base.outcome == 'success'"
+          print("PASS: code-generation job cannot write code (contents: read, no id-token, workflow token), isolation on")
+          v = wf["jobs"]["validate"]; p = wf["jobs"]["publish"]
+          assert v["permissions"] == {"contents": "read"} and "environment" not in v and "secrets" not in json.dumps(v)
+          assert p["permissions"] == {"contents": "write", "pull-requests": "write"} and "environment" not in p
+          ptext = json.dumps(p)
+          for bad in ("secrets.", "npm", "node", "setup-node", "claude-code-action", "--force", "+HEAD", "refs/heads/main"):
+              assert bad not in ptext, bad
+          assert "claude/issue-" + E + "github.event.issue.number }}-run-" + E + "github.run_id }}" in ptext and "draft=true" in ptext
+          print("PASS: validate has no write access or secrets; publish has no secrets and runs no code from the patch")
+          vercel = json.load(open("vercel.json"))
+          assert vercel == {"$schema": "https://openapi.vercel.sh/vercel.json", "git": {"deploymentEnabled": {"claude/**": False}}}, vercel
+          print("PASS: vercel.json disables deployments only for claude/** branches")
           # The authenticated self-test must use exactly the production settings.
           st = yaml.safe_load(open(".github/workflows/claude-security-selftest.yml"))["jobs"]["selftest"]["steps"]
           ts = next(s for s in st if str(s.get("uses", "")).startswith("anthropics/claude-code-action"))
@@ -85,12 +99,11 @@ jobs:
           prod = [l for l in args.strip().split("\n") if not l.startswith("--append-system-prompt")]
           assert ts["with"]["claude_args"].strip().split("\n") == prod
           assert next(s for s in st if s.get("id") == "sandbox")["run"].strip() == next(s for s in wf["jobs"]["claude"]["steps"] if s.get("id") == "sandbox")["run"].strip()
-          assert next(s for s in st if s.get("id") == "wrappers")["run"].strip() == next(s for s in wf["jobs"]["claude"]["steps"] if s.get("id") == "wrappers")["run"].strip()
-          print("PASS: security self-test uses the production action, settings, arguments, sandbox step and wrapper preflight")
+          print("PASS: security self-test uses the production action, settings, arguments and sandbox step")
           PY
 
-  wrappers:
-    # Real negative tests of the git wrappers claude.yml exempts from the sandbox (pinned action SHA, no secrets).
+  publisher:
+    # Real tests of the export script, patch validator and publisher against hostile patches (no secrets, no network).
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -98,25 +111,13 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: false
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: anthropics/claude-code-action
-          ref: d305b0f28abc435c6c13fb5a49abec683fbfc74f
-          path: cca
-          persist-credentials: false
-      - name: Same action version as claude.yml
-        run: grep -q "anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f" .github/workflows/claude.yml
-      - name: Wrapper negative tests
-        run: bash .github/claude-tests/wrapper-tests.sh cca
-      - name: Pinned wrapper checksums match the preflight in claude.yml
-        run: |
-          set -euo pipefail
-          for f in git-add.sh git-commit.sh git-push.sh git-rm.sh git-env.sh; do
-            sum=$(sha256sum "cca/scripts/$f" | cut -d' ' -f1)
-            grep -q "$sum  $f" .github/workflows/claude.yml || { echo "FAIL: $f checksum $sum not pinned in claude.yml"; exit 1; }
-            echo "PASS: $f $sum"
-          done
-      - name: Call guard and exact excludedCommands matching
+      - name: Publisher regression tests
+        run: python3 .github/claude-tests/publisher-tests.py .
+      - name: Workflow policy tests (credentials, isolation, branches, merges, resource limits)
         run: |
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
-          python3 .github/claude-tests/guard-tests.py .
+          python3 .github/claude-tests/workflow-policy-tests.py .
+      - name: Execution trace of the publisher (no agent-written code runs)
+        run: |
+          command -v strace >/dev/null || { sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends strace; }
+          python3 .github/claude-tests/publisher-exec-trace.py .
