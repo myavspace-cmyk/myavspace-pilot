@@ -93,6 +93,7 @@ jobs:
       base_sha: ${{ steps.base.outputs.sha }}
       changed: ${{ steps.export.outputs.changed }}
       export_note: ${{ steps.export.outputs.note }}
+      export_status: ${{ steps.export.outputs.status }}
       # Integrity of the transfer: later jobs download this exact artifact by ID and check both SHA-256 values,
       # which are recorded here by the trusted export step, before anything else reads the files.
       artifact_id: ${{ steps.upload.outputs.artifact-id }}
@@ -224,17 +225,25 @@ jobs:
         env:
           BASE: ${{ steps.base.outputs.sha }}
         run: |
-          set -uo pipefail
+          # No -e: the exit code and the diagnostics must be captured and reported, not lost (run 48859213585).
+          set +e -uo pipefail
           mkdir -p "$RUNNER_TEMP/claude-out"
           bash "$RUNNER_TEMP/claude-publish/export_patch.sh" "$RUNNER_TEMP/claude-out" "$BASE" > "$RUNNER_TEMP/export.txt" 2>&1
           code=$?
-          cat "$RUNNER_TEMP/export.txt"
+          # Sanitized diagnostics: printable ASCII only, at most 40 lines. The script prints messages and git errors,
+          # never file contents.
+          echo "export_patch.sh exit code: $code"
+          LC_ALL=C tr -cd '\11\12\40-\176' < "$RUNNER_TEMP/export.txt" | head -n 40
+          reason=$(LC_ALL=C tr '\n' ' ' < "$RUNNER_TEMP/export.txt" | LC_ALL=C tr -cd 'A-Za-z0-9 ,.:;/_()-' | head -c 200)
           case $code in
-            0) { echo "changed=true"
+            0) { echo "status=exported"
+                 echo "changed=true"
                  echo "patch_sha256=$(sha256sum < "$RUNNER_TEMP/claude-out/claude.patch" | cut -d' ' -f1)"
                  echo "meta_sha256=$(sha256sum < "$RUNNER_TEMP/claude-out/meta.json" | cut -d' ' -f1)"; } >> "$GITHUB_OUTPUT" ;;
-            3) echo "changed=false" >> "$GITHUB_OUTPUT"; echo "note=no file changes" >> "$GITHUB_OUTPUT" ;;
-            *) echo "changed=false" >> "$GITHUB_OUTPUT"; echo "note=export refused: $(tr -cd 'A-Za-z0-9 ,.:;_-' < "$RUNNER_TEMP/export.txt" | head -c 160)" >> "$GITHUB_OUTPUT" ;;
+            3) { echo "status=empty"; echo "changed=false"; echo "note=no file changes"; } >> "$GITHUB_OUTPUT" ;;
+            *) { echo "status=failed"; echo "changed=false"; echo "note=export failed (exit $code): ${reason:-no message}"; } >> "$GITHUB_OUTPUT"
+               echo "::error::Patch export failed (exit $code). Nothing will be validated or published."
+               exit 1 ;;
           esac
 
       - name: Upload the untrusted patch
@@ -432,6 +441,7 @@ jobs:
           CLAUDE: ${{ needs.claude.outputs.claude }}
           CHANGED: ${{ needs.claude.outputs.changed }}
           EXPORT_NOTE: ${{ needs.claude.outputs.export_note }}
+          EXPORT_STATUS: ${{ needs.claude.outputs.export_status }}
           PATCH: ${{ needs.validate.outputs.patch || 'not run' }}
           REASON: ${{ needs.validate.outputs.reason }}
           INSTALL: ${{ needs.validate.outputs.install || 'not run' }}
@@ -448,8 +458,15 @@ jobs:
           elif [ "$SANDBOX" != success ]; then
             BODY="**Claude did not start.** The command sandbox (bubblewrap and socat) could not be set up on the runner, and Claude never runs without it. Nothing was changed. See the \`Sandbox prerequisites\` step in the run log."
           else
+            # Failed and empty exports are reported differently (run 48859213585 said "none" for a failed export).
+            case "${EXPORT_STATUS:-}" in
+              exported) CHANGES="exported as a patch" ;;
+              empty) CHANGES="none (no file changes)" ;;
+              failed) CHANGES="**export FAILED**: ${EXPORT_NOTE:-no reason recorded}. Nothing was validated or published." ;;
+              *) CHANGES="not exported (the Claude step did not succeed)" ;;
+            esac
             BODY="**Claude run finished** (Claude step: $CLAUDE).
-          - Changes: ${EXPORT_NOTE:-$([ "$CHANGED" = true ] && echo exported as a patch || echo none)}
+          - Changes: ${CHANGES}
           - Patch validation: **$PATCH**${REASON:+ ($REASON)}
           - Branch: ${BRANCH:-none pushed}${SHA:+ at \`${SHA:0:7}\`}
           - Draft PR: ${PR_URL:-none}${PR_NOTE:+ ($PR_NOTE)}

@@ -2,7 +2,8 @@
 # Exports the changes Claude made in the working tree as an untrusted patch, without running anything Claude wrote.
 # Copied to runner temp before Claude starts, so Claude cannot change it.
 # Usage: export_patch.sh <output-dir> <base-sha>
-# Writes <output-dir>/claude.patch and <output-dir>/meta.json. Exit 3 = no changes. Exit 1 = refused.
+# Writes <output-dir>/claude.patch and <output-dir>/meta.json. Exit 0 = exported, 3 = no changes, anything else = failed.
+# Messages go to stdout/stderr only (no file contents), so the workflow can show them as diagnostics.
 set -euo pipefail
 out=$1
 base=$2
@@ -14,7 +15,11 @@ if git config --local --get-regexp '^(filter|diff|merge)\.' >/dev/null 2>&1; the
 fi
 G=(git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.autocrlf=false -c core.quotePath=true
    -c diff.noprefix=false -c diff.mnemonicPrefix=false -c diff.relative=false -c diff.external= -c color.ui=false)
-"${G[@]}" add -A -- . ':(exclude).claude-rules'
+# Stage everything git does not ignore, then make sure the collaboration-rules copy is never part of the patch.
+# (Run 48859213585: naming .claude-rules in an exclude pathspec fails when the runner also lists it in
+# .git/info/exclude, because git refuses to add a path that is ignored. Unstaging after the add works either way.)
+"${G[@]}" add -A -- .
+"${G[@]}" rm -r -q --cached --ignore-unmatch -- .claude-rules
 "${G[@]}" diff --cached --binary --no-color --no-ext-diff --no-textconv --no-renames --full-index -U3 "$base" -- > "$out/claude.patch"
 printf '{"base_sha": "%s"}\n' "$base" > "$out/meta.json"
 if [ ! -s "$out/claude.patch" ]; then echo "No changes."; exit 3; fi

@@ -52,6 +52,16 @@ These are unchanged from `main` at `640e052`, and `workflow-policy-tests.py` che
 
 New: the publish job is capped at 5 min, and the patch artifact (at most 1 MB) is kept 3 days. Dropping the npm cache adds a few seconds to CI. The repository is public, so standard GitHub-hosted runner minutes are free.
 
+## Export failures
+
+Run 48859213585 found two defects, both fixed. First, the exclude pathspec for `.claude-rules` failed because the
+runner also lists that folder in `.git/info/exclude`. The export now stages with `git add -A` and then unstages
+`.claude-rules`. Second, under GitHub's default `bash -e` the step lost the exit code and diagnostics, so the
+report said "none". The step now prints sanitized diagnostics and sets `status` to exported, empty or failed. On
+failure it fails closed, and the results comment says **export FAILED**. `pipeline-tests.py` runs the real step
+scripts end to end: the claude export, validate, and publish (commit, push to a local bare origin, draft-PR request
+to a stubbed `gh`), then the report. It reproduces the runner's ignore configuration.
+
 ## Approvals
 
 See `APPROVALS.md` for the independent GitHub approval strategy (owner settings, not changed here).
