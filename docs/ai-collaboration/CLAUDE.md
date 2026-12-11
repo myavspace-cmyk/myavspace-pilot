@@ -1,0 +1,2 @@
+# Claude handoff
+Read AGENTS.md, DESIGN.md, PROGRESS.md in this directory and the freelancer redesign GitHub issue. Respect existing root instructions. Audit current implementation before changing it; reuse existing components. Implement on a separate branch, run tests, open PR, report missing backend capabilities. Do not activate paid services or deploy production.
