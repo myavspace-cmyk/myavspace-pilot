@@ -117,3 +117,7 @@ jobs:
         run: |
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
           python3 .github/claude-tests/workflow-policy-tests.py .
+      - name: Execution trace of the publisher (no agent-written code runs)
+        run: |
+          command -v strace >/dev/null || { sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends strace; }
+          python3 .github/claude-tests/publisher-exec-trace.py .

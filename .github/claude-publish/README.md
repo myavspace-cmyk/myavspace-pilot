@@ -29,7 +29,8 @@ push path at all.
 | Patch edits CI, tool config, lockfiles, deploy config or env files | Rejected at **any depth**, case-insensitively: `.github/`, `.claude*/`, `.husky/`, `.vercel/`, `.vscode/`, `.idea/` and `.devcontainer/` directories; `package.json`, lockfiles, `next.config.*`, `tsconfig*`, `vercel.json`, `now.json`, `.vercelignore`, `.npmrc`, `.yarnrc*`, `.nvmrc`, `.gitattributes`, `.gitmodules` and `.env*` files |
 | Patch rewrites the agent's own rules or instructions | The rules Claude obeys are loaded from `design/ai-collaboration`, which the ruleset protects (PR required, no force push or deletion, no bypass actors). The publisher only opens PRs against `main`. On `main`, any path under `docs/ai-collaboration/` and any `AUTONOMY.md`, `TOKEN_POLICY.md`, `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `SECURITY.md` at any depth is rejected. Nested `CLAUDE.md` files would reach future sessions |
 | Patch adds agent or MCP configuration | `.mcp.json` and `.claude.json` are rejected at any depth. The claude job sets `enableAllProjectMcpServers`, so a project `.mcp.json` would start servers inside the job that holds the Claude token |
-| Patch changes the database or its tooling | Under `supabase/` only **new** files named `supabase/migrations/<14 digits>_<name>.sql` are accepted. Existing migrations, rollbacks, seeds, scripts, edge functions, templates, tests and config are rejected. An accepted migration is flagged: the PR title starts with "[DB migration: owner approval required]" and the results comment says it was not applied |
+| Patch changes the database or its tooling | **Blocked entirely during autonomous tasks.** Rejected at any depth: any `supabase/`, `migrations/`, `prisma/` or `drizzle/` directory, and any `.sql`, `.prisma` or `drizzle.config.*` file, migrations included. Claude's instructions say to stop and report a needed database change as a blocker for the owner |
+| Publisher runs agent-written code while holding write credentials | The publisher runs only scripts copied from the base commit to runner temp, starts Python in isolated mode (`-I`, so no module in the checkout is importable), runs git with hooks and fsmonitor off and `commit --no-verify`, and never runs npm, node, make or repository scripts. Evidence: `publisher-exec-trace.py` runs the real `apply_patch.sh` under `strace` on a patch full of files that would run if imported or executed (`sitecustomize.py`, `os.py`, `json.py`, `Makefile`, a fake `git`). Only `/usr/bin` bash, git, coreutils and isolated python3 executed, and the marker file was never written |
 | Patch smuggles a symlink, submodule, executable, binary, rename or mode change | Rejected by header parsing; the post-apply check confirms every result is a regular non-executable file inside the checkout |
 | Path traversal, `.git` writes, unusual paths | `..`, `.`, `.git` segments and absolute, quoted, space or non-ASCII paths are rejected; `git apply` also refuses paths beyond symlinks |
 | Oversized or malformed patch | 1 MB, 100 files and 512 KB per file; NUL, CR, control characters, stray lines and duplicates are rejected; the validator fails closed on any error |
@@ -50,6 +51,10 @@ These are unchanged from `main` at `640e052`, and `workflow-policy-tests.py` che
 - The self-test is manual, coordinator-only and limited to 30 min.
 
 New: the publish job is capped at 5 min, and the patch artifact (at most 1 MB) is kept 3 days. Dropping the npm cache adds a few seconds to CI. The repository is public, so standard GitHub-hosted runner minutes are free.
+
+## Approvals
+
+See `APPROVALS.md` for the independent GitHub approval strategy (owner settings, not changed here).
 
 ## Limitations
 

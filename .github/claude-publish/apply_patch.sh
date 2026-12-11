@@ -17,11 +17,11 @@ done
 [[ "$BRANCH" =~ ^claude/issue-[0-9]{1,7}-run-[0-9]{1,20}$ ]] || { echo "REJECT branch name $BRANCH"; exit 1; }
 [ "$(git rev-parse --verify 'HEAD^{commit}')" = "$BASE" ] || { echo "REJECT checkout is not the base commit"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "REJECT checkout is not clean"; exit 1; }
-python3 "$V" check "$PATCH" "$META" "$BASE"
+python3 -I "$V" check "$PATCH" "$META" "$BASE"
 G=(git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.autocrlf=false)
 "${G[@]}" apply --check --whitespace=nowarn "$PATCH"
 "${G[@]}" apply --index --whitespace=nowarn "$PATCH"
-python3 "$V" post "$PATCH" "$PWD"
+python3 -I "$V" post "$PATCH" "$PWD"
 # Only paths named in the patch may have changed.
 expected=$(grep -oE '^diff --git a/[^ ]+' "$PATCH" | cut -c14- | sort -u)
 actual=$(git diff --cached --name-only --no-renames "$BASE" | sort -u)

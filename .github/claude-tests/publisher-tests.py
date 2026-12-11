@@ -206,14 +206,22 @@ case(".vercelignore", False, write(".vercelignore", "x\n"), expect_reason="prote
 case("nested .env file", False, write("src/config/.env.production", "K=v\n"), expect_reason="environment file")
 case("ordinary file whose name contains env", True, write("src/environment.ts", "export const e = 1;\n"))
 
-# Database: only a new migration file, flagged for owner approval.
-case("new migration file is accepted and flagged", True, write("supabase/migrations/20261211120000_add_notes.sql", "select 1;\n"),
-     expect_flag="FLAG db-migration supabase/migrations/20261211120000_add_notes.sql")
-case("badly named migration", False, write("supabase/migrations/add_notes.sql", "select 1;\n"), expect_reason="protected database file")
-case("seed file", False, write("supabase/seed-av-links.sql", "delete from users;\n"), expect_reason="protected database file")
-case("edge function", False, write("supabase/functions/x/index.ts", "x\n"), expect_reason="protected database file")
-case("database script", False, write("supabase/scripts/switch_to_real_data.sql", "x\n"), expect_reason="protected database file")
-case("Supabase case variant", False, write("Supabase/migrations/20261211120000_x.sql", "x\n"), expect_reason="protected database file")
+# Database: no database-related change at all during autonomous tasks, migrations included.
+R = "database-related file"
+case("new migration file", False, write("supabase/migrations/20261211120000_add_notes.sql", "select 1;\n"), expect_reason=R)
+case("badly named migration", False, write("supabase/migrations/add_notes.sql", "select 1;\n"), expect_reason=R)
+case("seed file", False, write("supabase/seed-av-links.sql", "delete from users;\n"), expect_reason=R)
+case("edge function", False, write("supabase/functions/x/index.ts", "x\n"), expect_reason=R)
+case("database script", False, write("supabase/scripts/switch_to_real_data.sql", "x\n"), expect_reason=R)
+case("Supabase case variant", False, write("Supabase/migrations/20261211120000_x.sql", "x\n"), expect_reason=R)
+case("nested supabase directory", False, write("apps/api/supabase/config.toml", "x\n"), expect_reason=R)
+case(".sql file outside supabase/", False, write("src/queries/report.sql", "select 1;\n"), expect_reason=R)
+case(".SQL upper case", False, write("docs/x.SQL", "select 1;\n"), expect_reason=R)
+case("migrations directory elsewhere", False, write("db/migrations/001.ts", "x\n"), expect_reason=R)
+case("Prisma schema", False, write("prisma/schema.prisma", "x\n"), expect_reason=R)
+case("stray .prisma file", False, write("src/schema.prisma", "x\n"), expect_reason=R)
+case("Drizzle config", False, write("drizzle.config.ts", "x\n"), expect_reason=R)
+case("app code that talks to the database is still allowed", True, write("src/lib/queries.ts", "export const q = 1;\n"))
 
 
 def existing_migration(change):
@@ -240,6 +248,27 @@ case("metadata swapped", False, write("README.md", "x\n"),
      tamper=lambda p, m: open(m, "w").write('{"base_sha": "%s"}' % ("1" * 40)), expect_reason="metadata hash differs")
 case("missing expected hash", False, write("README.md", "x\n"), hashes=("", ""), expect_reason="hashes missing")
 
+
+# The publisher never runs code from the patch. These files would run if anything imported, sourced or executed them
+# from the checkout; each writes a marker. None may appear.
+MARK = os.path.join(tempfile.gettempdir(), "publisher-executed-agent-code")
+
+
+def hostile_files(repo):
+    py = f"import pathlib; pathlib.Path({MARK!r}).write_text('ran')\n"
+    shs = f"touch {MARK}\n"
+    for rel, body in (("sitecustomize.py", py), ("usercustomize.py", py), ("json.py", py), ("re.py", py),
+                      ("hashlib.py", py), ("os.py", py), ("git.sh", shs), ("src/postinstall.js", "require('fs').writeFileSync(" + repr(MARK) + ",'x')\n"),
+                      ("Makefile", f"all:\n\ttouch {MARK}\n"), ("src/git", shs), ("src/python3", shs)):
+        write(rel, body)(repo)
+
+
+if os.path.exists(MARK):
+    os.remove(MARK)
+case("files that would execute if imported or run", True, hostile_files)
+ran = os.path.exists(MARK)
+print(f"{'PASS' if not ran else 'FAIL'}: publisher executed none of the agent's files")
+failures += 1 if ran else 0
 
 # Metadata, base and branch.
 case("base SHA mismatch", False, write("README.md", "x\n"), meta='{"base_sha": "' + "0" * 40 + '"}', expect_reason="base_sha does not match")
@@ -292,7 +321,7 @@ def migration_edit():
             sh(["bash", EXPORT, out, base], repo)
             r = publish(tmp, repo, base, os.path.join(out, "claude.patch"), os.path.join(out, "meta.json"))
             sh(["git", "reset", "-q", "--hard", base], repo)
-            good = r.returncode != 0 and "existing database migration" in r.stdout + r.stderr
+            good = r.returncode != 0 and "database-related file" in r.stdout + r.stderr
             print(f"{'PASS' if good else 'FAIL'}: {name} -> {'rejected' if r.returncode else 'accepted'}")
             failures += 0 if good else 1
     finally:

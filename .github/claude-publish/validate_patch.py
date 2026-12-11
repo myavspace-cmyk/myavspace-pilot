@@ -47,11 +47,12 @@ PROTECTED_FILE_NAMES = {
 }
 PROTECTED_FILE_PREFIXES = (".env", "next.config.", "tsconfig.")
 PROTECTED_PATH_PREFIXES = ("docs/ai-collaboration/",)
-# Database: the owner's rule is "write a migration file and flag it for owner approval; never apply it". So the only
-# database change accepted is a NEW migration file; existing migrations, rollbacks, seeds, scripts, edge functions,
-# templates, tests and config under supabase/ are protected.
-DB_ROOT = "supabase/"
-MIGRATION_RE = re.compile(r"^supabase/migrations/[0-9]{14}_[a-z0-9_]{1,80}\.sql$")
+# Database: ordinary autonomous tasks may not change anything database-related, migrations included. Schema and
+# data changes are done by a maintainer with owner approval, outside this workflow. Rejected at any depth:
+# supabase/ directories, any migrations/ directory, Prisma and Drizzle schema folders and files, and any .sql file.
+DB_DIR_NAMES = {"supabase", "migrations", "prisma", "drizzle"}
+DB_FILE_SUFFIXES = (".sql", ".prisma")
+DB_FILE_NAMES = {"drizzle.config.ts", "drizzle.config.js", "drizzle.config.mjs"}
 HEADER_RE = re.compile(r"^diff --git a/(\S+) b/(\S+)$")
 INDEX_RE = re.compile(r"^index [0-9a-f]{7,64}\.\.[0-9a-f]{7,64}( 100644)?$")
 
@@ -80,15 +81,12 @@ def path_problems(p):
     return out
 
 
-def db_problems(p, kind):
-    """Database paths: only a new, well-named migration file is accepted."""
-    if not p.lower().startswith(DB_ROOT):
-        return []
-    if MIGRATION_RE.match(p) and kind == "add":
-        return []
-    if MIGRATION_RE.match(p):
-        return [f"existing database migration may not be changed or deleted: {p}"]
-    return [f"protected database file: {p}"]
+def db_problems(p):
+    """Any database-related path is rejected during ordinary autonomous tasks."""
+    lparts = p.lower().split("/")
+    if any(x in DB_DIR_NAMES for x in lparts[:-1]) or lparts[-1].endswith(DB_FILE_SUFFIXES) or lparts[-1] in DB_FILE_NAMES:
+        return [f"database-related file (not allowed in autonomous tasks): {p}"]
+    return []
 
 
 def parse(patch_text):
@@ -154,7 +152,7 @@ def parse(patch_text):
             i += 1
         if hunks == 0:
             problems.append(f"no content change for {b}")
-        problems += db_problems(b, kind)
+        problems += db_problems(b)
         files[b] = kind
     if len(files) > MAX_FILES:
         problems.append(f"{len(files)} files changed; limit is {MAX_FILES}")
@@ -238,9 +236,6 @@ def main(argv):
     if problems:
         return 1
     print(f"ACCEPT {len(files)} file(s): " + ", ".join(f"{k}:{v}" for k, v in sorted(files.items())))
-    for k in sorted(files):
-        if k.lower().startswith(DB_ROOT):
-            print(f"FLAG db-migration {k}")
     return 0
 
 

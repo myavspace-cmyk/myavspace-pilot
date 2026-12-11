@@ -108,6 +108,22 @@ check(sum(1 for j in J.values() for s in j["steps"] if '-X POST "repos/$REPO/pul
 apply_sh = open(os.path.join(ROOT, ".github/claude-publish/apply_patch.sh")).read()
 check("^claude/issue-[0-9]{1,7}-run-[0-9]{1,20}$" in apply_sh, "apply_patch.sh enforces the branch pattern")
 
+# --- The publisher never executes agent-written code with write credentials
+prun = [s.get("run", "") for s in J["publish"]["steps"]]
+check(all("python3 -I " in r for r in prun if "python3" in r) and "python3 -I" in open(os.path.join(ROOT, ".github/claude-publish/apply_patch.sh")).read(),
+      "publisher starts Python only in isolated mode (no imports from the checkout)")
+scripts = re.findall(r'(?:bash|python3(?: -I)?) ("?[^ "]+"?)', " ".join(prun))
+check(scripts and all(x.strip('"').startswith("$RUNNER_TEMP/p/") for x in scripts),
+      "publisher runs only the trusted scripts it copied from the base commit to runner temp")
+check(all("core.hooksPath=/dev/null" in r for r in prun if "git -c" in r or " push " in r) and "commit --no-verify" in open(os.path.join(ROOT, ".github/claude-publish/apply_patch.sh")).read(),
+      "publisher git calls run with hooks off")
+apply_step = next(s for s in J["publish"]["steps"] if s.get("id") == "commit")["run"]
+check(apply_step.index("install -D -m 0444 .github/claude-publish/validate_patch.py") < apply_step.index("apply_patch.sh\" \""),
+      "trusted scripts are copied before the patch is applied")
+
+# --- Database
+check("Do not create or edit database-related files" in action["with"]["claude_args"], "Claude is told database changes are out of scope")
+
 # --- Resource and spending controls (values unchanged from main at 640e052 unless noted)
 args = action["with"]["claude_args"]
 lines = [l.strip() for l in args.strip().split("\n")]
