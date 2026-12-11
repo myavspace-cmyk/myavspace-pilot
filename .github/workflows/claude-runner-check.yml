@@ -53,6 +53,12 @@ jobs:
           cfg = json.loads(step["with"]["settings"])["sandbox"]
           assert cfg["enabled"] is True and cfg["failIfUnavailable"] is True and cfg["allowUnsandboxedCommands"] is False, cfg
           assert cfg["network"]["allowedDomains"] == ["github.com"], cfg
+          sha = step["uses"].split("@")[1].split()[0]
+          base = f"/home/runner/work/_actions/anthropics/claude-code-action/{sha}/scripts/"
+          wrappers = [e for e in cfg["excludedCommands"] if e.startswith("/")]
+          assert wrappers == [base + n + " *" for n in ("git-add.sh", "git-commit.sh", "git-push.sh", "git-rm.sh")], wrappers
+          assert set(cfg["excludedCommands"]) - set(wrappers) == {"git status", "git diff", "git diff --stat", "git log --oneline -20"}, cfg
+          print("PASS: only the pinned action's git wrappers and read-only git commands are exempt from the sandbox")
           args = step["with"]["claude_args"]
           assert "Edit,MultiEdit,Write" in args and "Edit(./.github/**)" in args and "Bash(npm:*)" in args
           assert step["if"] == "steps.sandbox.outcome == 'success'", step["if"]

@@ -150,6 +150,10 @@ jobs:
           bwrap --ro-bind / / --dev /dev --proc /proc --unshare-all --die-with-parent true
           echo "Sandbox prerequisites ready."
 
+      # Sandbox note: the Read/Edit deny rules on ./.git/** also become the sandbox's denyRead/denyWrite lists, which
+      # would stop git itself. Only the action's hardened git wrappers (origin only, this session's branch only, no flags;
+      # path pinned to the action SHA) and three read-only git commands run outside the sandbox. Everything else Claude
+      # runs is sandboxed, and the unsandboxed retry stays off. Update these paths whenever the action SHA changes.
       - uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
         id: claude
         if: steps.sandbox.outcome == 'success'
@@ -164,6 +168,16 @@ jobs:
                 "enabled": true,
                 "failIfUnavailable": true,
                 "allowUnsandboxedCommands": false,
+                "excludedCommands": [
+                  "/home/runner/work/_actions/anthropics/claude-code-action/d305b0f28abc435c6c13fb5a49abec683fbfc74f/scripts/git-add.sh *",
+                  "/home/runner/work/_actions/anthropics/claude-code-action/d305b0f28abc435c6c13fb5a49abec683fbfc74f/scripts/git-commit.sh *",
+                  "/home/runner/work/_actions/anthropics/claude-code-action/d305b0f28abc435c6c13fb5a49abec683fbfc74f/scripts/git-push.sh *",
+                  "/home/runner/work/_actions/anthropics/claude-code-action/d305b0f28abc435c6c13fb5a49abec683fbfc74f/scripts/git-rm.sh *",
+                  "git status",
+                  "git diff",
+                  "git diff --stat",
+                  "git log --oneline -20"
+                ],
                 "network": { "allowedDomains": ["github.com"] }
               }
             }
