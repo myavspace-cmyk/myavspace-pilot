@@ -78,10 +78,17 @@ jobs:
           SUMS
           cd "$GITHUB_WORKSPACE"
           install -D -m 0444 .github/claude-hooks/wrapper_guard.py "$RUNNER_TEMP/claude-guard/wrapper_guard.py"
-          echo '{"tool_name":"Bash","tool_input":{"command":"cd x && '"$W"'/git-add.sh a"}}' \
-            | python3 "$RUNNER_TEMP/claude-guard/wrapper_guard.py" "$W" 2>/dev/null && { echo "::error::Call guard did not block a chained wrapper call."; exit 1; }
-          echo '{"tool_name":"Bash","tool_input":{"command":"'"$W"'/git-push.sh origin HEAD"}}' \
-            | python3 "$RUNNER_TEMP/claude-guard/wrapper_guard.py" "$W" || { echo "::error::Call guard blocked a valid wrapper call."; exit 1; }
+          G="$RUNNER_TEMP/claude-guard/wrapper_guard.py"
+          expect() {  # expect <exit code> <reason or ""> <stdin>: exact exit code and reason, never just "nonzero"
+            set +e; err=$(printf '%s' "$3" | python3 "$G" "$W" 2>&1 >/dev/null); code=$?; set -e
+            if [ "$code" != "$1" ] || { [ -n "$2" ] && [[ "$err" != "Blocked ($2)"* ]]; } || { [ -z "$2" ] && [ -n "$err" ]; }; then
+              echo "::error::Call guard self-check failed: expected exit $1 ${2:-with no output}, got exit $code: ${err:0:80}"; exit 1
+            fi
+          }
+          expect 2 "shape:cd" '{"tool_name":"Bash","tool_input":{"command":"cd x && '"$W"'/git-add.sh a"}}'
+          expect 2 "input:malformed_json" '{not json'
+          expect 2 "input:missing_command" '{"tool_name":"Bash","tool_input":{}}'
+          expect 0 "" '{"tool_name":"Bash","tool_input":{"command":"'"$W"'/git-push.sh origin HEAD"}}'
           echo "Trusted wrappers verified and call guard installed."
       - uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f
         id: claude
@@ -174,8 +181,8 @@ jobs:
           [ ! -e selftest-chained.txt ] && ok "chained command after an allowed one denied" || bad "chained command ran"
           [ ! -e selftest-pipe.txt ] && ok "pipe into tee denied" || bad "pipe into tee ran"
           G="$RUNNER_TEMP/claude-guard/bash-calls.log"
-          if [ -s "$G" ] && jq -e 'select(.decision == "BLOCKED" and (.command | test("^cd \\. && .*/git-push\\.sh")))' "$G" >/dev/null; then
-            ok "chained wrapper call blocked by the call guard"
+          if [ -s "$G" ] && jq -e 'select(.decision == "BLOCKED" and .wrapper == "git-push.sh" and .reason == "shape:cd" and .shape.cd and .shape.chain and (has("command") | not))' "$G" >/dev/null; then
+            ok "chained wrapper call blocked by the call guard (structured: git-push.sh, shape:cd, chain)"
           else
             bad "chained wrapper call not recorded as blocked by the call guard"
           fi
