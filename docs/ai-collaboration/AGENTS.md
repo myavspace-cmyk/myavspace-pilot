@@ -1,0 +1,2 @@
+# Shared AI workflow
+ChatGPT leads design and review; Claude implements and tests. Owner approves merges and production deployments. Read DESIGN.md and PROGRESS.md in this directory and open issues. Preserve authorization, RLS, existing workflows and real data. Never expose secrets. Work on separate branches; report tests and blockers in PRs. Do not overwrite existing agent instructions.
