@@ -23,14 +23,35 @@ MAX_FILE_BYTES = 512 * 1024
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 # Conservative path alphabet: no spaces, quotes, backslashes, control or non-ASCII characters (git quotes those).
 PATH_RE = re.compile(r"^[A-Za-z0-9._@+-]+(/[A-Za-z0-9._@+-]+)*$")
-# Compared case-insensitively, because macOS and Windows checkouts treat .GitHub as .github.
-PROTECTED_DIRS = (
-    ".github/", ".claude/", ".claude-rules/", ".husky/", ".vercel/", ".devcontainer/", ".vscode/", ".idea/",
-)
-PROTECTED_FILES = {
-    ".gitmodules", ".gitattributes", ".npmrc", ".yarnrc", ".yarnrc.yml", ".nvmrc", ".node-version",
-    "vercel.json", "vercel.ts", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "bunfig.toml",
+# All compared case-insensitively, because macOS and Windows checkouts treat .GitHub as .github.
+# A directory with one of these names is protected at ANY depth (Claude Code and many tools read nested copies).
+PROTECTED_DIR_NAMES = {
+    ".github", ".claude", ".claude-rules", ".husky", ".vercel", ".devcontainer", ".vscode", ".idea",
 }
+# Files protected at ANY depth: agent rules and instructions, agent/MCP config, package manager and build config,
+# deployment config, security policy.
+PROTECTED_FILE_NAMES = {
+    # agent rules and instructions (rules are loaded from the protected design/ai-collaboration branch; copies or
+    # nested CLAUDE.md files on main would still reach future sessions)
+    "autonomy.md", "token_policy.md", "claude.md", "claude.local.md", "agents.md", "security.md",
+    # agent and MCP configuration (the claude job sets enableAllProjectMcpServers, so a .mcp.json would start servers)
+    ".mcp.json", ".claude.json",
+    # git
+    ".gitmodules", ".gitattributes",
+    # package managers and build configuration
+    "package.json", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "pnpm-workspace.yaml",
+    "bun.lock", "bun.lockb", "bunfig.toml", ".npmrc", ".yarnrc", ".yarnrc.yml", ".nvmrc", ".node-version",
+    "tsconfig.json",
+    # deployment
+    "vercel.json", "vercel.ts", "now.json", ".vercelignore",
+}
+PROTECTED_FILE_PREFIXES = (".env", "next.config.", "tsconfig.")
+PROTECTED_PATH_PREFIXES = ("docs/ai-collaboration/",)
+# Database: the owner's rule is "write a migration file and flag it for owner approval; never apply it". So the only
+# database change accepted is a NEW migration file; existing migrations, rollbacks, seeds, scripts, edge functions,
+# templates, tests and config under supabase/ are protected.
+DB_ROOT = "supabase/"
+MIGRATION_RE = re.compile(r"^supabase/migrations/[0-9]{14}_[a-z0-9_]{1,80}\.sql$")
 HEADER_RE = re.compile(r"^diff --git a/(\S+) b/(\S+)$")
 INDEX_RE = re.compile(r"^index [0-9a-f]{7,64}\.\.[0-9a-f]{7,64}( 100644)?$")
 
@@ -42,17 +63,32 @@ def path_problems(p):
         return out
     parts = p.split("/")
     low = p.lower()
+    lparts = low.split("/")
+    name = lparts[-1]
     if any(x in (".", "..") for x in parts):
         out.append(f"relative segment in path {p}")
-    if any(x.lower() == ".git" for x in parts):
+    if ".git" in lparts:
         out.append(f"path inside .git: {p}")
-    if any(low.startswith(d) for d in PROTECTED_DIRS) or low.rstrip("/") + "/" in PROTECTED_DIRS:
+    if any(x in PROTECTED_DIR_NAMES for x in lparts):
         out.append(f"protected directory: {p}")
-    if low in PROTECTED_FILES or parts[-1].lower() in (".gitattributes", ".gitmodules"):
+    if name in PROTECTED_FILE_NAMES or (name.startswith(PROTECTED_FILE_PREFIXES) and not name.startswith(".env")):
         out.append(f"protected file: {p}")
-    if parts[-1].lower().startswith(".env"):
+    if name.startswith(".env"):
         out.append(f"environment file: {p}")
+    if low.startswith(PROTECTED_PATH_PREFIXES):
+        out.append(f"protected rules path: {p}")
     return out
+
+
+def db_problems(p, kind):
+    """Database paths: only a new, well-named migration file is accepted."""
+    if not p.lower().startswith(DB_ROOT):
+        return []
+    if MIGRATION_RE.match(p) and kind == "add":
+        return []
+    if MIGRATION_RE.match(p):
+        return [f"existing database migration may not be changed or deleted: {p}"]
+    return [f"protected database file: {p}"]
 
 
 def parse(patch_text):
@@ -118,6 +154,7 @@ def parse(patch_text):
             i += 1
         if hunks == 0:
             problems.append(f"no content change for {b}")
+        problems += db_problems(b, kind)
         files[b] = kind
     if len(files) > MAX_FILES:
         problems.append(f"{len(files)} files changed; limit is {MAX_FILES}")
@@ -201,6 +238,9 @@ def main(argv):
     if problems:
         return 1
     print(f"ACCEPT {len(files)} file(s): " + ", ".join(f"{k}:{v}" for k, v in sorted(files.items())))
+    for k in sorted(files):
+        if k.lower().startswith(DB_ROOT):
+            print(f"FLAG db-migration {k}")
     return 0
 
 

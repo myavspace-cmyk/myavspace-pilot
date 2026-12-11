@@ -26,14 +26,30 @@ push path at all.
 |---|---|
 | Prompt-injected agent pushes to main or another branch | The agent job has no write token. The publisher picks the branch name from trusted context, refuses existing branches, never force-pushes, and the ruleset protects main |
 | Agent steals the Claude or GitHub token | Env scrub and the sandbox stay on with no exclusions. The GitHub token in that job is read-only, plus issues write |
-| Patch edits CI, agent rules, tool config, lockfiles, deploy config or env files | The validator rejects `.github/`, `.claude*/`, `.husky/`, `.vercel/`, `.vscode/`, `.idea/`, `.devcontainer/`, lockfiles, `vercel.json`, `.npmrc`, `.gitattributes`, `.gitmodules` and `.env*` (case-insensitive) |
+| Patch edits CI, tool config, lockfiles, deploy config or env files | Rejected at **any depth**, case-insensitively: `.github/`, `.claude*/`, `.husky/`, `.vercel/`, `.vscode/`, `.idea/` and `.devcontainer/` directories; `package.json`, lockfiles, `next.config.*`, `tsconfig*`, `vercel.json`, `now.json`, `.vercelignore`, `.npmrc`, `.yarnrc*`, `.nvmrc`, `.gitattributes`, `.gitmodules` and `.env*` files |
+| Patch rewrites the agent's own rules or instructions | The rules Claude obeys are loaded from `design/ai-collaboration`, which the ruleset protects (PR required, no force push or deletion, no bypass actors). The publisher only opens PRs against `main`. On `main`, any path under `docs/ai-collaboration/` and any `AUTONOMY.md`, `TOKEN_POLICY.md`, `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `SECURITY.md` at any depth is rejected. Nested `CLAUDE.md` files would reach future sessions |
+| Patch adds agent or MCP configuration | `.mcp.json` and `.claude.json` are rejected at any depth. The claude job sets `enableAllProjectMcpServers`, so a project `.mcp.json` would start servers inside the job that holds the Claude token |
+| Patch changes the database or its tooling | Under `supabase/` only **new** files named `supabase/migrations/<14 digits>_<name>.sql` are accepted. Existing migrations, rollbacks, seeds, scripts, edge functions, templates, tests and config are rejected. An accepted migration is flagged: the PR title starts with "[DB migration: owner approval required]" and the results comment says it was not applied |
 | Patch smuggles a symlink, submodule, executable, binary, rename or mode change | Rejected by header parsing; the post-apply check confirms every result is a regular non-executable file inside the checkout |
 | Path traversal, `.git` writes, unusual paths | `..`, `.`, `.git` segments and absolute, quoted, space or non-ASCII paths are rejected; `git apply` also refuses paths beyond symlinks |
 | Oversized or malformed patch | 1 MB, 100 files and 512 KB per file; NUL, CR, control characters, stray lines and duplicates are rejected; the validator fails closed on any error |
+| Patch swapped or modified between jobs | The trusted export step records SHA-256 of `claude.patch` and `meta.json` as job outputs. validate and publish download the artifact **by ID** (not by name), require exactly those two regular files, and check both hashes before reading them. `apply_patch.sh` checks the hashes again. Another job in the run, including untrusted build code with a stolen runtime token, cannot substitute bytes |
 | Patch built against a different commit | `meta.json` must contain exactly the base SHA the trusted step recorded before Claude ran, and the export refuses if HEAD moved |
 | Code execution during export or publish | Hooks, fsmonitor and external diff are off. Export refuses repo-configured filter, diff and merge drivers. The publisher never runs npm or scripts |
 | Preview deployments of agent branches | `vercel.json` sets `git.deploymentEnabled` to `{"claude/**": false}` |
-| Validation job builds hostile code | No secrets and a read-only token (unchanged from the earlier verify job) |
+| Validation job builds hostile code | It runs on its own VM with no secrets, no environment, `contents: read`, a non-persisted checkout token and no artifact uploads. The publisher uses only validate's pass or fail, never its files. **No workflow uses the Actions cache** (`cache: npm` removed from `ci.yml`), so a build that stole the runtime token in main's cache scope has no cache to poison |
+| Unauthorized merge | Only publish holds `contents: write`, and it runs no code from the patch, has no merge call and always opens drafts. The ruleset on `main` and `design/ai-collaboration` requires a PR and blocks force pushes and deletion, with no bypass actors; auto-merge is off. Static policy tests fail on any merge, auto-merge, ready-for-review or approval call. **Residual risk:** the ruleset requires 0 approvals, so any human or token with write access can merge a PR. Raising that is an owner decision (see the PR) |
+
+## Resource and spending controls
+
+These are unchanged from `main` at `640e052`, and `workflow-policy-tests.py` checks them:
+- Model `claude-sonnet-5-5` with a 40-turn limit, on the subscription token only (no API key).
+- The claude job is limited to 50 min, and the Claude step to 40 min.
+- One task at a time (concurrency group `claude-engineering`, nothing cancelled).
+- validate 20 min, report 5 min, requeue 5 min.
+- The self-test is manual, coordinator-only and limited to 30 min.
+
+New: the publish job is capped at 5 min, and the patch artifact (at most 1 MB) is kept 3 days. Dropping the npm cache adds a few seconds to CI. The repository is public, so standard GitHub-hosted runner minutes are free.
 
 ## Limitations
 

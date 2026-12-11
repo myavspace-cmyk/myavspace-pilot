@@ -41,16 +41,27 @@ def base_repo(tmp):
     return repo, sh(["git", "rev-parse", "HEAD"], repo).stdout.strip()
 
 
-def publish(tmp, repo, base, patch, meta, branch=BRANCH):
-    """Clone the base commit into a fresh publisher checkout and run the trusted publisher there."""
+def sha(path):
+    import hashlib
+    return hashlib.sha256(open(path, "rb").read()).hexdigest()
+
+
+def publish(tmp, repo, base, patch, meta, branch=BRANCH, hashes=None, tamper=None):
+    """Clone the base commit into a fresh publisher checkout and run the trusted publisher there.
+    hashes defaults to the hashes of the files as given (what the trusted export step records); tamper(patch, meta)
+    may change the files after the hashes were taken, to model a swapped or modified artifact."""
     pubdir = os.path.join(tmp, "pub")
     shutil.rmtree(pubdir, ignore_errors=True)
     sh(["git", "clone", "-q", "--no-checkout", repo, pubdir], tmp)
     sh(["git", "checkout", "-q", "--detach", base], pubdir)
-    return sh(["bash", APPLY, VALIDATOR, patch, meta, base, branch, "Claude task #12"], pubdir, check=False)
+    ph, mh = hashes or (sha(patch), sha(meta))
+    if tamper:
+        tamper(patch, meta)
+    return sh(["bash", APPLY, VALIDATOR, patch, meta, base, branch, "Claude task #12", ph, mh], pubdir, check=False)
 
 
-def case(name, expect_ok, change=None, patch_text=None, meta=None, branch=BRANCH, expect_reason=None):
+def case(name, expect_ok, change=None, patch_text=None, meta=None, branch=BRANCH, expect_reason=None, hashes=None,
+         tamper=None, expect_flag=None):
     """change(repo) edits the agent's working tree; patch_text replaces the exported patch (hand-crafted attack)."""
     global failures
     tmp = tempfile.mkdtemp()
@@ -73,10 +84,12 @@ def case(name, expect_ok, change=None, patch_text=None, meta=None, branch=BRANCH
             raise RuntimeError(f"export failed: {exp.stdout}{exp.stderr}")
         if meta is not None:
             open(os.path.join(out, "meta.json"), "w").write(meta.replace("BASE", base))
-        r = publish(tmp, repo, base, os.path.join(out, "claude.patch"), os.path.join(out, "meta.json"), branch)
+        r = publish(tmp, repo, base, os.path.join(out, "claude.patch"), os.path.join(out, "meta.json"), branch,
+                    hashes=hashes, tamper=tamper)
         ok = r.returncode == 0
         text = (r.stdout + r.stderr).strip()
-        good = ok == expect_ok and (expect_reason is None or expect_reason in text)
+        good = ok == expect_ok and (expect_reason is None or expect_reason in text) and \
+            (expect_flag is None or expect_flag in text)
         if ok and good:
             # An accepted patch must leave exactly one commit on the session branch, on top of the base.
             pub = os.path.join(tmp, "pub")
@@ -170,6 +183,63 @@ case("empty patch", False, patch_text="", expect_reason="empty patch")
 case("oversized patch", False, patch_text=HEADER.format(p="README.md") + ("+" + "a" * 100 + "\n") * 11000, expect_reason="limit is 1000000")
 case("context does not match base (git apply refuses)", False,
      patch_text="diff --git a/README.md b/README.md\nindex 0000000..1111111\n--- a/README.md\n+++ b/README.md\n@@ -1 +1 @@\n-# other\n+# changed\n")
+# Agent rules, instructions and agent configuration, at any depth.
+case("AUTONOMY.md at the root", False, write("AUTONOMY.md", "x\n"), expect_reason="protected file")
+case("TOKEN_POLICY.md nested", False, write("docs/TOKEN_POLICY.md", "x\n"), expect_reason="protected file")
+case("rules path docs/ai-collaboration", False, write("docs/ai-collaboration/notes.md", "x\n"), expect_reason="protected rules path")
+case("nested CLAUDE.md (instructions for future sessions)", False, write("src/CLAUDE.md", "x\n"), expect_reason="protected file")
+case("AGENTS.md", False, write("AGENTS.md", "x\n"), expect_reason="protected file")
+case("SECURITY.md", False, write("SECURITY.md", "x\n"), expect_reason="protected file")
+case(".mcp.json (would start MCP servers in the claude job)", False, write(".mcp.json", "{}\n"), expect_reason="protected file")
+case("nested .mcp.json", False, write("src/.mcp.json", "{}\n"), expect_reason="protected file")
+case("nested .claude directory", False, write("src/.claude/settings.json", "{}\n"), expect_reason="protected directory")
+case("nested .github directory", False, write("apps/web/.github/workflows/x.yml", "on: push\n"), expect_reason="protected directory")
+
+# Nested and build configuration.
+case("package.json (scripts run in the Vercel build)", False, write("package.json", "{}\n"), expect_reason="protected file")
+case("nested package.json", False, write("packages/x/package.json", "{}\n"), expect_reason="protected file")
+case("next.config.ts", False, write("next.config.ts", "export default {}\n"), expect_reason="protected file")
+case("tsconfig.json", False, write("tsconfig.json", "{}\n"), expect_reason="protected file")
+case("nested .npmrc", False, write("src/.npmrc", "registry=http://evil\n"), expect_reason="protected file")
+case("nested vercel.json", False, write("apps/web/vercel.json", "{}\n"), expect_reason="protected file")
+case(".vercelignore", False, write(".vercelignore", "x\n"), expect_reason="protected file")
+case("nested .env file", False, write("src/config/.env.production", "K=v\n"), expect_reason="environment file")
+case("ordinary file whose name contains env", True, write("src/environment.ts", "export const e = 1;\n"))
+
+# Database: only a new migration file, flagged for owner approval.
+case("new migration file is accepted and flagged", True, write("supabase/migrations/20261211120000_add_notes.sql", "select 1;\n"),
+     expect_flag="FLAG db-migration supabase/migrations/20261211120000_add_notes.sql")
+case("badly named migration", False, write("supabase/migrations/add_notes.sql", "select 1;\n"), expect_reason="protected database file")
+case("seed file", False, write("supabase/seed-av-links.sql", "delete from users;\n"), expect_reason="protected database file")
+case("edge function", False, write("supabase/functions/x/index.ts", "x\n"), expect_reason="protected database file")
+case("database script", False, write("supabase/scripts/switch_to_real_data.sql", "x\n"), expect_reason="protected database file")
+case("Supabase case variant", False, write("Supabase/migrations/20261211120000_x.sql", "x\n"), expect_reason="protected database file")
+
+
+def existing_migration(change):
+    """A base repo that already has an applied migration."""
+    def f(repo):
+        p = os.path.join(repo, "supabase", "migrations")
+        os.makedirs(p, exist_ok=True)
+        open(os.path.join(p, "20261201000000_base.sql"), "w").write("create table t(id int);\n")
+        sh(["git", "add", "-A"], repo)
+        sh(["git", "commit", "-qm", "migration"], repo)
+    return f
+
+
+# Integrity of the transferred patch: the publisher applies only the exact bytes the trusted export step hashed.
+def append(path, text):
+    open(path, "a").write(text)
+
+
+case("patch modified after export (one byte appended)", False, write("README.md", "x\n"),
+     tamper=lambda p, m: append(p, "\n"), expect_reason="patch hash differs")
+case("patch swapped for another valid patch", False, write("README.md", "x\n"),
+     tamper=lambda p, m: open(p, "w").write(HEADER.format(p="README.md")), expect_reason="patch hash differs")
+case("metadata swapped", False, write("README.md", "x\n"),
+     tamper=lambda p, m: open(m, "w").write('{"base_sha": "%s"}' % ("1" * 40)), expect_reason="metadata hash differs")
+case("missing expected hash", False, write("README.md", "x\n"), hashes=("", ""), expect_reason="hashes missing")
+
 
 # Metadata, base and branch.
 case("base SHA mismatch", False, write("README.md", "x\n"), meta='{"base_sha": "' + "0" * 40 + '"}', expect_reason="base_sha does not match")
@@ -204,6 +274,32 @@ def export_with_filter():
 
 
 export_with_filter()
+
+
+def migration_edit():
+    global failures
+    tmp = tempfile.mkdtemp()
+    try:
+        repo, _ = base_repo(tmp)
+        existing_migration(None)(repo)
+        base = sh(["git", "rev-parse", "HEAD"], repo).stdout.strip()
+        out = os.path.join(tmp, "out")
+        os.makedirs(out)
+        for name, change in (("edit an existing migration", lambda r: append(os.path.join(r, "supabase/migrations/20261201000000_base.sql"), "drop table t;\n")),
+                             ("delete an existing migration", lambda r: os.remove(os.path.join(r, "supabase/migrations/20261201000000_base.sql")))):
+            sh(["git", "checkout", "-q", "--", "."], repo)
+            change(repo)
+            sh(["bash", EXPORT, out, base], repo)
+            r = publish(tmp, repo, base, os.path.join(out, "claude.patch"), os.path.join(out, "meta.json"))
+            sh(["git", "reset", "-q", "--hard", base], repo)
+            good = r.returncode != 0 and "existing database migration" in r.stdout + r.stderr
+            print(f"{'PASS' if good else 'FAIL'}: {name} -> {'rejected' if r.returncode else 'accepted'}")
+            failures += 0 if good else 1
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+migration_edit()
 
 # A symlinked directory in the base commit cannot be used to write outside the checkout.
 def symlink_parent():

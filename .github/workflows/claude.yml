@@ -36,8 +36,12 @@
 #   - No production credentials exist in this workflow: no Supabase service keys, no Vercel tokens.
 #   - Claude cannot push, merge PRs, deploy, or run database tools; main is also protected by a ruleset.
 #   - Patch rules (.github/claude-publish/validate_patch.py): text changes to ordinary non-executable files only; no
-#     symlinks, submodules, binaries, renames or mode changes; no .github/, .claude*/, lockfiles, vercel.json, .env*,
-#     .npmrc or .gitattributes; at most 100 files, 1 MB patch, 512 KB per file.
+#     symlinks, submodules, binaries, renames or mode changes; at ANY depth no .github/, .claude*/, agent rules
+#     (AUTONOMY.md, TOKEN_POLICY.md, CLAUDE.md, AGENTS.md, SECURITY.md), .mcp.json, package.json, lockfiles,
+#     next.config.*, tsconfig*, vercel.json, .env*, .npmrc or .gitattributes; under supabase/ only NEW migration files,
+#     which are flagged for owner approval; at most 100 files, 1 MB patch, 512 KB per file.
+#   - The exported patch is moved between jobs by artifact ID and checked against SHA-256 values recorded by the
+#     trusted export step; the publisher never uses anything produced by the validate job except its pass/fail.
 #   - vercel.json turns Vercel deployments off for claude/** branches, so agent branches never build a preview.
 #   - Actions are pinned to full commit SHAs (tag in the trailing comment).
 name: Claude engineering
@@ -89,6 +93,11 @@ jobs:
       base_sha: ${{ steps.base.outputs.sha }}
       changed: ${{ steps.export.outputs.changed }}
       export_note: ${{ steps.export.outputs.note }}
+      # Integrity of the transfer: later jobs download this exact artifact by ID and check both SHA-256 values,
+      # which are recorded here by the trusted export step, before anything else reads the files.
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+      patch_sha256: ${{ steps.export.outputs.patch_sha256 }}
+      meta_sha256: ${{ steps.export.outputs.meta_sha256 }}
     env:
       # Best-effort scrub of Anthropic, cloud and Actions secrets from Claude's subprocess environments.
       CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
@@ -221,12 +230,15 @@ jobs:
           code=$?
           cat "$RUNNER_TEMP/export.txt"
           case $code in
-            0) echo "changed=true" >> "$GITHUB_OUTPUT" ;;
+            0) { echo "changed=true"
+                 echo "patch_sha256=$(sha256sum < "$RUNNER_TEMP/claude-out/claude.patch" | cut -d' ' -f1)"
+                 echo "meta_sha256=$(sha256sum < "$RUNNER_TEMP/claude-out/meta.json" | cut -d' ' -f1)"; } >> "$GITHUB_OUTPUT" ;;
             3) echo "changed=false" >> "$GITHUB_OUTPUT"; echo "note=no file changes" >> "$GITHUB_OUTPUT" ;;
             *) echo "changed=false" >> "$GITHUB_OUTPUT"; echo "note=export refused: $(tr -cd 'A-Za-z0-9 ,.:;_-' < "$RUNNER_TEMP/export.txt" | head -c 160)" >> "$GITHUB_OUTPUT" ;;
           esac
 
       - name: Upload the untrusted patch
+        id: upload
         if: always() && steps.export.outputs.changed == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -263,10 +275,22 @@ jobs:
           ref: ${{ needs.claude.outputs.base_sha }}
           fetch-depth: 1
           persist-credentials: false
+      # By ID, not by name: another job in this run cannot substitute a different artifact.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: claude-patch
+          artifact-ids: ${{ needs.claude.outputs.artifact_id }}
           path: ${{ runner.temp }}/in
+          merge-multiple: true
+      - name: Exact exported bytes (SHA-256 from the claude job's trusted export step)
+        env:
+          PATCH_SHA: ${{ needs.claude.outputs.patch_sha256 }}
+          META_SHA: ${{ needs.claude.outputs.meta_sha256 }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/in"
+          [ "$(find . -mindepth 1 | sort | tr '\n' ' ')" = "./claude.patch ./meta.json " ] || { echo "::error::unexpected artifact contents"; exit 1; }
+          for f in claude.patch meta.json; do [ -f "$f" ] && [ ! -L "$f" ] || { echo "::error::$f is not a regular file"; exit 1; }; done
+          printf '%s  claude.patch\n%s  meta.json\n' "$PATCH_SHA" "$META_SHA" | sha256sum -c --strict
       - name: Validate and apply the patch to the base commit
         id: apply
         env:
@@ -315,6 +339,7 @@ jobs:
       branch: ${{ steps.commit.outputs.branch }}
       sha: ${{ steps.commit.outputs.sha }}
       pr: ${{ steps.pr.outputs.url }}
+      db: ${{ steps.commit.outputs.db }}
       note: ${{ steps.pr.outputs.note }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -322,23 +347,39 @@ jobs:
           ref: ${{ needs.claude.outputs.base_sha }}
           fetch-depth: 1
           persist-credentials: false
+      # By ID, not by name: another job in this run cannot substitute a different artifact.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: claude-patch
+          artifact-ids: ${{ needs.claude.outputs.artifact_id }}
           path: ${{ runner.temp }}/in
+          merge-multiple: true
+      - name: Exact exported bytes (SHA-256 from the claude job's trusted export step)
+        env:
+          PATCH_SHA: ${{ needs.claude.outputs.patch_sha256 }}
+          META_SHA: ${{ needs.claude.outputs.meta_sha256 }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/in"
+          [ "$(find . -mindepth 1 | sort | tr '\n' ' ')" = "./claude.patch ./meta.json " ] || { echo "::error::unexpected artifact contents"; exit 1; }
+          for f in claude.patch meta.json; do [ -f "$f" ] && [ ! -L "$f" ] || { echo "::error::$f is not a regular file"; exit 1; }; done
+          printf '%s  claude.patch\n%s  meta.json\n' "$PATCH_SHA" "$META_SHA" | sha256sum -c --strict
       - name: Validate, apply and commit (no code from the patch runs)
         id: commit
         env:
           BASE: ${{ needs.claude.outputs.base_sha }}
           BRANCH: claude/issue-${{ github.event.issue.number }}-run-${{ github.run_id }}
           NUMBER: ${{ github.event.issue.number }}
+          PATCH_SHA: ${{ needs.claude.outputs.patch_sha256 }}
+          META_SHA: ${{ needs.claude.outputs.meta_sha256 }}
         run: |
           set -euo pipefail
           install -D -m 0444 .github/claude-publish/validate_patch.py "$RUNNER_TEMP/p/validate_patch.py"
           install -D -m 0444 .github/claude-publish/apply_patch.sh "$RUNNER_TEMP/p/apply_patch.sh"
           git config --local core.hooksPath /dev/null
           bash "$RUNNER_TEMP/p/apply_patch.sh" "$RUNNER_TEMP/p/validate_patch.py" "$RUNNER_TEMP/in/claude.patch" \
-            "$RUNNER_TEMP/in/meta.json" "$BASE" "$BRANCH" "Claude: task #$NUMBER (run ${{ github.run_id }})"
+            "$RUNNER_TEMP/in/meta.json" "$BASE" "$BRANCH" "Claude: task #$NUMBER (run ${{ github.run_id }})" \
+            "$PATCH_SHA" "$META_SHA" | tee "$RUNNER_TEMP/apply.txt"
+          grep -q '^FLAG db-migration ' "$RUNNER_TEMP/apply.txt" && echo "db=true" >> "$GITHUB_OUTPUT" || echo "db=false" >> "$GITHUB_OUTPUT"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Push the new branch (no force; refuses an existing branch)
@@ -361,10 +402,16 @@ jobs:
           BRANCH: ${{ steps.commit.outputs.branch }}
           NUMBER: ${{ github.event.issue.number }}
           TITLE: ${{ github.event.issue.title }}
+          DB: ${{ steps.commit.outputs.db }}
         run: |
           set -uo pipefail
-          if URL=$(gh api -X POST "repos/$REPO/pulls" -f title="Claude: ${TITLE:-task #$NUMBER}" -f head="$BRANCH" -f base=main -F draft=true \
-            -f body="Draft from Claude for #$NUMBER, published by the trusted publisher after patch validation. Build results: see the results comment on #$NUMBER. Owner review required before marking ready. <!-- no-claude -->" \
+          PREFIX=""; DBNOTE=""
+          if [ "$DB" = true ]; then
+            PREFIX="[DB migration: owner approval required] "
+            DBNOTE=" **Contains a new database migration file. It has NOT been applied; the owner must review and approve it before any database change.**"
+          fi
+          if URL=$(gh api -X POST "repos/$REPO/pulls" -f title="${PREFIX}Claude: ${TITLE:-task #$NUMBER}" -f head="$BRANCH" -f base=main -F draft=true \
+            -f body="Draft from Claude for #$NUMBER, published by the trusted publisher after patch validation.$DBNOTE Build results: see the results comment on #$NUMBER. Owner review required before marking ready. <!-- no-claude -->" \
             --jq '.html_url' 2> pr_err.txt); then
             echo "url=$URL" >> "$GITHUB_OUTPUT"
           else
@@ -402,6 +449,7 @@ jobs:
           SHA: ${{ needs.publish.outputs.sha }}
           PR_URL: ${{ needs.publish.outputs.pr }}
           PR_NOTE: ${{ needs.publish.outputs.note }}
+          DB: ${{ needs.publish.outputs.db }}
         run: |
           set -euo pipefail
           if [ "$RULES" != success ]; then
@@ -413,7 +461,8 @@ jobs:
           - Changes: ${EXPORT_NOTE:-$([ "$CHANGED" = true ] && echo exported as a patch || echo none)}
           - Patch validation: **$PATCH**${REASON:+ ($REASON)}
           - Branch: ${BRANCH:-none pushed}${SHA:+ at \`${SHA:0:7}\`}
-          - Draft PR: ${PR_URL:-none}${PR_NOTE:+ ($PR_NOTE)}
+          - Draft PR: ${PR_URL:-none}${PR_NOTE:+ ($PR_NOTE)}$([ "${DB:-}" = true ] && echo "
+          - **Database migration file included: not applied; owner approval required.**")
           - Verification in a job without secrets: npm ci **$INSTALL**, typecheck **$TYPECHECK**, build **$BUILD**"
           fi
           BODY="$BODY

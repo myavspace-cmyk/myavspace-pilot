@@ -9,6 +9,7 @@ on:
       - .github/workflows/claude.yml
       - .github/workflows/claude-runner-check.yml
       - .github/workflows/claude-security-selftest.yml
+      - .github/workflows/ci.yml
       - .github/claude-tests/**
       - .github/claude-publish/**
       - vercel.json
@@ -112,3 +113,7 @@ jobs:
           persist-credentials: false
       - name: Publisher regression tests
         run: python3 .github/claude-tests/publisher-tests.py .
+      - name: Workflow policy tests (credentials, isolation, branches, merges, resource limits)
+        run: |
+          python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
+          python3 .github/claude-tests/workflow-policy-tests.py .

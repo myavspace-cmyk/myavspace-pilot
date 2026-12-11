@@ -18,10 +18,11 @@ jobs:
       NEXT_PUBLIC_BILLING_ENABLED: "false"
     steps:
       - uses: actions/checkout@v4
+      # No dependency cache: the Claude validate job runs untrusted code in the main branch's cache scope, so no
+      # workflow restores a cache that such a job could write.
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
