@@ -76,7 +76,8 @@ jobs:
           job = wf["jobs"]["claude"]
           assert job["permissions"] == {"contents": "read", "pull-requests": "read", "issues": "write", "actions": "read"}, job["permissions"]
           assert job["env"]["CLAUDE_CODE_SUBPROCESS_ENV_SCRUB"] == "1"
-          assert step["with"]["github_token"] == "${{ github.token }}" and step["if"] == "steps.base.outcome == 'success'"
+          E = "$" + "{{ "  # GitHub would substitute an expression written literally in this script
+          assert step["with"]["github_token"] == E + "github.token }}" and step["if"] == "steps.base.outcome == 'success'"
           print("PASS: code-generation job cannot write code (contents: read, no id-token, workflow token), isolation on")
           v = wf["jobs"]["validate"]; p = wf["jobs"]["publish"]
           assert v["permissions"] == {"contents": "read"} and "environment" not in v and "secrets" not in json.dumps(v)
@@ -84,7 +85,7 @@ jobs:
           ptext = json.dumps(p)
           for bad in ("secrets.", "npm", "node", "setup-node", "claude-code-action", "--force", "+HEAD", "refs/heads/main"):
               assert bad not in ptext, bad
-          assert "claude/issue-${{ github.event.issue.number }}-run-${{ github.run_id }}" in ptext and "draft=true" in ptext
+          assert "claude/issue-" + E + "github.event.issue.number }}-run-" + E + "github.run_id }}" in ptext and "draft=true" in ptext
           print("PASS: validate has no write access or secrets; publish has no secrets and runs no code from the patch")
           vercel = json.load(open("vercel.json"))
           assert vercel == {"$schema": "https://openapi.vercel.sh/vercel.json", "git": {"deploymentEnabled": {"claude/**": False}}}, vercel
