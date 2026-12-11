@@ -75,9 +75,11 @@ for line in open(trace):
         execs.append((m.group(1), m.group(2)))
 progs = sorted({os.path.realpath(p) for p, _ in execs})
 print("Executed programs:", ", ".join(progs))
-allowed_dirs = ("/usr/bin/", "/bin/", "/usr/lib/git-core/", "/usr/libexec/git-core/", "/usr/local/bin/")
+# /usr/lib/cargo/bin/coreutils/: the GitHub ubuntu image ships uutils coreutils there (root-owned system path).
+allowed_dirs = ("/usr/bin/", "/bin/", "/usr/lib/git-core/", "/usr/libexec/git-core/", "/usr/local/bin/",
+                "/usr/lib/cargo/bin/coreutils/")
 allowed_names = {"bash", "git", "python3", "sha256sum", "grep", "cut", "sort", "cat", "head", "tr", "wc", "dash", "sh"}
-check(all(p.startswith(allowed_dirs) for p in progs), "every executed program is a system binary")
+check(all(p.startswith(allowed_dirs) and os.stat(p).st_uid == 0 for p in progs), "every executed program is a root-owned system binary")
 check(all(os.path.basename(p) in allowed_names or "/git-core/" in p or re.match(r"python3(\.\d+)?$", os.path.basename(p))
           for p in progs), "every executed program is on the allowlist (bash, git, python3, coreutils)")
 check(not any(p.startswith((tmp, pub, work, out)) or p.startswith(ROOT) and "claude-publish" not in p for p in progs),
