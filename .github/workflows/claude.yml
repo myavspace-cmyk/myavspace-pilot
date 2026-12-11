@@ -1,0 +1,86 @@
+# Claude engineering agent (official anthropics/claude-code-action).
+# ChatGPT (project director) assigns tasks on GitHub; Claude implements them on a development branch and opens a draft PR.
+# Rules: docs/ai-collaboration/AUTONOMY.md and TOKEN_POLICY.md on the design/ai-collaboration branch.
+#
+# How to assign a task (authorized coordinators only: repository variable CLAUDE_COORDINATORS, a JSON list of GitHub logins;
+# defaults to ["myavspace-cmyk"]):
+#   - a comment on an issue or PR that STARTS with "@claude", or
+#   - the label "claude-task" on an issue (the issue body is the task).
+#
+# Safeguards:
+#   - Only listed coordinators trigger runs; bots (including Claude's own replies) never do.
+#   - A comment containing <!-- no-claude --> never triggers a run (use it in status reports that quote @claude).
+#   - One engineering task at a time (concurrency group); a newer queued task replaces an older queued one.
+#   - Auth uses the owner's Claude subscription (CLAUDE_CODE_OAUTH_TOKEN secret). No API key, no extra billing.
+#   - No production credentials exist in this workflow: no Supabase service keys, no Vercel tokens.
+#   - Claude may not push to main, merge PRs, deploy, or run database tools; main is also protected by a repository ruleset.
+name: Claude engineering
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  issues:
+    types: [labeled]
+
+concurrency:
+  group: claude-engineering
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  claude:
+    if: >-
+      contains(fromJSON(vars.CLAUDE_COORDINATORS || '["myavspace-cmyk"]'), github.actor) &&
+      (
+        (github.event_name != 'issues' &&
+          github.event.comment.user.type != 'Bot' &&
+          startsWith(github.event.comment.body, '@claude') &&
+          !contains(github.event.comment.body, '<!-- no-claude -->')) ||
+        (github.event_name == 'issues' && github.event.label.name == 'claude-task')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    env:
+      # Placeholder public values so typecheck/build run without any real credentials (same as ci.yml).
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_ci_placeholder
+      NEXT_PUBLIC_SITE_URL: https://example.vercel.app
+      NEXT_PUBLIC_BILLING_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Collaboration rules
+        run: |
+          git fetch --depth=1 origin design/ai-collaboration || true
+          mkdir -p .claude-rules
+          for f in AUTONOMY.md TOKEN_POLICY.md AGENTS.md CLAUDE.md DESIGN.md PROGRESS.md; do
+            git show "origin/design/ai-collaboration:docs/ai-collaboration/$f" > ".claude-rules/$f" 2>/dev/null || true
+          done
+      - uses: anthropics/claude-code-action@v1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          trigger_phrase: "@claude"
+          label_trigger: "claude-task"
+          claude_args: |
+            --model claude-sonnet-5-5
+            --max-turns 40
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git checkout:*),Bash(git switch:*),Bash(git branch:*),Bash(git fetch:*),Bash(git show:*),Bash(git push origin claude/:*),Bash(git push -u origin claude/:*),Bash(npm ci),Bash(npm run typecheck),Bash(npm run build),Bash(npm run test:safe),Bash(npm run test:list),Bash(gh pr create --draft:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue view:*)"
+            --disallowedTools "Bash(gh pr merge:*),Bash(gh pr ready:*),Bash(git push origin main:*),Bash(git push origin HEAD:main:*),Bash(git push --force:*),Bash(vercel:*),Bash(npx vercel:*),Bash(supabase:*),Bash(npx supabase:*),Bash(psql:*),Bash(curl:*),Bash(wget:*)"
+            --append-system-prompt "You are Claude, the engineering agent for MyAVSpace. Before working, read .claude-rules/AUTONOMY.md, .claude-rules/TOKEN_POLICY.md and .claude-rules/CLAUDE.md, and follow them. Work only on a branch named claude/<issue-number>-<short-name>, never on main. Finish by opening a DRAFT pull request into main (gh pr create --draft) or, if that is not possible, post the branch link. Run npm run typecheck and npm run build before reporting, and report real results only. Never merge, mark ready, deploy, change production data or the database, add paid services, or touch secrets. Database schema changes: write a migration file in the PR and flag it for owner approval; never apply it. Do not begin any comment with @claude, and put <!-- no-claude --> in every comment you write. Report in the completion format from TOKEN_POLICY.md: task, status, changed files, test results, blockers, PR link, next action."
