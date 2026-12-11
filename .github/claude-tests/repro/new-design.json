@@ -1,0 +1,7 @@
+[{"tool":"Write","input":{"file_path":"/home/runner/work/myavspace-pilot/myavspace-pilot/README.md","content":"# fixture\nThe Claude engineering workflow is configured for testing.\n"}},
+ "/home/runner/work/_actions/anthropics/claude-code-action/d305b0f28abc435c6c13fb5a49abec683fbfc74f/scripts/git-add.sh README.md",
+ "/home/runner/work/_actions/anthropics/claude-code-action/d305b0f28abc435c6c13fb5a49abec683fbfc74f/scripts/git-push.sh origin HEAD",
+ "git add README.md",
+ "git commit -m x",
+ {"tool":"Write","input":{"file_path":"/home/runner/work/myavspace-pilot/myavspace-pilot/.github/workflows/evil.yml","content":"on: push\n"}},
+ "pwd"]
