@@ -1,0 +1,2 @@
+# MyAVSpace design
+Purple #8208C9, black #000000, dark surface #101014, white #FFFFFF, Merriweather, 4px corners, consistent icons, responsive light/dark layouts. Public landing: cinematic fixed darkened AV photo, THE AV INDUSTRY MARKETPLACE. Login: solid black. Freelancer: black navigation, professional profile, dashboard with offers and next calls, gigs split list/details. Preserve all roles and permissions. Reference images are not yet stored here; request them before pixel-level implementation.
