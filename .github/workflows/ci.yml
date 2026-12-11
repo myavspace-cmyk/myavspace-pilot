@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+# Read-only: this job runs pull request code, including Claude's branches.
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
