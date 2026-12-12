@@ -87,6 +87,7 @@ test("Gear list: failed sections never show 'No gear sections yet'", { skip }, a
 test("Wrap: failed gear lines never claim 'All gear is checked in'", { skip }, async () => {
   const h = await page(P.wrap, { tables: { events: ev, gear_sections: ok([]), gear_lines: bad, inventory_items: ok([]), rental_requests: ok([]) }, rpc: gearRpc });
   assert.match(text(h), /Couldn't load the gear to check in/); assert.doesNotMatch(h, /data-testid="wrap-done"/);
+  assert.match(h, /data-testid="wrap-out">—</, "no '0 units still out' on a failed load");
 });
 test("Day-of: failed roster never shows 'No crew booked'", { skip }, async () => {
   const h = await page(P.day, { tables: { events: ev, staffing_requests: ok([]), event_gear: ok(null), offers: ok([]), gear_sections: ok([]), gear_lines: ok([]), rental_requests: ok([]) },

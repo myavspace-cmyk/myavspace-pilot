@@ -66,3 +66,39 @@ The sidebar in these shots is a test frame, not the app's Shell.
 | Load errors (tablet) | No warehouse access | Home page, production staff |
 |---|---|---|
 | ![](production/prod-errors-tablet-light.jpg) | ![](production/prod-no-gear-desktop-light.jpg) | ![](production/homepage-production-desktop-light.jpg) |
+
+## Phase 2 (PR #26): production pages
+
+Production staff now get consistent production styling on every production page. `Shell` takes an optional `pd` prop; pages pass `pd={isProductionMember(s) !== null}`. The styles in `pd.css` keep the **company theme colors** (no global theme change) and add 4px corners, Merriweather headings, readable row and button links, and focus outlines.
+
+Planner, labor and freelancer views are unchanged (tested).
+
+**Pages:**
+- Quote requests;
+- Show and Crew Schedule;
+- the show page, with its Gear list, Day-of, Wrap, Recap, Money and Billing pages;
+- Staff roster, Warehouse, Rentals, Team & invites, Billing, Evaluations, Find freelancers, Checklists, History.
+
+**Honest error states:** a failed load now shows an error, never an empty state or a misleading action.
+- **Quote requests:** an error for production, and for planner briefs.
+- **Warehouse:** inventory, kits and shortages. The raw database message is no longer shown.
+- **Rentals:** sent, received and vendor lists.
+- **Rosters:** staff and crew; Team & invites (invites and members); Billing invoices.
+- **Gear list:** never shows "No gear sections yet" on a failed load.
+- **Wrap:** never says "All gear is checked in" or "0 units still out" on a failed load.
+- **Day-of:** crew and gear.
+- **Money:** quotes and invoices. The new-quote builder is hidden when quotes can't load, which prevents duplicate quotes.
+
+**QA:**
+- 11 real-render tests, including planner and labor regressions.
+- Layout and accessibility checks on the CI-rendered pages: **114 views, 0 failures** (overflow, 4px corners, no default-blue links, keyboard focus).
+
+| Warehouse | Quote requests (dark) | Team & invites, load errors |
+|---|---|---|
+| ![](production/warehouse-desktop-light.jpg) | ![](production/requests-desktop-dark.jpg) | ![](production/team-errors-tablet.jpg) |
+
+| Gear list, load error | Day-of, load error (phone) |
+|---|---|
+| ![](production/gear-error-desktop.jpg) | ![](production/dayof-error-phone.jpg) |
+
+**Not changed, pending approval** (see the proposals in PR #28): structured run of show and floor plans, workspace switching, and company and personal colors.

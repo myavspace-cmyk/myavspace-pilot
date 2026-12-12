@@ -47,7 +47,7 @@ export default async function Wrap({ params, searchParams }: { params: Promise<{
         <p className="sub">{ev.name} · {fmtDate(ev.start_date)}{ev.end_date && ev.end_date !== ev.start_date ? ` – ${fmtDate(ev.end_date)}` : ""}</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       <section className="box sec" data-testid="wrap-summary">
-        <p style={{ margin: 0 }}><b data-testid="wrap-out">{out.reduce((a, l) => a + l.qty, 0)}</b> units still out · <b>{back}</b> returned · <b data-testid="wrap-damaged">{damaged.reduce((a, l) => a + l.qty, 0)}</b> damaged</p>
+        <p style={{ margin: 0 }}><b data-testid="wrap-out">{secErr || lineErr ? "—" : out.reduce((a, l) => a + l.qty, 0)}</b> units still out · <b>{secErr || lineErr ? "—" : back}</b> returned · <b data-testid="wrap-damaged">{secErr || lineErr ? "—" : damaged.reduce((a, l) => a + l.qty, 0)}</b> damaged</p>
         {!ended && <p className="small mut" style={{ margin: "6px 0 0" }}>The show hasn&apos;t ended yet. You can still check gear in early.</p>}
         {!can && <p className="small mut" style={{ margin: "6px 0 0" }}>View only: the warehouse manager or a company admin checks gear in.</p>}
       </section>
