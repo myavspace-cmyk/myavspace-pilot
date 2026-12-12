@@ -18,11 +18,13 @@ export default async function Notifications() {
   const list = (notes ?? []) as N[]; const items = (acts ?? []) as A[];
   const unread = list.filter((n) => !n.read_at).length;
   // Platform date (pilot_today); if that call fails, the Chicago date, so "Overdue" never silently disappears.
-  const today = platformToday(todayRpc).today;
+  const clock = platformToday(todayRpc);
+  const today = clock.today;
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} active="/notifications" title="Notifications">
       <div className="head"><div><h1>Notifications</h1><p className="sub">What needs you, and what changed on your shows</p></div>
         {unread > 0 && <form action={markRead} className="acts"><button className="btn sm" data-testid="mark-all-read">Mark all read</button></form>}</div>
+      {clock.fallback && <div className="flash small" role="status" data-testid="clock-fallback">Couldn&apos;t read the platform date; &quot;overdue&quot; uses the default platform time zone (Chicago).</div>}
       <section className="box" data-testid="notif-list">
         <div className="bh"><h2>Recent</h2>{unread > 0 && <span className="chip blue" data-testid="unread-count">{unread} new</span>}</div>
         {notesErr ? <div className="empty" data-testid="notif-error">Notifications couldn&apos;t load. Refresh to try again.</div> : list.length === 0 ? <div className="empty" data-testid="notif-empty">No notifications yet.</div> : (

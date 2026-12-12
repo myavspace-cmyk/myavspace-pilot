@@ -49,15 +49,15 @@ test("Notifications (freelancer): brand scope, unread, overdue by platform date"
   assert.match(h, FX); uniqIds(h);
   const t = text(h);
   assert.match(t, /1 new/); assert.match(t, /Overdue/); assert.match(t, /Due Tue, Dec 15, 2026/);
-  assert.match(h, /data-unread="1"/); assert.match(h, /data-testid="mark-all-read"/); assert.match(h, /class="small fx-open"/);
+  assert.match(h, /data-unread="1"/); assert.match(h, /data-testid="mark-all-read"/); assert.doesNotMatch(h, /data-testid="clock-fallback"/); assert.match(h, /class="small fx-open"/);
 });
 test("Notifications: action items fail -> error, not 'all caught up'", { skip }, async () => {
   const t = text(await page("notifications-actions-error", P.notifications, notifFx({ rpc: { action_items: bad } })));
   assert.match(t, /Action items couldn't load/); assert.doesNotMatch(t, /all caught up/);
 });
 test("Notifications: platform clock unavailable -> overdue still computed (Chicago date)", { skip }, async () => {
-  const t = text(await page("notifications-clock", P.notifications, notifFx({ rpc: { pilot_today: bad } })));
-  assert.match(t, /Overdue/);
+  const h = await page("notifications-clock", P.notifications, notifFx({ rpc: { pilot_today: bad } }));
+  assert.match(text(h), /Overdue/); assert.match(h, /data-testid="clock-fallback"/);
 });
 test("Notifications: list fails -> error", { skip }, async () => {
   assert.match(text(await page("notifications-error", P.notifications, notifFx({ tables: { notifications: bad } }))), /Notifications couldn't load/);
@@ -129,7 +129,11 @@ test("Tasks (freelancer): only own tasks, overdue by platform date, no add/remov
   const t = text(h);
   assert.match(t, /My tasks/); assert.match(t, /Send W-9/); assert.doesNotMatch(t, /Someone else's task/);
   assert.equal((h.match(/color:var\(--red, #e5322d\)/g) ?? []).length, 1, "exactly the past-due task is red");
-  assert.doesNotMatch(h, /data-testid="(add-task|remove-task)"/);
+  assert.doesNotMatch(h, /data-testid="(add-task|remove-task|clock-fallback)"/);
+});
+test("Tasks: platform clock unavailable -> Chicago date with a notice", { skip }, async () => {
+  const h = await page("tasks-clock", P.tasks, taskFx({ rpc: { pilot_today: bad } }));
+  assert.match(h, /data-testid="clock-fallback"/); assert.match(text(h), /Send W-9/);
 });
 test("Tasks: fail -> error, not 'Nothing assigned to you'", { skip }, async () => {
   const t = text(await page("tasks-error", P.tasks, taskFx({ tables: { tasks: bad } })));
