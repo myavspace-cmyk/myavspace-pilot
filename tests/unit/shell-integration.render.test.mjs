@@ -24,7 +24,7 @@ async function home(who, { rpc = {}, dept = null } = {}) {
   globalThis.__TEST_SESSION__ = { supabase: sb, user: { id: "u1", email: "kim@example.com" }, profile: { id: "u1", full_name: "Kim Lee" }, membershipsError: false, freelancerOf: [], isFreelancer: false, ...who };
   const { prelude } = await prerender(await Home({ searchParams: Promise.resolve({}) }));
   let h = ""; for await (const c of prelude) h += c;
-  if (process.env.GITHUB_ACTIONS) console.log(`RENDER-HTML shell-${who.memberships[0].orgs.kind}-${dept ?? "none"}-${Object.keys(rpc).join("_") || "base"} ${Buffer.from(h).toString("base64")}`);
+  if (process.env.GITHUB_ACTIONS) console.log(`RENDER-HTML shell-${who.memberships[0]?.orgs.kind ?? "freelancer"}-${dept ?? "none"}-${Object.keys(rpc).join("_") || "base"} ${Buffer.from(h).toString("base64")}`);
   return h;
 }
 const nav = (h) => [...(/<nav class="nav">(.*?)<\/nav>/s.exec(h)?.[1] ?? "").matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
