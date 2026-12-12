@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sniffPlan, planBytesOk } from "../../supabase/functions/_shared/sniff.ts";
-import { planFileError, planError, SIGNED_URL_SECONDS } from "../../src/lib/plans.ts";
+import { planFileError, planError, SIGNED_URL_SECONDS } from "../../src/lib/floor-plans.ts";
 import { fakeSupabase } from "./support/fake-supabase.mjs";
 
 const b = (...x) => new Uint8Array([...x, ...Array(16).fill(0)].slice(0, Math.max(x.length, 16)));

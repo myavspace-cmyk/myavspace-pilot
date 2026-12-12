@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { browserClient } from "@/lib/supabase/browser";
-import { planFileError } from "@/lib/plans";
+import { planFileError } from "@/lib/floor-plans";
 import { discardPlan, publishPlan, reservePlan, verifyPlan } from "./plan-actions";
 
 // Reserve -> upload straight to storage (the reserved path only; no overwrite) -> verify -> publish.

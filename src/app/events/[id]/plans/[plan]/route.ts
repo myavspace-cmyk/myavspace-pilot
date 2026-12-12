@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { isUuid, SIGNED_URL_SECONDS } from "@/lib/plans";
+import { isUuid, SIGNED_URL_SECONDS } from "@/lib/floor-plans";
 
 // Opens one floor plan. Each view checks access (flag + row-level security on the plan row and the stored object), then
 // creates a fresh signed URL that expires in 120 seconds. Nothing is cached or reused.

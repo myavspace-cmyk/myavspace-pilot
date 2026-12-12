@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fmtDate } from "@/app/Shell";
-import { PIN_KINDS } from "@/lib/plans";
+import { PIN_KINDS } from "@/lib/floor-plans";
 import PlanUpload from "./PlanUpload";
 
 // Room floor plans (feature "floor_plans", ships off; needs the run-of-show rooms). Fail-closed: nothing renders when the

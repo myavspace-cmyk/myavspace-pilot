@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { isUuid, planError, planFileError } from "@/lib/plans";
+import { isUuid, planError, planFileError } from "@/lib/floor-plans";
 
 type R<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
