@@ -37,3 +37,9 @@ create table storage.objects (id uuid primary key default gen_random_uuid(), buc
 alter table storage.objects enable row level security;
 grant select, insert, update, delete on storage.objects to authenticated; grant all on storage.objects, storage.buckets to service_role;
 grant usage on schema public to service_role;
+-- Profiles stand-in: own-row update policy plus a column grant for an ordinary field (as profile edits would use).
+create table public.profiles (id uuid primary key, full_name text);
+alter table public.profiles enable row level security;
+create policy profiles_select on public.profiles for select to authenticated using (true);
+create policy profiles_update_self on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+grant select on public.profiles, public.orgs to authenticated; grant update (full_name) on public.profiles to authenticated;
