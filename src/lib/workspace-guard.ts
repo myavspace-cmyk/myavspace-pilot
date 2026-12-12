@@ -50,7 +50,8 @@ export async function guardPlanner() {
   const s = await requireUser();
   if (!s.workspaceActive) return;
   const planners = s.allMemberships.filter((m) => m.orgs?.kind === "planner");
-  if (s.membershipsError || s.workspace.kind !== "company" || !planners.some((m) => m.org_id === s.workspace.orgId))
+  const ws = s.workspace;
+  if (s.membershipsError || ws.kind !== "company" || !planners.some((m) => m.org_id === ws.orgId))
     deny("Switch to your planning company to request quotes.");
   if (planners.length > 1) deny("Requesting quotes from an account in more than one planning company isn't supported yet.");
 }
