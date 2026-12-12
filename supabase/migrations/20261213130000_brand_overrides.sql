@@ -40,7 +40,7 @@ create or replace function public.brand_worst(c text, m text) returns double pre
 -- Derived accent, hover, ink and on-accent text for a mode; null when the color can't be made readable.
 create or replace function public.brand_derive(p_hex text, p_mode text) returns jsonb
 language plpgsql immutable parallel safe set search_path = '' as $$
-declare h text := upper(btrim(p_hex)); tgt text; k int; c text; acc text; ink text; onc text;
+declare h text := upper(btrim(p_hex)); tgt text; k int; c text; acc text; ink text; onc text; card text; soft text;
 begin
   if h is null or h !~ '^#[0-9A-F]{6}$' or p_mode not in ('light', 'dark') then return null; end if;
   tgt := case p_mode when 'light' then '#000000' else '#FFFFFF' end;
@@ -49,7 +49,11 @@ begin
   if acc is null or ink is null then return null; end if;
   onc := case when public.brand_ratio('#FFFFFF', acc) >= 4.5 then '#FFFFFF' when public.brand_ratio('#111111', acc) >= 4.5 then '#111111' end;
   if onc is null then return null; end if;
-  return jsonb_build_object('accent', acc, 'hover', public.brand_mix(acc, tgt, 10), 'ink', ink, 'on', onc);
+  -- soft highlight background: accent mixed 85-100% toward the card (100 = the card, where ink already passes); ink must reach 4.5:1 on it
+  card := case p_mode when 'light' then '#FFFFFF' else '#17151F' end;
+  for k in 85..100 loop c := public.brand_mix(acc, card, k); if public.brand_ratio(ink, c) >= 4.5 then soft := c; exit; end if; end loop;
+  if soft is null then return null; end if;
+  return jsonb_build_object('accent', acc, 'hover', public.brand_mix(acc, tgt, 10), 'ink', ink, 'on', onc, 'soft', soft);
 end $$;
 create or replace function public.accent_passes(p_hex text) returns boolean language sql immutable parallel safe set search_path = '' as $$
   select public.brand_derive(p_hex, 'light') is not null and public.brand_derive(p_hex, 'dark') is not null $$;
