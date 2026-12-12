@@ -48,13 +48,14 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
             <p className="lp-lead">{h.body}</p>
           </div>
           {h.show_phones && <figure className="lp-example" data-testid="lp-example" aria-labelledby="lp-ex-cap">
-            {h.phone1_image ? <img src={h.phone1_image} alt="A show in MyAVSpace" className="lp-example-shot" /> : <>
+            {h.phone1_image || h.phone2_image ? <div className="lp-shots">{[h.phone1_image, h.phone2_image].filter(Boolean).map((src, i) =>
+              <img key={i} src={src} alt={`MyAVSpace screen ${i + 1}`} className="lp-example-shot" data-testid="lp-shot" />)}</div> : <>
               <div className="lp-ex-head"><div><b>Northwind Summit 2026</b><span>Lakeside Convention Center, Chicago · Mar 3 to 5</span></div><span className="lp-ex-chip">Staffing</span></div>
               <ol className="lp-ex-steps">{EXAMPLE.map(([st, t, d]) => <li key={t} className={`lp-ex-${st}`}><span className="lp-ex-dot" aria-hidden="true">{st === "done" ? <Icon name="check" size={13} strokeWidth={3} /> : null}</span>
                 <span><b>{t}</b><span>{d}</span></span><span className="lp-sr">{st === "done" ? "(done)" : st === "now" ? "(in progress)" : "(next)"}</span></li>)}</ol>
               <div className="lp-ex-teams" aria-label="Teams on this show">{["Planner", "Production", "Labor", "Crew"].map((x) => <span key={x}>{x}</span>)}</div>
             </>}
-            <figcaption id="lp-ex-cap" className="lp-phones-note">Example show with fictional data</figcaption>
+            <figcaption id="lp-ex-cap" className="lp-phones-note">{h.phone1_image || h.phone2_image ? "Example screens" : "Example show with fictional data"}</figcaption>
           </figure>}
         </div>
       </header>

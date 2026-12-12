@@ -83,6 +83,10 @@ test("Sign-ups closed: the closed message shows; admin screenshot replaces the e
   const h = page("closed", { ...LIVE, contact: { ...LIVE.contact, registration_open: false }, hero: { ...LIVE.hero, phone1_image: "/brand/hero-live-events.webp" } });
   assert.match(h, /data-testid="lp-closed"/); assert.match(text(h), /New sign-ups are paused/);
   assert.match(h, /class="lp-example-shot"/); assert.doesNotMatch(text(h), /Crew 12 of 14/);
+  const two = page("two-shots", { ...LIVE, hero: { ...LIVE.hero, phone1_image: "/brand/a.webp", phone2_image: "/brand/b.webp" } });
+  assert.equal(count(two, "lp-shot"), 2, "previously configured second screenshot still shows");
+  assert.equal(count(page("shot2-only", { ...LIVE, hero: { ...LIVE.hero, phone2_image: "/brand/b.webp" } }), "lp-shot"), 1);
+  assert.doesNotMatch(text(page("undo-copy", { ...LIVE, previous_copy: { hero: { title1: "SECRET DRAFT" } } })), /SECRET DRAFT/, "undo copy is never rendered");
 });
 
 test("Clamping: oversized admin input is trimmed to safe sizes", { skip }, () => {
@@ -107,13 +111,50 @@ test("Account-type benefits map to existing pages", { skip }, () => {
   }
 });
 
-test("Content Management editor: platform fields, suggested-copy button, phone fields kept", { skip }, async () => {
+async function editor(over = {}) {
   globalThis.fetch = async () => { throw new Error("no network in tests"); };
   const sb = fakeSupabase({ rpc: { admin_landing: { data: { draft: LIVE, version: 3, updated_at: "2026-12-09T15:00:00Z", updated_by: "admin@example.com", published_at: "2026-12-09T15:48:35Z",
-    published_by: "admin@example.com", unpublished_changes: false, versions: [{ version: 3, at: "2026-12-09T15:48:35Z", by: "admin@example.com" }], pages: [] }, error: null } } });
+    published_by: "admin@example.com", unpublished_changes: false, versions: [{ version: 3, at: "2026-12-09T15:48:35Z", by: "admin@example.com" }], pages: [], ...over }, error: null } } });
   globalThis.__TEST_SESSION__ = { supabase: sb, user: { id: "a1" }, profile: { full_name: "Admin" }, memberships: [], membershipsError: false, freelancerOf: [], isFreelancer: false };
-  const h = render(await Editor({ searchParams: Promise.resolve({}) }));
+  return render(await Editor({ searchParams: Promise.resolve({}) }));
+}
+test("Editor: suggested copy warns and needs confirmation when the draft has unpublished work; undo when loaded", { skip }, async () => {
+  const clean = await editor();
+  assert.match(clean, /data-testid="landing-suggested"/); assert.doesNotMatch(clean, /data-testid="(suggested-warning|suggested-confirm)"/);
+  const dirty = await editor({ unpublished_changes: true });
+  assert.match(dirty, /data-testid="suggested-warning"/); assert.match(dirty, /<input type="checkbox" name="confirm" value="1" required=""/);
+  const loaded = await editor({ draft: { ...LIVE, previous_copy: { hero: { title1: "OLD" } } }, unpublished_changes: true });
+  assert.match(loaded, /data-testid="landing-undo-suggested"/); assert.doesNotMatch(loaded, /data-testid="landing-suggested"/);
+  assert.match(loaded, /name="h_phone1"/); assert.match(loaded, /name="h_phone2"/);
+});
+test("Content Management editor: platform fields, suggested-copy button, phone fields kept", { skip }, async () => {
+  const h = await editor();
   assert.match(h, /data-testid="landing-platform"/); assert.match(h, /data-testid="landing-suggested"/); assert.match(h, /data-testid="landing-publish"/);
   for (const k of ["planner", "production", "labor_dept", "labor_provider", "freelancer", "internal"]) assert.match(h, new RegExp(`name="r_${k}_benefits"`));
-  assert.match(h, /name="w_5_title"/); assert.match(h, /name="p_text"/); assert.match(h, /name="h_phone2" value=""/); assert.match(h, /name="h_title1"/);
+  assert.match(h, /name="w_5_title"/); assert.match(h, /name="p_text"/); assert.match(h, /Screenshot 2/); assert.match(h, /name="h_title1"/);
+});
+
+// Server actions (real code): the overwrite guard is enforced on the server, not only by the form.
+let actions = null; try { (await import("node:module")).register("./landing-support/hooks.mjs", import.meta.url); actions = await import("../../src/app/admin/content/landing/actions.ts"); } catch (e) { if (process.env.CI) throw e; }
+async function act(fn, form, state) {
+  const sb = fakeSupabase({ rpc: { admin_landing: { data: state, error: null }, admin_landing_save: { data: null, error: null }, admin_landing_publish: { data: 4, error: null } } });
+  globalThis.__TEST_SESSION__ = { supabase: sb };
+  const fd = new FormData(); Object.entries(form).forEach(([k, v]) => fd.set(k, v));
+  let to = ""; try { await fn(fd); } catch (e) { to = String(e.message); }
+  return { to: decodeURIComponent(to), saves: sb.calls.filter((c) => c[1] === "admin_landing_save").map((c) => c[2].p) };
+}
+test("Actions: suggested copy refuses to overwrite unpublished work without confirmation; keeps undo copy; undo restores; publish strips it", { skip: skip || !actions }, async () => {
+  const dirty = { draft: { ...LIVE, hero: { ...LIVE.hero, title1: "MY UNPUBLISHED HEADLINE" } }, unpublished_changes: true };
+  const refused = await act(actions.loadSuggestedCopy, {}, dirty);
+  assert.equal(refused.saves.length, 0, "nothing saved"); assert.match(refused.to, /err=Nothing changed/);
+  const done = await act(actions.loadSuggestedCopy, { confirm: "1" }, dirty);
+  assert.equal(done.saves.length, 1); const p = done.saves[0];
+  assert.equal(p.hero.title1, "FROM THE FIRST QUOTE"); assert.equal(p.previous_copy.hero.title1, "MY UNPUBLISHED HEADLINE");
+  assert.equal(p.hero.image, LIVE.hero.image, "pictures kept"); assert.deepEqual(p.explore, LIVE.explore, "other sections kept");
+  const clean = await act(actions.loadSuggestedCopy, {}, { draft: LIVE, unpublished_changes: false });
+  assert.equal(clean.saves.length, 1, "no confirmation needed when the draft matches live");
+  const undo = await act(actions.undoSuggestedCopy, {}, { draft: p, unpublished_changes: true });
+  assert.equal(undo.saves[0].hero.title1, "MY UNPUBLISHED HEADLINE"); assert.equal(undo.saves[0].previous_copy, undefined);
+  const pub = await act(actions.publishLanding, {}, { draft: p, unpublished_changes: true });
+  assert.equal(pub.saves.length, 1); assert.equal(pub.saves[0].previous_copy, undefined, "undo copy never published"); assert.match(pub.to, /Published/);
 });

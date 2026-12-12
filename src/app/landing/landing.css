@@ -163,3 +163,4 @@ a.lp-cat:hover{transform:translateY(-4px);border-color:rgba(176,102,245,.7);box-
 .lp-role-list{grid-template-columns:minmax(0,1fr)!important}
 /* Long headlines (e.g. "FROM THE FIRST QUOTE") wrap instead of running under the example panel. */
 .lp-hero-copy{min-width:0}.lp-h1 span{white-space:normal;text-wrap:balance}
+.lp-shots{display:grid;gap:12px}

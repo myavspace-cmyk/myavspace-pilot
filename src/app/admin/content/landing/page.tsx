@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/session";
 import { LIMITS, LOGIN_DEFAULT, platformOf, type LandingContent } from "@/lib/landing";
 import { PROVIDERS, configuredProviders } from "@/lib/auth-providers";
 import SiteImageInput from "./SiteImageInput";
-import { loadSuggestedCopy, publishLanding, restoreLanding, saveLanding } from "./actions";
+import { loadSuggestedCopy, publishLanding, restoreLanding, saveLanding, undoSuggestedCopy } from "./actions";
 
 // Content Management > Landing page: edit the public page visitors see at "/", preview the draft, publish, restore old versions.
 type A = { draft: LandingContent; version: number; updated_at: string; updated_by: string | null; published_at: string | null; published_by: string | null;
@@ -32,9 +32,20 @@ export default async function LandingEditor({ searchParams }: { searchParams: Pr
         <section className="box sec row" style={{ gap: 12, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
           <p style={{ margin: 0 }}>Live: version {a.version}, published {when(a.published_at)}{a.published_by ? ` by ${a.published_by}` : ""}.
             {a.unpublished_changes ? <> <span className="chip amber">Draft has unpublished changes</span></> : <> <span className="chip green">Draft matches live</span></>}</p>
-          <div className="row" style={{ gap: 8 }}>
-            <form action={loadSuggestedCopy}><button className="btn sm" data-testid="landing-suggested">Load suggested platform copy into draft</button></form>
-            <form action={publishLanding}><button className="btn sm pri" disabled={!a.unpublished_changes} data-testid="landing-publish">Publish draft</button></form></div>
+          <form action={publishLanding}><button className="btn sm pri" disabled={!a.unpublished_changes} data-testid="landing-publish">Publish draft</button></form>
+        </section>
+        <section className="box sec" id="suggested" data-testid="suggested-box">
+          <h2 style={{ marginTop: 0, fontSize: 17 }}>Suggested platform copy</h2>
+          <p className="small" style={{ margin: "0 0 8px" }}>Replaces only the <b>draft</b> hero headline, tagline and description, the Join text and benefits, and the network diagram labels.
+            Pictures, screenshots, links and every other section stay as they are. Visitors see nothing until you publish, and the live version stays in Published versions.</p>
+          {d.previous_copy ? <form action={undoSuggestedCopy} className="row" style={{ gap: 8 }}><span className="chip amber">Suggested copy is in the draft</span>
+            <button className="btn sm" data-testid="landing-undo-suggested">Undo suggested copy</button></form> : (
+            <form action={loadSuggestedCopy} className="grid" style={{ gap: 8 }}>
+              {a.unpublished_changes && <div className="flash err" role="alert" data-testid="suggested-warning">The draft has unpublished changes (last saved {when(a.updated_at)}{a.updated_by ? ` by ${a.updated_by}` : ""}).
+                Loading suggested copy replaces that draft text. You can undo it afterwards, until the next save.</div>}
+              {a.unpublished_changes && <label className="row small" style={{ gap: 6 }}><input type="checkbox" name="confirm" value="1" required style={{ width: "auto" }} data-testid="suggested-confirm" /> Replace the draft&apos;s hero, Join and diagram text</label>}
+              <div><button className="btn sm" data-testid="landing-suggested">Load suggested copy into the draft</button></div>
+            </form>)}
         </section>
         <form action={saveLanding} className="grid" style={{ gap: 14 }}>
           <details className="box sec" open><summary><b>Hero (top of the page)</b></summary><div className="form" style={{ marginTop: 12 }}>
@@ -46,9 +57,10 @@ export default async function LandingEditor({ searchParams }: { searchParams: Pr
             <label className="f">Photo description for screen readers<input name="h_image_alt" maxLength={160} defaultValue={d.hero.image_alt} /></label>
             <label className="f">Join button text<input name="h_join" maxLength={24} defaultValue={d.hero.join_label} /></label>
             <label className="f">Login button text<input name="h_login" maxLength={24} defaultValue={d.hero.login_label} /></label>
-            <Show name="h_phones" on={d.hero.show_phones} label="Show the example show panel beside the headline" />
-            <SiteImageInput name="h_phone1" label="Screenshot for the panel (optional; else an example show with fictional data)" folder="phones" defaultValue={d.hero.phone1_image} />
-            <input type="hidden" name="h_phone2" value={d.hero.phone2_image} />
+            <Show name="h_phones" on={d.hero.show_phones} label="Show the panel beside the headline" />
+            <p className="small mut full" style={{ margin: 0 }}>With no screenshots, the panel shows an example show with fictional data. Screenshots you add (or added before as phone screens) show instead.</p>
+            <SiteImageInput name="h_phone1" label="Screenshot 1 (optional)" folder="phones" defaultValue={d.hero.phone1_image} />
+            <SiteImageInput name="h_phone2" label="Screenshot 2 (optional, shown after screenshot 1)" folder="phones" defaultValue={d.hero.phone2_image} />
           </div></details>
 
           {pf && <details className="box sec" data-testid="landing-platform"><summary><b>Pilot note, account types and show flow</b></summary><div className="form" style={{ marginTop: 12 }}>

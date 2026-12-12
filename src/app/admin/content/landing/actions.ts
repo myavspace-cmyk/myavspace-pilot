@@ -47,6 +47,15 @@ export async function saveLanding(f: FormData) {
 }
 export async function publishLanding() {
   const sb = await createClient();
+  // The undo copy kept by "Load suggested copy" is draft-only: drop it before publishing so it never reaches the public page data.
+  const { data: cur, error: e0 } = await sb.rpc("admin_landing");
+  if (e0) done(e0, "");
+  const dd = (cur as { draft: LandingContent }).draft;
+  if (dd.previous_copy !== undefined) {
+    const { previous_copy: _p, ...clean } = dd; // eslint-disable-line @typescript-eslint/no-unused-vars
+    const { error: e1 } = await sb.rpc("admin_landing_save", { p: clean });
+    if (e1) done(e1, "");
+  }
   const { data, error } = await sb.rpc("admin_landing_publish");
   done(error, `Published (version ${data}). Visitors see it now.`);
 }
@@ -57,12 +66,32 @@ export async function restoreLanding(f: FormData) {
 
 // Loads the suggested platform copy into the DRAFT hero, Join and network-diagram text (and the platform sections, if the
 // draft has none yet). Nothing changes for visitors until an admin previews and publishes.
-export async function loadSuggestedCopy() {
+// Guard: when the draft has unpublished work, nothing changes unless the admin ticked the confirmation (checked again
+// here, not only in the form). The replaced text is kept in the draft so "Undo suggested copy" can put it back.
+export async function loadSuggestedCopy(f: FormData) {
+  const sb = await createClient();
+  const { data, error: e0 } = await sb.rpc("admin_landing");
+  if (e0) done(e0, "");
+  const a = data as { draft: LandingContent; unpublished_changes: boolean };
+  const d = a.draft;
+  if (a.unpublished_changes && f.get("confirm") !== "1")
+    done(new Error("Nothing changed. The draft has unpublished work: tick the box to confirm replacing its hero, Join and diagram text."), "", "#suggested");
+  const previous_copy = { hero: { title1: d.hero.title1, title2: d.hero.title2, tagline: d.hero.tagline, body: d.hero.body },
+    join: { title1: d.join.title1, title2: d.join.title2, subtitle: d.join.subtitle, body: d.join.body, benefits: d.join.benefits }, ecosystem: { nodes: d.ecosystem.nodes } };
+  const next: LandingContent = { ...d, ...platformOf(d), previous_copy,
+    hero: { ...d.hero, ...SUGGESTED_COPY.hero }, join: { ...d.join, ...SUGGESTED_COPY.join }, ecosystem: { ...d.ecosystem, ...SUGGESTED_COPY.ecosystem } };
+  done((await sb.rpc("admin_landing_save", { p: next })).error, "Suggested copy loaded into the draft. Preview it, edit anything, then publish, or undo it.", "#suggested");
+}
+
+// Puts back the hero, Join and diagram text that "Load suggested copy" replaced (only while that copy is still in the draft).
+export async function undoSuggestedCopy() {
   const sb = await createClient();
   const { data, error: e0 } = await sb.rpc("admin_landing");
   if (e0) done(e0, "");
   const d = (data as { draft: LandingContent }).draft;
-  const next: LandingContent = { ...d, ...platformOf(d),
-    hero: { ...d.hero, ...SUGGESTED_COPY.hero }, join: { ...d.join, ...SUGGESTED_COPY.join }, ecosystem: { ...d.ecosystem, ...SUGGESTED_COPY.ecosystem } };
-  done((await sb.rpc("admin_landing_save", { p: next })).error, "Suggested copy loaded into the draft. Preview it, edit anything, then publish.");
+  const prev = d.previous_copy as { hero: Partial<LandingContent["hero"]>; join: Partial<LandingContent["join"]>; ecosystem: Partial<LandingContent["ecosystem"]> } | undefined;
+  if (!prev) done(new Error("There is no suggested copy to undo."), "", "#suggested");
+  const { previous_copy: _p, ...rest } = d; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const next: LandingContent = { ...rest, hero: { ...d.hero, ...prev!.hero }, join: { ...d.join, ...prev!.join }, ecosystem: { ...d.ecosystem, ...prev!.ecosystem } };
+  done((await sb.rpc("admin_landing_save", { p: next })).error, "Your previous hero, Join and diagram text is back in the draft.", "#suggested");
 }

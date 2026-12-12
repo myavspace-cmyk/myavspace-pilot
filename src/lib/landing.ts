@@ -13,6 +13,8 @@ export type LandingContent = {
   pages?: string[];
   contact?: { support_email: string | null; support_phone: string | null; website_url: string | null; registration_open?: boolean; registration_closed_message?: string | null };
   pilot?: unknown; roles?: unknown; workflow?: unknown;
+  /** Draft-only: the text "Load suggested copy" replaced, so an admin can undo it. Never rendered. */
+  previous_copy?: unknown;
 };
 export const NODE_ICONS = ["video", "users", "speaker", "briefcase", "sparkles", "truck", "rigging", "building"];
 export const STRIP_ICONS = ["video", "sparkles", "users", "truck", "speaker", "rigging"];
