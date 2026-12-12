@@ -1,0 +1,25 @@
+# Development checkpoint (Dec 12, 2026, 12:00 ET)
+
+| PR | Branch → base | Head | State |
+|---|---|---|---|
+| #23 Freelancer Phase 2 | `claude/freelancer-experience` → `main` | `f0eee86` | CI green; release candidate; needs independent approval |
+| #25 Freelancer Phase 3 | `claude/freelancer-phase3` → #23 | `592a78c` | CI green |
+| #26 Production phases 1–2 | `claude/production-experience` → #25 | `0c72d2e` | CI green |
+| #29 Labor experience | `claude/labor-experience` → #26 | `669cc4f` | CI green (87/87); review fixes done |
+| #27 Landing | `claude/landing-redesign` → `main` | `69c6d55` | CI green; independent |
+| #28 Proposals (docs) | `claude/proposals` → `main` | `f3f90e6` | revision 3 awaiting review; nothing implemented |
+| #24 Bridge | `claude/bridge-v1` | `2238bff` | inactive; awaiting security review |
+| #30 Token policy | `claude/token-conservation` → `design/ai-collaboration` | this PR | awaiting review |
+
+**Release order:** #23 → #25 → #26 → #29. #27 is independent.
+
+**Next:**
+1. Event Planner experience.
+2. Internal Staff experience.
+3. Shared integration.
+4. Branding Phase A (code only).
+5. Proposals after approval.
+
+**Rules in force:** no migrations, policy changes, spending or feature activation without approval. Feature flags stay off.
+
+**Tests:** `npm run test:unit` (real React renders with fake Supabase). Layout QA: `tests/mock/render-shots.mjs <CI RENDER-HTML dir>`.
