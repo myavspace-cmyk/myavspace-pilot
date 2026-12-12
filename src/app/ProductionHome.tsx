@@ -35,6 +35,8 @@ export default async function ProductionHome({ sb, orgId, orgName, todo, todoErr
   const offers = (offersQ.data ?? []) as ProdOffer[];
   const staffErr = !!(reqsQ.error || offersQ.error);
   const gaps = staffErr ? [] : staffingGaps(reqs, offers, today);
+  // Quotes are looked up for the shows we produce; if the shows failed to load, an empty quote list is not "no quotes".
+  const quotesErr = !!quotesQ.error || eventsError;
   const { awaiting, drafts } = quotePipeline((quotesQ.data ?? []) as ProdQuote[]);
   const asks = (qrQ.data ?? []) as unknown as QR[];
   const shorts = (shortQ.data ?? []) as Short[];
@@ -50,7 +52,7 @@ export default async function ProductionHome({ sb, orgId, orgName, todo, todoErr
         {tile("Action required", todoError ? "—" : todo.length, "/notifications", !todoError && todo.length > 0, "tile-actions")}
         {tile("Shows next 14 days", eventsError ? "—" : shows.length, "/schedule", false, "tile-shows")}
         {tile("Open crew positions", staffErr || eventsError ? "—" : openSeats, "#ph-staffing", !staffErr && openSeats > 0, "tile-staffing")}
-        {tile("Quotes out", quotesQ.error ? "—" : awaiting.length, "#ph-quotes", false, "tile-quotes")}
+        {tile("Quotes out", quotesErr ? "—" : awaiting.length, "#ph-quotes", false, "tile-quotes")}
         {tile("New quote requests", qrQ.error ? "—" : asks.length, "/requests", !qrQ.error && asks.length > 0, "tile-requests")}
         {seesGear && tile("Gear shortages", shortQ.error ? "—" : shorts.length, "/warehouse", !shortQ.error && shorts.length > 0, "tile-gear")}
         {tile("Unread notices", unread ?? "—", "/notifications", false, "tile-unread")}
@@ -101,13 +103,13 @@ export default async function ProductionHome({ sb, orgId, orgName, todo, todoErr
                   <span><b>{r.briefs?.title ?? "Quote request"}</b><div className="small mut">{r.briefs?.orgs?.name ?? "Planner"}{r.briefs?.start_date ? ` · show ${fmtDate(r.briefs.start_date)}` : ""}</div></span>
                   <span className="ph-acts">{r.briefs?.deadline && <span className={`chip ${r.briefs.deadline < today ? "red" : "amber"}`}>{r.briefs.deadline < today ? "Past due" : `Quote by ${fmtDate(r.briefs.deadline)}`}</span>}<span className="chip blue">New request</span></span>
                 </Link>))}</div>)}
-            {quotesQ.error ? <LoadError what="quotes" /> : (
+            {quotesErr ? <LoadError what="quotes" /> : (
               <div className="list">{[...awaiting, ...drafts].map((q) => (
                 <Link key={q.id} href={`/events/${q.event_id}`} className="hrow" data-testid="ph-quote">
                   <span><b>{q.title}</b><div className="small mut">{evName.get(q.event_id)}</div></span>
                   <span className="ph-acts"><b>{money(q.amount)}</b><span className={`chip ${q.status === "draft" ? "" : q.status === "changes" ? "red" : "amber"}`}>{q.status === "draft" ? "Draft" : q.status === "changes" ? "Changes requested" : "Waiting on client"}</span></span>
                 </Link>))}</div>)}
-            {!qrQ.error && !quotesQ.error && asks.length === 0 && awaiting.length + drafts.length === 0 && <div className="empty">No open quotes or requests.</div>}
+            {!qrQ.error && !quotesErr && asks.length === 0 && awaiting.length + drafts.length === 0 && <div className="empty">No open quotes or requests.</div>}
           </section>
         </div>
 
