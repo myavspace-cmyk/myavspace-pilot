@@ -44,7 +44,9 @@ test("Planner home: each failed query shows an error", { skip }, async () => {
   const t = text(await ph({ tables: { briefs: bad, quotes: bad, change_requests: ok([]), invoices: bad } }, { todoError: true, todo: [] }));
   for (const w of ["quotes and changes", "quote requests", "invoices", "your to-do list"]) assert.match(t, new RegExp(`Couldn't load ${w}`));
   assert.doesNotMatch(t, /Nothing waiting for your approval|No open requests|No invoices waiting/);
-  assert.match(text(await ph({}, { events: [], eventsError: true, name: "events-error" })), /Couldn't load your shows/);
+  const ee = text(await ph({}, { events: [], eventsError: true, name: "events-error" }));
+  assert.match(ee, /Couldn't load your shows, so quotes and changes can't be listed/); assert.match(ee, /Couldn't load your shows, so invoices can't be listed/);
+  assert.doesNotMatch(ee, /Nothing waiting for your approval|No invoices waiting/, "shows failing means dependent lists are unknown, not empty");
 });
 async function homePage(who) {
   const sb = fakeSupabase({ tables: { events: ok(EVS), notifications: { data: null, count: 0, error: null }, ...fixture().tables }, rpc: { action_items: ok(TODO), content_live: ok([]), pilot_today: ok(T), is_inhouse_tech: ok(false), sees_gear: ok(false), handles_crew: ok(false), my_features_off: ok([]) } });
@@ -56,4 +58,13 @@ test("Home: planners get the planner home; dual-role and failed membership looku
   const h = await homePage({ memberships: PL }); assert.match(h, /data-testid="planner-home"/); assert.match(h, /data-ad-slot="dashboard"/);
   assert.doesNotMatch(await homePage({ memberships: PL, isFreelancer: true, freelancerOf: [{ labor_org: "l1", orgs: { id: "l1", name: "Lakeside" } }] }), /data-testid="planner-home"/);
   assert.doesNotMatch(await homePage({ memberships: PL, membershipsError: true }), /data-testid="planner-home"/);
+});
+
+test("Planner home: exact counts and labelled partial totals when lists are cut", { skip }, async () => {
+  const f = fixture();
+  const h = await ph({ tables: { quotes: { ...f.tables.quotes, count: 25 }, change_requests: { ...f.tables.change_requests, count: 3 }, briefs: { ...f.tables.briefs, count: 14 }, invoices: { ...f.tables.invoices, count: 12 } } }, { name: "counts" });
+  const t = text(h);
+  assert.match(h, /data-testid="tile-decide"[^>]*>.*?<b>28<\/b>/s); assert.match(t, /Showing 2 of 28/);
+  assert.match(h, /data-testid="tile-briefs"[^>]*>.*?<b>14<\/b>/s); assert.match(t, /And 13 more in Quote requests/);
+  assert.match(h, /data-testid="tile-invoices"[^>]*>.*?<b>12<\/b>/s); assert.match(t, /Total of the 1 shown \(of 12\)/);
 });
