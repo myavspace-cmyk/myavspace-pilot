@@ -37,6 +37,7 @@ export default async function FindAV({ searchParams }: { searchParams: Promise<R
           </div>
         </form>
         <form action={requestQuotes}>
+          {s.workspaceActive && s.workspace.kind === "company" && <input type="hidden" name="planner" value={s.workspace.orgId} />}
           <input type="hidden" name="q" value={q} />
           {needs.map((n) => <input key={n} type="hidden" name="need" value={n} />)}
           <section className="box sec">
