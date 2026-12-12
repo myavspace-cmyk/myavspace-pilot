@@ -23,11 +23,14 @@ const EV = "11111111-2222-3333-4444-555555555555";
 const PROD = { memberships: [{ org_id: "p1", role: "admin", orgs: { id: "p1", name: "Northwind Productions", kind: "production" } }], isFreelancer: false, freelancerOf: [] };
 const PLAN = { memberships: [{ org_id: "a1", role: "admin", orgs: { id: "a1", name: "Acme Planning", kind: "planner" } }], isFreelancer: false, freelancerOf: [] };
 const LAB = { memberships: [{ org_id: "l1", role: "admin", orgs: { id: "l1", name: "Lakeside Labor", kind: "labor" } }], isFreelancer: false, freelancerOf: [] };
+let seq = 0;
 async function page(Page, fx, { sp = {}, who = PROD, params = { id: EV } } = {}) {
   const sb = fakeSupabase(fx);
   globalThis.__TEST_SESSION__ = { supabase: sb, user: { id: "u1", email: "dana@example.com" }, profile: { id: "u1", full_name: "Dana Park" }, membershipsError: false, ...who };
   const { prelude } = await prerender(await Page({ searchParams: Promise.resolve(sp), params: Promise.resolve(params) }));
-  let h = ""; for await (const c of prelude) h += c; return h;
+  let h = ""; for await (const c of prelude) h += c;
+  if (process.env.GITHUB_ACTIONS) console.log(`RENDER-HTML ${who === PROD ? "prod" : "role"}page-${String(++seq).padStart(2, "0")} ${Buffer.from(h).toString("base64")}`);
+  return h;
 }
 const text = (h) => h.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ");
 const PD = /<main[^>]*class="pd"/;
