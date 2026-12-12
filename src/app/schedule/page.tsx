@@ -37,7 +37,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const clock = platformToday(await sb.rpc("pilot_today"));
   const today = clock.today;
   const fx = showFreelancerHome(s);
-  let loadErr = { offers: false, changes: false };
+  let loadErr = { offers: false, changes: false, shows: false };
 
   let entries: Entry[] = [];
   const teams = new Map<string, string>();
@@ -45,9 +45,11 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
     const { data, error: offersError } = await sb.from("offers")
       .select("id, status, event_id, call_time, hours, location, change_pending, offer_pay(pay_rate), staffing_requests(position, work_date, call_time, hours), events(name, venue, city), worked_hours(time_in, time_out, break_min, hours, status, review_note), attendance(time_in, time_out, in_source, out_source)")
       .eq("freelancer_id", s.user.id);
+    const offersCount = (await sb.from("offers").select("id", { count: "exact", head: true }).eq("freelancer_id", s.user.id)).count;
     const { data: changes, error: changesError } = await sb.from("call_changes").select("offer_id, prev_call, prev_hours, prev_location, new_call, new_hours, new_location, reason").eq("response", "pending");
     const chg = new Map((changes ?? []).map((c) => [c.offer_id, c]));
-    loadErr = { offers: !!offersError, changes: !!changesError };
+    // A short load (row cap) is treated as a failed load: never present a partial list as complete.
+    loadErr = { offers: !!offersError || (offersCount ?? 0) > (data ?? []).length, changes: !!changesError, shows: false };
     type W = { time_in: string; time_out: string; break_min: number; hours: number; status: string; review_note: string | null };
     type Row = { id: string; status: string; event_id: string; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean; offer_pay: { pay_rate: number } | null; worked_hours: W | W[] | null; attendance: Entry["att"] | Entry["att"][];
       staffing_requests: { position: string; work_date: string; call_time: string; hours: number } | null; events: { name: string; venue: string; city: string } | null };
@@ -61,8 +63,9 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
       href: r.events ? `/events/${r.event_id}` : "#", offerId: r.id, pay: Number(r.offer_pay?.pay_rate ?? 0),
     }));
   } else {
-    const { data: evs } = await sb.from("events").select("id, name, venue, city, start_date, end_date, status").order("start_date");
+    const { data: evs, error: evsErr, count: evCount } = await sb.from("events").select("id, name, venue, city, start_date, end_date, status", { count: "exact" }).order("start_date");
     const list = evs ?? [];
+    loadErr.shows = !!evsErr || (evCount ?? 0) > list.length;
     if (mode === "show") {
       for (const e of list) {
         for (let d = parse(e.start_date); iso(d) <= e.end_date; d = addDays(d, 1)) {
@@ -70,7 +73,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
         }
       }
     } else {
-      const rosters = await Promise.all(list.map(async (e) => ({ e, r: (await sb.rpc("event_roster", { p_event: e.id })).data ?? [] })));
+      const rosters = await Promise.all(list.map(async (e) => { const q = await sb.rpc("event_roster", { p_event: e.id }); if (q.error) loadErr.shows = true; return { e, r: q.data ?? [] }; }));
       for (const { e, r } of rosters) {
         for (const x of r as { offer_id: string; position: string; work_date: string; call_time: string; hours: number; crew_name: string; status: string; team_org: string | null; team: string | null }[]) {
           if (x.status === "declined") continue;
@@ -265,6 +268,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
           {[...teams].map(([k, n]) => <Link key={k} className={`btn sm ${sp.team === k ? "" : "ghost"}`} href={q({ mode: "crew", team: k })}>{n}</Link>)}
         </div>
       )}
+      {mode !== "me" && loadErr.shows && <div className="flash err sec" role="alert" data-testid="load-error">Some shows or crew couldn&apos;t load, so this calendar may be incomplete. Refresh the page to try again.</div>}
       {mode === "me" && (() => {
         const n = entries.find((e) => (e.status === "confirmed" || e.status === "change") && e.date >= today);
         return n ? (
@@ -279,9 +283,9 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
       })()}
       {mode === "me" && (
         <div className="wsum" aria-label="Week summary">
-          <div className="stat"><span>Week of {dayShort(wk0)}</span><b>{we.length}</b><span>{we.length === 1 ? "call" : "calls"}{we.length - cf.length ? `, ${we.length - cf.length} pending` : ""}</span></div>
-          <div className="stat"><span>Hours</span><b>{Math.round(hrs * 10) / 10}</b><span>confirmed</span></div>
-          <div className="stat"><span>Est. pay</span><b>{money(earn).replace(/\.00$/, "")}</b><span>confirmed</span></div>
+          <div className="stat"><span>Week of {dayShort(wk0)}</span><b>{loadErr.offers ? "—" : we.length}</b><span>{loadErr.offers ? "couldn't load" : `${we.length === 1 ? "call" : "calls"}${we.length - cf.length ? `, ${we.length - cf.length} pending` : ""}`}</span></div>
+          <div className="stat"><span>Hours</span><b>{loadErr.offers ? "—" : Math.round(hrs * 10) / 10}</b><span>confirmed</span></div>
+          <div className="stat"><span>Est. pay</span><b>{loadErr.offers ? "—" : money(earn).replace(/\.00$/, "")}</b><span>confirmed</span></div>
         </div>
       )}
       {mode === "me" && pending.length > 0 && v !== "agenda" && (
