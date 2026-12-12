@@ -12,6 +12,7 @@ import "./pd.css";
 import { cookies } from "next/headers";
 import { WS_COOKIE, workspaceChoices } from "@/lib/workspace";
 import { setWorkspace } from "./workspace/actions";
+import { accentCss, resolveAccent } from "@/lib/contrast";
 
 // Icons copied from the demo's ICON set.
 const ICON: Record<string, string> = {
@@ -80,6 +81,22 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   // Pages enforce access anyway; this keeps the menu honest. If the check fails, the menu is unchanged (as today).
   const { data: techData } = user && org && isFreelancer ? await sb.rpc("is_inhouse_tech", { p_org: memberships[0].org_id }) : { data: false };
   const tech = techData === true;
+  // Custom accent (feature "brand_overrides", off by default; fail-closed). Never on admin pages. The company color comes
+  // only from the active workspace (memberships[0]); CSS is built from derived #RRGGBB values only.
+  let accentStyle: string | null = null;
+  if (user && !active.startsWith("/admin")) {
+    const bo = await sb.rpc("feature_on", { p_key: "brand_overrides" });
+    if (!bo.error && bo.data === true) {
+      const orgId = memberships[0]?.org_id;
+      const [meQ, oQ] = await Promise.all([
+        sb.from("profiles").select("accent_source, accent_color").eq("id", user.id).maybeSingle(),
+        orgId ? sb.from("orgs").select("accent_color").eq("id", orgId).maybeSingle() : Promise.resolve({ data: null, error: null }),
+      ]);
+      const me = (meQ.error ? null : meQ.data) as { accent_source?: string; accent_color?: string | null } | null;
+      const hex = resolveAccent({ on: true, source: me?.accent_source, personal: me?.accent_color, company: oQ.error ? null : (oQ.data as { accent_color?: string | null } | null)?.accent_color });
+      accentStyle = hex ? accentCss(hex) : null;
+    }
+  }
   // Workspace switcher (feature "workspaces", off by default; fail-closed: any error hides it).
   const wsOn = user ? await sb.rpc("feature_on", { p_key: "workspaces" }) : { data: false, error: null };
   let wsChoices: { value: string; label: string }[] = []; let wsCurrent = "";
@@ -140,7 +157,8 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     <Link key={href} href={href} className={active === href || (href === "/admin" && active.startsWith("/admin")) ? "on" : ""} aria-current={active === href ? "page" : undefined}><Svg k={icon} />{label}</Link>
   );
   return (
-    <div className="app">
+    <div className="app" data-accent={accentStyle ? "" : undefined}>
+      {accentStyle && <style data-testid="accent-css" dangerouslySetInnerHTML={{ __html: accentStyle }} />}
       <aside className="side">
         <div className="logo"><i></i>MyAVSpace <small>Pilot</small></div>
         <nav className="nav">
