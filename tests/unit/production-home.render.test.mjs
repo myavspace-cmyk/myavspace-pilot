@@ -79,7 +79,9 @@ test("Production dashboard: each failed query shows its own error, never an empt
   assert.doesNotMatch(t, /Every position .* is covered|No open quotes|No shortages|Nothing waiting on you/);
   assert.match(t, /Crew status unavailable/);
   assert.match(h, /data-testid="tile-staffing"[^>]*>.*?<b>—<\/b>/s);
-  const e = text(await home("events-error", {}, { events: [], eventsError: true }));
+  const eh = await home("events-error", {}, { events: [], eventsError: true }); const e = text(eh);
+  assert.match(text(/data-testid="tile-quotes"[\s\S]*?<\/a>/.exec(eh)?.[0] ?? ""), /—/, "shows failed: quote tile is not 0");
+  assert.match(text(/data-testid="ph-quotes"[\s\S]*?<\/section>/.exec(eh)?.[0] ?? ""), /Couldn't load quotes/);
   assert.match(e, /Couldn't load your shows/); assert.doesNotMatch(e, /No shows in the next two weeks/);
 });
 
