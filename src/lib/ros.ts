@@ -28,7 +28,9 @@ export function parseRos(text: string): { items: RosItem[]; errors: string[] } {
     if (notes && notes.length > 2000) { errors.push(`Line ${n}: notes are too long.`); return; }
     const starts = hm(s), ends = e ? hm(e) : null, next = !!m[3];
     if (next && !ends) { errors.push(`Line ${n}: "+" needs an end time.`); return; }
-    if (ends && !next && ends <= starts) { errors.push(`Line ${n}: the end is before the start. Add "+" if it ends the next day.`); return; }
+    // Same day: the end must come later in real time. On a clock-change day an earlier wall time can still be later
+    // ("01:30-01:10b" = first 1:30 to second 1:10); the database resolves both to instants and checks again.
+    if (ends && !next && ends <= starts && !(fold(e?.[3]) > fold(s[3]))) { errors.push(`Line ${n}: the end is before the start. Add "+" if it ends the next day.`); return; }
     items.push({ starts, ends, ends_next_day: next, start_fold: fold(s[3]), end_fold: e ? fold(e[3]) : 0, kind, title: rest, owner_position: owner, notes });
   });
   return { items, errors };
