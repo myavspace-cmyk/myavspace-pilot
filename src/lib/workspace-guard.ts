@@ -44,16 +44,17 @@ export async function guardAssignment(offer: string) {
   if (!o || !o.includes(s.workspace.orgId)) deny("This is one of your own bookings. Switch to your personal workspace to answer it.");
 }
 
-/** Planner writes where the database picks the planner company itself (create_brief): the active workspace must be that
- *  company. Accounts in more than one planner company are refused until the database takes the company explicitly. */
-export async function guardPlanner() {
+/** Planner writes (quote requests): with the feature on, the active workspace must be one of the caller's planning
+ *  companies, and that company is returned so the write names it explicitly (create_brief_for). Feature off: null, and
+ *  the database picks the company as today (it refuses when the caller is in more than one). */
+export async function guardPlanner(): Promise<string | null> {
   const s = await requireUser();
-  if (!s.workspaceActive) return;
-  const planners = s.allMemberships.filter((m) => m.orgs?.kind === "planner");
+  if (!s.workspaceActive) return null;
   const ws = s.workspace;
+  const planners = s.allMemberships.filter((m) => m.orgs?.kind === "planner");
   if (s.membershipsError || ws.kind !== "company" || !planners.some((m) => m.org_id === ws.orgId))
-    deny("Switch to your planning company to request quotes.");
-  if (planners.length > 1) deny("Requesting quotes from an account in more than one planning company isn't supported yet.");
+    return deny("Switch to your planning company to request quotes.");
+  return ws.orgId;
 }
 
 /** The person's own writes (apply for a job, register for a class, request an evaluation). */
