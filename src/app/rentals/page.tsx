@@ -5,6 +5,7 @@ import Shell, { Chip, fmtDate, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { accept, cancelRequest, createRequest, delivered, respond, returned, saveRentals, withdraw } from "./actions";
+import { denyInhouseTech } from "@/lib/office-guard";
 
 type Line = { label: string; qty: number; position: number; item_id?: string | null };
 type Offer = { id: string; vendor_org: string; status: string; quote_total: number | null; quote_note: string | null; decline_reason: string | null; orgs?: { name: string } | null };
@@ -30,6 +31,7 @@ const Lines = ({ ls }: { ls: Line[] }) => (
 export default async function Rentals({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireUser();
+  await denyInhouseTech(s);
   const prod = s.memberships.filter((m) => m.orgs.kind === "production");
   let org: (typeof prod)[number] | undefined;
   for (const m of prod) { const { data } = await s.supabase.rpc("sees_gear", { p_org: m.org_id }); if (data) { org = m; break; } }

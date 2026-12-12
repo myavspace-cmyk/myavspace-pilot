@@ -6,12 +6,14 @@ import Shell, { Avatar } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { addToRoster } from "./actions";
+import { denyInhouseTech } from "@/lib/office-guard";
 
 type Hit = { user_id: string; full_name: string; role_title: string | null; city: string | null; skills: string[]; bio: string | null; on_my_roster: boolean };
 
 export default async function Find({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireUser();
+  await denyInhouseTech(s);
   const m = s.memberships[0];
   const allowed = m && (m.orgs.kind === "labor" || m.orgs.kind === "production");
   const canAdd = m?.orgs.kind === "labor" && m.role === "admin";

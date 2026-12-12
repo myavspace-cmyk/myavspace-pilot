@@ -42,18 +42,21 @@ export default async function CrewDeskHome({ sb, laborOrg, orgName, kind, todo, 
   ]);
   const canMoney = !moneyQ.error && moneyQ.data === true;
   // Respect Feature Management like the menu does: no Gigs links or section when Gigs is switched off for this account.
-  const gigsOn = !((offQf.data as string[] | null) ?? []).includes("gigs");
+  // If the lookup fails, treat Gigs as off (a switched-off feature must not reappear because of an error).
+  const gigsOn = !offQf.error && !((offQf.data as string[] | null) ?? []).includes("gigs");
   const reqs = (reqQ.data ?? []) as unknown as DeskReq[];
   const pastReqs = (pastQ.data ?? []) as unknown as DeskReq[];
   const ids = [...reqs, ...pastReqs].map((r) => r.id);
-  const offQ = ids.length ? await sb.from("offers").select("request_id, status").in("request_id", ids) : { data: [], error: null };
+  const offQ = ids.length ? await sb.from("offers").select("request_id, status", { count: "exact" }).in("request_id", ids) : { data: [], error: null, count: 0 };
   const offers = (offQ.data ?? []) as DeskOffer[];
-  const staffErr = !!(reqQ.error || offQ.error);
+  // A short offers load (API row cap) would understate crew: treat it as a failed load.
+  const offShort = !offQ.error && (offQ.count ?? offers.length) > offers.length;
+  const staffErr = !!(reqQ.error || offQ.error || offShort);
   const rows = staffErr ? [] : deskRows(reqs, offers, laborOrg, today);
   const t = deskTotals(rows);
   const reqTotal = reqQ.count ?? reqs.length;
   const reqMore = reqTotal > reqs.length;
-  const pastErr = !!(pastQ.error || offQ.error);
+  const pastErr = !!(pastQ.error || offQ.error || offShort);
   const unresolved = pastErr ? [] : pastUnresolved(pastReqs, offers, laborOrg, today, past);
   const hours = hoursToReview((hoursQ.data ?? []) as unknown as DeskHours[], laborOrg);
   const hoursCount = hoursQ.count ?? hours.length;
