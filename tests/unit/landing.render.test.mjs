@@ -8,6 +8,8 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fakeSupabase } from "./support/fake-supabase.mjs";
 
+// Must run before any app module loads: the landing server actions create their own Supabase client (see landing-support).
+(await import("node:module")).register("./landing-support/hooks.mjs", import.meta.url);
 let render, Landing, Editor, L, loadError = null;
 try {
   ({ renderToStaticMarkup: render } = await import("react-dom/server"));
@@ -122,7 +124,8 @@ test("Editor: suggested copy warns and needs confirmation when the draft has unp
   const clean = await editor();
   assert.match(clean, /data-testid="landing-suggested"/); assert.doesNotMatch(clean, /data-testid="(suggested-warning|suggested-confirm)"/);
   const dirty = await editor({ unpublished_changes: true });
-  assert.match(dirty, /data-testid="suggested-warning"/); assert.match(dirty, /<input type="checkbox" name="confirm" value="1" required=""/);
+  assert.match(dirty, /data-testid="suggested-warning"/); const box = /<input [^>]*data-testid="suggested-confirm"[^>]*>/.exec(dirty)?.[0] ?? "";
+  assert.match(box, /name="confirm"/); assert.match(box, /required=""/); assert.match(box, /type="checkbox"/);
   const loaded = await editor({ draft: { ...LIVE, previous_copy: { hero: { title1: "OLD" } } }, unpublished_changes: true });
   assert.match(loaded, /data-testid="landing-undo-suggested"/); assert.doesNotMatch(loaded, /data-testid="landing-suggested"/);
   assert.match(loaded, /name="h_phone1"/); assert.match(loaded, /name="h_phone2"/);
@@ -135,7 +138,7 @@ test("Content Management editor: platform fields, suggested-copy button, phone f
 });
 
 // Server actions (real code): the overwrite guard is enforced on the server, not only by the form.
-let actions = null; try { (await import("node:module")).register("./landing-support/hooks.mjs", import.meta.url); actions = await import("../../src/app/admin/content/landing/actions.ts"); } catch (e) { if (process.env.CI) throw e; }
+let actions = null; try { actions = await import("../../src/app/admin/content/landing/actions.ts"); } catch (e) { if (process.env.CI) throw e; }
 async function act(fn, form, state) {
   const sb = fakeSupabase({ rpc: { admin_landing: { data: state, error: null }, admin_landing_save: { data: null, error: null }, admin_landing_publish: { data: 4, error: null } } });
   globalThis.__TEST_SESSION__ = { supabase: sb };
