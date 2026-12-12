@@ -15,10 +15,22 @@ function done(err: unknown, msg: string, anchor = ""): never {
   if (err) adminRedirectFor(err, HERE);
   redirect(`${HERE}?${new URLSearchParams(err ? { err: errMsg(err) } : { msg })}${anchor}`);
 }
+/** Concurrent admins: every write carries the draft's last-saved time from when the page was loaded and is refused if
+ *  someone saved the draft since (a later save would otherwise silently discard their changes, and a publish could push
+ *  a draft the publisher never saw). Returns the current admin view. */
+async function fresh(sb: Awaited<ReturnType<typeof createClient>>, f: FormData) {
+  const { data, error } = await sb.rpc("admin_landing");
+  if (error) done(error, "");
+  const cur = data as { draft: LandingContent; updated_at: string | null; updated_by: string | null };
+  if (!f.has("was") || v(f, "was") !== String(cur.updated_at ?? "")) {
+    revalidatePath(HERE);
+    redirect(`${HERE}?${new URLSearchParams({ err: `The draft was changed${cur.updated_by ? ` by ${cur.updated_by}` : ""} after you opened this page. Nothing was changed; reload to see the latest draft.` })}`);
+  }
+  return cur;
+}
 export async function saveLanding(f: FormData) {
   const sb = await createClient();
-  const { data, error: e0 } = await sb.rpc("admin_landing");
-  if (e0) done(e0, "");
+  const data = await fresh(sb, f);
   const d = (data as { draft: LandingContent }).draft;
   const cats = d.explore.categories.map((c) => ({
     ...c, title: v(f, `cat_${c.key}_title`), desc: v(f, `cat_${c.key}_desc`), image: v(f, `cat_${c.key}_image`), image_alt: v(f, `cat_${c.key}_alt`),
@@ -45,11 +57,10 @@ export async function saveLanding(f: FormData) {
   };
   done((await sb.rpc("admin_landing_save", { p: next })).error, "Draft saved. Preview it, then publish when it's ready.");
 }
-export async function publishLanding() {
+export async function publishLanding(f: FormData) {
   const sb = await createClient();
   // The undo copy kept by "Load suggested copy" is draft-only: drop it before publishing so it never reaches the public page data.
-  const { data: cur, error: e0 } = await sb.rpc("admin_landing");
-  if (e0) done(e0, "");
+  const cur = await fresh(sb, f);
   const dd = (cur as { draft: LandingContent }).draft;
   if (dd.previous_copy !== undefined) {
     const { previous_copy: _p, ...clean } = dd; // eslint-disable-line @typescript-eslint/no-unused-vars
@@ -61,6 +72,7 @@ export async function publishLanding() {
 }
 export async function restoreLanding(f: FormData) {
   const sb = await createClient();
+  await fresh(sb, f);
   done((await sb.rpc("admin_landing_restore", { p_version: Number(v(f, "version")) })).error, `Version ${v(f, "version")} copied into the draft. Publish to make it live.`);
 }
 
@@ -70,8 +82,7 @@ export async function restoreLanding(f: FormData) {
 // here, not only in the form). The replaced text is kept in the draft so "Undo suggested copy" can put it back.
 export async function loadSuggestedCopy(f: FormData) {
   const sb = await createClient();
-  const { data, error: e0 } = await sb.rpc("admin_landing");
-  if (e0) done(e0, "");
+  const data = await fresh(sb, f);
   const a = data as { draft: LandingContent; unpublished_changes: boolean };
   const d = a.draft;
   if (a.unpublished_changes && f.get("confirm") !== "1")
@@ -84,10 +95,9 @@ export async function loadSuggestedCopy(f: FormData) {
 }
 
 // Puts back the hero, Join and diagram text that "Load suggested copy" replaced (only while that copy is still in the draft).
-export async function undoSuggestedCopy() {
+export async function undoSuggestedCopy(f: FormData) {
   const sb = await createClient();
-  const { data, error: e0 } = await sb.rpc("admin_landing");
-  if (e0) done(e0, "");
+  const data = await fresh(sb, f);
   const d = (data as { draft: LandingContent }).draft;
   const prev = d.previous_copy as { hero: Partial<LandingContent["hero"]>; join: Partial<LandingContent["join"]>; ecosystem: Partial<LandingContent["ecosystem"]> } | undefined;
   if (!prev) done(new Error("There is no suggested copy to undo."), "", "#suggested");

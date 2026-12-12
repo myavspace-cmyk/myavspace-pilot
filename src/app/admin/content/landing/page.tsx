@@ -32,22 +32,22 @@ export default async function LandingEditor({ searchParams }: { searchParams: Pr
         <section className="box sec row" style={{ gap: 12, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
           <p style={{ margin: 0 }}>Live: version {a.version}, published {when(a.published_at)}{a.published_by ? ` by ${a.published_by}` : ""}.
             {a.unpublished_changes ? <> <span className="chip amber">Draft has unpublished changes</span></> : <> <span className="chip green">Draft matches live</span></>}</p>
-          <form action={publishLanding}><button className="btn sm pri" disabled={!a.unpublished_changes} data-testid="landing-publish">Publish draft</button></form>
+          <form action={publishLanding}><input type="hidden" name="was" value={a.updated_at ?? ""} /><button className="btn sm pri" disabled={!a.unpublished_changes} data-testid="landing-publish">Publish draft</button></form>
         </section>
         <section className="box sec" id="suggested" data-testid="suggested-box">
           <h2 style={{ marginTop: 0, fontSize: 17 }}>Suggested platform copy</h2>
           <p className="small" style={{ margin: "0 0 8px" }}>Replaces only the <b>draft</b> hero headline, tagline and description, the Join text and benefits, and the network diagram labels.
             Pictures, screenshots, links and every other section stay as they are. Visitors see nothing until you publish, and the live version stays in Published versions.</p>
-          {d.previous_copy ? <form action={undoSuggestedCopy} className="row" style={{ gap: 8 }}><span className="chip amber">Suggested copy is in the draft</span>
+          {d.previous_copy ? <form action={undoSuggestedCopy} className="row" style={{ gap: 8 }}><input type="hidden" name="was" value={a.updated_at ?? ""} /><span className="chip amber">Suggested copy is in the draft</span>
             <button className="btn sm" data-testid="landing-undo-suggested">Undo suggested copy</button></form> : (
-            <form action={loadSuggestedCopy} className="grid" style={{ gap: 8 }}>
+            <form action={loadSuggestedCopy} className="grid" style={{ gap: 8 }}><input type="hidden" name="was" value={a.updated_at ?? ""} />
               {a.unpublished_changes && <div className="flash err" role="alert" data-testid="suggested-warning">The draft has unpublished changes (last saved {when(a.updated_at)}{a.updated_by ? ` by ${a.updated_by}` : ""}).
                 Loading suggested copy replaces that draft text. You can undo it afterwards, until the next save.</div>}
               {a.unpublished_changes && <label className="row small" style={{ gap: 6 }}><input type="checkbox" name="confirm" value="1" required style={{ width: "auto" }} data-testid="suggested-confirm" /> Replace the draft&apos;s hero, Join and diagram text</label>}
               <div><button className="btn sm" data-testid="landing-suggested">Load suggested copy into the draft</button></div>
             </form>)}
         </section>
-        <form action={saveLanding} className="grid" style={{ gap: 14 }}>
+        <form action={saveLanding} className="grid" style={{ gap: 14 }}><input type="hidden" name="was" value={a.updated_at ?? ""} />
           <details className="box sec" open><summary><b>Hero (top of the page)</b></summary><div className="form" style={{ marginTop: 12 }}>
             <label className="f">Headline, line 1<input name="h_title1" required maxLength={40} defaultValue={d.hero.title1} /></label>
             <label className="f">Headline, line 2 (purple)<input name="h_title2" required maxLength={40} defaultValue={d.hero.title2} /></label>
@@ -158,7 +158,7 @@ export default async function LandingEditor({ searchParams }: { searchParams: Pr
         <section className="box sec" style={{ marginTop: 16 }}><h2 style={{ marginTop: 0 }}>Published versions</h2>
           <table className="sc-table small"><thead><tr><th>Version</th><th>Published</th><th></th></tr></thead><tbody>
             {a.versions.map((x) => <tr key={x.version}><td>v{x.version}{x.version === a.version ? " (live)" : ""}</td><td>{when(x.at)}{x.by ? ` · ${x.by}` : ""}</td>
-              <td><form action={restoreLanding}><input type="hidden" name="version" value={x.version} /><button className="btn sm">Copy into draft</button></form></td></tr>)}
+              <td><form action={restoreLanding}><input type="hidden" name="version" value={x.version} /><input type="hidden" name="was" value={a.updated_at ?? ""} /><button className="btn sm">Copy into draft</button></form></td></tr>)}
           </tbody></table></section>
       </>}
     </Shell>

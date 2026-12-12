@@ -142,9 +142,10 @@ let actions = null; try { actions = await import("../../src/app/admin/content/la
 async function act(fn, form, state) {
   const sb = fakeSupabase({ rpc: { admin_landing: { data: state, error: null }, admin_landing_save: { data: null, error: null }, admin_landing_publish: { data: 4, error: null } } });
   globalThis.__TEST_SESSION__ = { supabase: sb };
-  const fd = new FormData(); Object.entries(form).forEach(([k, v]) => fd.set(k, v));
+  const fd = new FormData(); Object.entries({ was: state.updated_at ?? "", ...form }).forEach(([k, v]) => { if (v !== undefined) fd.set(k, v); });
   let to = ""; try { await fn(fd); } catch (e) { to = String(e.message); }
-  return { to: decodeURIComponent(to.replace(/\+/g, " ")), saves: sb.calls.filter((c) => c[1] === "admin_landing_save").map((c) => c[2].p) };
+  return { to: decodeURIComponent(to.replace(/\+/g, " ")), saves: sb.calls.filter((c) => c[1] === "admin_landing_save").map((c) => c[2].p),
+    published: sb.calls.some((c) => c[1] === "admin_landing_publish"), restored: sb.calls.some((c) => c[1] === "admin_landing_restore") };
 }
 test("Actions: suggested copy refuses to overwrite unpublished work without confirmation; keeps undo copy; undo restores; publish strips it", { skip: skip || !actions }, async () => {
   const dirty = { draft: { ...LIVE, hero: { ...LIVE.hero, title1: "MY UNPUBLISHED HEADLINE" } }, unpublished_changes: true };
@@ -160,4 +161,20 @@ test("Actions: suggested copy refuses to overwrite unpublished work without conf
   assert.equal(undo.saves[0].hero.title1, "MY UNPUBLISHED HEADLINE"); assert.equal(undo.saves[0].previous_copy, undefined);
   const pub = await act(actions.publishLanding, {}, { draft: p, unpublished_changes: true });
   assert.equal(pub.saves.length, 1); assert.equal(pub.saves[0].previous_copy, undefined, "undo copy never published"); assert.match(pub.to, /Published/);
+});
+
+test("Actions: two admins at once: a write based on an older draft is refused and changes nothing", { skip: skip || !actions }, async () => {
+  const now = { draft: LIVE, unpublished_changes: true, updated_at: "2026-12-12T20:05:00Z", updated_by: "other@example.com" };
+  const stale = { was: "2026-12-12T19:00:00Z" };
+  for (const fn of [actions.saveLanding, actions.publishLanding, actions.loadSuggestedCopy, actions.undoSuggestedCopy, actions.restoreLanding]) {
+    const r = await act(fn, { ...stale, confirm: "1", version: "2" }, now);
+    assert.equal(r.saves.length, 0, `${fn.name}: nothing saved`); assert.equal(r.published, false); assert.equal(r.restored, false);
+    assert.match(r.to, /changed by other@example.com after you opened this page/, fn.name);
+  }
+  const missing = await act(actions.publishLanding, { was: undefined }, { ...now });
+  assert.equal(missing.published, false, "a form without the fingerprint is refused");
+  const current = await act(actions.publishLanding, {}, { ...now });
+  assert.equal(current.published, true, "control: the current fingerprint publishes");
+  const none = await act(actions.publishLanding, {}, { ...now, updated_at: undefined });
+  assert.equal(none.published, true, "never-saved draft (no timestamp) still publishes with matching empty fingerprint");
 });
