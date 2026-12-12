@@ -31,7 +31,7 @@
 .lp-hero-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(0,0,0,.88) 0%,rgba(0,0,0,.66) 34%,rgba(0,0,0,.22) 62%,rgba(0,0,0,0) 85%),linear-gradient(0deg,var(--bg) 0%,rgba(7,5,11,0) 18%)}
 .lp-top{display:flex;justify-content:flex-end;align-items:center;padding:18px clamp(20px,5vw,64px)}
 .lp-logo-sm{height:34px;width:auto;display:block}.lp-logo-link{display:inline-flex}
-.lp-top-links{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600}.lp-top-links>a:first-child{margin-right:10px}.lp-top-links>a:first-child{text-decoration:none;opacity:.9}
+.lp-top-links{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600}.lp-top-links>a:not(.lp-btn){margin-right:4px}.lp-top-links>a:not(.lp-btn){text-decoration:none;opacity:.9}
 .lp-hero-in{flex:1;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:40px;align-items:center;padding:8px clamp(20px,5vw,64px) 56px;max-width:1360px;width:100%;margin:0 auto}
 .lp-logo{width:min(250px,60%);height:auto;display:block;margin-bottom:22px}
 .lp-h1,.lp-h2{font-family:"Playfair Display",Georgia,serif;font-weight:900;letter-spacing:.005em;line-height:1;margin:0;text-transform:uppercase}
@@ -115,7 +115,7 @@ a.lp-cat:hover{transform:translateY(-4px);border-color:rgba(176,102,245,.7);box-
 @media (max-width:980px){.lp-hero-shade{background:linear-gradient(90deg,rgba(0,0,0,.82) 0%,rgba(0,0,0,.55) 55%,rgba(0,0,0,.3) 100%),linear-gradient(0deg,var(--bg) 0%,rgba(7,5,11,0) 22%)}.lp-hero-in{grid-template-columns:minmax(0,1fr)}.lp-h1{font-size:clamp(34px,7vw,64px)}.lp-phones{height:540px}.lp-two{grid-template-columns:minmax(0,1fr)}.lp-eco svg{max-width:520px}
   .lp-strip{grid-template-columns:repeat(3,minmax(0,1fr))}.lp-foot-in{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){.lp-cats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.lp-cat{height:190px}.lp-cat-body{padding:12px;gap:6px}.lp-cat-ico{width:36px;height:36px}
-  .lp-top-links>a:first-child{display:none}.lp-top{padding:14px 20px}.lp-top-links{gap:10px}.lp-top-links .lp-btn-sm{padding:0 14px}
+  .lp-top-links>a:not(.lp-btn){display:none}.lp-top{padding:14px 20px}.lp-top-links{gap:10px}.lp-top-links .lp-btn-sm{padding:0 14px}
   .lp-phones{height:400px;width:340px;max-width:100%}.lp-h1 span{white-space:normal}.lp-logo{width:170px;margin-bottom:16px}
   .lp-phone{width:172px;height:362px;border-radius:28px;padding:7px}.lp-screen{border-radius:22px;font-size:9px;padding:10px 8px;gap:6px}.lp-phone-b{top:34px}.lp-phone-b .lp-screen{padding-left:14px}
   .ph-tile{padding:7px 6px;gap:4px}.ph-tile span{font-size:9px}.ph-tile svg{width:15px;height:15px}.ph-title{font-size:12px}.ph-h{font-size:10.5px}.ph-chip{font-size:9px;padding:3px 7px}.ph-card-body b{font-size:9.5px}.ph-card-body span{font-size:8.5px}
@@ -161,4 +161,5 @@ a.lp-cat:hover{transform:translateY(-4px);border-color:rgba(176,102,245,.7);box-
 @media (max-width:1100px){.lp-roles{grid-template-columns:repeat(2,minmax(0,1fr))}.lp-flow{grid-template-columns:repeat(2,minmax(0,1fr))}.lp-flow li::after{display:none}}
 @media (max-width:640px){.lp-roles,.lp-flow{grid-template-columns:minmax(0,1fr)}.lp-nav-x{display:none}.lp-ex-head{flex-direction:column}}
 .lp-role-list{grid-template-columns:minmax(0,1fr)!important}
-@media (max-width:640px){.lp-h1 span{white-space:normal}}
+/* Long headlines (e.g. "FROM THE FIRST QUOTE") wrap instead of running under the example panel. */
+.lp-hero-copy{min-width:0}.lp-h1 span{white-space:normal;text-wrap:balance}

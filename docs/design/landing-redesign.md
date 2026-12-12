@@ -45,3 +45,21 @@ To switch the copy, open Content Management → Landing page → **Load suggeste
 - **Code:** revert the merge commit.
 - **Content:** publishing is versioned (Content Management → Published versions → Copy into draft → Publish).
 - Older content without the new sections still renders.
+
+## QA
+- Real render tests: `tests/unit/landing.render.test.mjs`.
+- Layout and accessibility: `tests/mock/landing-shots.mjs` on the CI-rendered HTML, with the real `landing.css` and images, at 390, 820 and 1366 px. Checks:
+  - no horizontal overflow;
+  - the headline doesn't overlap the example panel;
+  - 4px corners;
+  - every image has alt text;
+  - one h1 and no skipped heading levels;
+  - keyboard focus visible on every link.
+
+| Live content today (desktop) | Suggested copy (desktop) | Suggested copy (phone) |
+|---|---|---|
+| ![](landing/landing-live-desktop.jpg) | ![](landing/landing-suggested-desktop.jpg) | ![](landing/landing-suggested-phone.jpg) |
+
+| Admin-edited (tablet) | Sign-ups closed, admin screenshot |
+|---|---|
+| ![](landing/landing-edited-tablet.jpg) | ![](landing/landing-closed-desktop.jpg) |
