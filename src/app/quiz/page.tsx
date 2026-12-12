@@ -1,3 +1,4 @@
+import { companyStaff } from "@/lib/company-scope";
 import { showFreelancerHome } from "@/lib/freelancer-home";
 import Link from "next/link";
 import Shell from "@/app/Shell";
@@ -22,7 +23,7 @@ export default async function Quiz({ searchParams }: { searchParams: Promise<Rec
   const evaluated = rows.filter((r) => r.evaluated_at).length;
   const passed = rows.filter((r) => r.passed_at).length;
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} active="/quiz" title="Skills quiz">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/quiz" title="Skills quiz">
       <div className="head"><div><h1>Skills quiz</h1>
         <p className="sub">Study, pass the online quiz to show as <b>Verified</b>, then book a hands-on evaluation with a production company to show as <b>Evaluated</b>.</p></div></div>
       <Flash msg={sp.msg} err={sp.err ?? (error ? error.message : undefined)} />

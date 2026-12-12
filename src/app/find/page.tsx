@@ -1,4 +1,4 @@
-import { isProductionMember } from "@/lib/production-home";
+import { companyStaff } from "@/lib/company-scope";
 import { loadPeoplePro, underName } from "@/lib/positions";
 import EvalBadge from "@/app/EvalBadge";
 import Link from "next/link";
@@ -20,7 +20,7 @@ export default async function Find({ searchParams }: { searchParams: Promise<Rec
   const hits = (data ?? []) as Hit[];
   const pro = await loadPeoplePro(s.supabase, hits.map((h) => h.user_id));
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} active="/find" title="Find freelancers">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/find" title="Find freelancers">
       <div className="head"><div><h1>Find freelancers</h1><p className="sub">Freelancers who chose to be findable. Contact details stay private until they&apos;re booked.</p></div></div>
       <Flash msg={sp.msg} err={sp.err ?? (error ? error.message : undefined)} />
       {!allowed ? <div className="empty">Freelancer search is for production and labor companies.</div> : <>

@@ -1,4 +1,4 @@
-import { isProductionMember } from "@/lib/production-home";
+import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Shell, { fmtDate, money } from "@/app/Shell";
@@ -37,7 +37,7 @@ export default async function RecapPage({ params, searchParams }: { params: Prom
     <div className="box flat" style={{ padding: 12 }}><div className="small mut">{label}</div><div style={{ fontSize: 20, fontWeight: 700 }} data-testid={testid}>{value}</div></div>);
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} active="/history" title={`${ev.name}: recap`}>
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/history" title={`${ev.name}: recap`}>
       <div className="head"><div>
         <Link href={`/events/${id}`} className="small mut">← {ev.name}</Link>
         <h1 style={{ marginTop: 6 }}>Show recap</h1>
