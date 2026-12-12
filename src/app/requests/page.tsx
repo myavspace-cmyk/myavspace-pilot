@@ -5,6 +5,7 @@ import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { SERVICES } from "@/lib/services";
 import { answerRequest, closeBrief, saveListing, selectQuote, withdrawRequest } from "./actions";
+import { denyInhouseTech } from "@/lib/office-guard";
 
 type QR = { id: string; brief_id: string; production_org: string; note: string | null; status: string; quote_total: number | null; quote_scope: string | null;
   decline_reason: string | null; responded_at: string | null; orgs?: { name: string } | null };
@@ -18,6 +19,7 @@ const dates = (b: Brief) => fmtDate(b.start_date) + (b.end_date !== b.start_date
 export default async function Requests({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireUser();
+  await denyInhouseTech(s);
   const m = s.memberships[0];
   const kind = m?.orgs.kind;
   const shell = (body: React.ReactNode) => (

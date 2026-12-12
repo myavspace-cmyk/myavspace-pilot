@@ -31,9 +31,9 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
   todayFallback?: boolean; unread: number | null;
   /** In-house staff (technicians on their company's own staff roster): their bookings, hours and profile, without the
    *  freelancer-only crew invoices and gig applications (staff on payroll don't invoice their company or apply to gigs). */
-  staff?: { orgName: string } }) {
+  staff?: { orgName: string; orgId?: string } }) {
   const [offersQ, changesQ, invsQ, appsQ, slugQ, quizQ] = await Promise.all([
-    sb.from("offers").select("id, status, event_id, call_time, hours, location, change_pending, staffing_requests(position, work_date, call_time, hours), events(name, venue, city), worked_hours(hours, status)")
+    sb.from("offers").select("id, status, event_id, call_time, hours, location, change_pending, staffing_requests(position, work_date, call_time, hours, labor_org), events(name, venue, city), worked_hours(hours, status)", { count: "exact" })
       .eq("freelancer_id", userId).in("status", ["sent", "confirmed"]),
     sb.from("call_changes").select("offer_id, prev_call, prev_hours, prev_location, new_call, new_hours, new_location, reason").eq("response", "pending"),
     staff ? Promise.resolve({ data: [], error: null }) : sb.from("crew_invoices").select("id, number, total, status, created_at, paid_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(4),
@@ -42,11 +42,14 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
     sb.rpc("quiz_overview"),
   ]);
   const proQ = slugQ.error || !slugQ.data ? null : await sb.rpc("pro_profile", { p_slug: String(slugQ.data), p_as: "self" });
-  const err = { offers: !!offersQ.error, changes: !!changesQ.error, invoices: !!invsQ.error, apps: !!appsQ.error, quiz: !!quizQ.error,
+  // A short load (the API's row cap) would drop bookings and undercount: treat it like a failed load, never as "none".
+  const offersShort = !offersQ.error && (offersQ.count ?? (offersQ.data ?? []).length) > (offersQ.data ?? []).length;
+  const err = { offers: !!offersQ.error || offersShort, changes: !!changesQ.error, invoices: !!invsQ.error, apps: !!appsQ.error, quiz: !!quizQ.error,
     profile: !!slugQ.error || !!proQ?.error };
   const pro = (proQ?.data ?? null) as Pro | null;
   const chg = new Map(((changesQ.data ?? []) as Change[]).map((c) => [c.offer_id, c]));
-  const rows = ((offersQ.data ?? []) as unknown as Offer[]).filter((o) => o.staffing_requests).map((o) => {
+  // Staff home: only bookings with the employer (a technician may also freelance for other companies).
+  const rows = ((offersQ.data ?? []) as unknown as Offer[]).filter((o) => o.staffing_requests && (!staff?.orgId || (o.staffing_requests as { labor_org?: string | null }).labor_org === staff.orgId)).map((o) => {
     const r = o.staffing_requests!; const w = Array.isArray(o.worked_hours) ? o.worked_hours[0] ?? null : o.worked_hours;
     const change = o.change_pending ? chg.get(o.id) ?? null : null;
     const call = effectiveCall(o, r, change);
@@ -99,7 +102,7 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
   const calendar = (where: "side" | "main") => (
         <section className={`box fh-cal-box fh-cal-${where}`} data-testid={where === "side" ? "mini-calendar" : "mini-calendar-mobile"} aria-labelledby={`fh-cal-h-${where}`}>
           <div className="bh"><h2 id={`fh-cal-h-${where}`}>{monthName}</h2><Link className="small fh-more" href="/schedule">Calendar</Link></div>
-          {err.offers && <LoadError what="your bookings, so the calendar may be incomplete" />}
+          {err.offers && (offersShort ? <div className="flash err" role="alert" data-testid="offers-short">Not all of your bookings loaded, so counts are hidden. Open Schedule to see every booking.</div> : <LoadError what="your bookings, so the calendar may be incomplete" />)}
           {err.profile && <div className="flash err fh-err" role="alert" data-testid={`availability-error-${where}`}>Couldn&apos;t load your availability, so available, limited and unavailable days aren&apos;t marked.</div>}
           {todayFallback && <div className="flash fh-err" role="status" data-testid={`clock-fallback-${where}`}>Couldn&apos;t read the platform date; &quot;today&quot; uses the default platform time zone (Chicago).</div>}
           <table className="fh-cal">
