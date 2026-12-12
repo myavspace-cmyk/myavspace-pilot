@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { Chip, fmtDate, fmtTime } from "./Shell";
-import { money } from "@/lib/memberships";
+import { Chip, fmtDate, fmtTime, money } from "./Shell";
 import { COMPLETION, type Pro } from "@/lib/pro";
-import { effectiveCall, quizActions, type CallChange, type QuizRow } from "@/lib/freelancer-home";
+import { effectiveCall, quizActions, upcomingCalls, waitingOffers, type CallChange, type QuizRow } from "@/lib/freelancer-home";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import "./fhome.css";
 
@@ -26,8 +25,10 @@ function LoadError({ what }: { what: string }) {
   return <div className="flash err fh-err" role="alert" data-testid="load-error">Couldn&apos;t load {what}. Refresh the page to try again.</div>;
 }
 
-export default async function FreelancerHome({ sb, userId, todo, todoError, events, eventsError, today, unread }: {
-  sb: SupabaseClient; userId: string; todo: Act[]; todoError: boolean; events: Ev[]; eventsError: boolean; today: string; unread: number | null }) {
+export default async function FreelancerHome({ sb, userId, todo, todoError, events, eventsError, today, todayFallback = false, unread }: {
+  sb: SupabaseClient; userId: string; todo: Act[]; todoError: boolean; events: Ev[]; eventsError: boolean; today: string;
+  /** True when the platform clock (pilot_today) could not be read and `today` is the fallback date. */
+  todayFallback?: boolean; unread: number | null }) {
   const [offersQ, changesQ, invsQ, appsQ, slugQ, quizQ] = await Promise.all([
     sb.from("offers").select("id, status, event_id, call_time, hours, location, change_pending, staffing_requests(position, work_date, call_time, hours), events(name, venue, city), worked_hours(hours, status)")
       .eq("freelancer_id", userId).in("status", ["sent", "confirmed"]),
@@ -38,7 +39,7 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
     sb.rpc("quiz_overview"),
   ]);
   const proQ = slugQ.error || !slugQ.data ? null : await sb.rpc("pro_profile", { p_slug: String(slugQ.data), p_as: "self" });
-  const err = { offers: !!offersQ.error, invoices: !!invsQ.error, apps: !!appsQ.error, quiz: !!quizQ.error,
+  const err = { offers: !!offersQ.error, changes: !!changesQ.error, invoices: !!invsQ.error, apps: !!appsQ.error, quiz: !!quizQ.error,
     profile: !!slugQ.error || !!proQ?.error };
   const pro = (proQ?.data ?? null) as Pro | null;
   const chg = new Map(((changesQ.data ?? []) as Change[]).map((c) => [c.offer_id, c]));
@@ -50,9 +51,12 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
     return { ...o, date: r.work_date, time: call.time, hrs: call.hours, callKnown: call.known, position: r.position, worked: w, change,
       title: o.events?.name ?? "Show no longer shared", place: [call.location, venue].filter(Boolean).join(" · ") };
   }).sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? "")));
-  const upcoming = rows.filter((r) => r.status === "confirmed" && r.date >= today);
+  // Dates follow the platform clock (pilot_today, the platform time zone), like Schedule. Calls are kept for their
+  // whole work date, so today's call stays here while it is in progress; there is no time-of-day cut-off.
+  const upcoming = upcomingCalls(rows, today);
   const next = upcoming[0] ?? null;
-  const pending = rows.filter((r) => r.status === "sent" && r.date >= today);
+  // Every offer still waiting for an answer, including ones whose date has passed: they stay answerable in Schedule.
+  const pending = waitingOffers(rows, today);
   const awaiting = rows.filter((r) => r.worked?.status === "submitted");
   const invoices = (invsQ.data ?? []) as Inv[];
   const applications = (appsQ.data ?? []) as unknown as App[];
@@ -79,13 +83,16 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
     dow: x.toLocaleDateString("en-US", { weekday: "short" }), day: x.getDate(), mon: x.toLocaleDateString("en-US", { month: "short" }) }; };
   // At-a-glance strip: same numbers as the sections below, each linking where the work is done. "—" when the data failed to load.
   const glance: { k: string; label: string; value: string; href: string; hot: boolean; testid: string }[] = [
-    { k: "next", label: "Next call", value: err.offers ? "—" : next ? `${tile(next.date).mon} ${tile(next.date).day}` : "None", href: next ? `/events/${next.event_id}` : "/schedule?v=agenda", hot: false, testid: "glance-next" },
+    { k: "next", label: next?.date === today ? "Today's call" : "Next call", value: err.offers ? "—" : next ? (next.date === today ? "Today" : `${tile(next.date).mon} ${tile(next.date).day}`) : "None", href: next ? `/events/${next.event_id}` : "/schedule?v=agenda", hot: false, testid: "glance-next" },
     { k: "offers", label: "Offers waiting", value: err.offers ? "—" : String(pending.length), href: "/schedule?v=agenda", hot: !err.offers && pending.length > 0, testid: "glance-offers" },
     { k: "todo", label: "Action required", value: todoError ? "—" : String(todo.length), href: "/notifications", hot: !todoError && todo.length > 0, testid: "glance-todo" },
     { k: "unread", label: "Unread notices", value: unread == null ? "—" : String(unread), href: "/notifications", hot: false, testid: "glance-unread" },
   ];
 
-  const callLine = (r: (typeof rows)[number]) => <>{fmtDate(r.date)}{r.time ? ` · call ${fmtTime(r.time)}` : ""}{r.hrs != null ? ` · ${r.hrs} h` : ""}</>;
+  // Unknown call (pending change whose details could not be read): never show the unanswered revision as the call.
+  const callLine = (r: (typeof rows)[number]) => r.callKnown
+    ? <>{fmtDate(r.date)}{r.time ? ` · call ${fmtTime(r.time)}` : ""}{r.hrs != null ? ` · ${r.hrs} h` : ""}</>
+    : <>{fmtDate(r.date)} · call time changed, see Schedule</>;
 
   return (
     <div className="fh" data-testid="freelancer-home">
@@ -95,19 +102,19 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
       </nav>
       <div className="fh-main">
         <section className="box fh-next" data-testid="next-call" aria-labelledby="fh-next-h">
-          <div className="bh"><h2 id="fh-next-h">Next call</h2><Link className="small fh-more" href="/schedule?v=agenda">Schedule</Link></div>
+          <div className="bh"><h2 id="fh-next-h">{next?.date === today ? "Today's call" : "Next call"}</h2><Link className="small fh-more" href="/schedule?v=agenda">Schedule</Link></div>
           {err.offers ? <LoadError what="your bookings" /> : !next ? <div className="empty">No confirmed calls coming up. New booking offers show up here and in Schedule.</div> : <>
             <div className="fh-next-body">
               <div className="fh-date" aria-hidden="true"><span>{tile(next.date).dow}</span><b>{tile(next.date).day}</b><span>{tile(next.date).mon}</span></div>
               <div className="fh-next-info">
                 <div className="fh-next-t"><b>{next.title}</b><span className="small mut">{next.position}</span></div>
-                <div className="fh-next-when" data-testid="next-call-when">{next.callKnown ? callLine(next) : <>{fmtDate(next.date)} · call time changed, see Schedule</>}</div>
+                <div className="fh-next-when" data-testid="next-call-when">{next.date === today && <span className="chip fh-count fh-count-on" style={{ marginRight: 8 }}>Today</span>}{callLine(next)}</div>
                 {next.place && <div className="small mut">{next.place}</div>}
               </div>
             </div>
             {next.change_pending && <div className="fh-change" data-testid="call-change" role="status"><b>Call change waiting for your answer:</b>{" "}
-              {next.change ? <>{next.change.new_call ? fmtTime(next.change.new_call) : "time unchanged"}{next.change.new_hours ? `, ${next.change.new_hours} h` : ""}{next.change.new_location ? `, ${next.change.new_location}` : ""}{next.change.reason ? ` (${next.change.reason})` : ""}. </>
-                : <>details are in Schedule. </>}<Link href="/schedule?v=agenda">Respond</Link></div>}
+              {next.change ? <>proposed {next.change.new_call ? fmtTime(next.change.new_call) : "time unchanged"}{next.change.new_hours ? `, ${next.change.new_hours} h` : ""}{next.change.new_location ? `, ${next.change.new_location}` : ""}{next.change.reason ? ` (${next.change.reason})` : ""}. </>
+                : err.changes ? <>the details couldn&apos;t be loaded, so your agreed call is not shown. </> : <>details are in Schedule. </>}<Link href="/schedule?v=agenda">Respond</Link></div>}
             <div className="fh-acts" style={{ marginTop: 10 }}><Link className="btn sm pri" href={`/events/${next.event_id}`}>Open show</Link>
               {upcoming.length > 1 && <span className="small mut">+{upcoming.length - 1} more confirmed</span>}</div>
           </>}
@@ -116,7 +123,7 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
         <section className="box sec" data-testid="pending-offers" aria-labelledby="fh-offers-h">
           <div className="bh"><h2 id="fh-offers-h">Booking offers</h2>{!err.offers && <span className={`chip fh-count${pending.length ? " fh-count-on" : ""}`}>{pending.length}</span>}<Link className="small fh-more" href="/schedule?v=agenda">Answer in Schedule</Link></div>
           {err.offers ? <LoadError what="your booking offers" /> : pending.length === 0 ? <div className="empty">No offers waiting. <Link href="/gigs">Browse open gigs</Link> or <Link href="/profile?tab=availability">update your availability</Link>.</div> : <div className="list">{pending.slice(0, 4).map((r) => (
-            <Link key={r.id} href="/schedule?v=agenda" className="hrow"><span><b>{r.title}</b><div className="small mut">{r.position} · {callLine(r)}</div></span><Chip s="sent" label="Offer" /></Link>))}</div>}
+            <Link key={r.id} href="/schedule?v=agenda" className="hrow" data-testid="offer-row"><span><b>{r.title}</b><div className="small mut">{r.position} · {callLine(r)}</div></span><Chip s="sent" label={r.date < today ? "Offer · date passed" : "Offer"} /></Link>))}</div>}
         </section>
 
         <section className="box sec" data-testid="home-actions" aria-labelledby="fh-acts-h">
@@ -163,6 +170,8 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
         <section className="box" data-testid="mini-calendar" aria-labelledby="fh-cal-h">
           <div className="bh"><h2 id="fh-cal-h">{monthName}</h2><Link className="small fh-more" href="/schedule">Calendar</Link></div>
           {err.offers && <LoadError what="your bookings, so the calendar may be incomplete" />}
+          {err.profile && <div className="flash err fh-err" role="alert" data-testid="availability-error">Couldn&apos;t load your availability, so available, limited and unavailable days aren&apos;t marked.</div>}
+          {todayFallback && <div className="flash fh-err" role="status" data-testid="clock-fallback">Couldn&apos;t read the platform date; &quot;today&quot; uses the default platform time zone (Chicago).</div>}
           <table className="fh-cal">
             <caption className="fh-sr">{monthName}: confirmed calls, offers and availability</caption>
             <thead><tr>{DOW.map((d) => <th key={d} scope="col" abbr={d}><span aria-hidden="true">{d[0]}</span><span className="fh-sr">{d}</span></th>)}</tr></thead>
@@ -174,7 +183,7 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
                 aria-current={d === today ? "date" : undefined}>{n}{(label || d === today) && <span className="fh-sr">{d === today ? ", today" : ""}{label ? `, ${label}` : ""}</span>}</td>;
             })}</tr>)}</tbody>
           </table>
-          <div className="fh-legend small mut" aria-hidden="true"><span><i className="fh-k fh-booked" />Confirmed</span><span><i className="fh-k fh-offer" />Offer</span><span><i className="fh-k fh-available" />Available</span><span><i className="fh-k fh-unavailable" />Unavailable</span></div>
+          <div className="fh-legend small mut" aria-hidden="true"><span><i className="fh-k fh-booked" />Confirmed</span><span><i className="fh-k fh-offer" />Offer</span><span><i className="fh-k fh-available" />Available</span><span><i className="fh-k fh-limited" />Limited</span><span><i className="fh-k fh-unavailable" />Unavailable</span></div>
           <Link className="btn sm fh-wide" href="/profile?tab=availability">Set availability</Link>
         </section>
 

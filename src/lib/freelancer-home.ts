@@ -37,3 +37,28 @@ export function quizActions(q: QuizRow) {
     status: q.evaluated_at ? "Evaluated" : q.passed_at ? "Quiz passed" : "Self-reported",
   };
 }
+
+/** Confirmed calls on or after the platform date, soonest first (a call stays listed for its whole work date). */
+export function upcomingCalls<T extends { status: string; date: string; time?: string | null }>(rows: T[], today: string): T[] {
+  return rows.filter((r) => r.status === "confirmed" && r.date >= today)
+    .sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? "")));
+}
+
+/** Offers waiting for an answer, whatever their date: Schedule still lets the freelancer answer them. Soonest first. */
+export function waitingOffers<T extends { status: string; date: string; time?: string | null }>(rows: T[], _today: string): T[] {
+  return rows.filter((r) => r.status === "sent")
+    .sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? "")));
+}
+
+const isoIn = (d: Date, timeZone: string) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" })
+    .formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+};
+
+/** The platform date: pilot_today when it loads; otherwise the date in pilot_today's own default zone (America/Chicago),
+ *  never the server's UTC date, with `fallback` set so the page can say so. */
+export function platformToday(rpc: { data: unknown; error: unknown }, now: Date = new Date()): { today: string; fallback: boolean } {
+  const v = typeof rpc.data === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rpc.data) ? rpc.data : null;
+  return !rpc.error && v ? { today: v, fallback: false } : { today: isoIn(now, "America/Chicago"), fallback: true };
+}

@@ -40,3 +40,24 @@ test("quiz actions match the Quiz page", () => {
   assert.equal(quizActions(q({})).study, "/quiz/p1/study");
   assert.equal(quizActions(q({})).evaluate, "/quiz/p1/evaluate");
 });
+
+import { upcomingCalls, waitingOffers, platformToday } from "../../src/lib/freelancer-home.ts";
+const row = (status, date, time = null) => ({ status, date, time });
+test("next call: today's call stays listed all day (in progress), yesterday's does not; soonest first", () => {
+  const r = upcomingCalls([row("confirmed", "2026-12-13", "09:00"), row("confirmed", "2026-12-12", "06:00"), row("confirmed", "2026-12-11", "22:00"), row("sent", "2026-12-12")], "2026-12-12");
+  assert.deepEqual(r.map((x) => x.date), ["2026-12-12", "2026-12-13"]);
+  assert.equal(upcomingCalls([row("confirmed", "2026-12-12", "23:00"), row("confirmed", "2026-12-12", "05:00")], "2026-12-12")[0].time, "05:00");
+});
+test("offers: every offer waiting for an answer is kept, including past-dated ones", () => {
+  const r = waitingOffers([row("sent", "2026-12-10"), row("confirmed", "2026-12-14"), row("sent", "2026-12-15"), row("declined", "2026-12-16")], "2026-12-12");
+  assert.deepEqual(r.map((x) => x.date), ["2026-12-10", "2026-12-15"]);
+});
+test("platform date: pilot_today when it loads; Chicago date (not UTC) when it fails or is malformed", () => {
+  assert.deepEqual(platformToday({ data: "2026-12-12", error: null }), { today: "2026-12-12", fallback: false });
+  const lateEvening = new Date("2026-12-13T03:30:00Z"); // 9:30 PM Dec 12 in Chicago, already Dec 13 in UTC
+  assert.deepEqual(platformToday({ data: null, error: { message: "x" } }, lateEvening), { today: "2026-12-12", fallback: true });
+  assert.deepEqual(platformToday({ data: "garbage", error: null }, lateEvening), { today: "2026-12-12", fallback: true });
+  assert.deepEqual(platformToday({ data: "2026-12-12", error: { message: "x" } }, lateEvening).fallback, true);
+  const summer = new Date("2026-07-01T04:59:00Z"); // 11:59 PM Jun 30 CDT
+  assert.equal(platformToday({ data: null, error: {} }, summer).today, "2026-06-30");
+});
