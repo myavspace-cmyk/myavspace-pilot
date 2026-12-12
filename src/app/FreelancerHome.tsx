@@ -1,0 +1,183 @@
+import Link from "next/link";
+import { Chip, fmtDate, fmtTime } from "./Shell";
+import { money } from "@/lib/memberships";
+import { COMPLETION, type Pro } from "@/lib/pro";
+import { effectiveCall, quizActions, type CallChange, type QuizRow } from "@/lib/freelancer-home";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import "./fhome.css";
+
+// Freelancer-only dashboard (Issue #12 functional spec). Reads the same authorized tables as Schedule, Hours, Invoices and Gigs;
+// no new data. Other roles keep the shared home page. A failed query shows an error state, never an empty state.
+type Act = { kind: string; title: string; event_name: string; link: string; due: string | null };
+type Ev = { id: string; name: string; venue: string; city: string; start_date: string; end_date: string; status: string };
+type W = { hours: number; status: string };
+type Offer = { id: string; status: string; event_id: string; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean;
+  staffing_requests: { position: string; work_date: string; call_time: string; hours: number } | null; events: { name: string; venue: string; city: string } | null;
+  worked_hours: W | W[] | null };
+type Change = CallChange & { offer_id: string };
+type Inv = { id: string; number: string; total: number; status: string; created_at: string; paid_at: string | null };
+type App = { gig_id: string; status: string; created_at: string; gigs: { events: { name: string } | null; staffing_requests: { position: string; work_date: string } | null } | null };
+
+const APP: Record<string, [string, string]> = { applied: ["Applied", "sent"], selected: ["Selected: answer the offer", "confirmed"], not_selected: ["Not selected", "declined"], withdrawn: ["Withdrawn", "draft"] };
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const DOW = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+function LoadError({ what }: { what: string }) {
+  return <div className="flash err fh-err" role="alert" data-testid="load-error">Couldn&apos;t load {what}. Refresh the page to try again.</div>;
+}
+
+export default async function FreelancerHome({ sb, userId, todo, todoError, events, eventsError, today }: {
+  sb: SupabaseClient; userId: string; todo: Act[]; todoError: boolean; events: Ev[]; eventsError: boolean; today: string }) {
+  const [offersQ, changesQ, invsQ, appsQ, slugQ, quizQ] = await Promise.all([
+    sb.from("offers").select("id, status, event_id, call_time, hours, location, change_pending, staffing_requests(position, work_date, call_time, hours), events(name, venue, city), worked_hours(hours, status)")
+      .eq("freelancer_id", userId).in("status", ["sent", "confirmed"]),
+    sb.from("call_changes").select("offer_id, prev_call, prev_hours, prev_location, new_call, new_hours, new_location, reason").eq("response", "pending"),
+    sb.from("crew_invoices").select("id, number, total, status, created_at, paid_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(4),
+    sb.from("gig_applications").select("gig_id, status, created_at, gigs(events(name), staffing_requests(position, work_date))").eq("user_id", userId).order("created_at", { ascending: false }).limit(5),
+    sb.rpc("pro_my_slug"),
+    sb.rpc("quiz_overview"),
+  ]);
+  const proQ = slugQ.error || !slugQ.data ? null : await sb.rpc("pro_profile", { p_slug: String(slugQ.data), p_as: "self" });
+  const err = { offers: !!offersQ.error, invoices: !!invsQ.error, apps: !!appsQ.error, quiz: !!quizQ.error,
+    profile: !!slugQ.error || !!proQ?.error };
+  const pro = (proQ?.data ?? null) as Pro | null;
+  const chg = new Map(((changesQ.data ?? []) as Change[]).map((c) => [c.offer_id, c]));
+  const rows = ((offersQ.data ?? []) as unknown as Offer[]).filter((o) => o.staffing_requests).map((o) => {
+    const r = o.staffing_requests!; const w = Array.isArray(o.worked_hours) ? o.worked_hours[0] ?? null : o.worked_hours;
+    const change = o.change_pending ? chg.get(o.id) ?? null : null;
+    const call = effectiveCall(o, r, change);
+    const venue = o.events ? [o.events.venue, o.events.city].filter(Boolean).join(", ") : "";
+    return { ...o, date: r.work_date, time: call.time, hrs: call.hours, callKnown: call.known, position: r.position, worked: w, change,
+      title: o.events?.name ?? "Show no longer shared", place: [call.location, venue].filter(Boolean).join(" · ") };
+  }).sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? "")));
+  const upcoming = rows.filter((r) => r.status === "confirmed" && r.date >= today);
+  const next = upcoming[0] ?? null;
+  const pending = rows.filter((r) => r.status === "sent" && r.date >= today);
+  const awaiting = rows.filter((r) => r.worked?.status === "submitted");
+  const invoices = (invsQ.data ?? []) as Inv[];
+  const applications = (appsQ.data ?? []) as unknown as App[];
+  const shows = events.filter((e) => e.end_date >= today).slice(0, 4);
+  const quizRows = ((quizQ.data ?? []) as QuizRow[]).filter((q) => !q.evaluated_at);
+  const mine = new Set((pro?.positions ?? []).map((p) => p.position_id));
+  const toVerify = (mine.size ? quizRows.filter((q) => mine.has(q.position_id)) : quizRows).slice(0, 3);
+
+  // compact month calendar
+  const start = new Date(`${today}T12:00:00`); const m0 = new Date(start.getFullYear(), start.getMonth(), 1);
+  const days = new Date(m0.getFullYear(), m0.getMonth() + 1, 0).getDate();
+  const booked = new Set(rows.filter((r) => r.status === "confirmed").map((r) => r.date));
+  const offered = new Set(pending.map((r) => r.date));
+  const marks = new Map((pro?.availability?.dates ?? []).map((d) => [d.d, d.kind]));
+  const cells: (string | null)[] = [...Array.from({ length: m0.getDay() }, () => null), ...Array.from({ length: days }, (_, i) => iso(new Date(m0.getFullYear(), m0.getMonth(), i + 1)))];
+  while (cells.length % 7) cells.push(null);
+  const weeks = Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
+  const dayState = (d: string) => booked.has(d) ? ["fh-booked", "confirmed call"] : offered.has(d) ? ["fh-offer", "offer waiting"] : marks.get(d) ? [`fh-${marks.get(d)!}`, marks.get(d)!] : ["", ""];
+  const comp = pro?.completion;
+  const monthName = m0.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+
+  const callLine = (r: (typeof rows)[number]) => <>{fmtDate(r.date)}{r.time ? ` · call ${fmtTime(r.time)}` : ""}{r.hrs != null ? ` · ${r.hrs} h` : ""}</>;
+
+  return (
+    <div className="fh" data-testid="freelancer-home">
+      <div className="fh-main">
+        <section className="box fh-next" data-testid="next-call" aria-labelledby="fh-next-h">
+          <div className="bh"><h2 id="fh-next-h">Next call</h2><Link className="small fh-more" href="/schedule?v=agenda">Schedule</Link></div>
+          {err.offers ? <LoadError what="your bookings" /> : !next ? <div className="empty">No confirmed calls coming up. New booking offers show up here and in Schedule.</div> : <>
+            <div className="fh-next-t"><b>{next.title}</b><span className="small mut">{next.position}</span></div>
+            <div className="fh-next-when" data-testid="next-call-when">{next.callKnown ? callLine(next) : <>{fmtDate(next.date)} · call time changed, see Schedule</>}</div>
+            {next.place && <div className="small mut">{next.place}</div>}
+            {next.change_pending && <div className="fh-change" data-testid="call-change" role="status"><b>Call change waiting for your answer:</b>{" "}
+              {next.change ? <>{next.change.new_call ? fmtTime(next.change.new_call) : "time unchanged"}{next.change.new_hours ? `, ${next.change.new_hours} h` : ""}{next.change.new_location ? `, ${next.change.new_location}` : ""}{next.change.reason ? ` (${next.change.reason})` : ""}. </>
+                : <>details are in Schedule. </>}<Link href="/schedule?v=agenda">Respond</Link></div>}
+            <div className="fh-acts" style={{ marginTop: 10 }}><Link className="btn sm pri" href={`/events/${next.event_id}`}>Open show</Link>
+              {upcoming.length > 1 && <span className="small mut">+{upcoming.length - 1} more confirmed</span>}</div>
+          </>}
+        </section>
+
+        <section className="box sec" data-testid="pending-offers" aria-labelledby="fh-offers-h">
+          <div className="bh"><h2 id="fh-offers-h">Booking offers</h2>{!err.offers && <span className="chip">{pending.length}</span>}<Link className="small fh-more" href="/schedule?v=agenda">Answer in Schedule</Link></div>
+          {err.offers ? <LoadError what="your booking offers" /> : pending.length === 0 ? <div className="empty">No offers waiting.</div> : <div className="list">{pending.slice(0, 4).map((r) => (
+            <Link key={r.id} href="/schedule?v=agenda" className="hrow"><span><b>{r.title}</b><div className="small mut">{r.position} · {callLine(r)}</div></span><Chip s="sent" label="Offer" /></Link>))}</div>}
+        </section>
+
+        <section className="box sec" data-testid="home-actions" aria-labelledby="fh-acts-h">
+          <div className="bh"><h2 id="fh-acts-h">Action required</h2>{todo.length > 5 && <Link href="/notifications" className="small fh-more">See all {todo.length}</Link>}</div>
+          {todoError ? <LoadError what="your to-do list" /> : todo.length === 0 ? <div className="empty">Nothing waiting on you.</div> : <div className="list">{todo.slice(0, 5).map((a, i) => (
+            <Link key={i} href={a.link} className="hrow" data-testid="home-action"><span><b>{a.title}</b><div className="small mut">{a.event_name}{a.due ? ` · ${fmtDate(a.due)}` : ""}</div></span><span className="chip">{a.kind}</span></Link>))}</div>}
+        </section>
+
+        <div className="grid g2 sec fh-pair">
+          <section className="box" data-testid="hours-awaiting" aria-labelledby="fh-hours-h">
+            <div className="bh"><h2 id="fh-hours-h">Hours awaiting approval</h2><Link className="small fh-more" href="/schedule?v=agenda">Hours</Link></div>
+            {err.offers ? <LoadError what="your hours" /> : awaiting.length === 0 ? <div className="empty">No submitted hours waiting.</div> : <div className="list">{awaiting.slice(0, 4).map((r) => (
+              <div key={r.id} className="hrow"><span><b>{r.title}</b><div className="small mut">{fmtDate(r.date)} · {r.worked!.hours} h submitted</div></span><Chip s="sent" label="Waiting" /></div>))}</div>}
+          </section>
+          <section className="box" data-testid="invoice-status" aria-labelledby="fh-inv-h">
+            <div className="bh"><h2 id="fh-inv-h">Invoices</h2><Link className="small fh-more" href="/invoices">All invoices</Link></div>
+            {err.invoices ? <LoadError what="your invoices" /> : invoices.length === 0 ? <div className="empty">No invoices yet.</div> : <div className="list">{invoices.map((v) => (
+              <Link key={v.id} href="/invoices" className="hrow"><span><b>{v.number}</b><div className="small mut">{fmtDate(v.created_at.slice(0, 10))}{v.paid_at ? ` · paid ${fmtDate(v.paid_at.slice(0, 10))}` : ""}</div></span>
+                <span className="fh-acts"><b>{money(v.total)}</b><Chip s={v.status === "paid" ? "approved" : v.status} label={v.status} /></span></Link>))}</div>}
+            <p className="small mut" style={{ margin: "8px 0 0" }}>Pilot: invoices are recorded in the app only. Nothing is emailed or paid out.</p>
+          </section>
+        </div>
+
+        <section className="box sec" data-testid="gig-applications" aria-labelledby="fh-gigs-h">
+          <div className="bh"><h2 id="fh-gigs-h">Gig applications</h2><Link className="small fh-more" href="/gigs">Find gigs</Link></div>
+          {err.apps ? <LoadError what="your gig applications" /> : applications.length === 0 ? <div className="empty">You haven&apos;t applied to any gigs. <Link href="/gigs">Browse open gigs</Link>.</div> : <div className="list">{applications.map((a) => {
+            const [label, chip] = APP[a.status] ?? [a.status, "draft"];
+            return <Link key={a.gig_id} href={a.status === "selected" ? "/schedule?v=agenda" : "/gigs"} className="hrow"><span><b>{a.gigs?.events?.name ?? "Gig no longer listed"}</b>
+              <div className="small mut">{[a.gigs?.staffing_requests?.position, a.gigs?.staffing_requests?.work_date && fmtDate(a.gigs.staffing_requests.work_date)].filter(Boolean).join(" · ")}</div></span>
+              <Chip s={chip} label={label} /></Link>;
+          })}</div>}
+        </section>
+
+        <section className="sec" data-testid="upcoming-shows" aria-labelledby="fh-shows-h">
+          <div className="bh"><h2 id="fh-shows-h">Upcoming shows</h2><Link className="small fh-more" href="/schedule">All shows</Link></div>
+          {eventsError ? <LoadError what="your shows" /> : shows.length === 0 ? <div className="empty">No upcoming shows are shared with you.</div> : <div className="cards">{shows.map((e) => (
+            <Link key={e.id} href={`/events/${e.id}`} className="box evcard" data-testid="event-card"><div className="row"><h3>{e.name}</h3><span style={{ marginLeft: "auto" }}><Chip s={e.status} /></span></div>
+              <div className="small">{fmtDate(e.start_date)}{e.end_date !== e.start_date ? ` – ${fmtDate(e.end_date)}` : ""}</div>
+              <div className="small mut">{[e.venue, e.city].filter(Boolean).join(", ")}</div></Link>))}</div>}
+        </section>
+      </div>
+
+      <aside className="fh-side" aria-label="Calendar, profile and verification">
+        <section className="box" data-testid="mini-calendar" aria-labelledby="fh-cal-h">
+          <div className="bh"><h2 id="fh-cal-h">{monthName}</h2><Link className="small fh-more" href="/schedule">Calendar</Link></div>
+          {err.offers && <LoadError what="your bookings, so the calendar may be incomplete" />}
+          <table className="fh-cal">
+            <caption className="fh-sr">{monthName}: confirmed calls, offers and availability</caption>
+            <thead><tr>{DOW.map((d) => <th key={d} scope="col" abbr={d}><span aria-hidden="true">{d[0]}</span><span className="fh-sr">{d}</span></th>)}</tr></thead>
+            <tbody>{weeks.map((wk, wi) => <tr key={wi}>{wk.map((d, i) => {
+              if (!d) return <td key={`b${wi}-${i}`} />;
+              const [cls, label] = dayState(d);
+              const n = Number(d.slice(8));
+              return <td key={d} className={`${cls} ${d === today ? "fh-today" : ""} ${d < today ? "fh-past" : ""}`.trim() || undefined} title={label || undefined}
+                aria-current={d === today ? "date" : undefined}>{n}{(label || d === today) && <span className="fh-sr">{d === today ? ", today" : ""}{label ? `, ${label}` : ""}</span>}</td>;
+            })}</tr>)}</tbody>
+          </table>
+          <div className="fh-legend small mut" aria-hidden="true"><span><i className="fh-k fh-booked" />Confirmed</span><span><i className="fh-k fh-offer" />Offer</span><span><i className="fh-k fh-available" />Available</span><span><i className="fh-k fh-unavailable" />Unavailable</span></div>
+          <Link className="btn sm fh-wide" href="/profile?tab=availability">Set availability</Link>
+        </section>
+
+        <section className="box sec" data-testid="profile-progress" aria-labelledby="fh-prof-h">
+          <div className="bh"><h2 id="fh-prof-h">Profile</h2><Link className="small fh-more" href="/profile" aria-label="Open your profile">Open</Link></div>
+          {err.profile ? <LoadError what="your profile" /> : !comp ? <div className="empty">Profile unavailable.</div> : <>
+            <div className="fh-prog"><div className="fh-ring" role="img" aria-label={`Profile ${comp.pct}% complete`} style={{ "--pct": comp.pct } as React.CSSProperties}><b data-testid="home-completion" aria-hidden="true">{comp.pct}%</b></div>
+              <ul>{comp.items.filter((x) => !x.done).slice(0, 4).map((x) => <li key={x.key}><Link href={`/profile${["skills", "experience", "portfolio", "availability"].includes(COMPLETION[x.key]?.[1] ?? "") ? `?tab=${COMPLETION[x.key][1]}` : `#${COMPLETION[x.key]?.[1] ?? ""}`}`}>Add {COMPLETION[x.key]?.[0].toLowerCase() ?? x.key}</Link></li>)}
+                {comp.items.every((x) => x.done) && <li>Everything filled in.</li>}</ul></div>
+            <p className="small mut" style={{ margin: "8px 0 0" }}>Completion isn&apos;t verification.</p>
+          </>}
+        </section>
+
+        <section className="box sec" data-testid="quiz-links" aria-labelledby="fh-quiz-h">
+          <div className="bh"><h2 id="fh-quiz-h">Get verified</h2><Link className="small fh-more" href="/quiz">Quizzes</Link></div>
+          {err.quiz ? <LoadError what="your quizzes" /> : toVerify.length === 0 ? <div className="empty">{!err.profile && (pro?.positions ?? []).length === 0 ? <>Add your positions on <Link href="/profile?tab=skills">your profile</Link>.</> : "No quizzes or evaluations to take right now."}</div> :
+            <div className="list">{toVerify.map((q) => { const a = quizActions(q); return (
+              <div key={q.position_id} className="hrow fh-quiz"><span><b>{q.acronym}</b><div className="small mut">{a.status}{a.retryOn ? ` · retry ${fmtDate(a.retryOn.slice(0, 10))}` : ""}</div></span>
+                <span className="fh-acts">{a.take && <Link className="btn sm" href={a.take.href} aria-label={`${a.take.label}: ${q.acronym}`}>{a.take.label}</Link>}
+                  {a.evaluate && <Link className="btn sm" href={a.evaluate} aria-label={`Get evaluated: ${q.acronym}`}>Get evaluated</Link>}
+                  <Link className="btn sm ghost" href={a.study} aria-label={`Study: ${q.acronym}`}>Study</Link></span></div>); })}</div>}
+        </section>
+      </aside>
+    </div>
+  );
+}

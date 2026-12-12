@@ -7,6 +7,8 @@ import Link from "next/link";
 import Shell, { Chip, fmtDate } from "./Shell";
 import Flash from "./Flash";
 import { requireUser } from "@/lib/session";
+import FreelancerHome from "./FreelancerHome";
+import { showFreelancerHome } from "@/lib/freelancer-home";
 
 export async function generateMetadata() {
   const title = "MyAVSpace | The AV Industry Marketplace";
@@ -25,10 +27,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   }
   const sp = await searchParams;
   const s = await requireUser();
-  const { data: events } = await s.supabase.from("events")
+  const { data: events, error: eventsError } = await s.supabase.from("events")
     .select("id, name, venue, city, start_date, end_date, status, production_org, planner:planner_org(name), production:production_org(name), labor:labor_org(name)")
     .order("start_date");
-  const [{ count: pending }, { data: acts }, { count: unread }] = await Promise.all([
+  const [{ count: pending }, { data: acts, error: actsError }, { count: unread }] = await Promise.all([
     s.supabase.from("offers").select("id", { count: "exact", head: true }).eq("freelancer_id", s.user.id).eq("status", "sent"),
     s.supabase.rpc("action_items"),
     s.supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", s.user.id).is("read_at", null),
@@ -50,6 +52,20 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   // Welcome message written in MAVS Admin > Content Management (shown to the account types it targets).
   const { data: wData } = await s.supabase.rpc("content_live", { p_kinds: ["welcome"] });
   const welcome = ((wData ?? []) as { id: string; title: string; body: string | null; link_url: string | null; link_label: string | null }[]).slice(0, 1);
+  // Independent freelancers (on a labor roster, no company membership) get the freelancer dashboard; every other role keeps this page.
+  if (showFreelancerHome(s)) {
+    const { data: today } = await s.supabase.rpc("pilot_today");
+    return (
+      <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
+        <div className="head"><div><h1>{first ? `Hi ${first}` : "Welcome"}</h1><p className="sub">{actsError ? "Couldn't load your to-do list" : todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} need${todo.length === 1 ? "s" : ""} you` : "You're all caught up"}{(unread ?? 0) > 0 ? <> · <Link href="/notifications">{unread} unread notice{unread === 1 ? "" : "s"}</Link></> : null}</p></div></div>
+        <div className="sim-note pilot-note">Pilot. Every company, person and show here is fictional.</div>
+        <Flash msg={sp.msg} err={sp.err} />
+        {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Learn more"}</a>}</section>)}
+        <AdSlot placement="dashboard" />
+        <FreelancerHome sb={s.supabase} userId={s.user.id} todo={todo} todoError={!!actsError} events={list} eventsError={!!eventsError} today={String(today ?? new Date().toISOString().slice(0, 10))} />
+      </Shell>
+    );
+  }
   return (
     <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
       <div className="home-hero">
