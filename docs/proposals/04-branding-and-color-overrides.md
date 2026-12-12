@@ -1,4 +1,4 @@
-# Proposal 4: Unified branding and custom colors (revision 2)
+# Proposal 4: Unified branding and custom colors (revision 3)
 
 **Product:** approved by the founder. **Technical:** this revision is submitted for safeguard review.
 
@@ -120,3 +120,24 @@ grant execute on function public.set_org_accent(uuid, text), public.set_my_accen
 - No storage and no new services.
 - One extra lookup of profile and active-org color per request; it can be folded into the existing profile query.
 - Engineering: Phase A about 2 to 3 days; Phase B about 2 to 3 days.
+
+## Revision 3 (answers to comment 7655140857; supersedes earlier sections where they differ)
+- **Explicit source precedence, including a brand override:**
+  - `accent_source` is chosen by the user:
+    - `brand` always uses `#8208C9`, ignoring company and personal colors;
+    - `company` uses the active workspace's company color if valid, otherwise the brand;
+    - `personal` uses their own color if valid, otherwise the company color if valid, otherwise the brand.
+  - A company can't force its color over a user's `brand` or `personal` choice.
+  - **MAVS Admin, the landing page, emails, status colors and the logo always use the brand,** regardless of source.
+- **Server and SQL parity:**
+  - one test-vector file (`tests/fixtures/contrast-vectors.json`, about 200 colors with expected pass or fail and derived values) is checked against both `src/lib/contrast.ts` (unit tests) and `public.accent_passes` (SQL test in the dry-run);
+  - any disagreement fails CI;
+  - the SQL function is `immutable` and `parallel safe`.
+- **Direct-write bypass tests:** as `authenticated`, each of these is denied:
+  - `update orgs set accent_color`;
+  - `update profiles set accent_color` and `accent_source`, **including on the user's own row**, because the column privileges are revoked even though the row policy `profiles_update_self` exists;
+  - writes through PostgREST `PATCH`;
+  - `insert … on conflict do update` on these columns.
+
+  A positive test shows the RPCs still work. Existing profile edits (name, city and so on) keep working; a regression test covers them.
+- **Phase A is accepted for draft development** after the role redesigns are integrated, as code only on a `claude/` branch, with no database change and no live release yet.

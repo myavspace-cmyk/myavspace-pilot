@@ -1,4 +1,4 @@
-# Proposal 1: Room-specific run of show (revision 2)
+# Proposal 1: Room-specific run of show (revision 3)
 
 **Product:** approved by the founder. **Technical:** this revision is submitted for safeguard review.
 
@@ -150,3 +150,24 @@ The rollback is tested in the dry-run. Export first if the data is to be kept.
 - Notification volume: bounded by the 30-minute dedup.
 - No storage, no new services.
 - Engineering: about 5 to 7 days.
+
+## Revision 3 (answers to comment 7655140857; supersedes earlier sections where they differ)
+- **Room-specific delegation:**
+  - `ros_access` gains `room_id uuid null`, with a composite FK `(event_id, room_id) → event_rooms(event_id, id)`. `null` means the whole show; a value means that room only. The primary key becomes `(event_id, org_id, coalesce(room_id, '00000000-0000-0000-0000-000000000000'))` through a unique index.
+  - `ros_can_edit(event, room)` and `ros_can_read(event, room)` take the room. An editor delegated for room A can't touch room B (negative test).
+- **Delegated orgs are re-validated on every use, not only when granted.** A delegation counts only while its org is still the event's planner org, or a labor org with a `staffing_requests` row on this event. The caller must also still be a member of that org (`is_member`), and labor orgs additionally `handles_crew`. A stale delegation is ignored and can be cleaned up by the production admin.
+- **The DST fold algorithm is explicit:**
+  1. Local wall time `t` on day `d` in zone `z`. Candidate instants are `(d + t) at time zone z` computed with the offset before and after the transition: `o1` is the offset at `(d + t - interval '3 hours') at time zone z`, and `o2` is the offset at `(d + t + interval '3 hours') at time zone z`.
+  2. A candidate is **valid** when converting it back gives `t` in local time. With 0 valid candidates the time is in a gap and is **rejected**. With 1, it is used. With 2 (an overlap), `fold = 0` uses the earlier instant (the first occurrence) and `fold = 1` the later one.
+  3. **Start and end are resolved independently,** with `start_fold` and `end_fold`. The end is resolved on `d + 1` when `ends_next_day`. `ends_at` must be after `starts_at` after resolution, and at most 24 hours later.
+- **Time zone changes:** changing `events.timezone` goes through `ros_event_tz_set(event, tz, expected_versions jsonb)` (production admin only).
+  - It locks **every** `event_rooms` row of the event (`for update`, ordered by id to avoid deadlocks) and checks each room's version.
+  - It recomputes all instants, keeping local wall times. Items that become invalid (in a gap) **make the whole change fail**, listing them, so nothing is half-converted.
+  - It bumps the versions and writes one audit row.
+  - Notifications follow the time-change rules below: an instant that moved counts as a change.
+- **Notification semantics, exactly:**
+  - **Who:** confirmed crew of the room and day, plus that request's labor coordinators.
+  - **When it applies:** an item's `starts_at` or `ends_at` changed, and the item's interval `[starts_at, ends_at]` intersects `[now(), now() + 7 days]`. This includes items **in progress now**, and overnight items whose start was yesterday but whose end is still ahead.
+  - **Which day:** the deduplication day is the item's **local start day**, so an overnight item notifies once under its start day.
+  - **Deleted items** count as changes. Title-only edits don't notify.
+- **Every mutation is audited:** room create, update and delete, items replace, access grant and revoke, and the time zone change. Each writes one `activity` row (actor, action, a JSON summary of changed fields) **in the same transaction**. There is no write path without an audit row, and tests assert this for every RPC.

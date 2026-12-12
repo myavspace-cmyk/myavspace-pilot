@@ -1,8 +1,8 @@
-# Technical proposals: revision 2, for safeguard review
+# Technical proposals: revision 3, for safeguard review
 
 **Product approval:** the founder approved all four (Issue #12, comment 7654684171, on docs head `dd4d8f7`).
 
-**Technical approval:** pending. This revision answers each mandatory safeguard in that comment.
+**Technical approval:** pending. Revision 3 answers comment 7655140857. Each document ends with a "Revision 3" section that supersedes earlier text where they differ.
 
 **Nothing is implemented. No migration is applied.**
 - Every feature ships with its flag `off`.

@@ -1,4 +1,4 @@
-# Common safeguards for proposals 1 to 4 (revision 2)
+# Common safeguards for proposals 1 to 4 (revision 3)
 
 These follow ChatGPT's mandatory safeguards (Issue #12, comment 7654684171). They apply to every proposal.
 
@@ -61,6 +61,62 @@ These follow ChatGPT's mandatory safeguards (Issue #12, comment 7654684171). The
 1. **Immediate:** set the flag to `off` (or `emergency_off`). This needs no deploy; reads and writes stop at the database level.
 2. **Code:** revert the merge commit.
 3. **Schema:** `supabase/rollback/<migration>_rollback.sql`, tested in the dry-run. It drops new functions, policies and tables, and removes new columns. **Data in the new tables is lost by design.** Before running it, export it with `supabase/scripts/export_<feature>.sql` (a read-only COPY to CSV run by an admin).
+
+## Revision 3 (answers to comment 7655140857; supersedes the sections above where they differ)
+
+### 2a. Feature flag semantics (verified in the pilot database, read-only)
+- **Signature:** `public.feature_enabled(p_key text, p_user uuid) returns boolean`.
+- **Verified behavior, in evaluation order:**
+  1. **A key with no row returns `true`.**
+  2. `emergency_off` returns `false`.
+  3. A user in `block_users` gets `false`.
+  4. **A user in `allow_users` gets `true` even when `status = 'off'`.**
+  5. `status = 'off'` returns `false`.
+  6. The `starts_at` and `ends_at` window applies.
+  7. `beta` means internal accounts only; then categories, plans, markets and `rollout_pct`.
+- **Consequences for these features:**
+  - every new RLS policy and RPC uses a **fail-closed wrapper**: `public.feature_on(k)` is `exists (select 1 from public.feature_flags where key = k) and public.feature_enabled(k, auth.uid())`. A missing row means **off**;
+  - each migration inserts its flag row **first, in the same transaction**, with `status = 'off'`, `allow_users = '{}'` and `rollout_pct = 100`;
+  - a pre-flight check in the dry-run asserts `allow_users` is empty for the four keys;
+  - any later `allow_users` entry is a founder action, logged by the existing admin audit.
+
+### 2b. Dependencies and order
+| Feature | Depends on | Apply order | Disable order | Schema removal order (only if separately approved) |
+|---|---|---|---|---|
+| Branding Phase A (code only) | none | 1 | revert the code | n/a |
+| Run of show (`ros`) | none | 2 | flag off | after plans |
+| Floor plans (`floor_plans`) | `event_rooms` from run of show | 3 | flag off first | **first** (before run of show) |
+| Workspaces (`workspaces`) | none | 4 | flag off | after branding B |
+| Branding Phase B (`brand_overrides`) | workspaces, for company accent resolution | 5 | flag off first | first among these two |
+
+### 6a. Rollback is non-destructive by default
+1. **Default:** flag `off` (or `emergency_off`), plus a revert of the app code. All data stays in place.
+2. **The `…_rollback.sql` files are written and dry-run tested but are never run by default.**
+   - Removing schema (dropping tables or columns) is a **separate, explicitly approved, destructive action**.
+   - Before it runs, the data is exported with `scripts/export_<feature>.sql` and the export is kept by the founder.
+   - Removal runs in the reverse order in table 2b.
+3. Each feature also ships a non-destructive `…_disable.sql`. It revokes `execute` on the feature's RPCs from `authenticated` and sets the flag to `off`. That is reversible by re-granting.
+
+### 4a. The dry-run CI workflow is its own reviewed change
+- **Separate PR:** the `db-dryrun` workflow is a `.github/workflows` change, so it goes in **its own draft PR**, separately reviewed under the existing workflow-policy tests, before any proposal uses it.
+- **Pinned dependencies:**
+  - actions pinned by commit SHA;
+  - the Supabase CLI pinned to an exact version, with its checksum verified;
+  - Docker images pinned by digest.
+- **No secrets:** the job has `permissions: contents: read`, no `secrets.*` references, and no environment. The local stack's throwaway keys never leave the runner.
+- **Triggers:** pull requests only, with no `pull_request_target`.
+
+### 7a. Plan limits and budget (checked, not assumed)
+- **Supabase:** the organization `mavs ventures` is on the **Pro** plan (read-only organization lookup). Supabase publishes these Pro quotas:
+  - 100 GB file storage;
+  - 250 GB egress;
+  - 2 million Edge Function invocations a month;
+  - 8 GB disk per project.
+
+  The Pro spend cap is on by default. **I can't see whether this organization's spend cap is on**; the founder should confirm it in the Supabase billing settings before floor plans are enabled.
+- **Current pilot usage (read-only):** a 27.6 MB database and 69 KB of stored files in 7 buckets. The estimates in section 7 stay under about 2% of storage and egress and well under 1% of function invocations.
+- **GitHub Actions:** standard runners on this public repository; no paid runners are proposed.
+- **Budget rule:** no step may create a charge. If any estimate is wrong and usage passes 50% of a quota, work stops and the founder decides.
 
 ## 7. Resource and cost estimate (pilot scale: 7 events, 19 staffing requests, 11 stored files today)
 | Item | Estimate | Cost |

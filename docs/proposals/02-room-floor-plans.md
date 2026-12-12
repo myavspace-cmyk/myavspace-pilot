@@ -1,4 +1,4 @@
-# Proposal 2: Room-specific floor plans (revision 2)
+# Proposal 2: Room-specific floor plans (revision 3)
 
 **Product:** approved by the founder. **Technical:** this revision is submitted for safeguard review.
 
@@ -127,3 +127,25 @@ Export plans first if they need to be kept.
 - **Edge Function:** about 100 calls a day, free tier.
 - **Egress:** under 5 GB a month.
 - **Engineering:** about 4 to 5 days after Proposal 1.
+
+## Revision 3 (answers to comment 7655140857; supersedes earlier sections where they differ)
+- **Trusted verifier with immutable object identity:**
+  - Verification is **not** a client-callable action. The Edge Function `plans-verify` (service role, inside the function only) is invoked by the app server with the reservation id.
+  - It reads the object through the Storage API and records `object_id` (`storage.objects.id`), `object_etag` (or a SHA-256 of the bytes), `bytes` and the sniffed `mime` on the row, and sets `status = 'verified'`.
+  - `room_plan_publish` then checks that the **current** `storage.objects` row for the path still has the same `id` and `etag`. A replaced object fails to publish.
+  - There is no authenticated RPC that can set `verified`: the column update is revoked, and only the function's role can call `room_plan_mark_verified`.
+- **Uploads can't be replaced:** after the first successful upload, the storage `update` policy denies everything and `insert` (`upsert`) on an existing name is denied.
+- **Publication locks the parent room:**
+  - `room_plan_publish` first locks `event_rooms` (`for update`), then the room's plans. Version allocation is `max(version) + 1` under that lock.
+  - **CHECKs keep status and current consistent:** `is_current` implies `status = 'published'`; `status = 'published'` implies `version is not null`.
+  - The partial unique index keeps one current plan per room.
+- **Cleanup races:**
+  - Cleanup deletes a pending row only with `status = 'pending' and created_at < now() - '2 hours'`, by a conditional `update … returning` that moves it to `deleted`, and only then removes the object.
+  - A concurrent publish or verify holds the row lock, so cleanup skips it.
+  - **Verified but never published** rows are kept for 7 days and then marked `deleted`, with their objects removed.
+- **Signed URLs:**
+  - Signed URLs stay valid for up to **120 seconds** after access is revoked or the flag is turned off. That is a documented residual risk.
+  - The app never caches or reuses signed URLs, and each URL is created per view after the read check.
+  - For an urgent revocation, the "emergency off" runbook also moves the bucket to `public = false` (already the case) and calls the Storage API to remove the object if needed.
+- **The flag covers every storage path:** the `room-plans` select, insert and delete policies **all** include `public.feature_on('floor_plans')`, so with the flag off no signed URL can be created and no upload or delete succeeds. A test covers each path.
+- **Retention:** **there is no automatic deletion of superseded versions.** The 1-year deletion is removed pending founder retention approval; superseded versions are kept indefinitely. Only failed artifacts are removed automatically: never-uploaded or rejected reservations, and verified-but-never-published rows after 7 days.
