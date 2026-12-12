@@ -8,9 +8,11 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fakeSupabase } from "./support/fake-supabase.mjs";
 
-let render, ProductionHome, Home, loadError = null;
+let render, prerender, ProductionHome, Home, loadError = null;
 try {
   ({ renderToStaticMarkup: render } = await import("react-dom/server"));
+  // The home page nests async server components (ProductionHome), so it needs the streaming renderer, which waits for them.
+  ({ prerenderToNodeStream: prerender } = await import("react-dom/static"));
   ({ default: ProductionHome } = await import("../../src/app/ProductionHome.tsx"));
   ({ default: Home } = await import("../../src/app/page.tsx"));
 } catch (e) { loadError = e; }
@@ -100,7 +102,8 @@ async function homePage(name, who, rpc = {}) {
   const sb = fakeSupabase({ tables: { events: ok(EVENTS), notifications: { data: null, count: 2, error: null }, ...fixture().tables },
     rpc: { action_items: ok(TODO), content_live: ok([]), pilot_today: ok(T), is_inhouse_tech: ok(false), sees_gear: ok(true), ...fixture().rpc, ...rpc } });
   globalThis.__TEST_SESSION__ = { supabase: sb, user: { id: "u1", email: "dana@example.com" }, profile: { id: "u1", full_name: "Dana Park" }, membershipsError: false, freelancerOf: [], isFreelancer: false, ...who };
-  const out = render(await Home({ searchParams: Promise.resolve({}) }));
+  const { prelude } = await prerender(await Home({ searchParams: Promise.resolve({}) }));
+  let out = ""; for await (const chunk of prelude) out += chunk;
   if (process.env.GITHUB_ACTIONS) console.log(`RENDER-HTML homepage-${name} ${Buffer.from(out).toString("base64")}`);
   return { h: out, calls: sb.calls };
 }
