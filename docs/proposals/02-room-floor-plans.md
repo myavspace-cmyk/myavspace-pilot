@@ -1,70 +1,129 @@
-# Proposal 2: Room-specific floor plans
+# Proposal 2: Room-specific floor plans (revision 2)
 
-**Status:** proposal only. It needs database and storage-policy changes, so it needs separate approval. It depends on Proposal 1's `event_rooms`; if Proposal 1 isn't approved, rooms would be created here instead.
+**Product:** approved by the founder. **Technical:** this revision is submitted for safeguard review.
 
-## Problem
-Floor plans are generic uploads in `event_files`. Crew can't open "the plan for my room" from Day-of. There is no version history ("which plan is current?") and nothing marks where key positions are.
+Nothing is implemented and no migration is applied. It ships disabled (flag `floor_plans`, `status = 'off'`). It depends on Proposal 1's `event_rooms`. Common rules: [00-common-safeguards.md](00-common-safeguards.md).
 
-## Goals
-1. Each room has floor plans, with a clear current version and older ones kept.
-2. PDF and image plans open on a phone at the venue with pinch-zoom.
-3. Optional simple **pins** on an image plan: FOH, video village, LED processor, power drop, dock. No drawing tools or CAD.
-4. Crew on the show see their room's current plan from Day-of and the Show sheet.
+## Architecture
+- **A new private bucket, `room-plans`**, rather than a path inside `event-files`:
+  - the existing `event-files` write policy lets any planner, production or labor member of the event write anywhere under `<event>/…`, which is broader than this feature allows;
+  - a separate bucket keeps file policies isolated and lets the bucket enforce type and size.
+- **Upload is reserve, then upload, then verify, then publish:**
+  1. **Reserve:** `room_plan_reserve(event, room, title, mime, bytes)` checks the editor, then inserts a `pending` row with a server-chosen path `<event>/<room>/<plan_id>.<ext>`. The client never picks the path.
+  2. **Upload:** the browser uploads directly to that exact path through the bucket policy below. Uploads go to Storage, not through the app server's 4 MB body limit.
+  3. **Verify:** the server action reads the first 16 bytes and the stored size and checks the magic numbers against the declared type:
+     - PDF `%PDF-`;
+     - PNG `89 50 4E 47`;
+     - JPEG `FF D8 FF`;
+     - WebP `RIFF….WEBP`.
 
-**Not in scope:** CAD editing, scale measurement, and 3D.
+     On a mismatch the object is deleted and the row is marked `rejected`. PDFs are never rendered on the server.
+  4. **Publish:** `room_plan_publish(plan_id)` locks the room's plans, makes this one current, and writes an audit row and notification.
 
-## Data model
+## Database design (migration `2026121xxxxxxx_floor_plans.sql`, not applied)
 ```sql
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('room-plans', 'room-plans', false, 26214400, array['application/pdf','image/png','image/jpeg','image/webp']);
+
 create table public.room_plans (
   id uuid primary key default gen_random_uuid(),
-  event_id uuid not null references public.events on delete cascade,
-  room_id uuid not null references public.event_rooms on delete cascade,
-  version int not null,
-  title text not null check (length(title) between 1 and 120),          -- "Ballroom B, rev C"
-  storage_path text not null unique,                                     -- private bucket, like event-files
+  event_id uuid not null, room_id uuid not null,
+  foreign key (event_id, room_id) references public.event_rooms (event_id, id) on delete cascade,  -- same event/room integrity as ROS
+  version int,                                               -- assigned at publish
+  title text not null check (length(btrim(title)) between 1 and 120),
+  storage_path text not null unique check (storage_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.(pdf|png|jpg|webp)$'),
   mime text not null check (mime in ('application/pdf','image/png','image/jpeg','image/webp')),
-  bytes int not null check (bytes <= 26214400),                          -- 25 MB
-  is_current boolean not null default true,
-  uploaded_by uuid references auth.users, created_at timestamptz not null default now(),
+  bytes int not null check (bytes between 1 and 26214400),
+  status text not null default 'pending' check (status in ('pending','verified','published','superseded','rejected','deleted')),
+  is_current boolean not null default false,
+  uploaded_by uuid not null references auth.users, created_at timestamptz not null default now(),
+  verified_at timestamptz, published_at timestamptz, published_by uuid references auth.users,
+  check (storage_path like event_id::text || '/' || room_id::text || '/' || id::text || '.%'),   -- path is bound to its row
   unique (room_id, version)
 );
 create unique index room_plans_one_current on public.room_plans (room_id) where is_current;
 create table public.room_plan_pins (
   id uuid primary key default gen_random_uuid(),
   plan_id uuid not null references public.room_plans on delete cascade,
-  x numeric(5,4) not null check (x between 0 and 1), y numeric(5,4) not null check (y between 0 and 1),   -- relative position
-  label text not null check (length(label) between 1 and 60), kind text not null default 'note'
+  x numeric(5,4) not null check (x between 0 and 1), y numeric(5,4) not null check (y between 0 and 1),
+  label text not null check (length(btrim(label)) between 1 and 60),
+  kind text not null default 'note' check (kind in ('foh','video','power','dock','rigging','stage','note'))
 );
+insert into public.feature_flags (key, name, description, routes, status) values ('floor_plans','Floor plans','Room-specific floor plans','{}','off');
 ```
-- **Storage:** reuse the existing **private** `event-files` bucket under the `plans/<event>/<room>/` prefix. Files are served by short-lived signed URLs (120 s), exactly as Files are today. No public bucket.
-- **Upload policy:** the same rule as `files_insert`, limited to production staff who aren't in-house technicians.
+- RLS is on for both tables. Clients can't insert, update or delete directly; changes go through RPCs only. Reads go through policies that call `public.plan_can_read(event, room)`.
 
-## Permissions
-- **Read:** `can_view_event(event_id)`, the same as event files.
-- **Write:** production staff of the show (not in-house technicians).
-- Publishing a new version flips `is_current` in one transaction through a `security definer` function, `publish_room_plan(plan_id)`, which writes an `activity` row.
+## Storage policies (bucket `room-plans`)
+- **insert:** `bucket_id = 'room-plans' and public.plan_upload_ok(name)`. True only when:
+  - a `room_plans` row exists with `storage_path = name`, `status = 'pending'` and `uploaded_by = auth.uid()`;
+  - the row was created in the last 30 minutes;
+  - `plan_can_edit(event)` holds;
+  - the flag is on.
 
-## App changes
-- **Show page → Rooms:** each room has a Floor plans card (current plan, version list, upload new version).
-- **Plan viewer:** full-screen with zoom; pins as numbered markers with a legend list (accessible, not color-only); PDFs open in the browser viewer.
-- **Day-of and Show sheet:** a "Room plan" link per crew card.
-- When a new version is published, crew assigned to that room get a notification ("Floor plan updated for Ballroom B").
+  This binds path ownership to the reservation.
+- **select** (used to create signed URLs): `public.plan_object_read(name)`. True only for a row with status `published` or `superseded` that `plan_can_read` allows, or for the uploader's own `pending` or `verified` row. Signed URLs come from the **server action** after this check and expire in **120 seconds**.
+- **update:** none. Objects are immutable; a new version is a new object.
+- **delete:** only `public.plan_object_delete_ok(name)`, true for the uploader's own `pending` or `rejected` object. Cleanup uses the service routine below.
 
-## Rollout, rollback and tests
-- **Rollout:** behind Feature Management (`floor_plans`), off by default.
-- **Rollback:** switch it off. Files remain private and nothing else references them.
-- **Tests:**
-  - RLS and storage-policy tests per role;
-  - signed URLs expire;
-  - mime and size limits;
-  - render tests for the viewer, with pins listed in text.
+## Permission matrix
+| Who | View published plans | Upload or publish | Pins | Delete a version |
+|---|---|---|---|---|
+| Production admin | yes | yes | yes | yes (not the current one) |
+| Production staff (not in-house tech) | yes | yes | yes | own pending or rejected only |
+| In-house technician | rooms they're booked in | no | no | no |
+| Labor coordinator (routed) | rooms with their requests | no | no | no |
+| Confirmed crew | their rooms | no | no | no |
+| Planner | only with `ros_access` (shared with Proposal 1); upload with `editor` | with `editor` | no | no |
+| Anyone else, or flag off | no | no | no | no |
 
-## Cost
-Uses existing Supabase storage. Plans are typically 1 to 10 MB per room per show; pilot usage stays within the current plan, with no new service.
+## Transactional publication with locking
+`room_plan_publish(plan)`:
+1. Checks the caller and the flag.
+2. `select … from room_plans where room_id = … for update` locks all of the room's plans.
+3. Requires `status = 'verified'`.
+4. Sets the previous current plan to `is_current = false, status = 'superseded'`.
+5. Sets `version = coalesce(max(version), 0) + 1`, `is_current = true`, `status = 'published'`.
+6. Writes the audit row and notifies crew in the room (deduplicated per user, room and day, as in Proposal 1).
 
-## Open questions
-1. Should planners see plans (often they supply them)? If so, should planners also be able to upload?
-2. Are pins needed for the pilot, or are versioned files enough?
+Concurrent publishes are serialized by the lock, and the partial unique index guarantees one current plan.
 
-## Effort
-About 3 to 4 days on top of Proposal 1's rooms.
+## Orphan cleanup and retention
+- A scheduled job uses the existing pg_cron (every 15 minutes) and calls an **Edge Function**, `plans-cleanup`, through `pg_net`, the same pattern as `send-email`. It deletes objects through the Storage API, because deleting rows from `storage.objects` would leave files behind. It removes:
+  - `pending` rows over 2 hours old, and their objects if any;
+  - `rejected` rows over 24 hours old;
+  - storage objects in `room-plans` with no row (a list-and-compare, capped at 500 objects a run).
+- **Retention:** superseded versions are kept for 1 year after the event ends, then deleted by the same job. The current version is kept while the event exists. Deleting an event cascades the rows, and the job removes the files.
+- The Edge Function uses the service role key **inside the function only**. It is invoked with a shared secret stored in Vault, the same as `send-email`. No new secret type is introduced.
+
+## Testing (in addition to the common strategy)
+- **Storage, with negatives:**
+  - upload to an unreserved path;
+  - upload to another user's reserved path;
+  - a path for another event or room;
+  - a type not in the allowed list;
+  - an oversize file;
+  - a reservation older than 30 minutes;
+  - deleting someone else's object;
+  - reading a pending plan of another user;
+  - signed URL creation for a non-member;
+  - everything with the flag off.
+- **Magic bytes:** a PNG renamed `.pdf`, an HTML file sent as `image/png`, and a PDF claiming to be JPEG are all rejected and the object deleted.
+- **Publish:** two concurrent publishes lead to one current plan with sequential versions; publishing an unverified plan fails; the audit and notification roll back on error.
+- **Cleanup:** stale pending rows, orphan objects and retention cut-offs, run in the dry-run stack.
+- **Render:** viewer zoom, pins listed as text with an accessible legend, and Day-of and Show sheet links for each role.
+
+## Rollback
+1. Flag `off`.
+2. Revert the code.
+3. Run the rollback, which:
+   - unschedules the job;
+   - drops the RPCs, policies and tables;
+   - empties and deletes the `room-plans` bucket **through the Storage API** with `scripts/empty_room_plans.ts`, run by an admin.
+
+Export plans first if they need to be kept.
+
+## Resource usage
+- **Storage:** about 1.5 GB a year at most at pilot scale (see 00).
+- **Edge Function:** about 100 calls a day, free tier.
+- **Egress:** under 5 GB a month.
+- **Engineering:** about 4 to 5 days after Proposal 1.

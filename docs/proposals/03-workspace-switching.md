@@ -1,50 +1,101 @@
-# Proposal 3: Personal and company workspace switching for dual-role accounts
+# Proposal 3: Personal and company workspace switching (revision 2)
 
-**Status:** proposal only. It **changes how the app picks an account's active role**, so it needs separate founder approval. The cookie-only version needs **no database change**; persisting the choice across devices would add one column, which is optional.
+**Product:** approved by the founder. **Technical:** this revision is submitted for safeguard review.
 
-## Problem
-A person can be **both** a freelancer (on a labor roster) and a company member. Examples: a production company's in-house tech who also freelances, or a labor-provider owner who works shows. Today:
-- `requireUser()` returns all memberships, and `Shell` treats `memberships[0]` as "the" company. The menu, title and dashboard follow that.
-- Dual-role accounts get the shared company home. Their freelancer offers show only as a banner ("You have N booking offers waiting"). The freelancer dashboard, My Schedule and Invoices views aren't reachable as "me".
-- With two or more company memberships, there is no way to choose which company is active.
+Nothing is implemented. It ships disabled (flag `workspaces`, `status = 'off'`). With the flag off, behavior is **exactly today's**. Common rules: [00-common-safeguards.md](00-common-safeguards.md).
 
-## Goals
-1. A clear **workspace switcher**: "Personal (freelancer)" plus one entry per company membership.
-2. The choice decides the home dashboard, menu, page titles and default filters. **It never grants access.** Every query stays under the same RLS, which already scopes rows to the signed-in user.
-3. The choice is remembered per device. Optionally it can be remembered across devices.
-4. Visible at all times: "Working as: Northwind Productions ▾".
+## Principle
+**A workspace is a view filter. It never grants access.**
+- Every read stays under RLS, which already scopes rows to the signed-in user.
+- Every mutation binds to an **explicit org id that the server re-validates** against the caller's current memberships on that request.
 
-## Design
-- **Selection:**
-  - a `ws` cookie holding `personal` or an `org_id`;
-  - httpOnly, SameSite=Lax, Secure, a 1-year max age;
-  - set by a server action, `setWorkspace(value)`, that **validates the value against the user's own memberships and roster**. Unknown values fall back to the default.
-- **Session:** `requireUser()` gains `workspace: { kind: "personal" } | { kind: "company", org_id }` and `activeMembership`.
-  - Default with no cookie: `personal` if the account is roster-only; the first company otherwise. This is today's behavior, so nothing changes for anyone until they switch.
-- **Pages:** replace each `memberships[0]` with `activeMembership`; about 40 call sites, mechanical and covered by tests. `showFreelancerHome(s)` becomes `s.workspace.kind === "personal" && s.isFreelancer`. `isProductionMember(s)` uses `activeMembership`.
-- **Shell:** the switcher sits in the sidebar header and the mobile menu (keyboard and screen-reader accessible). The menu is computed from the active workspace.
-- **Safety:**
-  - **The workspace is a view filter, not a permission.** Server actions keep checking roles through RLS and the existing role helpers (`event_role`, `is_member`, `is_inhouse_tech`), never the cookie.
-  - In-house technicians still see only their own bookings in the company workspace.
-  - Admin (MAVS Admin) is unaffected.
-- **Optional cross-device memory:** `profiles.default_workspace text`, written only by the same validated action. This is a database change that needs approval and can be skipped.
+## Database
+- **Required:** only the flag row: `insert into feature_flags (key, …, status) values ('workspaces', …, 'off')`.
+- **Optional, separately approvable:** `profiles.default_workspace text`, which remembers the choice across devices.
+  - Writes are self-only, through the RPC `set_default_workspace(value)`.
+  - That RPC validates the value is `'personal'` (and the user is on a roster) or an org the user is a member of.
+  - It is not needed for the first release.
 
-## Rollout
-1. Ship the session and switcher behind Feature Management (`workspaces`), off by default.
-2. Turn it on for named pilot accounts, then everyone.
+## Resolution: on every request, in `requireUser()`
+1. Load memberships (as today) and the roster.
+2. Read the `ws` cookie:
+   - httpOnly, Secure, SameSite=Lax, Path=/, 1 year;
+   - the value is `personal` or a UUID;
+   - anything else is ignored.
+3. **Validate against the memberships just loaded**, never against cached data:
+   - `personal` is valid only if the user is on a roster;
+   - a UUID is valid only if it is in the current memberships.
 
-**Rollback:** switch the feature off. Defaults equal today's behavior.
+   A **revoked membership** fails validation on the very next request. A **forged cookie** (another org's id or garbage) fails validation.
+4. On failure, use today's default (`personal` for roster-only accounts, otherwise the first company) and clear the bad cookie.
+5. **Membership lookup failed** (`membershipsError`): no company workspace is resolved and pages behave as today.
+6. Return `workspace: { kind: "personal" } | { kind: "company", orgId }` and `activeMembership`.
 
-## Tests
-- A matrix over roster-only, company-only, dual-role, and two companies. For each, check the default and each choice:
-  - which home renders;
-  - which menu items appear;
-  - that a forged cookie (another org's id, garbage) falls back.
-- Server-action tests showing that permission checks ignore the cookie.
+The switcher calls a server action, `setWorkspace(value)`, which runs the same validation before setting the cookie.
 
-## Open questions
-1. Should dual-role accounts start in Personal or Company by default?
-2. Should the freelancer's personal invoices and hours stay separate from the company's billing pages? (Recommended: yes.)
+## Mutations: explicit org binding
+- **Every server action that writes on behalf of a company** (bulletin posts, tasks, jobs, classes, warehouse, rentals, team, crew, requests, labor billing) already sends `org` in the form. Each will:
+  - re-check `org ∈ current memberships` with the right role, in the action;
+  - keep relying on RLS and the existing database checks.
+- **The cookie is never used to choose the org for a write.** A test proves an action called with a different org than the active workspace succeeds or fails **only** on membership and role, not on the cookie.
+- **Query filters** for company pages use `activeMembership.org_id` explicitly (for example `.eq("org_id", …)`) instead of relying on `memberships[0]`.
 
-## Effort
-About 3 days, plus review of the `memberships[0]` replacements.
+## Inventory of call sites to change (verified on `claude/production-experience`)
+- **`memberships[0]` (18):**
+  - `Shell.tsx:54`;
+  - `page.tsx:78`, `plans:14`, `find-av:17`, `gigs:26`, `jobs:21`, `history:27`, `profile:19`, `suggest:16`, `bulletin:19`, `settings:15`, `schedule:31`, `requests:21`, `tasks:15`, `crew:34`, `classes:15`, `find:15`;
+  - `lib/production-home.ts:12`.
+- **Other membership selection (13):**
+  - `Shell.tsx:53, 74`;
+  - `warehouse:15`, `team:13`, `rentals:33`;
+  - `events/[id]:41, 46, 79`, `events/[id]/bill:21`;
+  - `billing:18, 19, 32`;
+  - `evaluations:20`.
+
+Each becomes `s.activeMembership` or `s.workspace`. Pages that legitimately look across all memberships (Team & invites lists every company the user administers; Billing finds the labor and production memberships) keep doing so, but show only the active company's section when the flag is on.
+
+**Gates:**
+- `showFreelancerHome(s)` becomes `s.isFreelancer && s.workspace.kind === "personal"`.
+- `isProductionMember(s)` uses `activeMembership`.
+- Both reduce to today's logic when the flag is off.
+
+## Caching boundaries
+- Pages are dynamic, per request, rendered with the user's cookies. The only `fetch` cache in the app is the public auth-provider settings in `auth-providers.ts`, which isn't user-specific. **No user or workspace data is cached across requests.**
+- The workspace doesn't use `unstable_cache` or "use cache". A test guards this: it greps `src/` and fails on any cache API outside an allow-list.
+- After `setWorkspace`, the action calls `revalidatePath("/", "layout")` and redirects, so no stale render is served.
+
+## Financial separation (preserved)
+- **Personal workspace:** the freelancer's own invoices (`crew_invoices` they sent), hours, offers and pay rates (`offer_pay`, visible to them under existing RLS).
+- **Company workspace:** company billing (`invoices`, crew invoices received), with no personal pay data mixed in.
+- Switching never moves or merges financial records. Billing pages show the active workspace's records only.
+- Tests check that personal pay never appears in a company view, and company totals never appear in the personal view, for the same dual-role user.
+
+## Permission matrix (what the workspace changes)
+| | Data visible | Writes allowed | Menu and home |
+|---|---|---|---|
+| Personal | as today for that user (RLS) | as today; personal actions only | freelancer home and menu |
+| Company X | as today (RLS) | as today, **re-validated against membership in X** | company X home and menu |
+| Revoked X (stale cookie) | falls back to the default on the next request | no X actions (membership check) | default |
+| Flag off | today | today | today |
+
+## Testing
+- **Matrix:** roster-only, company-only, dual-role, two companies, and a failed membership lookup. For each, check the default and each valid choice: home, menu, page titles and query filters.
+- **Negative cases:**
+  - a forged cookie (another org's UUID, garbage, oversize);
+  - a membership revoked between requests;
+  - a roster removal while in `personal`;
+  - a cross-org form post with a valid cookie for a different org;
+  - a CSRF-style cross-site POST (Next.js server actions check the Origin header; there is a test).
+- **Financial separation tests** as above.
+- **Cache-API guard test.**
+- **Real render tests** of the Shell switcher: keyboard and screen-reader labels.
+
+## Rollback
+1. Flag `off`: `requireUser` ignores the cookie and behaves as today.
+2. Revert the code.
+3. If the optional column was added, its rollback drops `profiles.default_workspace`.
+
+## Resource usage
+- No storage, no new services.
+- One extra roster lookup per request, which `requireUser` already makes today.
+- Engineering: about 3 to 4 days.
