@@ -79,7 +79,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const deskOrg = crewDeskOrg(s, (deptQ.data as { department: string | null } | null)?.department ?? null);
   if (deskOrg && m0) {
     const [tech, todayRpc] = await Promise.all([
-      m0.orgs.kind === "production" ? s.supabase.rpc("is_inhouse_tech", { p_org: deskOrg }) : Promise.resolve({ data: false, error: null }),
+      // Technicians on the company's own staff roster (production or labor provider) aren't office staff: no crew desk.
+      s.supabase.rpc("is_inhouse_tech", { p_org: deskOrg }),
       s.supabase.rpc("pilot_today"),
     ]);
     if (!tech.error && tech.data === false) {

@@ -30,6 +30,17 @@ export function deskRows(reqs: DeskReq[], offers: DeskOffer[], laborOrg: string,
     .sort((a, b) => a.work_date.localeCompare(b.work_date) || a.call_time.localeCompare(b.call_time));
 }
 
+/** Older requests still open: routed, not filled, work date in the last `days` days, with seats never confirmed. These
+ *  need a decision (fill late, close, or reconcile hours), so they stay visible instead of silently dropping off. */
+export function pastUnresolved(reqs: DeskReq[], offers: DeskOffer[], laborOrg: string, today: string, from: string) {
+  const c = new Map<string, number>();
+  offers.forEach((o) => { if (o.status === "confirmed") c.set(o.request_id, (c.get(o.request_id) ?? 0) + 1); });
+  return reqs.filter((r) => r.labor_org === laborOrg && r.status === "routed" && r.work_date < today && r.work_date >= from)
+    .map((r) => ({ ...r, confirmed: Math.min(c.get(r.id) ?? 0, r.headcount) }))
+    .filter((r) => r.confirmed < r.headcount)
+    .sort((a, b) => b.work_date.localeCompare(a.work_date));
+}
+
 /** Seats with nobody confirmed or asked yet (need an offer), and seats waiting on a crew answer. */
 export function deskTotals(rows: DeskRow[]) {
   return { openSeats: rows.reduce((n, r) => n + r.open, 0), waiting: rows.reduce((n, r) => n + r.waiting, 0), needsAction: rows.filter((r) => r.open > 0).length };

@@ -21,15 +21,17 @@ const T = "2026-12-12";
 const req = (id, ev, pos, date, head, status) => ({ id, event_id: ev, position: pos, work_date: date, call_time: "07:00:00", headcount: head, status, labor_org: "L", events: { name: ev === "e1" ? "Harbor Tech Expo" : "Evergreen Awards Gala", venue: "Pier 9", city: "Seattle" } });
 const fixture = (o = {}) => ({
   tables: {
-    staffing_requests: ok([req("r1", "e1", "V1 — Video Engineer", "2026-12-16", 2, "routed"), req("r2", "e2", "Stagehand", "2026-12-19", 6, "routed"), req("r3", "e2", "A1 — Audio Engineer", "2026-12-19", 1, "filled")]),
-    offers: ok([{ request_id: "r1", status: "confirmed" }, { request_id: "r1", status: "sent" }, { request_id: "r2", status: "confirmed" }, { request_id: "r2", status: "declined" }]),
+    staffing_requests: ok([req("r1", "e1", "V1 — Video Engineer", "2026-12-16", 2, "routed"), req("r2", "e2", "Stagehand", "2026-12-19", 6, "routed"), req("r3", "e2", "A1 — Audio Engineer", "2026-12-19", 1, "filled"),
+      req("p1", "e1", "LED Tech", "2026-12-08", 2, "routed"), req("p2", "e1", "Camera Op", "2026-12-07", 1, "routed"), req("p3", "e1", "Old Show Hand", "2026-09-01", 1, "routed")]),
+    offers: ok([{ request_id: "r1", status: "confirmed" }, { request_id: "r1", status: "sent" }, { request_id: "r2", status: "confirmed" }, { request_id: "r2", status: "declined" },
+      { request_id: "p1", status: "confirmed" }, { request_id: "p2", status: "confirmed" }]),
     worked_hours: ok([{ offer_id: "o9", event_id: "e0", hours: 11, status: "submitted", submitted_at: "2026-12-10T23:00:00Z", offers: { staffing_requests: { labor_org: "L", position: "A2 — Audio Tech", work_date: "2026-12-09" } }, events: { name: "Riverside Launch" } },
       { offer_id: "o8", event_id: "e0", hours: 9, status: "submitted", submitted_at: "2026-12-10T22:00:00Z", offers: { staffing_requests: { labor_org: "OTHER", position: "LD", work_date: "2026-12-09" } }, events: { name: "Riverside Launch" } }]),
     gigs: ok([{ id: "g1", event_id: "e2", rate: 42.5, status: "open", gig_applications: [{ status: "applied" }, { status: "applied" }, { status: "withdrawn" }], staffing_requests: { position: "Stagehand", work_date: "2026-12-19" }, events: { name: "Evergreen Awards Gala" } }]),
     crew_invoices: ok([{ id: "ci1", number: "CI-0007", total: 1062.5, status: "sent", created_at: "2026-12-11T15:00:00Z" }]),
     labor_roster: { data: null, count: 14, error: null },
     ...o.tables },
-  rpc: { ...o.rpc },
+  rpc: { handles_crew: ok(true), my_features_off: ok([]), ...o.rpc },
 });
 const TODO = [{ kind: "hours", title: "Review worked hours", event_name: "Riverside Launch", link: "/events/e0", due: "2026-12-11" }];
 async function desk(o = {}, props = {}) {
@@ -50,6 +52,9 @@ test("Crew desk: requests with crew counts, hours to review (own crew only), gig
   assert.match(t, /2 applied/); assert.match(t, /\$42\.50\/h/); assert.match(t, /\$1,062\.50/); assert.match(h, /data-testid="tile-roster"[^>]*>.*?<b>14<\/b>/s);
   assert.match(t, /overdue/); assert.match(h, /href="\/gigs"/); assert.match(t, /Crew Roster/);
   assert.doesNotMatch(h, /data-testid="(load-error|clock-fallback)"/);
+  assert.equal(count(h, "desk-past-row"), 1, "past routed request with open seats (in window) is listed; covered or older than 60 days is not");
+  assert.match(t, /LED Tech/); assert.match(t, /Work date passed/); assert.doesNotMatch(t, /Old Show Hand|Camera Op/);
+  assert.match(h, /data-testid="tile-past"[^>]*>.*?<b>1<\/b>/s);
   const ids = [...h.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]); assert.equal(new Set(ids).size, ids.length);
 });
 test("Crew desk (production Labor department): staff roster wording, no Gigs link", { skip }, async () => {
@@ -97,4 +102,24 @@ test("Home: production admin, warehouse dept, in-house tech, failed tech check, 
     const h = await homePage(who, opt);
     assert.doesNotMatch(h, /data-testid="crew-desk"/);
   }
+});
+
+test("Crew desk: money (invoices, pay rates, Billing) only for people who handle crew money; hidden when the check fails", { skip }, async () => {
+  for (const rpc of [{ handles_crew: ok(false) }, { handles_crew: bad }]) {
+    const h = await desk({ rpc });
+    assert.doesNotMatch(h, /data-testid="(tile-invoices|desk-invoices|desk-invoice)"/); assert.doesNotMatch(h, /\$42\.50|\$1,062\.50/); assert.doesNotMatch(h, /href="\/billing"/);
+    assert.match(h, /data-testid="desk-requests"/, "staffing still shown");
+  }
+});
+test("Crew desk: exact counts when lists are cut; Gigs hidden when the feature is off", { skip }, async () => {
+  const h = await desk({ tables: { worked_hours: { ...fixture().tables.worked_hours, count: 23 }, crew_invoices: { ...fixture().tables.crew_invoices, count: 9 },
+    staffing_requests: { ...fixture().tables.staffing_requests, count: 140 } } });
+  assert.match(h, /data-testid="tile-hours"[^>]*>.*?<b>23<\/b>/s, "tile uses the database count, not the 8 listed");
+  assert.match(h, /data-testid="tile-invoices"[^>]*>.*?<b>9<\/b>/s); assert.match(text(h), /And 8 more in Billing/);
+  assert.match(text(h), /Seats to fill \(next 100 requests\)/); assert.match(h, /data-testid="desk-more"/);
+  const off = await desk({ rpc: { my_features_off: ok(["gigs"]) } });
+  assert.doesNotMatch(off, /data-testid="(desk-gigs|tile-gigs)"/); assert.doesNotMatch(off, /href="\/gigs"/);
+});
+test("Home: a labor-provider member who is a technician on its own roster gets no crew desk; a failed check neither", { skip }, async () => {
+  for (const rpc of [{ is_inhouse_tech: ok(true) }, { is_inhouse_tech: bad }]) assert.doesNotMatch(await homePage({ memberships: M("labor") }, { rpc }), /data-testid="crew-desk"/);
 });
