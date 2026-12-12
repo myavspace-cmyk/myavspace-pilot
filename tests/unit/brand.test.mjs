@@ -34,19 +34,19 @@ test("CSS: only derived hex values; dark selectors; injection input yields nothi
   for (const bad of ["#1E88E5;}body{x", "red", "url(x)", "#FFF", "</style><script>"]) { assert.equal(normHex(bad), null); assert.equal(accentCss(bad), null); }
 });
 
-let render, AS, loadError = null;
-try { ({ renderToStaticMarkup: render } = await import("react-dom/server")); ({ default: AS } = await import("../../src/app/settings/AccentSettings.tsx")); } catch (e) { loadError = e; }
+let render, AS, load, loadError = null;
+try { ({ renderToStaticMarkup: render } = await import("react-dom/server")); ({ default: AS, loadAccentSettings: load } = await import("../../src/app/settings/AccentSettings.tsx")); } catch (e) { loadError = e; }
 const skip = loadError && !process.env.CI ? `React not installed here (${loadError.code ?? loadError.message})` : false;
 if (loadError && process.env.CI) throw loadError;
 const ok = (d) => ({ data: d, error: null });
 async function as(rpc, company, tables = {}) {
   const sb = fakeSupabase({ tables: { profiles: ok({ accent_source: "personal", accent_color: "#1E88E5" }), orgs: ok({ accent_color: "#2E7D32" }), ...tables }, rpc });
-  const el = await AS({ sb, userId: "u1", company }); return el ? render(el) : "";
+  const el = AS({ data: await load(sb, "u1", company) }); return el ? render(el) : "";
 }
 test("Settings colors: hidden when off or the check fails; personal form for all; company form for its admins only", { skip }, async () => {
   assert.equal(await as({ feature_on: ok(false) }, null), ""); assert.equal(await as({ feature_on: { data: null, error: { message: "x" } } }, null), "");
   const admin = await as({ feature_on: ok(true) }, { org_id: "o1", name: "Northwind", admin: true });
-  assert.match(admin, /value="personal" checked=""/); assert.match(admin, /data-testid="org-accent"/); assert.match(admin, /Northwind color/);
+  assert.match(/<input[^>]*value="personal"[^>]*>/.exec(admin)?.[0] ?? "", /checked/); assert.match(admin, /data-testid="org-accent"/); assert.match(admin, /Northwind color/);
   assert.doesNotMatch(await as({ feature_on: ok(true) }, { org_id: "o1", name: "Northwind", admin: false }), /org-accent/);
   assert.match(await as({ feature_on: ok(true) }, null, { profiles: { data: null, error: { message: "x" } } }), /Couldn&#x27;t load your color settings/);
 });
