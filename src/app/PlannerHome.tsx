@@ -26,9 +26,9 @@ export default async function PlannerHome({ sb, orgId, orgName, todo, todoError,
   const ids = mine.map((e) => e.id);
   const none = Promise.resolve({ data: [], error: null, count: 0 });
   const [briefQ, quoteQ, crQ, invQ] = await Promise.all([
-    sb.from("briefs").select("id, title, start_date, deadline, status, quote_requests(status)").eq("planner_org", orgId).eq("status", "open").order("created_at", { ascending: false }).limit(10),
-    ids.length ? sb.from("quotes").select("id, event_id, title, amount, status").in("event_id", ids).eq("status", "sent").limit(20) : none,
-    ids.length ? sb.from("change_requests").select("id, event_id, title, status").in("event_id", ids).eq("status", "proposed").limit(20) : none,
+    sb.from("briefs").select("id, title, start_date, deadline, status, quote_requests(status)", { count: "exact" }).eq("planner_org", orgId).eq("status", "open").order("created_at", { ascending: false }).limit(10),
+    ids.length ? sb.from("quotes").select("id, event_id, title, amount, status", { count: "exact" }).in("event_id", ids).eq("status", "sent").limit(20) : none,
+    ids.length ? sb.from("change_requests").select("id, event_id, title, status", { count: "exact" }).in("event_id", ids).eq("status", "proposed").limit(20) : none,
     ids.length ? sb.from("invoices").select("id, number, total, status, due_date, event_id", { count: "exact" }).in("event_id", ids).eq("status", "sent").order("due_date").limit(10) : none,
   ]);
   const briefs = (briefQ.data ?? []) as unknown as Brief[];
@@ -36,8 +36,15 @@ export default async function PlannerHome({ sb, orgId, orgName, todo, todoError,
   const changes = (crQ.data ?? []) as CR[];
   const invs = (invQ.data ?? []) as Inv[];
   const name = new Map(mine.map((e) => [e.id, e.name]));
-  const decide = quotes.length + changes.length;
+  // Shows are the parent of quotes, changes and invoices: if shows failed, those lists are unknown, not empty.
+  const evErr = eventsError;
+  const decErr = evErr || !!quoteQ.error || !!crQ.error;
+  const decide = (quoteQ.count ?? quotes.length) + (crQ.count ?? changes.length);
+  const briefTotal = briefQ.count ?? briefs.length;
+  const invErr = evErr || !!invQ.error;
+  const invTotal = invQ.count ?? invs.length;
   const owed = invs.reduce((a, i) => a + Number(i.total), 0);
+  const partial = invTotal > invs.length;
   const tile = (label: string, value: string | number, href: string, hot: boolean, testid: string) => (
     <Link href={href} className={`ph-tile${hot ? " hot" : ""}`} data-testid={testid}><span>{label}</span><b>{value}</b></Link>);
 
@@ -47,18 +54,19 @@ export default async function PlannerHome({ sb, orgId, orgName, todo, todoError,
       <div className="ph-glance">
         {tile("Action required", todoError ? "—" : todo.length, "/notifications", !todoError && todo.length > 0, "tile-actions")}
         {tile("Shows next 30 days", eventsError ? "—" : shows.length, "/schedule", false, "tile-shows")}
-        {tile("Decisions waiting", quoteQ.error || crQ.error ? "—" : decide, "#pl-decide", !quoteQ.error && !crQ.error && decide > 0, "tile-decide")}
-        {tile("Open quote requests", briefQ.error ? "—" : briefs.length, "/requests", false, "tile-briefs")}
-        {tile("Invoices to pay", invQ.error ? "—" : invQ.count ?? invs.length, "#pl-invoices", !invQ.error && invs.length > 0, "tile-invoices")}
+        {tile("Decisions waiting", decErr ? "—" : decide, "#pl-decide", !decErr && decide > 0, "tile-decide")}
+        {tile("Open quote requests", briefQ.error ? "—" : briefTotal, "/requests", false, "tile-briefs")}
+        {tile("Invoices to pay", invErr ? "—" : invTotal, "#pl-invoices", !invErr && invTotal > 0, "tile-invoices")}
       </div>
       <div className="ph-cols">
         <div className="ph-main">
           <section className="box" id="pl-decide" data-testid="pl-decide" aria-labelledby="pl-d-h">
             <div className="bh"><h2 id="pl-d-h">Waiting for your decision</h2></div>
-            {quoteQ.error || crQ.error ? <LoadError what="quotes and changes" /> : decide === 0 ? <div className="empty">Nothing waiting for your approval.</div> : (
+            {decErr ? <LoadError what={evErr ? "your shows, so quotes and changes can't be listed" : "quotes and changes"} /> : decide === 0 ? <div className="empty">Nothing waiting for your approval.</div> : (
               <div className="list">
                 {quotes.map((q) => <Link key={q.id} href={`/events/${q.event_id}/money`} className="hrow" data-testid="pl-quote"><span><b>{q.title}</b><div className="small mut">{name.get(q.event_id)} · quote</div></span>
                   <span className="ph-acts"><b>{money(q.amount)}</b><span className="chip amber">Review quote</span></span></Link>)}
+                {decide > quotes.length + changes.length && <div className="small mut" data-testid="pl-decide-more">Showing {quotes.length + changes.length} of {decide}. Open each show for the rest.</div>}
                 {changes.map((c) => <Link key={c.id} href={`/events/${c.event_id}`} className="hrow" data-testid="pl-change"><span><b>{c.title}</b><div className="small mut">{name.get(c.event_id)} · change</div></span>
                   <span className="ph-acts"><span className="chip amber">Review change</span></span></Link>)}
               </div>)}
@@ -77,7 +85,8 @@ export default async function PlannerHome({ sb, orgId, orgName, todo, todoError,
             {briefQ.error ? <LoadError what="quote requests" /> : briefs.length === 0 ? <div className="empty">No open requests. <Link href="/find-av">Ask companies for quotes</Link>.</div> : (
               <div className="list">{briefs.map((b) => { const rs = b.quote_requests ?? []; const quoted = rs.filter((r) => r.status === "quoted").length;
                 return <Link key={b.id} href="/requests" className="hrow" data-testid="pl-brief"><span><b>{b.title}</b><div className="small mut">{b.start_date ? `Show ${fmtDate(b.start_date)}` : "Date not set"}{b.deadline ? ` · quotes due ${fmtDate(b.deadline)}` : ""}</div></span>
-                  <span className="ph-acts"><span className="small">{quoted} of {rs.length} quoted</span>{quoted > 0 && <span className="chip blue">Compare quotes</span>}</span></Link>; })}</div>)}
+                  <span className="ph-acts"><span className="small">{quoted} of {rs.length} quoted</span>{quoted > 0 && <span className="chip blue">Compare quotes</span>}</span></Link>; })}
+                {briefTotal > briefs.length && <div className="small mut">And {briefTotal - briefs.length} more in <Link href="/requests">Quote requests</Link>.</div>}</div>)}
           </section>
         </div>
         <aside className="ph-side">
@@ -88,10 +97,10 @@ export default async function PlannerHome({ sb, orgId, orgName, todo, todoError,
           </section>
           <section className="box sec" id="pl-invoices" data-testid="pl-invoices" aria-labelledby="pl-i-h">
             <div className="bh"><h2 id="pl-i-h">Invoices to pay</h2><Link className="ph-more" href="/billing">Billing</Link></div>
-            {invQ.error ? <LoadError what="invoices" /> : invs.length === 0 ? <div className="empty">No invoices waiting.</div> : (
+            {invErr ? <LoadError what={evErr ? "your shows, so invoices can't be listed" : "invoices"} /> : invs.length === 0 ? <div className="empty">No invoices waiting.</div> : (
               <div className="list">{invs.map((i) => <Link key={i.id} href={`/events/${i.event_id}/money`} className="hrow" data-testid="pl-invoice"><span><b>{i.number}</b><div className="small mut">{name.get(i.event_id)}{i.due_date ? ` · due ${fmtDate(i.due_date)}` : ""}</div></span>
                 <span className="ph-acts"><b>{money(i.total)}</b>{i.due_date && i.due_date < today && <span className="chip red">Overdue</span>}</span></Link>)}
-                <div className="small mut">Open total {money(owed)}{(invQ.count ?? 0) > invs.length ? ` for the first ${invs.length}` : ""}. Billing is off in the pilot: pay outside MyAVSpace.</div></div>)}
+                <div className="small mut" data-testid="pl-owed">{partial ? `Total of the ${invs.length} shown (of ${invTotal}): ${money(owed)}. See Billing for all.` : `Open total ${money(owed)}.`} Billing is off in the pilot: pay outside MyAVSpace.</div></div>)}
           </section>
           <section className="box sec" data-testid="pl-past" aria-labelledby="pl-p-h">
             <div className="bh"><h2 id="pl-p-h">Recent shows</h2><Link className="ph-more" href="/history">History</Link></div>
