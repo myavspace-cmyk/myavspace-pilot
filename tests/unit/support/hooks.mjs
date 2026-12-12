@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 const ROOT = new URL("../../../", import.meta.url);
 const STUBS = {
   "next/link": "link.mjs", "next/headers": "headers.mjs", "next/navigation": "navigation.mjs", "next/image": "image.mjs",
-  "@/lib/supabase/server": "supabase-server.mjs", "server-only": "empty.mjs", "next/cache": "cache.mjs",
+  "@/lib/supabase/server": "supabase-server.mjs", "@/lib/supabase/browser": "supabase-browser.mjs", "server-only": "empty.mjs", "next/cache": "cache.mjs",
   // Page tests: the app shell, session and ad slot are server components with their own data access.
   "@/app/Shell": "shell.mjs", "@/lib/session": "session.mjs", "@/app/AdSlot": "adslot.mjs",
 };
@@ -19,6 +19,7 @@ const file = (u) => { for (const e of EXT) { const p = fileURLToPath(u) + e; if 
 
 export async function resolve(spec, ctx, next) {
   if (STUBS[spec]) return { url: new URL(`./stubs/${STUBS[spec]}`, import.meta.url).href, shortCircuit: true };
+  if (spec === "next/server") return next("next/server.js", ctx); // Next ships it without an ESM "exports" entry
   if (spec.endsWith(".css")) return { url: new URL("./stubs/empty.mjs", import.meta.url).href, shortCircuit: true };
   let target = null;
   if (spec.startsWith("@/")) target = new URL("src/" + spec.slice(2), ROOT);
