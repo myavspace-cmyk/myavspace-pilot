@@ -1,6 +1,13 @@
-# DRAFT, NOT ACTIVE. GitHub runs only .github/workflows/; this file stays in workflow-drafts/ until separately
-# reviewed and approved. Real migration stack, Storage API, Edge Function auth and grants for all four features, on a
-# THROWAWAY local Supabase stack inside the runner. Never the pilot; no repository or environment secrets.
+# DRAFT, NOT ACTIVE. GitHub runs only .github/workflows/; this file stays in workflow-drafts/ until separately reviewed
+# and approved. Real migration stack, Storage API, Edge Function auth and grants for all four features, on a THROWAWAY
+# local Supabase stack inside the runner. Never the pilot; no repository or environment secrets.
+# Depends on the full feature stack: this branch carries #34-#36, #38 and #39 (it tests the #39 functions too).
+#
+# Order of trust (each step fails closed before the next):
+#   1. preflight job (NO third-party actions): pinned action commits re-verified against the official tags; CLI
+#      checksum cross-checked between the pinned value and the release's official checksums.txt; image lock complete.
+#   2. integration job: CLI installed only if its SHA-256 matches; every image pulled BY DIGEST and verified before
+#      `supabase start`; after start, every container of this run's project must run a verified image.
 name: Supabase integration (local, secretless)
 on:
   workflow_dispatch:
@@ -14,15 +21,41 @@ env:
   # Official checksums.txt of release v2.122.1, entry supabase_2.122.1_linux_amd64.tar.gz (verified 2026-12-12).
   SUPABASE_CLI_SHA256: "3e54b98e5ead7be0a3b0753526833d4cc9a55304e4d57da0d72f1efc342738ea"
   SUPABASE_TELEMETRY_DISABLED: "1"
+  CHECKOUT_SHA: "3d3c42e5aac5ba805825da76410c181273ba90b1"   # actions/checkout v7.0.1
+  SETUP_NODE_SHA: "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce" # actions/setup-node v7.2.0
 jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Re-verify pinned action commits against the official tags (independent of the actions themselves)
+        run: |
+          set -euo pipefail
+          peeled() { git ls-remote "https://github.com/$1" "refs/tags/$2^{}" | awk '{print $1}'; }
+          plain() { git ls-remote "https://github.com/$1" "refs/tags/$2" | awk '{print $1}'; }
+          for spec in "actions/checkout v7.0.1 $CHECKOUT_SHA" "actions/setup-node v7.2.0 $SETUP_NODE_SHA"; do
+            set -- $spec; got=$(peeled "$1" "$2"); [ -n "$got" ] || got=$(plain "$1" "$2")
+            [ "$got" = "$3" ] || { echo "$1@$2 is $got, pinned $3"; exit 1; }
+          done
+      - name: Cross-check the pinned CLI checksum with the official release checksums
+        run: |
+          set -euo pipefail
+          curl -fsSL --proto '=https' -o checksums.txt "https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/checksums.txt"
+          grep -qx "${SUPABASE_CLI_SHA256}  supabase_${SUPABASE_CLI_VERSION}_linux_amd64.tar.gz" checksums.txt
+      - name: Image lock complete (no PENDING, no missing or unexpected images)
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --no-tags "https://github.com/${GITHUB_REPOSITORY}" repo && cd repo && git fetch --depth 1 origin "${GITHUB_SHA}" && git checkout -q "${GITHUB_SHA}"
+          node tests/integration/image-lock.mjs check .github/workflow-drafts/supabase-images.lock
   integration:
+    needs: preflight
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1 (re-verified in preflight)
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (re-verified in preflight)
         with:
           node-version: 22
       - name: Install Supabase CLI (exact version, SHA-256 verified)
@@ -34,6 +67,8 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP" supabase
           "$RUNNER_TEMP/supabase" --version | grep -qx "${SUPABASE_CLI_VERSION}"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Pull every image BY DIGEST and verify, before anything starts
+        run: node tests/integration/image-lock.mjs pull .github/workflow-drafts/supabase-images.lock
       - run: npm ci
       - name: Local project config (not committed), uniquely named so cleanup touches only this stack
         run: |
@@ -41,19 +76,19 @@ jobs:
           supabase init --force
           sed -i "s/^project_id = .*/project_id = \"myav-int-${GITHUB_RUN_ID}\"/" supabase/config.toml
           grep -qx "project_id = \"myav-int-${GITHUB_RUN_ID}\"" supabase/config.toml
-      - name: Start the stack (applies every migration in supabase/migrations)
+      - name: Start the stack (applies every migration; images already present and verified)
         run: supabase start -x studio,imgproxy,mailpit,vector,logflare,supavisor,postgres-meta
-      - name: Verify container image digests against the reviewed lock file
-        run: node tests/integration/check-images.mjs .github/workflow-drafts/supabase-images.lock "myav-int-${GITHUB_RUN_ID}"
+      - name: Every container of this run runs a verified image (else stop)
+        run: node tests/integration/image-lock.mjs verify .github/workflow-drafts/supabase-images.lock "myav-int-${GITHUB_RUN_ID}"
       - name: Export local stack settings (strict allow-listed parsing, no eval)
         run: supabase status -o env | node tests/integration/parse-status.mjs >> "$GITHUB_ENV"
-      - name: Serve Edge Functions and wait for readiness (fails on timeout)
+      - name: Serve Edge Functions (verified edge-runtime image) and wait for readiness (fails on timeout)
         run: |
           set -euo pipefail
           nohup supabase functions serve > "$RUNNER_TEMP/functions.log" 2>&1 &
           for i in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w '%{http_code}' --max-redirs 0 -X POST "${INT_API_URL}/functions/v1/plans-verify" || true)
-            [ "$code" = "401" ] && exit 0
+            [ "$code" = "401" ] && { node tests/integration/image-lock.mjs verify .github/workflow-drafts/supabase-images.lock "myav-int-${GITHUB_RUN_ID}"; exit 0; }
             sleep 2
           done
           echo "Edge Functions not ready after 120 s"; tail -n 100 "$RUNNER_TEMP/functions.log"; exit 1

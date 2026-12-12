@@ -1,4 +1,12 @@
-# Reviewed container image digests for Supabase CLI 2.122.1 (one "repository@sha256:digest" per line).
-# PENDING: could not be resolved in the development environment (registries not reachable there). The reviewer fills
-# these from the CLI's published image list before activation; check-images.mjs fails while any PENDING line remains.
-PENDING
+# Container images for Supabase CLI 2.122.1 (supabase start -x studio,imgproxy,mailpit,vector,logflare,supavisor,postgres-meta).
+# The seven names and tags are those CLI 2.122.1 requested in the development environment (see PR #37). Each line:
+#   <name> <tag> <sha256 digest of public.ecr.aws/supabase/<name>:<tag>>
+# Reviewer: replace every PENDING with the verified 64-hex digest. image-lock.mjs refuses to pull or start anything while
+# a digest is PENDING, malformed, duplicated, missing, or an unexpected name appears.
+postgres     17.11.0.006  PENDING
+kong         2.8.1        PENDING
+gotrue       v2.197.0     PENDING
+postgrest    v16.5        PENDING
+storage-api  v1.84.19     PENDING
+realtime     v2.147.1     PENDING
+edge-runtime v1.77.8      PENDING
