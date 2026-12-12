@@ -86,7 +86,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Learn more"}</a>}</section>)}
           <AdSlot placement="dashboard" />
           <FreelancerHome sb={s.supabase} userId={s.user.id} todo={todo} todoError={!!actsError} events={list} eventsError={!!eventsError} today={clock.today} todayFallback={clock.fallback}
-            unread={unreadError ? null : unread ?? 0} staff={{ orgName: sm.orgs.name }} />
+            unread={unreadError ? null : unread ?? 0} staff={{ orgName: sm.orgs.name, orgId: sm.org_id }} />
         </Shell>
       );
     }

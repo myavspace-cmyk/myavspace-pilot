@@ -116,6 +116,14 @@ test("every query failing: error states everywhere, never empty states; glance s
   assert.equal((text(h).match(/ — /g) ?? []).length >= 3, true);
 });
 
+test("short offers load (API row cap): counts hidden and stated, never an undercount", { skip }, async () => {
+  const base = fixture();
+  const fx = { ...base, tables: { ...base.tables, offers: { ...base.tables.offers, count: 5000 } } };
+  const h = await html("offers-short", fx);
+  assert.match(h, /data-testid="offers-short"/);
+  assert.match(text(/data-testid="glance-offers"[\s\S]*?<\/a>/.exec(h)?.[0] ?? ""), /—/);
+  assert.match(section(h, "pending-offers"), /Couldn't load/);
+});
 test("platform clock fallback is stated", { skip }, async () => {
   assert.match(await html("clock-fallback", fixture(), { todayFallback: true }), /data-testid="clock-fallback-side"/);
 });
