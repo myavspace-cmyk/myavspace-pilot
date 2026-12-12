@@ -5,6 +5,7 @@ import Shell, { fmtDate } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { saveItem, saveKit, deleteKit } from "./actions";
+import { denyInhouseTech } from "@/lib/office-guard";
 
 type Item = { id: string; name: string; department_id: string | null; quantity: number; notes: string | null; active: boolean };
 type Kit = { id: string; name: string; notes: string | null; kit_items: { item_id: string; qty: number }[] };
@@ -12,6 +13,7 @@ type Kit = { id: string; name: string; notes: string | null; kit_items: { item_i
 export default async function Warehouse({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireUser();
+  await denyInhouseTech(s);
   const prod = s.memberships.filter((m) => m.orgs.kind === "production");
   // One warehouse per production company; office staff of the first company that can see gear.
   let org: (typeof prod)[number] | undefined;
