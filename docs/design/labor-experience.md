@@ -36,3 +36,29 @@ These shots are taken against an older render; the "All seats offered" fix isn't
 | Desktop light | Phone dark | Load errors | Labor department (dark) |
 |---|---|---|---|
 | ![](labor/desk-desktop-light.jpg) | ![](labor/desk-phone-dark.jpg) | ![](labor/desk-errors-tablet.jpg) | ![](labor/desk-department-desktop-dark.jpg) |
+
+## Review fixes (ChatGPT, Issue #12 comment 7655140857)
+- **Office staff vs technicians:** `is_inhouse_tech` is now checked for labor providers too; before, the check only ran for production companies. A technician on the company's own roster, or a failed check, keeps the shared home. Tested.
+- **Financial permissions:** crew invoices, pay rates and the Billing link show only when `handles_crew(org)` is true, the same rule as Billing and the `crew_invoices` policy. They are hidden when the check fails. Tested.
+- **Unresolved older requests:** a new "Past requests still open" section and tile: routed requests from the last 60 days that never got their full crew.
+- **Accurate counts:**
+  - lists are bounded: requests 100, past 50, hours 8, gigs 20, invoices 5;
+  - tiles use exact database counts;
+  - hours are filtered to the labor org in the query (an inner join), so the count is exact;
+  - "and N more" notes appear when a list is cut.
+- **Real Shell integration:** new tests render the home page inside the **actual** Shell. They check the menu each role gets, the active Home item, Feature Management hiding Gigs (in the menu and on the desk), and the company scope on `<main>`.
+
+## Labor pages
+- **Company styles for all company views:** `companyStaff(s)` gives production, labor-provider and planner views the shared company styles (`pd.css`). Freelancer-only views keep their own styles, and dual-role accounts stay unstyled until workspace switching ships.
+- **Gigs (labor provider):** a load error replaces "No gigs posted yet".
+- **Crew and Show Schedule:** a failed shows load shows an error in agenda and calendar views. Failed crew rosters are flagged with "may be missing calls".
+- **Billing:** a crew invoices load error replaces "No crew invoices yet".
+- **Show page (every role):**
+  - if positions or offers fail to load, the page shows an error and **no position list**, so nobody can send duplicate offers or edit positions on partial data;
+  - if worked hours fail to load, hours can't be reviewed;
+  - the roster, quote, files and activity show friendly errors, never raw database messages.
+- **QA:** 174 views, 0 failures, on CI-rendered labor, show-page and real-Shell pages.
+
+| Crew desk inside the real Shell |
+|---|
+| ![](labor/real-shell-labor-desk.jpg) |
