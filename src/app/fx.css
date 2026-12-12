@@ -1,0 +1,34 @@
+/* Freelancer Experience, phase 2: shared brand layer for the freelancer views of My Schedule, Gigs and Invoices.
+   Applied only when the page wraps its content in .fx (independent freelancers, the same gate as the freelancer home).
+   Brand purple #8208C9 (dark-mode text #c48af0) with the app's theme variables; 4px corners; visible keyboard focus.
+   Layout, data and actions are unchanged: this file only restyles what the pages already render. */
+.fx{--fx-p:#8208C9;--fx-p-h:#6e07ab;--fx-p-ink:#8208C9;--fx-p-soft:color-mix(in srgb,#8208C9 9%,transparent);--fx-r:4px}
+html:root[data-app-theme=dark] .fx{--fx-p-ink:#c48af0;--fx-p-soft:color-mix(in srgb,#8208C9 22%,transparent)}
+@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]) .fx{--fx-p-ink:#c48af0;--fx-p-soft:color-mix(in srgb,#8208C9 22%,transparent)}}
+
+.fx .head h1{font-family:Merriweather,Georgia,serif;font-weight:900}
+.fx .box,.fx .empty,.fx .flash,.fx .chip,.fx .btn,.fx .stat,.fx .req,.fx .seg,.fx .seg a,.fx input,.fx select,.fx textarea,
+.fx .pc-cell,.fx .pc-ev,.fx .pc-nm,.fx .ym,.fx .calrow,.fx .wsum .stat{border-radius:var(--fx-r)!important}
+.fx .btn.pri{background:var(--fx-p);border-color:var(--fx-p);color:#fff}
+.fx .btn.pri:hover{background:var(--fx-p-h);border-color:var(--fx-p-h)}
+.fx a.btn:not(.pri){color:var(--ink);text-decoration:none}
+.fx a.btn:not(.pri):hover{border-color:var(--fx-p);color:var(--fx-p-ink)}
+.fx a.hrow{color:var(--ink);text-decoration:none}
+.fx a.hrow:hover b{color:var(--fx-p-ink);text-decoration:underline}
+.fx .empty a,.fx .flash a,.fx summary{color:var(--fx-p-ink)}
+/* Plain text links (event names etc.): brand ink instead of browser blue. Zero-specificity so component link styles still win. */
+:where(.fx) a:where(:not(.btn,.hrow)){color:var(--fx-p-ink)}
+.fx a:focus-visible,.fx button:focus-visible,.fx summary:focus-visible,.fx input:focus-visible,.fx select:focus-visible,.fx textarea:focus-visible{outline:2px solid var(--fx-p-ink);outline-offset:2px}
+.fx .bh h2{font-size:18px}
+
+/* My Schedule: next call card in brand colours (replaces the dark sidebar-coloured card for freelancers). */
+.fx .fx-next{border-left:4px solid var(--fx-p)!important;background:var(--card)}
+.fx .fx-next h2{color:var(--fx-p-ink)}
+.fx .seg a.on{box-shadow:inset 0 -2px 0 var(--fx-p)}
+.fx .pc-cell.today{border-color:var(--fx-p)!important}
+.fx .wsum .stat b{font-family:Merriweather,Georgia,serif;color:var(--fx-p-ink)}
+
+/* Gigs and Invoices */
+.fx .box.stat b{font-family:Merriweather,Georgia,serif}
+.fx [data-testid="gig-rate-shown"]{color:var(--fx-p-ink)}
+@media (prefers-reduced-motion:reduce){.fx *{transition:none!important}}
