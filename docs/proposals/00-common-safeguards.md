@@ -62,7 +62,12 @@ These follow ChatGPT's mandatory safeguards (Issue #12, comment 7654684171). The
 2. **Code:** revert the merge commit.
 3. **Schema:** `supabase/rollback/<migration>_rollback.sql`, tested in the dry-run. It drops new functions, policies and tables, and removes new columns. **Data in the new tables is lost by design.** Before running it, export it with `supabase/scripts/export_<feature>.sql` (a read-only COPY to CSV run by an admin).
 
-## Revision 3 (answers to comment 7655140857; supersedes the sections above where they differ)
+## Revision 3 (answers to comments 7655140857 and 7656899093)
+**Where earlier sections differ, this section wins:**
+- section 2 is replaced by 2a: use `feature_on`, never `feature_enabled` directly;
+- section 6 is replaced by 6a: rollback is non-destructive by default;
+- section 4 is extended by 4a: the dry-run workflow is its own PR;
+- section 7 is extended by 7a: plan limits checked, spend cap still to be confirmed.
 
 ### 2a. Feature flag semantics (verified in the pilot database, read-only)
 - **Signature:** `public.feature_enabled(p_key text, p_user uuid) returns boolean`.
@@ -75,7 +80,15 @@ These follow ChatGPT's mandatory safeguards (Issue #12, comment 7654684171). The
   6. The `starts_at` and `ends_at` window applies.
   7. `beta` means internal accounts only; then categories, plans, markets and `rollout_pct`.
 - **Consequences for these features:**
-  - every new RLS policy and RPC uses a **fail-closed wrapper**: `public.feature_on(k)` is `exists (select 1 from public.feature_flags where key = k) and public.feature_enabled(k, auth.uid())`. A missing row means **off**;
+  - every new RLS policy and RPC uses a **fail-closed wrapper**, `public.feature_on(k)`. It's a `security definer`, `stable`, `search_path = ''` SQL function:
+    ```sql
+    select coalesce((select f.status <> 'off' and not f.emergency_off from public.feature_flags f where f.key = k), false)
+           and public.feature_enabled(k, auth.uid())
+    ```
+    - a missing row is **off** (`coalesce(…, false)`);
+    - `status = 'off'` or `emergency_off` is **off even for users in `allow_users`**. `feature_enabled` alone would let `allow_users` through; the wrapper doesn't;
+    - with `beta` or `on`, the existing rules apply, including `allow_users`;
+    - **execution context:** inside RLS policies and RPCs, `auth.uid()` is the caller's id, taken from the request's JWT claims. That holds because PostgREST sets `request.jwt.claims` for every request, including inside `security definer` functions. The dry-run tests check it by impersonating with `set local request.jwt.claims` and asserting that the wrapper sees the right user. `service_role` calls (the Edge Function) pass no user and get `false`, unless a function explicitly runs as a trusted job with no user (documented per function).
   - each migration inserts its flag row **first, in the same transaction**, with `status = 'off'`, `allow_users = '{}'` and `rollout_pct = 100`;
   - a pre-flight check in the dry-run asserts `allow_users` is empty for the four keys;
   - any later `allow_users` entry is a founder action, logged by the existing admin audit.
