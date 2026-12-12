@@ -11,16 +11,17 @@
 | #33 Branding Phase A | `claude/branding-a` → #32 | `da7f517` | CI green (102/102); code only |
 | #34 Workspaces | `claude/workspaces` → #33 | `4e133b8` | CI green (109/109); ships off; migration not applied; local DB 10/10 |
 | #35 Run of show | `claude/ros` → #34 | `9c93414` | CI green (113/113); ships off; migration not applied; local DB 42/42, rollback 8/8 |
+| #36 Floor plans | `claude/floor-plans` → #35 | `321a9bd` | CI green (119/119); ships off; not applied/deployed/scheduled; local DB 75/75, concurrency 6/6, rollback 9/9 |
 | #27 Landing | `claude/landing-redesign` → `main` | `69c6d55` | CI green; independent |
 | #28 Proposals (docs) | `claude/proposals` → `main` | `3b678ca` | approved for draft implementation |
 | #24 Bridge | `claude/bridge-v1` | `2238bff` | inactive; awaiting security review |
 | #30 Token policy | `claude/token-conservation` → `design/ai-collaboration` | this PR | awaiting review |
 
-**Release order:** #23 → #25 → #26 → #29 → #31 → #32 → #33 → #34 → #35. #27 and #30 are independent.
+**Release order:** #23 → #25 → #26 → #29 → #31 → #32 → #33 → #34 → #35 → #36. #27 and #30 are independent.
 
 **Next:**
-1. Floor plans (stacked on #35, ships off, private bucket, no automatic deletion of superseded plans).
-2. Branding Phase B (separate PR, ships off).
+1. Branding Phase B (separate PR, ships off).
+2. Floor plans activation needs approval of a new cleanup worker secret and Edge Function deploys.
 3. Draft CI dry-run workflow PR; #32 staff-scope and #33 contrast checks.
 4. Bridge stays inactive pending security approval.
 
