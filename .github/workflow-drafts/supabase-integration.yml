@@ -1,14 +1,6 @@
-# DRAFT, NOT ACTIVE. GitHub runs only files in .github/workflows/; this file sits in workflow-drafts/ until it is
-# reviewed and approved, then moved. Purpose: real migration-stack, Storage API, Edge Function auth and grant tests
-# on a THROWAWAY local Supabase stack inside the runner. It never connects to the pilot.
-#
-# Secretless by design: uses no repository or environment secrets. The local stack prints its own demo keys, which
-# exist only inside this runner and are discarded when it stops.
-#
-# BEFORE ACTIVATION (reviewer):
-#   - Replace each "@vN" below with the full 40-character commit SHA of that release (pinning). Marked PIN.
-#   - Confirm the Supabase CLI version.
-#   - Decide triggers. Draft: manual only (workflow_dispatch). Optionally add pull_request after a dry run.
+# DRAFT, NOT ACTIVE. GitHub runs only .github/workflows/; this file stays in workflow-drafts/ until separately
+# reviewed and approved. Real migration stack, Storage API, Edge Function auth and grants for all four features, on a
+# THROWAWAY local Supabase stack inside the runner. Never the pilot; no repository or environment secrets.
 name: Supabase integration (local, secretless)
 on:
   workflow_dispatch:
@@ -17,34 +9,64 @@ permissions:
 concurrency:
   group: supabase-integration-${{ github.ref }}
   cancel-in-progress: true
+env:
+  SUPABASE_CLI_VERSION: "2.122.1"
+  # Official checksums.txt of release v2.122.1, entry supabase_2.122.1_linux_amd64.tar.gz (verified 2026-12-12).
+  SUPABASE_CLI_SHA256: "3e54b98e5ead7be0a3b0753526833d4cc9a55304e4d57da0d72f1efc342738ea"
+  SUPABASE_TELEMETRY_DISABLED: "1"
 jobs:
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4            # PIN
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4          # PIN
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - uses: supabase/setup-cli@v1          # PIN
-        with:
-          version: 2.65.5                    # confirm before activation
+      - name: Install Supabase CLI (exact version, SHA-256 verified)
+        run: |
+          set -euo pipefail
+          f="supabase_${SUPABASE_CLI_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL --proto '=https' -o "$RUNNER_TEMP/$f" "https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/$f"
+          echo "${SUPABASE_CLI_SHA256}  $RUNNER_TEMP/$f" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP" supabase
+          "$RUNNER_TEMP/supabase" --version | grep -qx "${SUPABASE_CLI_VERSION}"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - run: npm ci
-      # Local project config only (not committed). Starting the stack applies every file in supabase/migrations.
-      - run: supabase init --force
-      - run: supabase start -x studio,imgproxy,inbucket,vector,logflare,supavisor
-      - name: Serve Edge Functions (plans-verify keeps JWT verification on)
+      - name: Local project config (not committed), uniquely named so cleanup touches only this stack
         run: |
-          nohup supabase functions serve > functions.log 2>&1 &
-          for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:54321/functions/v1/plans-verify && break; sleep 2; done
-      - name: Integration tests
+          set -euo pipefail
+          supabase init --force
+          sed -i "s/^project_id = .*/project_id = \"myav-int-${GITHUB_RUN_ID}\"/" supabase/config.toml
+          grep -qx "project_id = \"myav-int-${GITHUB_RUN_ID}\"" supabase/config.toml
+      - name: Start the stack (applies every migration in supabase/migrations)
+        run: supabase start -x studio,imgproxy,mailpit,vector,logflare,supavisor,postgres-meta
+      - name: Verify container image digests against the reviewed lock file
+        run: node tests/integration/check-images.mjs .github/workflow-drafts/supabase-images.lock "myav-int-${GITHUB_RUN_ID}"
+      - name: Export local stack settings (strict allow-listed parsing, no eval)
+        run: supabase status -o env | node tests/integration/parse-status.mjs >> "$GITHUB_ENV"
+      - name: Serve Edge Functions and wait for readiness (fails on timeout)
         run: |
-          eval "$(supabase status -o env | sed 's/^/export /')"
-          export INT_API_URL="$API_URL" INT_ANON_KEY="$ANON_KEY" INT_SERVICE_KEY="$SERVICE_ROLE_KEY"
-          node --test tests/integration/*.int.mjs
+          set -euo pipefail
+          nohup supabase functions serve > "$RUNNER_TEMP/functions.log" 2>&1 &
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-redirs 0 -X POST "${INT_API_URL}/functions/v1/plans-verify" || true)
+            [ "$code" = "401" ] && exit 0
+            sleep 2
+          done
+          echo "Edge Functions not ready after 120 s"; tail -n 100 "$RUNNER_TEMP/functions.log"; exit 1
+      - name: Integration tests (mandatory environment; fails on zero tests or any skip)
+        env:
+          INT_REQUIRED: "1"
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/integration/*.int.mjs | tee "$RUNNER_TEMP/int.tap"
+          pass=$(grep -E '^# pass ' "$RUNNER_TEMP/int.tap" | awk '{print $3}'); skip=$(grep -E '^# skipped ' "$RUNNER_TEMP/int.tap" | awk '{print $3}')
+          [ "${pass:-0}" -gt 0 ] && [ "${skip:-1}" -eq 0 ] || { echo "Integration run had zero passing tests or skipped tests"; exit 1; }
       - if: failure()
-        run: tail -n 200 functions.log || true
+        run: tail -n 200 "$RUNNER_TEMP/functions.log" || true
       - if: always()
-        run: supabase stop --no-backup
+        name: Stop ONLY this run's stack
+        run: supabase stop --no-backup --project-id "myav-int-${GITHUB_RUN_ID}" || true

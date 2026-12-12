@@ -1,0 +1,4 @@
+# Reviewed container image digests for Supabase CLI 2.122.1 (one "repository@sha256:digest" per line).
+# PENDING: could not be resolved in the development environment (registries not reachable there). The reviewer fills
+# these from the CLI's published image list before activation; check-images.mjs fails while any PENDING line remains.
+PENDING
