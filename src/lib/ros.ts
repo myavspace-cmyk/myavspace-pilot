@@ -47,6 +47,47 @@ export function rosError(m: string) {
   if (/ROS_CONFLICT/.test(m)) return "Someone changed this room's run of show. Reload to see their changes, then edit again.";
   if (/ROS_GAP/.test(m)) return m.replace(/^.*ROS_GAP:\s*/, "This time doesn't exist: ");
   if (/off/i.test(m)) return "Run of show is switched off.";
+  if (/Detach them first/.test(m)) return "Crew requests use this room. Tick \"also clear crew assignments\" to remove it.";
+  if (/Only a production admin/.test(m)) return "Only a production admin can change sharing or the time zone.";
+  if (/not on this show/.test(m)) return "That company isn't on this show.";
+  if (/Unknown time zone/.test(m)) return "Choose a time zone from the list.";
+  if (/not found/i.test(m)) return "That room or crew position no longer exists. Reload the page.";
   if (/Not allowed|production company/i.test(m)) return "You can't edit this run of show.";
   return "Couldn't save the run of show. Check the times and try again.";
+}
+
+/** CSV import (same rules as the text editor). Columns: start, end, title, type, owner, notes; header row optional.
+ *  start/end like 09:00 or 01:30b; end "02:00+" ends the next day. RFC 4180 quoting. */
+export function parseCsv(text: string): string[][] {
+  const rows: string[][] = []; let row: string[] = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; continue; }
+    if (ch === '"') q = true; else if (ch === ",") { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((c) => c.trim()));
+}
+export function parseRosCsv(text: string): { items: RosItem[]; errors: string[] } {
+  if (text.length > 200_000) return { items: [], errors: ["The file is too large (up to 200 KB)."] };
+  let rows = parseCsv(text);
+  if (rows[0] && /^start$/i.test(rows[0][0]?.trim() ?? "")) rows = rows.slice(1);
+  if (rows.length > 300) return { items: [], errors: ["Up to 300 items per room and day."] };
+  const items: RosItem[] = []; const errors: string[] = [];
+  rows.forEach((r, i) => {
+    const n = i + 1, [st = "", en = "", title = "", kind = "", owner = "", notes = ""] = r.map((c) => c.trim());
+    const s = T.exec(st), next = en.endsWith("+"), e = en ? T.exec(next ? en.slice(0, -1) : en) : null;
+    if (!s || (en && !e)) { errors.push(`Row ${n}: times look like 09:00 or 9:00 (24-hour).`); return; }
+    if (!title || title.length > 140) { errors.push(`Row ${n}: a title of 1 to 140 characters is required.`); return; }
+    const k = kind ? kind.toLowerCase().replace(/[\s-]/g, "_") : "segment";
+    if (!(ROS_KINDS as readonly string[]).includes(k)) { errors.push(`Row ${n}: unknown type "${kind}".`); return; }
+    if (owner.length > 40 || notes.length > 2000) { errors.push(`Row ${n}: owner or notes too long.`); return; }
+    const starts = hm(s), ends = e ? hm(e) : null;
+    if (next && !ends) { errors.push(`Row ${n}: "+" needs an end time.`); return; }
+    if (ends && !next && ends <= starts && !(fold(e?.[3]) > fold(s[3]))) { errors.push(`Row ${n}: the end is before the start. Add "+" if it ends the next day.`); return; }
+    items.push({ starts, ends, ends_next_day: next, start_fold: fold(s[3]), end_fold: e ? fold(e[3]) : 0, kind: k, title, owner_position: owner || null, notes: notes || null });
+  });
+  return { items, errors };
 }
