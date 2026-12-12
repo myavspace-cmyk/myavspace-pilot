@@ -83,6 +83,10 @@ html:root[data-app-theme=dark] .fh,html:root[data-app-theme=dark] .fh-head{--fh-
 .fh-prog ul{margin:0;padding-left:16px;font-size:14px;display:grid;gap:4px;min-width:0}
 .fh-prog a{color:var(--fh-p-ink)}
 
+/* Calendar placement: side column on wide screens, after booking offers on phones (one copy displayed). */
+.fh-cal-main{display:none;margin-top:16px}
+@media (max-width:860px){.fh-cal-main{display:block}.fh-cal-side{display:none}}
+
 /* Tablet: narrower side column. Phone: one column, glance tiles two by two. */
 @media (max-width:1100px){.fh{grid-template-columns:minmax(0,1fr) 280px}}
 @media (max-width:860px){.fh{grid-template-columns:1fr}.fh-side{position:static}.fh-pair{grid-template-columns:1fr}.fh-glance{grid-template-columns:repeat(2,minmax(0,1fr))}}

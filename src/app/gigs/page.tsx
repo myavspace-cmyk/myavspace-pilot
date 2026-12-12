@@ -7,6 +7,8 @@ import Link from "next/link";
 import Shell, { Avatar, Chip, fmtDate, fmtTime, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
+import { showFreelancerHome } from "@/lib/freelancer-home";
+import "@/app/fx.css";
 import { applyGig, closeGig, selectApplicant, withdrawGig } from "./actions";
 
 type OpenGig = { gig_id: string; event_name: string; venue: string | null; city: string | null; position: string; work_date: string; call_time: string;
@@ -25,17 +27,20 @@ export default async function Gigs({ searchParams }: { searchParams: Promise<Rec
   const isLabor = m?.orgs.kind === "labor";
   const shell = (body: React.ReactNode) => (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/gigs" title="Gigs">
+      <div className={showFreelancerHome(s) ? "fx" : undefined}>
       <div className="head"><div><h1>Gigs</h1><p className="sub">{isLabor ? `Open spots ${m.orgs.name} posted for freelancers` : "Open spots labor companies need filled"}</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       <AdSlot placement="gigs_jobs" />
       {body}
+      </div>
     </Shell>
   );
 
   if (m && !isLabor) return shell(<div className="empty">Gigs are posted by labor companies and answered by freelancers. Staffing for your shows is on each show page.</div>);
 
   if (!m) {
-    const { data } = await s.supabase.rpc("open_gigs");
+    const { data, error: gigsError } = await s.supabase.rpc("open_gigs");
+    if (gigsError) return shell(<div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load gigs or your applications. Refresh the page to try again.</div>);
     const gigs = (data ?? []) as OpenGig[];
     const reqMap = await gigReqs(s.supabase, gigs.map((g) => g.gig_id));
     const open = gigs.filter((g) => !g.my_status || g.my_status === "withdrawn");

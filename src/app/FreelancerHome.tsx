@@ -90,6 +90,31 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
   ];
 
   // Unknown call (pending change whose details could not be read): never show the unanswered revision as the call.
+  // The month calendar is rendered in two places: the side column (desktop, tablet) and right after the booking offers
+  // in the main column (phones), so it isn't pushed below every other section. Only one is displayed (CSS display:none
+  // removes the other from the accessibility tree).
+  const calendar = (where: "side" | "main") => (
+        <section className={`box fh-cal-box fh-cal-${where}`} data-testid={where === "side" ? "mini-calendar" : "mini-calendar-mobile"} aria-labelledby={`fh-cal-h-${where}`}>
+          <div className="bh"><h2 id={`fh-cal-h-${where}`}>{monthName}</h2><Link className="small fh-more" href="/schedule">Calendar</Link></div>
+          {err.offers && <LoadError what="your bookings, so the calendar may be incomplete" />}
+          {err.profile && <div className="flash err fh-err" role="alert" data-testid={`availability-error-${where}`}>Couldn&apos;t load your availability, so available, limited and unavailable days aren&apos;t marked.</div>}
+          {todayFallback && <div className="flash fh-err" role="status" data-testid={`clock-fallback-${where}`}>Couldn&apos;t read the platform date; &quot;today&quot; uses the default platform time zone (Chicago).</div>}
+          <table className="fh-cal">
+            <caption className="fh-sr">{monthName}: confirmed calls, offers and availability</caption>
+            <thead><tr>{DOW.map((d) => <th key={d} scope="col" abbr={d}><span aria-hidden="true">{d[0]}</span><span className="fh-sr">{d}</span></th>)}</tr></thead>
+            <tbody>{weeks.map((wk, wi) => <tr key={wi}>{wk.map((d, i) => {
+              if (!d) return <td key={`b${wi}-${i}`} />;
+              const [cls, label] = dayState(d);
+              const n = Number(d.slice(8));
+              return <td key={d} className={`${cls} ${d === today ? "fh-today" : ""} ${d < today ? "fh-past" : ""}`.trim() || undefined} title={label || undefined}
+                aria-current={d === today ? "date" : undefined}>{n}{(label || d === today) && <span className="fh-sr">{d === today ? ", today" : ""}{label ? `, ${label}` : ""}</span>}</td>;
+            })}</tr>)}</tbody>
+          </table>
+          <div className="fh-legend small mut" aria-hidden="true"><span><i className="fh-k fh-booked" />Confirmed</span><span><i className="fh-k fh-offer" />Offer</span><span><i className="fh-k fh-available" />Available</span><span><i className="fh-k fh-limited" />Limited</span><span><i className="fh-k fh-unavailable" />Unavailable</span></div>
+          <Link className="btn sm fh-wide" href="/profile?tab=availability">Set availability</Link>
+        </section>
+  );
+
   const callLine = (r: (typeof rows)[number]) => r.callKnown
     ? <>{fmtDate(r.date)}{r.time ? ` · call ${fmtTime(r.time)}` : ""}{r.hrs != null ? ` · ${r.hrs} h` : ""}</>
     : <>{fmtDate(r.date)} · call time changed, see Schedule</>;
@@ -125,6 +150,8 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
           {err.offers ? <LoadError what="your booking offers" /> : pending.length === 0 ? <div className="empty">No offers waiting. <Link href="/gigs">Browse open gigs</Link> or <Link href="/profile?tab=availability">update your availability</Link>.</div> : <div className="list">{pending.slice(0, 4).map((r) => (
             <Link key={r.id} href="/schedule?v=agenda" className="hrow" data-testid="offer-row"><span><b>{r.title}</b><div className="small mut">{r.position} · {callLine(r)}</div></span><Chip s="sent" label={r.date < today ? "Offer · date passed" : "Offer"} /></Link>))}</div>}
         </section>
+
+        {calendar("main")}
 
         <section className="box sec" data-testid="home-actions" aria-labelledby="fh-acts-h">
           <div className="bh"><h2 id="fh-acts-h">Action required</h2>{todo.length > 5 && <Link href="/notifications" className="small fh-more">See all {todo.length}</Link>}</div>
@@ -167,25 +194,7 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
       </div>
 
       <aside className="fh-side" aria-label="Calendar, profile and verification">
-        <section className="box" data-testid="mini-calendar" aria-labelledby="fh-cal-h">
-          <div className="bh"><h2 id="fh-cal-h">{monthName}</h2><Link className="small fh-more" href="/schedule">Calendar</Link></div>
-          {err.offers && <LoadError what="your bookings, so the calendar may be incomplete" />}
-          {err.profile && <div className="flash err fh-err" role="alert" data-testid="availability-error">Couldn&apos;t load your availability, so available, limited and unavailable days aren&apos;t marked.</div>}
-          {todayFallback && <div className="flash fh-err" role="status" data-testid="clock-fallback">Couldn&apos;t read the platform date; &quot;today&quot; uses the default platform time zone (Chicago).</div>}
-          <table className="fh-cal">
-            <caption className="fh-sr">{monthName}: confirmed calls, offers and availability</caption>
-            <thead><tr>{DOW.map((d) => <th key={d} scope="col" abbr={d}><span aria-hidden="true">{d[0]}</span><span className="fh-sr">{d}</span></th>)}</tr></thead>
-            <tbody>{weeks.map((wk, wi) => <tr key={wi}>{wk.map((d, i) => {
-              if (!d) return <td key={`b${wi}-${i}`} />;
-              const [cls, label] = dayState(d);
-              const n = Number(d.slice(8));
-              return <td key={d} className={`${cls} ${d === today ? "fh-today" : ""} ${d < today ? "fh-past" : ""}`.trim() || undefined} title={label || undefined}
-                aria-current={d === today ? "date" : undefined}>{n}{(label || d === today) && <span className="fh-sr">{d === today ? ", today" : ""}{label ? `, ${label}` : ""}</span>}</td>;
-            })}</tr>)}</tbody>
-          </table>
-          <div className="fh-legend small mut" aria-hidden="true"><span><i className="fh-k fh-booked" />Confirmed</span><span><i className="fh-k fh-offer" />Offer</span><span><i className="fh-k fh-available" />Available</span><span><i className="fh-k fh-limited" />Limited</span><span><i className="fh-k fh-unavailable" />Unavailable</span></div>
-          <Link className="btn sm fh-wide" href="/profile?tab=availability">Set availability</Link>
-        </section>
+        {calendar("side")}
 
         <section className="box sec" data-testid="profile-progress" aria-labelledby="fh-prof-h">
           <div className="bh"><h2 id="fh-prof-h">Profile</h2><Link className="small fh-more" href="/profile" aria-label="Open your profile">Open</Link></div>

@@ -10,7 +10,9 @@ import { createRequire } from "node:module";
 const ROOT = new URL("../../../", import.meta.url);
 const STUBS = {
   "next/link": "link.mjs", "next/headers": "headers.mjs", "next/navigation": "navigation.mjs", "next/image": "image.mjs",
-  "@/lib/supabase/server": "supabase-server.mjs", "server-only": "empty.mjs",
+  "@/lib/supabase/server": "supabase-server.mjs", "server-only": "empty.mjs", "next/cache": "cache.mjs",
+  // Page tests: the app shell, session and ad slot are server components with their own data access.
+  "@/app/Shell": "shell.mjs", "@/lib/session": "session.mjs", "@/app/AdSlot": "adslot.mjs",
 };
 const EXT = ["", ".tsx", ".ts", ".mjs", ".js", "/index.tsx", "/index.ts"];
 const file = (u) => { for (const e of EXT) { const p = fileURLToPath(u) + e; if (existsSync(p) && statSync(p).isFile()) return pathToFileURL(p).href; } return null; };
