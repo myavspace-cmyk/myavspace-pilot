@@ -19,6 +19,7 @@ const file = (u) => { for (const e of EXT) { const p = fileURLToPath(u) + e; if 
 
 export async function resolve(spec, ctx, next) {
   if (STUBS[spec]) return { url: new URL(`./stubs/${STUBS[spec]}`, import.meta.url).href, shortCircuit: true };
+  if (spec === "next/server") return next("next/server.js", ctx); // Next ships it without an ESM "exports" entry
   if (spec.endsWith(".css")) return { url: new URL("./stubs/empty.mjs", import.meta.url).href, shortCircuit: true };
   let target = null;
   if (spec.startsWith("@/")) target = new URL("src/" + spec.slice(2), ROOT);
