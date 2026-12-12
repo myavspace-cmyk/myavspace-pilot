@@ -26,8 +26,8 @@ function LoadError({ what }: { what: string }) {
   return <div className="flash err fh-err" role="alert" data-testid="load-error">Couldn&apos;t load {what}. Refresh the page to try again.</div>;
 }
 
-export default async function FreelancerHome({ sb, userId, todo, todoError, events, eventsError, today }: {
-  sb: SupabaseClient; userId: string; todo: Act[]; todoError: boolean; events: Ev[]; eventsError: boolean; today: string }) {
+export default async function FreelancerHome({ sb, userId, todo, todoError, events, eventsError, today, unread }: {
+  sb: SupabaseClient; userId: string; todo: Act[]; todoError: boolean; events: Ev[]; eventsError: boolean; today: string; unread: number | null }) {
   const [offersQ, changesQ, invsQ, appsQ, slugQ, quizQ] = await Promise.all([
     sb.from("offers").select("id, status, event_id, call_time, hours, location, change_pending, staffing_requests(position, work_date, call_time, hours), events(name, venue, city), worked_hours(hours, status)")
       .eq("freelancer_id", userId).in("status", ["sent", "confirmed"]),
@@ -74,17 +74,37 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
   const comp = pro?.completion;
   const monthName = m0.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
+  // Date tile for the next call (decorative; the full date is in the text next to it).
+  const tile = (d: string) => { const x = new Date(`${d}T12:00:00`); return {
+    dow: x.toLocaleDateString("en-US", { weekday: "short" }), day: x.getDate(), mon: x.toLocaleDateString("en-US", { month: "short" }) }; };
+  // At-a-glance strip: same numbers as the sections below, each linking where the work is done. "—" when the data failed to load.
+  const glance: { k: string; label: string; value: string; href: string; hot: boolean; testid: string }[] = [
+    { k: "next", label: "Next call", value: err.offers ? "—" : next ? `${tile(next.date).mon} ${tile(next.date).day}` : "None", href: next ? `/events/${next.event_id}` : "/schedule?v=agenda", hot: false, testid: "glance-next" },
+    { k: "offers", label: "Offers waiting", value: err.offers ? "—" : String(pending.length), href: "/schedule?v=agenda", hot: !err.offers && pending.length > 0, testid: "glance-offers" },
+    { k: "todo", label: "Action required", value: todoError ? "—" : String(todo.length), href: "/notifications", hot: !todoError && todo.length > 0, testid: "glance-todo" },
+    { k: "unread", label: "Unread notices", value: unread == null ? "—" : String(unread), href: "/notifications", hot: false, testid: "glance-unread" },
+  ];
+
   const callLine = (r: (typeof rows)[number]) => <>{fmtDate(r.date)}{r.time ? ` · call ${fmtTime(r.time)}` : ""}{r.hrs != null ? ` · ${r.hrs} h` : ""}</>;
 
   return (
     <div className="fh" data-testid="freelancer-home">
+      <nav className="fh-glance" aria-label="At a glance" data-testid="fh-glance">
+        {glance.map((g) => <Link key={g.k} href={g.href} className={`fh-tile${g.hot ? " fh-hot" : ""}`} data-testid={g.testid}>
+          <span className="fh-tile-l">{g.label}</span><b className="fh-tile-v">{g.value}</b></Link>)}
+      </nav>
       <div className="fh-main">
         <section className="box fh-next" data-testid="next-call" aria-labelledby="fh-next-h">
           <div className="bh"><h2 id="fh-next-h">Next call</h2><Link className="small fh-more" href="/schedule?v=agenda">Schedule</Link></div>
           {err.offers ? <LoadError what="your bookings" /> : !next ? <div className="empty">No confirmed calls coming up. New booking offers show up here and in Schedule.</div> : <>
-            <div className="fh-next-t"><b>{next.title}</b><span className="small mut">{next.position}</span></div>
-            <div className="fh-next-when" data-testid="next-call-when">{next.callKnown ? callLine(next) : <>{fmtDate(next.date)} · call time changed, see Schedule</>}</div>
-            {next.place && <div className="small mut">{next.place}</div>}
+            <div className="fh-next-body">
+              <div className="fh-date" aria-hidden="true"><span>{tile(next.date).dow}</span><b>{tile(next.date).day}</b><span>{tile(next.date).mon}</span></div>
+              <div className="fh-next-info">
+                <div className="fh-next-t"><b>{next.title}</b><span className="small mut">{next.position}</span></div>
+                <div className="fh-next-when" data-testid="next-call-when">{next.callKnown ? callLine(next) : <>{fmtDate(next.date)} · call time changed, see Schedule</>}</div>
+                {next.place && <div className="small mut">{next.place}</div>}
+              </div>
+            </div>
             {next.change_pending && <div className="fh-change" data-testid="call-change" role="status"><b>Call change waiting for your answer:</b>{" "}
               {next.change ? <>{next.change.new_call ? fmtTime(next.change.new_call) : "time unchanged"}{next.change.new_hours ? `, ${next.change.new_hours} h` : ""}{next.change.new_location ? `, ${next.change.new_location}` : ""}{next.change.reason ? ` (${next.change.reason})` : ""}. </>
                 : <>details are in Schedule. </>}<Link href="/schedule?v=agenda">Respond</Link></div>}
@@ -94,8 +114,8 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
         </section>
 
         <section className="box sec" data-testid="pending-offers" aria-labelledby="fh-offers-h">
-          <div className="bh"><h2 id="fh-offers-h">Booking offers</h2>{!err.offers && <span className="chip">{pending.length}</span>}<Link className="small fh-more" href="/schedule?v=agenda">Answer in Schedule</Link></div>
-          {err.offers ? <LoadError what="your booking offers" /> : pending.length === 0 ? <div className="empty">No offers waiting.</div> : <div className="list">{pending.slice(0, 4).map((r) => (
+          <div className="bh"><h2 id="fh-offers-h">Booking offers</h2>{!err.offers && <span className={`chip fh-count${pending.length ? " fh-count-on" : ""}`}>{pending.length}</span>}<Link className="small fh-more" href="/schedule?v=agenda">Answer in Schedule</Link></div>
+          {err.offers ? <LoadError what="your booking offers" /> : pending.length === 0 ? <div className="empty">No offers waiting. <Link href="/gigs">Browse open gigs</Link> or <Link href="/profile?tab=availability">update your availability</Link>.</div> : <div className="list">{pending.slice(0, 4).map((r) => (
             <Link key={r.id} href="/schedule?v=agenda" className="hrow"><span><b>{r.title}</b><div className="small mut">{r.position} · {callLine(r)}</div></span><Chip s="sent" label="Offer" /></Link>))}</div>}
         </section>
 
