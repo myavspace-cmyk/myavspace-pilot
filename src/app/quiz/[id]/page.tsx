@@ -1,3 +1,4 @@
+import { showFreelancerHome } from "@/lib/freelancer-home";
 import Link from "next/link";
 import Shell from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -20,7 +21,7 @@ export default async function TakeQuiz({ params, searchParams }: { params: Promi
   const pass = live?.pass_pct ?? 80;
   const name = pos ? `${pos.acronym ?? ""}${pos.acronym ? " · " : ""}${pos.title}` : "Quiz";
   const shell = (body: React.ReactNode) => (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/quiz" title="Skills quiz">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} active="/quiz" title="Skills quiz">
       <div className="head"><div><h1>{name}</h1><p className="sub"><Link href="/quiz">← All quizzes</Link></p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       {body}

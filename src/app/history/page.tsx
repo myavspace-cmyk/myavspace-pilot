@@ -1,3 +1,4 @@
+import { showFreelancerHome } from "@/lib/freelancer-home";
 import Link from "next/link";
 import Shell, { fmtDate } from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -13,7 +14,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const s = await requireUser();
   const free = s.memberships.length === 0;
-  const [{ data: shows }, { data: mine }] = await Promise.all([
+  const [{ data: shows, error: showsErr }, { data: mine, error: mineErr }] = await Promise.all([
     s.supabase.rpc("history_shows"),
     s.supabase.from("show_notes").select("event_id, went_well, improve, remember, shared").eq("author", s.user.id),
   ]);
@@ -24,18 +25,21 @@ export default async function History({ searchParams }: { searchParams: Promise<
   const shared = new Map(withShared.map((x, i) => [x.event_id, (sharedRows[i].data ?? []) as Shared[]]));
   const shareTo = free ? "the labor company that booked you" : s.memberships[0]?.orgs?.name ?? "your company";
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/history" title="History">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} active="/history" title="History">
       <div className="head"><div><h1>History</h1><p className="sub">Past shows and what you learned from each one.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       <div className="sim-note">Notes are private unless you tick &quot;Share&quot;. Shared notes go to {shareTo}.</div>
-      {list.length === 0 && <div className="empty" style={{ marginTop: 16 }}>No past shows yet. Shows land here the day after they end.</div>}
+      {showsErr && <div className="flash err" style={{ marginTop: 16 }} data-testid="load-error">Your past shows couldn&apos;t load. Refresh to try again.</div>}
+      {/* If your saved notes can't be read, the forms would look empty and saving would overwrite them, so they're held back. */}
+      {!showsErr && mineErr && <div className="flash err" style={{ marginTop: 16 }} data-testid="notes-error">Your saved notes couldn&apos;t load, so editing is paused to avoid overwriting them. Refresh to try again.</div>}
+      {!showsErr && list.length === 0 && <div className="empty" style={{ marginTop: 16 }}>No past shows yet. Shows land here the day after they end.</div>}
       {list.map((x) => {
         const n = notes.get(x.event_id);
         return (
           <section key={x.event_id} id={`e-${x.event_id}`} className="box sec" data-testid="history-show" data-name={x.name}>
             <div className="bh"><h2><Link href={`/events/${x.event_id}`}>{x.name}</Link></h2><span className="small mut">{ROLE[x.my_role] ?? x.my_role}</span></div>
             <p className="small mut" style={{ margin: "0 0 10px" }}>{fmtDate(x.start_date)}{x.end_date !== x.start_date ? ` to ${fmtDate(x.end_date)}` : ""}{x.venue ? ` · ${x.venue}` : ""}{x.city ? `, ${x.city}` : ""}{x.positions ? ` · You worked: ${x.positions}` : ""}</p>
-            <details open={!n} data-testid="history-notes">
+            {!mineErr && <details open={!n} data-testid="history-notes">
               <summary className="small"><b>{n ? `Your notes${n.shared ? " (shared)" : " (private)"}` : "Add your notes"}</b></summary>
               <form action={saveNote} className="sec" style={{ display: "grid", gap: 8 }}>
                 <input type="hidden" name="event" value={x.event_id} />
@@ -45,7 +49,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
                 <label className="row small"><input type="checkbox" name="shared" defaultChecked={n?.shared ?? false} data-testid="note-shared" /> Share with {shareTo}</label>
                 <div><button className="btn pri" data-testid="note-save">Save notes</button></div>
               </form>
-            </details>
+            </details>}
             {(shared.get(x.event_id) ?? []).length > 0 && (
               <div className="sec" data-testid="shared-notes"><b className="small">Shared by your team</b>
                 {(shared.get(x.event_id) ?? []).map((o, i) => (

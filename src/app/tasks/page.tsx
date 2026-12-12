@@ -1,3 +1,4 @@
+import { platformToday, showFreelancerHome } from "@/lib/freelancer-home";
 import Link from "next/link";
 import Shell, { fmtDate } from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -12,10 +13,11 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<Re
   const s = await requireUser();
   const m = s.memberships[0];
   const tab = TABS.some(([k]) => k === sp.tab) ? sp.tab! : "all";
-  const [{ data }, { data: who }, { data: evs }] = await Promise.all([
+  const [{ data, error: tasksErr }, { data: who }, { data: evs }, todayRpc] = await Promise.all([
     s.supabase.from("tasks").select("id, org_id, event_id, title, owner, due, done, orgs(name), events(name)").order("due", { ascending: true, nullsFirst: false }),
     m ? s.supabase.rpc("task_assignees", { p_org: m.org_id }) : Promise.resolve({ data: [] }),
     m ? s.supabase.from("events").select("id, name").order("start_date") : Promise.resolve({ data: [] as { id: string; name: string }[] }),
+    s.supabase.rpc("pilot_today"),
   ]);
   let list = (data ?? []) as unknown as Task[];
   if (!m) list = list.filter((t) => t.owner === s.user.id);
@@ -28,9 +30,10 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<Re
   const names = new Map(((on ?? []) as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name]));
   const groups = new Map<string, Task[]>();
   list.forEach((t) => { const k = t.events?.name ?? "General"; groups.set(k, [...(groups.get(k) ?? []), t]); });
-  const today = new Date().toISOString().slice(0, 10);
+  // Platform date, as on Schedule and Notifications (the server clock is UTC, a day ahead every evening in Chicago).
+  const today = platformToday(todayRpc).today;
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/tasks" title="Tasks">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} active="/tasks" title="Tasks">
       <div className="head"><div><h1>{m ? "Checklists" : "My tasks"}</h1><p className="sub">{m ? "Assign checklist items with owners and due dates." : "Tasks companies assigned to you."}</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       <div className="tabs">{TABS.map(([k, l]) => <Link key={k} href={k === "all" ? "/tasks" : `/tasks?tab=${k}`} className={tab === k ? "on" : ""}>{l}</Link>)}</div>
@@ -44,7 +47,7 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<Re
           <button className="btn pri" data-testid="add-task">Add task</button>
         </form>
       )}
-      {list.length === 0 && <div className="empty">{m ? "No tasks here." : "Nothing assigned to you."}</div>}
+      {tasksErr ? <div className="flash err" data-testid="load-error">Tasks couldn&apos;t load. Refresh to try again.</div> : list.length === 0 && <div className="empty">{m ? "No tasks here." : "Nothing assigned to you."}</div>}
       {[...groups.entries()].map(([g, ts]) => (
         <section key={g} className="box sec"><div className="bh"><h2>{g}</h2></div>
           <div className="list">{ts.map((t) => (

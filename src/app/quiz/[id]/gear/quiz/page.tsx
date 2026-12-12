@@ -1,3 +1,4 @@
+import { showFreelancerHome } from "@/lib/freelancer-home";
 import Link from "next/link";
 import Shell from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -12,7 +13,7 @@ export default async function GearQuiz({ params, searchParams }: { params: Promi
   const s = await requireUser();
   const { data: pos } = await s.supabase.from("av_positions").select("acronym, title").eq("id", id).maybeSingle();
   const shell = (body: React.ReactNode) => (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/quiz" title="Gear quiz">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} active="/quiz" title="Gear quiz">
       <div className="head"><div><h1>{pos ? `${pos.acronym} gear quiz` : "Gear quiz"}</h1><p className="sub"><Link href={`/quiz/${id}/gear`}>← {pos?.acronym ?? ""} gear list</Link></p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       {body}
