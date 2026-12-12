@@ -144,7 +144,7 @@ async function act(fn, form, state) {
   globalThis.__TEST_SESSION__ = { supabase: sb };
   const fd = new FormData(); Object.entries(form).forEach(([k, v]) => fd.set(k, v));
   let to = ""; try { await fn(fd); } catch (e) { to = String(e.message); }
-  return { to: decodeURIComponent(to), saves: sb.calls.filter((c) => c[1] === "admin_landing_save").map((c) => c[2].p) };
+  return { to: decodeURIComponent(to.replace(/\+/g, " ")), saves: sb.calls.filter((c) => c[1] === "admin_landing_save").map((c) => c[2].p) };
 }
 test("Actions: suggested copy refuses to overwrite unpublished work without confirmation; keeps undo copy; undo restores; publish strips it", { skip: skip || !actions }, async () => {
   const dirty = { draft: { ...LIVE, hero: { ...LIVE.hero, title1: "MY UNPUBLISHED HEADLINE" } }, unpublished_changes: true };
