@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fmtDate } from "@/app/Shell";
 import { formatRos } from "@/lib/ros";
-import { saveRosDay, saveRosRoom } from "./ros-actions";
+import { importRosCsv, saveRosDay, saveRosRoom } from "./ros-actions";
+import RosManage from "./RosManage";
 
 // Show page: rooms and their run of show (feature "ros", ships off). Fail-closed: if the flag check errors or is off,
 // nothing renders. Rows come through row-level security, so each person sees only the rooms they may see.
@@ -58,10 +59,18 @@ export default async function RunOfShow({ sb, eventId, start, end, selRoom, selD
                     <textarea name="items" rows={8} defaultValue={formatRos(list)} data-testid="ros-editor" /></label>
                   <div><button className="btn sm pri" data-testid="ros-save">Save {fmtDate(day)}</button></div>
                 </form>
+                <form action={importRosCsv} className="inl" data-testid="ros-csv" style={{ marginTop: 8 }}>
+                  <input type="hidden" name="event" value={eventId} /><input type="hidden" name="room" value={r.id} /><input type="hidden" name="day" value={day} /><input type="hidden" name="version" value={r.ros_version} />
+                  <label className="f">Import CSV (start, end, title, type, owner, notes)<input type="file" name="file" accept=".csv,text/csv" required /></label>
+                  <label className="small"><input type="checkbox" name="confirm" /> Replace {fmtDate(day)}</label>
+                  <button className="btn sm">Import</button>
+                </form>
               </details>)}
           </div>);
       })}
       {moreRooms && <p className="small mut" data-testid="ros-more-rooms">Showing the first {MAX_ROOMS} rooms.</p>}
+      <p className="small"><a href={`/events/${eventId}/run-of-show?day=${day}`} target="_blank" rel="noopener noreferrer" data-testid="ros-print">Printable run of show for {fmtDate(day)}</a></p>
+      {addQ.data === true && rooms.length > 0 && <RosManage sb={sb} eventId={eventId} rooms={rooms} tz={(tzQ.data as string | null) ?? null} />}
       {addQ.data === true && (
         <form action={saveRosRoom} className="inl" data-testid="ros-add-room">
           <input type="hidden" name="event" value={eventId} />

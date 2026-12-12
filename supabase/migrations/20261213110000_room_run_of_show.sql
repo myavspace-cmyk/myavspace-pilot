@@ -277,11 +277,30 @@ begin
   end loop;
 end $$;
 
+-- Crew room assignment: production staff (not in-house technicians) put a crew request in a room of the same show,
+-- or clear it. The composite (event, room) foreign key also guarantees the room belongs to the request's show.
+create or replace function public.ros_assign_room(p_event uuid, p_request uuid, p_room uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare pos text; rn text;
+begin
+  if (select auth.uid()) is null or not public.feature_on('ros') then raise exception 'Run of show is off'; end if;
+  if not public.ros_is_producer(p_event) then raise exception 'Only the production company can assign rooms'; end if;
+  perform 1 from public.events where id = p_event for update;
+  select position into pos from public.staffing_requests where id = p_request and event_id = p_event for update;
+  if pos is null then raise exception 'Crew request not found'; end if;
+  if p_room is not null then
+    select name into rn from public.event_rooms where event_id = p_event and id = p_room;
+    if rn is null then raise exception 'Room not found'; end if;
+  end if;
+  update public.staffing_requests set room_id = p_room where id = p_request and event_id = p_event;
+  insert into public.activity (event_id, actor, action, detail) values (p_event, (select auth.uid()), 'ros_room_assigned', pos || ' -> ' || coalesce(rn, 'no room'));
+end $$;
+
 revoke execute on function public.ros_tz_guard(), public.ros_event_tz(uuid), public.ros_event_tz_internal(uuid), public.ros_delegation_valid(uuid, uuid), public.ros_is_producer(uuid),
   public.ros_can_edit(uuid, uuid), public.ros_can_read(uuid, uuid), public.ros_resolve(date, time, text, smallint), public.ros_notify(uuid, uuid, date, text),
   public.ros_room_save(uuid, uuid, text, text, int, text), public.ros_room_delete(uuid, uuid, boolean), public.ros_items_replace(uuid, uuid, date, int, jsonb),
-  public.ros_access_set(uuid, uuid, uuid, text), public.ros_event_tz_set(uuid, text, jsonb) from public, anon;
+  public.ros_access_set(uuid, uuid, uuid, text), public.ros_event_tz_set(uuid, text, jsonb), public.ros_assign_room(uuid, uuid, uuid) from public, anon;
 revoke execute on function public.ros_notify(uuid, uuid, date, text), public.ros_tz_guard(), public.ros_event_tz_internal(uuid) from authenticated;
 grant execute on function public.ros_room_save(uuid, uuid, text, text, int, text), public.ros_room_delete(uuid, uuid, boolean),
   public.ros_items_replace(uuid, uuid, date, int, jsonb), public.ros_access_set(uuid, uuid, uuid, text), public.ros_event_tz_set(uuid, text, jsonb),
-  public.ros_can_edit(uuid, uuid), public.ros_can_read(uuid, uuid), public.ros_event_tz(uuid) to authenticated;
+  public.ros_can_edit(uuid, uuid), public.ros_can_read(uuid, uuid), public.ros_event_tz(uuid), public.ros_assign_room(uuid, uuid, uuid) to authenticated;
