@@ -91,7 +91,17 @@ select pg_temp.ok(public.ros_resolve('2026-10-25', '01:30', 'Europe/London', 1::
 select pg_temp.ok(public.ros_resolve('2026-11-01', '23:00', 'America/Chicago', 0::smallint) = '2026-11-02 05:00+00', 'normal time after the overlap');
 
 -- time zone: no direct writes; change recomputes; stale versions refused
-select pg_temp.fails(format($$update public.events set timezone = 'Europe/London' where id = %L$$, :'E1'), 'recomputes every room', 'direct timezone write blocked');
+grant select, update on public.events to authenticated;  -- stand-in for any client update right on events; the trigger must still refuse
+begin; select pg_temp.as_user(:'A1');
+  select pg_temp.fails(format($$update public.events set timezone = 'Europe/London' where id = %L$$, :'E1'), 'recomputes every room', 'direct timezone write blocked (client role)');
+  select set_config('mavs.ros_tz_change', 'on', true);
+  select pg_temp.fails(format($$update public.events set timezone = 'Europe/London' where id = %L$$, :'E1'), 'recomputes every room', 'caller-set setting cannot bypass the timezone guard');
+rollback; reset role;
+revoke select, update on public.events from authenticated;
+-- time zone reads: only people who may read the show; flag included
+begin; select pg_temp.as_user(:'A1'); select pg_temp.ok(public.ros_event_tz(:'E1') = 'America/Chicago', 'producer reads the show time zone'); rollback;
+begin; select pg_temp.as_user('00000000-0000-0000-0000-0000000000a4'); select pg_temp.ok(public.ros_event_tz(:'E1') is null, 'outsider gets no time zone'); rollback;
+begin; select pg_temp.as_user(:'A1'); select pg_temp.fails(format($$select public.ros_event_tz_internal(%L)$$, :'E1'), 'permission denied', 'internal time zone helper not callable'); rollback;
 begin; select pg_temp.as_user(:'A1');
   select public.ros_event_tz_set(:'E1', 'America/New_York', (select jsonb_object_agg(id::text, ros_version) from public.event_rooms where event_id = :'E1'));
   select pg_temp.ok((select starts_at from public.ros_items where title = 'Opening keynote') = ((current_date + 1) + time '09:15') at time zone 'America/New_York', 'instants recomputed, wall time kept');
@@ -110,3 +120,13 @@ begin; select pg_temp.as_user(:'A1');
   select public.ros_room_delete(:'E1', :'room_a', true);
 commit; reset role;
 select pg_temp.ok((select event_id is not null and room_id is null from public.staffing_requests where id = '00000000-0000-0000-0000-0000000000c1'), 'deleting a room nulls only room_id');
+
+-- fall-back day: an interval whose end wall time is earlier than its start (01:30 first -> 01:10 second) is valid
+update public.events set start_date = '2026-11-01', end_date = '2026-11-01' where id = '00000000-0000-0000-0000-0000000000e2';
+begin; select pg_temp.as_user(:'A1');
+  select public.ros_room_save('00000000-0000-0000-0000-0000000000e2', null, 'Fallback Hall', null, null, null) as room_fb \gset
+  select pg_temp.ok(public.ros_items_replace('00000000-0000-0000-0000-0000000000e2', :'room_fb', '2026-11-01', 0,
+    '[{"starts":"01:30","ends":"01:10","start_fold":0,"end_fold":1,"kind":"segment","title":"Across the change"}]'::jsonb) = 1, 'fall-back: 01:30 (first) -> 01:10 (second) accepted');
+  select pg_temp.ok((select ends_at - starts_at from public.ros_items where title = 'Across the change') = interval '40 minutes', 'fall-back interval is 40 real minutes');
+  select pg_temp.fails(format($$select public.ros_items_replace('00000000-0000-0000-0000-0000000000e2', %L, '2026-11-01', 1, '[{"starts":"01:30","ends":"01:10","start_fold":1,"end_fold":0,"kind":"segment","title":"Backwards"}]'::jsonb)$$, :'room_fb'), 'check|before|end', 'fall-back: second 01:30 -> first 01:10 rejected (ends before start)');
+commit; reset role;

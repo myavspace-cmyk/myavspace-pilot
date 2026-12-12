@@ -11,16 +11,19 @@ create or replace function public.ros_tz_guard() returns trigger language plpgsq
 begin
   if new.timezone is not null and not exists (select 1 from pg_catalog.pg_timezone_names where name = new.timezone) then
     raise exception 'Unknown time zone %', new.timezone; end if;
-  -- Only ros_event_tz_set() may change it (it locks every room and recomputes all items).
+  -- Only ros_event_tz_set() may change it (it locks every room and recomputes all items). The trigger runs as the caller,
+  -- so inside that SECURITY DEFINER function current_user is its owner; any client role (anon, authenticated) is refused.
+  -- No setting the caller controls is consulted.
   if new.timezone is distinct from (case when tg_op = 'UPDATE' then old.timezone else null end)
-     and coalesce(current_setting('mavs.ros_tz_change', true), '') <> 'on' then
+     and current_user in ('anon', 'authenticated') then
     raise exception 'Change the time zone from the run of show (it recomputes every room)'; end if;
   return new;
 end $$;
 drop trigger if exists events_tz_guard on public.events;
 create trigger events_tz_guard before insert or update of timezone on public.events for each row execute function public.ros_tz_guard();
 
-create or replace function public.ros_event_tz(p_event uuid) returns text language sql stable security definer set search_path = '' as $$
+-- Internal (no client grant): the show's time zone for RPCs that already checked the caller.
+create or replace function public.ros_event_tz_internal(p_event uuid) returns text language sql stable security definer set search_path = '' as $$
   select coalesce((select e.timezone from public.events e where e.id = p_event),
                   (select value from public.pilot_settings where key = 'timezone'), 'America/Chicago') $$;
 
@@ -108,6 +111,11 @@ create or replace function public.ros_can_read(p_event uuid, p_room uuid) return
     or exists (select 1 from public.offers o join public.staffing_requests r on r.id = o.request_id
                where o.event_id = p_event and r.room_id = p_room and o.freelancer_id = (select auth.uid()) and o.status = 'confirmed'))
 $$;
+-- Client-callable: the time zone only for someone who may read at least one room of the show (flag included).
+create or replace function public.ros_event_tz(p_event uuid) returns text language sql stable security definer set search_path = '' as $$
+  select case when public.feature_on('ros') and (public.ros_is_producer(p_event)
+    or exists (select 1 from public.event_rooms r where r.event_id = p_event and public.ros_can_read(p_event, r.id)))
+  then public.ros_event_tz_internal(p_event) end $$;
 create policy event_rooms_select on public.event_rooms for select to authenticated using (public.ros_can_read(event_id, id));
 create policy ros_items_select on public.ros_items for select to authenticated using (public.ros_can_read(event_id, room_id));
 create policy ros_access_select on public.ros_access for select to authenticated using (public.feature_on('ros') and public.ros_is_producer(event_id));
@@ -198,7 +206,7 @@ begin
   select ros_version, name into cur, nm from public.event_rooms where event_id = p_event and id = p_room for update;
   if cur is null then raise exception 'Room not found'; end if;
   if cur <> p_expected_version then raise exception 'ROS_CONFLICT: someone changed this room. Reload to see their changes.'; end if;
-  tz := public.ros_event_tz(p_event);
+  tz := public.ros_event_tz_internal(p_event);
   select string_agg(starts_at::text || '/' || coalesce(ends_at::text, ''), ',' order by starts_at, ends_at), min(starts_at), max(coalesce(ends_at, starts_at))
     into old_t, lo, hi from public.ros_items where event_id = p_event and room_id = p_room and day = p_day;
   delete from public.ros_items where event_id = p_event and room_id = p_room and day = p_day;
@@ -255,9 +263,7 @@ begin
   for rm in select id, ros_version from public.event_rooms where event_id = p_event order by id for update loop
     if (p_expected ->> rm.id::text)::int is distinct from rm.ros_version then raise exception 'ROS_CONFLICT: a room changed. Reload and try again.'; end if;
   end loop;
-  perform set_config('mavs.ros_tz_change', 'on', true);
   update public.events set timezone = p_tz where id = p_event;
-  perform set_config('mavs.ros_tz_change', '', true);
   for it in select * from public.ros_items where event_id = p_event for update loop
     update public.ros_items set starts_at = public.ros_resolve(it.day, it.starts, p_tz, it.start_fold),
       ends_at = case when it.ends is null then null else public.ros_resolve(it.day + (case when it.ends_next_day then 1 else 0 end), it.ends, p_tz, it.end_fold) end
@@ -271,11 +277,11 @@ begin
   end loop;
 end $$;
 
-revoke execute on function public.ros_tz_guard(), public.ros_event_tz(uuid), public.ros_delegation_valid(uuid, uuid), public.ros_is_producer(uuid),
+revoke execute on function public.ros_tz_guard(), public.ros_event_tz(uuid), public.ros_event_tz_internal(uuid), public.ros_delegation_valid(uuid, uuid), public.ros_is_producer(uuid),
   public.ros_can_edit(uuid, uuid), public.ros_can_read(uuid, uuid), public.ros_resolve(date, time, text, smallint), public.ros_notify(uuid, uuid, date, text),
   public.ros_room_save(uuid, uuid, text, text, int, text), public.ros_room_delete(uuid, uuid, boolean), public.ros_items_replace(uuid, uuid, date, int, jsonb),
   public.ros_access_set(uuid, uuid, uuid, text), public.ros_event_tz_set(uuid, text, jsonb) from public, anon;
-revoke execute on function public.ros_notify(uuid, uuid, date, text), public.ros_tz_guard() from authenticated;
+revoke execute on function public.ros_notify(uuid, uuid, date, text), public.ros_tz_guard(), public.ros_event_tz_internal(uuid) from authenticated;
 grant execute on function public.ros_room_save(uuid, uuid, text, text, int, text), public.ros_room_delete(uuid, uuid, boolean),
   public.ros_items_replace(uuid, uuid, date, int, jsonb), public.ros_access_set(uuid, uuid, uuid, text), public.ros_event_tz_set(uuid, text, jsonb),
   public.ros_can_edit(uuid, uuid), public.ros_can_read(uuid, uuid), public.ros_event_tz(uuid) to authenticated;
