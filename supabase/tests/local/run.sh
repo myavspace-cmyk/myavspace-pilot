@@ -8,4 +8,4 @@ trap '"$BIN/pg_ctl" -D "$D/data" stop -m immediate >/dev/null 2>&1 || true; rm -
 P="psql -X -q -v ON_ERROR_STOP=1 -h $D -p 55433 -U postgres -d postgres"
 $P -f supabase/tests/local/pilot_stub.sql
 for m in "$@"; do $P -f "$m"; done
-$P -f supabase/tests/local/ros_test.sql 2>&1 | grep -oE "(PASS|FAIL|ERROR).*"; echo "exit=${PIPESTATUS[0]}"
+$P -f "${TESTS:-supabase/tests/local/ros_test.sql}" 2>&1 | grep -oE "(PASS|FAIL|ERROR).*"; echo "exit=${PIPESTATUS[0]}"

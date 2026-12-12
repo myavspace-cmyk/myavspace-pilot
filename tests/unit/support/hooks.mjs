@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 const ROOT = new URL("../../../", import.meta.url);
 const STUBS = {
   "next/link": "link.mjs", "next/headers": "headers.mjs", "next/navigation": "navigation.mjs", "next/image": "image.mjs",
-  "@/lib/supabase/server": "supabase-server.mjs", "server-only": "empty.mjs", "next/cache": "cache.mjs",
+  "@/lib/supabase/server": "supabase-server.mjs", "@/lib/supabase/browser": "supabase-browser.mjs", "server-only": "empty.mjs", "next/cache": "cache.mjs",
   // Page tests: the app shell, session and ad slot are server components with their own data access.
   "@/app/Shell": "shell.mjs", "@/lib/session": "session.mjs", "@/app/AdSlot": "adslot.mjs",
 };

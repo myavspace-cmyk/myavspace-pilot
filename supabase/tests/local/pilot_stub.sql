@@ -2,7 +2,7 @@
 create role anon; create role authenticated;
 create schema auth;
 create table auth.users (id uuid primary key);
-create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claims', true)::json->>'sub','')::uuid $$;
+create function auth.uid() returns uuid language sql stable as $$ select nullif(nullif(current_setting('request.jwt.claims', true), '')::json->>'sub', '')::uuid $$;
 grant usage on schema auth to authenticated, anon; grant execute on function auth.uid() to authenticated, anon;
 create table public.pilot_settings (key text primary key, value text); insert into public.pilot_settings values ('timezone','America/Chicago');
 create table public.feature_flags (key text primary key, name text, description text, routes text[] default '{}', status text default 'on',
@@ -27,3 +27,13 @@ create function public.handles_crew(p uuid) returns boolean language sql stable 
 create function public.is_inhouse_tech(p uuid) returns boolean language sql stable as $$ select not public.is_labor_coordinator(p) and exists (select 1 from public.labor_roster where labor_org = p and user_id = auth.uid() and staff) $$;
 create function public.notify_user(u uuid, e uuid, k text, t text, l text) returns void language sql as $$ insert into public.notifications (user_id, event_id, kind, title, link) select u, e, k, t, l where u is distinct from auth.uid() $$;
 grant usage on schema public to authenticated, anon;
+
+-- Storage stand-in (the Storage API runs object writes as the caller's role against storage.objects with RLS).
+create role service_role bypassrls;
+create schema storage; grant usage on schema storage to authenticated, anon, service_role;
+create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets, name text, owner uuid default auth.uid(),
+  metadata jsonb, created_at timestamptz not null default now(), unique (bucket_id, name));
+alter table storage.objects enable row level security;
+grant select, insert, update, delete on storage.objects to authenticated; grant all on storage.objects, storage.buckets to service_role;
+grant usage on schema public to service_role;
