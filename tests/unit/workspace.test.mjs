@@ -82,22 +82,24 @@ test("requireUser: tampered, other account's, invalid or revoked cookie -> defau
 test("requireUser: membership load error with the flag on -> no company workspace (writes fail closed)", { skip }, async () => {
   const { s } = await resolve(`${U}:${A}`, ok(true), { memberships: bad }); assert.equal(s.workspaceActive, true); assert.equal(s.membershipsError, true); assert.equal(s.workspace.kind, "personal");
 });
+// Guards import "@/lib/session", which unit tests stub to return __TEST_SESSION__; arm it with the REAL resolved session.
+async function arm(cookie, flag, o) { setup(cookie, flag, o); globalThis.__TEST_SESSION__ = await session.requireUser(); }
 test("guards: org, record (cross-company, stale form, no cookie), personal and assignment writes", { skip }, async () => {
-  setup(null, ok(true), { rpc: { ws_target_orgs: ok([B]) } });
+  await arm(null, ok(true), { rpc: { ws_target_orgs: ok([B]) } });
   assert.match(await denied(() => guard.guardRecord("task", "dddddddd-dddd-dddd-dddd-dddddddddddd")), /another workspace/, "no cookie still bound: B record in A workspace");
   assert.match(await denied(() => guard.guardWorkspaceOrg(B)), /another workspace/);
-  setup(`${U}:${B}`, ok(true), { rpc: { ws_target_orgs: ok([B]) } });
+  await arm(`${U}:${B}`, ok(true), { rpc: { ws_target_orgs: ok([B]) } });
   assert.equal(await denied(() => guard.guardRecord("task", "dddddddd-dddd-dddd-dddd-dddddddddddd")), null);
   assert.match(await denied(() => guard.guardRecord("task", "not-a-uuid")), /Couldn't confirm/);
   assert.equal(await denied(() => guard.guardRecord("quote", "", true)), null, "optional new record");
-  setup(`${U}:${B}`, ok(true), { rpc: { ws_target_orgs: bad } });
+  await arm(`${U}:${B}`, ok(true), { rpc: { ws_target_orgs: bad } });
   assert.match(await denied(() => guard.guardRecord("task", "dddddddd-dddd-dddd-dddd-dddddddddddd")), /Couldn't confirm/, "lookup error fails closed");
-  setup(`${U}:${A}`, ok(true)); assert.match(await denied(() => guard.guardPersonal()), /personal action/);
-  setup(`${U}:personal`, ok(true)); assert.equal(await denied(() => guard.guardPersonal()), null);
+  await arm(`${U}:${A}`, ok(true)); assert.match(await denied(() => guard.guardPersonal()), /personal action/);
+  await arm(`${U}:personal`, ok(true)); assert.equal(await denied(() => guard.guardPersonal()), null);
   assert.match(await denied(() => guard.guardRecord("task", "dddddddd-dddd-dddd-dddd-dddddddddddd")), /personal workspace/);
-  setup(`${U}:${A}`, ok(true), { rpc: { ws_target_orgs: ok([B]) } });
+  await arm(`${U}:${A}`, ok(true), { rpc: { ws_target_orgs: ok([B]) } });
   assert.match(await denied(() => guard.guardAssignment("dddddddd-dddd-dddd-dddd-dddddddddddd")), /own bookings/, "freelance booking from a company workspace");
-  setup(`${U}:${A}`, ok(true), { rpc: { ws_target_orgs: ok([A]) } }); assert.equal(await denied(() => guard.guardAssignment("dddddddd-dddd-dddd-dddd-dddddddddddd")), null, "in-house booking");
-  setup(`${U}:${B}`, ok(false), { rpc: { ws_target_orgs: ok([]) } });
+  await arm(`${U}:${A}`, ok(true), { rpc: { ws_target_orgs: ok([A]) } }); assert.equal(await denied(() => guard.guardAssignment("dddddddd-dddd-dddd-dddd-dddddddddddd")), null, "in-house booking");
+  await arm(`${U}:${B}`, ok(false), { rpc: { ws_target_orgs: ok([]) } });
   for (const g of [() => guard.guardRecord("task", "x"), () => guard.guardWorkspaceOrg(B), () => guard.guardPersonal(), () => guard.guardAssignment("x")]) assert.equal(await denied(g), null, "feature off: unchanged");
 });
