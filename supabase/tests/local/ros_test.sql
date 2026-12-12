@@ -130,3 +130,18 @@ begin; select pg_temp.as_user(:'A1');
   select pg_temp.ok((select ends_at - starts_at from public.ros_items where title = 'Across the change') = interval '40 minutes', 'fall-back interval is 40 real minutes');
   select pg_temp.fails(format($$select public.ros_items_replace('00000000-0000-0000-0000-0000000000e2', %L, '2026-11-01', 1, '[{"starts":"01:30","ends":"01:10","start_fold":1,"end_fold":0,"kind":"segment","title":"Backwards"}]'::jsonb)$$, :'room_fb'), 'check|before|end', 'fall-back: second 01:30 -> first 01:10 rejected (ends before start)');
 commit; reset role;
+
+-- crew room assignment: producer only, same show only, audited
+update public.events set start_date = current_date, end_date = current_date + 3 where id = '00000000-0000-0000-0000-0000000000e2';
+insert into public.staffing_requests (id, event_id, labor_org, position, work_date) values ('00000000-0000-0000-0000-0000000000c9', :'E1', '00000000-0000-0000-0000-0000000000f3', 'V2', current_date);
+begin; select pg_temp.as_user(:'A1'); select public.ros_assign_room(:'E1', '00000000-0000-0000-0000-0000000000c9', :'room_b'); commit; reset role;
+select pg_temp.ok((select room_id from public.staffing_requests where id = '00000000-0000-0000-0000-0000000000c9') = :'room_b'::uuid, 'producer assigns a crew request to a room');
+begin; select pg_temp.as_user(:'A1');
+  select pg_temp.fails(format($$select public.ros_assign_room(%L, '00000000-0000-0000-0000-0000000000c9', %L)$$, :'E1', :'room_fb'), 'Room not found', 'room of another show refused');
+  select pg_temp.fails(format($$select public.ros_assign_room('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000c9', %L)$$, :'room_fb'), 'Crew request not found', 'request of another show refused');
+  select public.ros_assign_room(:'E1', '00000000-0000-0000-0000-0000000000c9', null);
+commit; reset role;
+select pg_temp.ok((select room_id is null from public.staffing_requests where id = '00000000-0000-0000-0000-0000000000c9'), 'assignment cleared');
+select pg_temp.ok((select count(*) from public.activity where action = 'ros_room_assigned') = 2, 'assignments audited');
+begin; select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2'); select pg_temp.fails(format($$select public.ros_assign_room(%L, '00000000-0000-0000-0000-0000000000c9', %L)$$, :'E1', :'room_b'), 'Only the production company', 'in-house technician refused'); rollback;
+begin; select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3'); select pg_temp.fails(format($$select public.ros_assign_room(%L, '00000000-0000-0000-0000-0000000000c9', %L)$$, :'E1', :'room_b'), 'Only the production company', 'planner refused'); rollback;
