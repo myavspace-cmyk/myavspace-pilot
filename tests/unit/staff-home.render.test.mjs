@@ -25,7 +25,7 @@ async function home(who, rpc = {}) {
   globalThis.__TEST_SESSION__ = { supabase: sb, user: { id: "u1", email: "sam@example.com" }, profile: { id: "u1", full_name: "Sam Ortiz" }, membershipsError: false,
     freelancerOf: [{ labor_org: "c1", orgs: { id: "c1", name: "Company" } }], isFreelancer: true, ...who };
   const { prelude } = await prerender(await Home({ searchParams: Promise.resolve({}) })); let h = ""; for await (const c of prelude) h += c;
-  if (process.env.GITHUB_ACTIONS) console.log(`RENDER-HTML homepage-staff-${who.memberships?.[0]?.orgs.kind ?? "x"}-${Object.keys(rpc).join("_") || "base"} ${Buffer.from(h).toString("base64")}`);
+  if (process.env.GITHUB_ACTIONS) console.log(`RENDER-HTML staff-${who.memberships?.[0]?.orgs.kind ?? "x"}-${Object.keys(rpc).join("_") || "base"} ${Buffer.from(h).toString("base64")}`);
   return { h, calls: sb.calls };
 }
 test("In-house technician (production or labor provider): staff dashboard with own bookings; no invoices or gigs", { skip }, async () => {
