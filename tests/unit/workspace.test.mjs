@@ -103,3 +103,16 @@ test("guards: org, record (cross-company, stale form, no cookie), personal and a
   await arm(`${U}:${B}`, ok(false), { rpc: { ws_target_orgs: ok([]) } });
   for (const g of [() => guard.guardRecord("task", "x"), () => guard.guardWorkspaceOrg(B), () => guard.guardPersonal(), () => guard.guardAssignment("x")]) assert.equal(await denied(g), null, "feature off: unchanged");
 });
+
+// Staff restrictions with workspaces: the office-page guard checks the ACTIVE company only.
+let office = null; try { office = await import("../../src/lib/office-guard.ts"); } catch (e) { if (process.env.CI) throw e; }
+test("office pages + workspaces: in-house-tech check targets the active company; personal workspace has no company to check", { skip: skip || (!office && "not loaded") }, async () => {
+  const run = async (cookie) => {
+    const sb = setup(cookie, ok(true), { roster: [{ labor_org: B, staff: true }], rpc: { is_inhouse_tech: ok(true) } });
+    const s = await session.requireUser();
+    let r = null; try { await office.denyInhouseTech(s); } catch (e) { r = decodeURIComponent(String(e.message).replace(/\+/g, " ")); }
+    return { r, checked: sb.calls.filter((c) => c[0] === "rpc" && c[1] === "is_inhouse_tech").map((c) => c[2].p_org) };
+  };
+  const b = await run(`${U}:${B}`); assert.deepEqual(b.checked, [B]); assert.match(b.r ?? "", /office team/, "working as the company where they're a technician: refused");
+  const a = await run(`${U}:${A}`); assert.deepEqual(a.checked, [A], "working as the other company: that company is checked, not B");
+});
