@@ -1,4 +1,5 @@
 "use server";
+import { guardRecord } from "@/lib/workspace-guard";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -14,11 +15,13 @@ function done(f: FormData, r: { error: unknown } | null, msg: string): never {
 }
 
 export async function setWindow(f: FormData) {
+  await guardRecord("event", String(f.get("event") ?? ""));
   const sb = await createClient();
   done(f, await sb.rpc("set_gear_window", { p_event: v(f, "event"), p_prep: int(f, "prep"), p_return: int(f, "return") }), "Hold days saved.");
 }
 
 export async function addLine(f: FormData) {
+  await guardRecord("gear_section", String(f.get("section") ?? ""));
   const sb = await createClient();
   const section = v(f, "section"), item = v(f, "item"), qty = int(f, "qty");
   if (!item) done(f, { error: "Choose an item." }, "");
@@ -29,6 +32,7 @@ export async function addLine(f: FormData) {
 }
 
 export async function setQty(f: FormData) {
+  await guardRecord("gear_section", String(f.get("section") ?? ""));
   const sb = await createClient();
   const qty = f.get("remove") ? 0 : int(f, "qty");
   if (qty < 0) done(f, { error: "Enter a quantity of 0 or more." }, "");
@@ -36,6 +40,8 @@ export async function setQty(f: FormData) {
 }
 
 export async function applyKit(f: FormData) {
+  await guardRecord("gear_section", String(f.get("section") ?? ""));
+  await guardRecord("kit", String(f.get("kit") ?? ""));
   const sb = await createClient();
   if (!v(f, "kit")) done(f, { error: "Choose a kit." }, "");
   const remember = f.get("remember") === "on";
@@ -44,17 +50,20 @@ export async function applyKit(f: FormData) {
 }
 
 export async function saveAsKit(f: FormData) {
+  await guardRecord("gear_section", String(f.get("section") ?? ""));
   const sb = await createClient();
   done(f, await sb.rpc("save_section_as_kit", { p_section: v(f, "section"), p_name: v(f, "name") }),
     "Saved as a kit. Quote lines with this wording will fill in automatically next time.");
 }
 
 export async function clearFlag(f: FormData) {
+  await guardRecord("gear_section", String(f.get("section") ?? ""));
   const sb = await createClient();
   done(f, await sb.rpc("clear_gear_flag", { p_section: v(f, "section") }), "Marked as reviewed.");
 }
 
 export async function addSection(f: FormData) {
+  await guardRecord("event", String(f.get("event") ?? ""));
   const sb = await createClient();
   const r = await sb.rpc("add_gear_section", { p_event: v(f, "event"), p_label: v(f, "label") });
   if (!r.error && r.data) f.set("section", String(r.data));
@@ -62,6 +71,7 @@ export async function addSection(f: FormData) {
 }
 
 export async function deleteSection(f: FormData) {
+  await guardRecord("gear_section", String(f.get("section") ?? ""));
   const sb = await createClient();
   if (f.get("confirm") !== "on") done(f, { error: "Tick the box to confirm deleting the section." }, "");
   const sec = v(f, "section"); f.delete("section");
@@ -71,6 +81,7 @@ export async function deleteSection(f: FormData) {
 const STEPS = ["planned", "pulled", "packed", "loaded", "returned", "damaged"];
 
 export async function setStatus(f: FormData) {
+  await guardRecord("gear_line", String(f.get("line") ?? ""));
   const sb = await createClient();
   const status = v(f, "status");
   if (!STEPS.includes(status)) done(f, { error: "Choose a status." }, "");
@@ -80,6 +91,7 @@ export async function setStatus(f: FormData) {
 
 // Move every line in a section that's behind the chosen step up to it (damaged lines are left alone).
 export async function setSectionStatus(f: FormData) {
+  await guardRecord("gear_section", String(f.get("section") ?? ""));
   const sb = await createClient();
   const status = v(f, "status");
   if (!["pulled", "packed", "loaded", "returned"].includes(status)) done(f, { error: "Choose a status." }, "");

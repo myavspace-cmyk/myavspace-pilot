@@ -17,9 +17,9 @@ if (loadError && process.env.CI) throw loadError;
 const ok = (data) => ({ data, error: null });
 const T = "2026-12-12";
 const org = (kind, id) => ({ org_id: id, role: "member", orgs: { id, name: kind === "labor" ? "Lakeside Labor" : "Northwind Productions", kind } });
-async function home(who, { rpc = {}, dept = null } = {}) {
+async function home(who, { rpc = {}, dept = null, tables = {} } = {}) {
   const sb = fakeSupabase({ tables: { events: ok([]), notifications: { data: null, count: 0, error: null }, staffing_requests: ok([]), offers: ok([]), worked_hours: ok([]), gigs: ok([]),
-    crew_invoices: ok([]), labor_roster: { data: null, count: 3, error: null }, quotes: ok([]), quote_requests: ok([]), memberships: ok({ department: dept }), profiles: ok({ role_title: "Crew coordinator" }), user_positions: ok(null) },
+    crew_invoices: ok([]), labor_roster: { data: null, count: 3, error: null }, quotes: ok([]), quote_requests: ok([]), memberships: ok({ department: dept }), profiles: ok({ role_title: "Crew coordinator" }), user_positions: ok(null), ...tables },
     rpc: { action_items: ok([]), content_live: ok([]), pilot_today: ok(T), is_inhouse_tech: ok(false), sees_gear: ok(false), handles_crew: ok(true), my_features_off: ok([]), my_admin: ok([]), ...rpc } });
   globalThis.__TEST_SESSION__ = { supabase: sb, user: { id: "u1", email: "kim@example.com" }, profile: { id: "u1", full_name: "Kim Lee" }, membershipsError: false, freelancerOf: [], isFreelancer: false, ...who };
   const { prelude } = await prerender(await Home({ searchParams: Promise.resolve({}) }));
@@ -76,4 +76,14 @@ test("Real Shell + independent freelancer: freelancer menu (gigs, invoices), no 
 test("Real Shell: a failed technician check leaves the company menu unchanged", { skip }, async () => {
   const h = await home({ memberships: [org("production", "P")], isFreelancer: true, freelancerOf: roster }, { rpc: { is_inhouse_tech: { data: null, error: { message: "x" } } } });
   assert.ok(nav(h).includes("/crew"));
+});
+
+test("Real Shell: workspace switcher only when the workspaces flag is on; failed check hides it", { skip }, async () => {
+  const two = ok([{ org_id: "P", orgs: { name: "Northwind Productions" } }, { org_id: "L", orgs: { name: "Lakeside Labor" } }]);
+  const on = await home({ memberships: [org("production", "P")] }, { rpc: { feature_on: ok(true) }, tables: { memberships: two }, dept: null });
+  assert.match(on, /data-testid="ws-switch"/); assert.match(on, /Lakeside Labor/);
+  for (const flag of [ok(false), { data: null, error: { message: "missing" } }]) {
+    const off = await home({ memberships: [org("production", "P")] }, { rpc: { feature_on: flag }, tables: { memberships: two } });
+    assert.doesNotMatch(off, /data-testid="ws-switch"/);
+  }
 });

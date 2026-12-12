@@ -9,6 +9,9 @@ import { createClient } from "@/lib/supabase/server";
 import SiteBanner from "./SiteBanner";
 import "./fx.css";
 import "./pd.css";
+import { cookies } from "next/headers";
+import { WS_COOKIE, workspaceChoices } from "@/lib/workspace";
+import { setWorkspace } from "./workspace/actions";
 
 // Icons copied from the demo's ICON set.
 const ICON: Record<string, string> = {
@@ -77,6 +80,19 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   // Pages enforce access anyway; this keeps the menu honest. If the check fails, the menu is unchanged (as today).
   const { data: techData } = user && org && isFreelancer ? await sb.rpc("is_inhouse_tech", { p_org: memberships[0].org_id }) : { data: false };
   const tech = techData === true;
+  // Workspace switcher (feature "workspaces", off by default; fail-closed: any error hides it).
+  const wsOn = user ? await sb.rpc("feature_on", { p_key: "workspaces" }) : { data: false, error: null };
+  let wsChoices: { value: string; label: string }[] = []; let wsCurrent = "";
+  if (user && !wsOn.error && wsOn.data === true) {
+    const [{ data: allMem }, { data: rost }] = await Promise.all([
+      sb.from("memberships").select("org_id, orgs(name)").eq("user_id", user.id),
+      sb.from("labor_roster").select("labor_org").eq("user_id", user.id).eq("staff", false).limit(1),
+    ]);
+    wsChoices = workspaceChoices(((allMem ?? []) as unknown as { org_id: string; orgs: { name: string } }[]), (rost ?? []).length > 0);
+    const raw = (await cookies()).get(WS_COOKIE)?.value ?? "";
+    const v = raw.startsWith(`${user.id}:`) ? raw.slice(user.id.length + 1) : "";
+    wsCurrent = wsChoices.some((c) => c.value === v) ? v : !org ? "personal" : memberships[0]?.org_id ?? "";
+  }
   const OFFICE_ONLY = new Set(["/requests", "/crew", "/find", "/find-av", "/billing", "/evaluations", "/warehouse", "/rentals"]);
   // Preferred master position first ("A2 — Audio Technician"), then the free-text title, then the workspace role.
   const pp = (pref as { av_positions: { acronym: string; title: string } | null } | null)?.av_positions;
@@ -135,6 +151,12 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
             return link(t);
           })}
         </nav>
+        {wsChoices.length > 1 && (
+          <form action={setWorkspace} className="ws-switch" data-testid="ws-switch">
+            <label className="small" htmlFor="ws-select">Working as</label>
+            <select id="ws-select" name="ws" defaultValue={wsCurrent}>{wsChoices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select>
+            <button className="btn sm">Switch</button>
+          </form>)}
         <div className="side-user"><Avatar name={name} /><div style={{ minWidth: 0 }}><b>{name}</b><span>{typeL}</span></div></div>
         <div className="foot">Pilot. Every company, person and show is fictional. Billing is off.
           <form action="/auth/signout" method="post"><button className="so" style={{ marginTop: 10 }}>Sign out</button></form>
