@@ -1,3 +1,4 @@
+import { isProductionMember } from "@/lib/production-home";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import Shell, { fmtDate } from "@/app/Shell";
@@ -21,7 +22,7 @@ export default async function Wrap({ params, searchParams }: { params: Promise<{
   if (!ev) notFound();
   const { data: sees } = await sb.rpc("sees_gear", { p_org: ev.production_org });
   if (!sees) redirect(`/events/${id}`);
-  const [{ data: can }, { data: secs }, { data: lines }, { data: items }, { data: rents }, { data: today }] = await Promise.all([
+  const [{ data: can }, { data: secs, error: secErr }, { data: lines, error: lineErr }, { data: items }, { data: rents }, { data: today }] = await Promise.all([
     sb.rpc("is_warehouse", { p_org: ev.production_org }),
     sb.from("gear_sections").select("id, label, position").eq("event_id", id).order("position"),
     sb.from("gear_lines").select("id, section_id, item_id, qty, status, note").eq("event_id", id),
@@ -39,7 +40,7 @@ export default async function Wrap({ params, searchParams }: { params: Promise<{
   const rentals = ((rents ?? []) as unknown as Rental[]).map((r) => ({ ...r, b: r.rental_offers.find((o) => ["accepted", "delivered", "returned"].includes(o.status)) })).filter((r) => r.b);
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/warehouse" title={`${ev.name}: wrap`}>
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} active="/warehouse" title={`${ev.name}: wrap`}>
       <div className="head"><div>
         <Link href={`/events/${id}/day`} className="small mut">← Show day</Link>
         <h1 style={{ marginTop: 6 }}>Wrap check-in</h1>
@@ -66,7 +67,7 @@ export default async function Wrap({ params, searchParams }: { params: Promise<{
           <p className="small mut" style={{ margin: "6px 0 0" }}>Send rented gear back to the rental company. They mark it returned on their side, and it shows here.</p>
         </section>)}
 
-      {out.length === 0 ? (
+      {secErr || lineErr ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load the gear to check in. Refresh the page to try again.</div> : out.length === 0 ? (
         <section className="box sec"><div className="empty" data-testid="wrap-done">{ls.length === 0 ? "This show has no gear list." : "All gear is checked in."}</div></section>
       ) : can ? (
         <form action={wrapGear} data-testid="wrap-form">
