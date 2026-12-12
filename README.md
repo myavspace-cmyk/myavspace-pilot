@@ -33,3 +33,5 @@ npm run dev
 - Authentication → URL Configuration: Site URL = the deployed URL, and add `<deployed URL>/auth/callback` and `<deployed URL>/auth/confirm` to Redirect URLs.
 - Authentication → Emails: a custom SMTP sender (Resend) and the branded templates in `supabase/templates`. App emails also need the Edge Function secrets and Vault entries in `docs/email-setup.md`.
 - Keep "Allow new users to sign up" on. The invite gate in the database rejects anyone not invited; turning the switch off would also block invited people from accepting by email link.
+
+The Claude engineering workflow is configured for testing.
