@@ -1,4 +1,4 @@
-import { isProductionMember } from "@/lib/production-home";
+import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import Shell, { Chip, fmtDate, fmtTime } from "@/app/Shell";
@@ -120,7 +120,7 @@ export default async function ShowDay({ params, searchParams }: { params: Promis
   }
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} active="/" title={`${ev.name}: show day`}>
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/" title={`${ev.name}: show day`}>
       <div className="head"><div>
         <Link href={`/events/${id}`} className="small mut">← {ev.name}</Link>
         <h1 style={{ marginTop: 6 }} data-testid="day-title">Show day · {dayLabel(date)}</h1>

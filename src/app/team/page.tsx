@@ -1,4 +1,4 @@
-import { isProductionMember } from "@/lib/production-home";
+import { companyStaff } from "@/lib/company-scope";
 import { redirect } from "next/navigation";
 import Shell, { Avatar } from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -25,7 +25,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
   const { data: profiles } = ids.length ? await s.supabase.from("profiles").select("id, full_name, email").in("id", ids) : { data: [] };
   const pn = new Map((profiles ?? []).map((p) => [p.id, p]));
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} active="/team" title="Team & invites">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/team" title="Team & invites">
       <div className="head"><div><h1>Team &amp; invites</h1><p className="sub">Invite people, or approve people who asked to join from the sign-up page.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       {joinList.length > 0 && (

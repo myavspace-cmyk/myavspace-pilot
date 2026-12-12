@@ -1,3 +1,4 @@
+import { companyStaff } from "@/lib/company-scope";
 import { platformToday, showFreelancerHome } from "@/lib/freelancer-home";
 import Link from "next/link";
 import Shell, { fmtDate } from "@/app/Shell";
@@ -21,7 +22,7 @@ export default async function Notifications() {
   const clock = platformToday(todayRpc);
   const today = clock.today;
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} active="/notifications" title="Notifications">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/notifications" title="Notifications">
       <div className="head"><div><h1>Notifications</h1><p className="sub">What needs you, and what changed on your shows</p></div>
         {unread > 0 && <form action={markRead} className="acts"><button className="btn sm" data-testid="mark-all-read">Mark all read</button></form>}</div>
       {clock.fallback && <div className="flash small" role="status" data-testid="clock-fallback">Couldn&apos;t read the platform date; &quot;overdue&quot; uses the default platform time zone (Chicago).</div>}

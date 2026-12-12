@@ -1,3 +1,4 @@
+import { companyStaff } from "@/lib/company-scope";
 import ReportLink from "@/app/ReportLink";
 import AdSlot from "@/app/AdSlot";
 import Shell from "@/app/Shell";
@@ -19,7 +20,7 @@ export default async function FindAV({ searchParams }: { searchParams: Promise<R
   const cos = (data ?? []) as Co[];
   const full = (c: Co) => c.covers_city && c.matched === c.wanted;
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/find-av" title="Find AV Services">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/find-av" title="Find AV Services">
       <div className="head"><div><h1>Find AV Services</h1><p className="sub">Tell us what your event needs, pick companies, and send them one request.</p></div></div>
       <Flash msg={one("msg")} err={one("err")} />
       <AdSlot placement="marketplace" />

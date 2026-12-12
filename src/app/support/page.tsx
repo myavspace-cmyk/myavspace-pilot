@@ -1,3 +1,4 @@
+import { companyStaff } from "@/lib/company-scope";
 import { showFreelancerHome } from "@/lib/freelancer-home";
 import Link from "next/link";
 import Shell from "@/app/Shell";
@@ -12,7 +13,7 @@ export default async function Support({ searchParams }: { searchParams: Promise<
   const { data, error } = await s.supabase.rpc("my_tickets");
   const list = (data ?? []) as T[];
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} active="/support" title="Support">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/support" title="Support">
       <div className="head"><div><h1>Support</h1><p className="sub">Ask for help, report a problem, raise a dispute or appeal a decision. A person at MyAVSpace reads every request.</p></div>
         <Link className="btn pri" href="/support/new" data-testid="support-new">New request</Link></div>
       <Flash msg={sp.msg} err={sp.err} />

@@ -1,3 +1,4 @@
+import { companyStaff } from "@/lib/company-scope";
 import { showFreelancerHome } from "@/lib/freelancer-home";
 import Shell from "@/app/Shell";
 import { requireUser } from "@/lib/session";
@@ -14,7 +15,7 @@ export default async function Help() {
   const { data: pubData } = await s.supabase.rpc("platform_public");
   const pub = (pubData ?? {}) as { support_email?: string | null; support_phone?: string | null };
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} active="/help" title="Help">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/help" title="Help">
       <div className="head"><div><h1>Help</h1><p className="sub">Guides, answers and resources. Terms, privacy and community guidelines are linked at the bottom.</p></div></div>
       {error ? <div className="flash err" data-testid="load-error">Help articles couldn&apos;t load. Refresh to try again, or contact support below.</div> : !items.length && <div className="empty">Help articles are on their way.</div>}
       {GROUPS.map(([k, label]) => { const list = items.filter((i) => i.kind === k); return list.length ? (

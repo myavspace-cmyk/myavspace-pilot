@@ -1,4 +1,4 @@
-import { isProductionMember } from "@/lib/production-home";
+import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import Shell, { fmtDate } from "@/app/Shell";
@@ -59,7 +59,7 @@ export default async function Warehouse({ searchParams }: { searchParams: Promis
   const kitHref = (k: string, rows?: number) => `/warehouse?tab=kits&kit=${k}${rows ? `&rows=${rows}` : ""}`;
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} active="/warehouse" title="Warehouse">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/warehouse" title="Warehouse">
       <div className="head"><div><h1>Warehouse</h1>
         <p className="sub">{org.orgs.name} · the gear you own and the kits you build from it.{can ? "" : " View only: the warehouse manager or a company admin makes changes."}</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />

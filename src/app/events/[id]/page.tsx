@@ -1,4 +1,4 @@
-import { isProductionMember } from "@/lib/production-home";
+import { companyStaff } from "@/lib/company-scope";
 import { showFreelancerHome } from "@/lib/freelancer-home";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -128,7 +128,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const remember = ((remRaw ?? []) as Rem[]);
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} fx={showFreelancerHome(s)} active="/" title={e.name}>
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/" title={e.name}>
       <div className="head">
         <div>
           <Link href="/" className="small mut">← Shows</Link>

@@ -1,4 +1,4 @@
-import { isProductionMember } from "@/lib/production-home";
+import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Shell, { fmtDate, money } from "@/app/Shell";
@@ -30,7 +30,7 @@ export default async function Bill({ params, searchParams }: { params: Promise<{
   const isAdmin = (org: string) => labs.some((l) => l.org_id === org && l.role === "admin");
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} active="/billing" title={`${ev.name}: bill`}>
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/billing" title={`${ev.name}: bill`}>
       <div className="head"><div>
         <Link href={`/events/${id}`} className="small mut">← {ev.name}</Link>
         <h1 style={{ marginTop: 6 }}>Bill for hours</h1>

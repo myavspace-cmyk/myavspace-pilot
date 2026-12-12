@@ -1,4 +1,4 @@
-import { isProductionMember } from "@/lib/production-home";
+import { companyStaff } from "@/lib/company-scope";
 import { showFreelancerHome } from "@/lib/freelancer-home";
 import Link from "next/link";
 import Shell, { fmtDate } from "@/app/Shell";
@@ -26,7 +26,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
   const shared = new Map(withShared.map((x, i) => [x.event_id, (sharedRows[i].data ?? []) as Shared[]]));
   const shareTo = free ? "the labor company that booked you" : s.memberships[0]?.orgs?.name ?? "your company";
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} fx={showFreelancerHome(s)} active="/history" title="History">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/history" title="History">
       <div className="head"><div><h1>History</h1><p className="sub">Past shows and what you learned from each one.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       <div className="sim-note">Notes are private unless you tick &quot;Share&quot;. Shared notes go to {shareTo}.</div>

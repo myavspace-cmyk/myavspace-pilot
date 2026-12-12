@@ -44,9 +44,11 @@ test("Quote requests: production gets the pd scope; a failed load is an error, n
   const e = text(await page(P.requests, { tables: { quote_requests: bad, orgs: ok({ listed: true }) } }));
   assert.match(e, /Couldn't load quote requests/); assert.doesNotMatch(e, /No quote requests yet/);
 });
-test("Quote requests for a planner: unchanged (no pd scope); planner load error shown", { skip }, async () => {
+test("Quote requests for a planner: company styles (planner office); planner content and load error", { skip }, async () => {
   const h = await page(P.requests, { tables: { briefs: ok([]) } }, { who: PLAN });
-  assert.doesNotMatch(h, PD); assert.match(text(h), /No requests yet/);
+  assert.match(h, PD); assert.match(text(h), /No requests yet/);
+  const dual = await page(P.requests, { tables: { briefs: ok([]) } }, { who: { ...PLAN, isFreelancer: true, freelancerOf: [{ labor_org: "l1", orgs: { id: "l1", name: "Lakeside Labor" } }] } });
+  assert.doesNotMatch(dual, PD, "dual-role accounts keep the unstyled view (workspace proposal)");
   assert.match(text(await page(P.requests, { tables: { briefs: bad } }, { who: PLAN })), /Couldn't load your requests/);
 });
 const whFx = (o = {}) => ({ tables: { av_departments: ok([]), inventory_items: ok([]), kits: ok([]), kit_matches: ok([]), events: ok([]), ...o.tables }, rpc: { ...gearRpc, warehouse_shortages: ok([]), ...o.rpc } });
@@ -67,11 +69,11 @@ test("Rentals: sent, received and vendor lists show errors instead of empty stat
   assert.match(recv, /Couldn't load rental requests you received/);
   const h = await page(P.rentals, rentFx()); assert.match(h, PD);
 });
-test("Staff roster (production) and team: errors shown; labor company keeps no pd scope", { skip }, async () => {
+test("Staff roster (production) and crew roster (labor provider): company styles; errors shown", { skip }, async () => {
   const c = await page(P.crew, { tables: { memberships: bad, profiles: ok([]) } });
   assert.match(c, PD); assert.match(text(c), /Couldn't load staff/); assert.doesNotMatch(text(c), /No staff match/);
   const lab = await page(P.crew, { tables: { memberships: ok([]), profiles: ok([]) }, rpc: { labor_crew: bad } }, { who: LAB });
-  assert.doesNotMatch(lab, PD); assert.match(text(lab), /Couldn't load your crew list/); assert.doesNotMatch(text(lab), /No freelancers on your crew list yet/);
+  assert.match(lab, PD); assert.match(text(lab), /Couldn't load your crew list/); assert.doesNotMatch(text(lab), /No freelancers on your crew list yet/);
   const t = text(await page(P.team, { tables: { pilot_invites: bad, memberships: bad, labor_roster: ok([]), signup_requests: ok([]), profiles: ok([]) } }));
   assert.match(t, /Couldn't load invites/); assert.match(t, /Couldn't load members/); assert.doesNotMatch(t, /No invites yet/);
 });
@@ -98,4 +100,22 @@ test("Money: failed quotes show an error and hide the new-quote builder (no dupl
   const h = await page(P.money, { tables: { events: ok({ name: "Harbor Tech Expo", start_date: "2026-12-16", end_date: "2026-12-16" }), quotes: bad, invoices: ok([]), quote_revisions: ok([]), change_requests: ok([]) },
     rpc: { event_role: ok("production"), event_money: ok([]) } });
   assert.match(text(h), /Couldn't load quotes/); assert.doesNotMatch(h, /data-testid="new-quote"/); assert.doesNotMatch(text(h), /No quote yet/);
+});
+
+// ---------- Labor provider pages ----------
+let LP = {}; if (!loadError) { LP.gigs = (await import("../../src/app/gigs/page.tsx")).default; LP.schedule = (await import("../../src/app/schedule/page.tsx")).default; }
+test("Labor provider: Gigs load error instead of 'No gigs posted yet'; company styles", { skip }, async () => {
+  const h = await page(LP.gigs, { tables: { gigs: bad } }, { who: LAB });
+  assert.match(h, PD); assert.match(text(h), /Couldn't load your gigs/); assert.doesNotMatch(text(h), /No gigs posted yet/);
+});
+test("Crew Schedule: shows fail -> error, not 'Nothing on the schedule'; a failed roster is flagged", { skip }, async () => {
+  const e = text(await page(LP.schedule, { tables: { events: bad }, rpc: { pilot_today: ok("2026-12-12") } }, { who: LAB, sp: { mode: "crew", v: "agenda" } }));
+  assert.match(e, /Couldn't load your shows/); assert.doesNotMatch(e, /Nothing on the schedule yet/);
+  const r = await page(LP.schedule, { tables: { events: ok([{ id: "e1", name: "Harbor Tech Expo", venue: "Pier 9", city: "Seattle", start_date: "2026-12-16", end_date: "2026-12-16", status: "staffing" }]) },
+    rpc: { pilot_today: ok("2026-12-12"), event_roster: bad } }, { who: LAB, sp: { mode: "crew", v: "agenda" } });
+  assert.match(r, /data-testid="roster-error"/);
+});
+test("Billing (labor provider): crew invoices error instead of 'No crew invoices yet'", { skip }, async () => {
+  const t = text(await page(P.billing, { tables: { invoices: ok([]), crew_invoices: bad }, rpc: { handles_crew: ok(true), is_labor_coordinator: ok(false) } }, { who: LAB }));
+  assert.match(t, /Couldn't load crew invoices/); assert.doesNotMatch(t, /No crew invoices yet/);
 });
