@@ -1,3 +1,4 @@
+import { showFreelancerHome } from "@/lib/freelancer-home";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import Shell from "@/app/Shell";
@@ -17,7 +18,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const prefs = { marketing_in_app: true, marketing_email: false, email_reminders: true, ...(cp ?? {}) } as { marketing_in_app: boolean; marketing_email: boolean; email_reminders: boolean };
   const personal = (adPref as { ad_personalization?: boolean } | null)?.ad_personalization !== false;
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/settings" title="Settings">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} active="/settings" title="Settings">
       <div className="head"><div><h1>Settings</h1><p className="sub">Preferences for {s.profile?.full_name}. They apply on this device.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       <div className="grid g2">

@@ -31,4 +31,20 @@ html:root[data-app-theme=dark] .fx{--fx-p-ink:#c48af0;--fx-p-soft:color-mix(in s
 /* Gigs and Invoices */
 .fx .box.stat b{font-family:Merriweather,Georgia,serif}
 .fx [data-testid="gig-rate-shown"]{color:var(--fx-p-ink)}
+/* Phase 3: Notifications, Messages, History, Bulletin, Tasks, Classes, Jobs and the account pages. */
+.fx .tabs a{border-radius:var(--fx-r)}
+.fx .tabs a.on{background:var(--fx-p);border-color:var(--fx-p);color:#fff}
+.fx .tabs a:not(.on):hover{border-color:var(--fx-p);color:var(--fx-p-ink)}
+.fx .chip.blue{background:var(--fx-p-soft);color:var(--fx-p-ink)}
+.fx .post h3,.fx .gig h3{font-family:Merriweather,Georgia,serif}
+.fx .sim-note,.fx .app-row,.fx .acct-sum,.fx details.box,.fx .kv{border-radius:var(--fx-r)}
+.fx .app-row:hover,.fx a.acct-sum:hover{background:var(--fx-p-soft)}
+.fx .fx-open{color:var(--fx-p-ink)!important;font-weight:600}
+.fx [data-testid="notification"][data-unread="1"] button{color:var(--ink)}
+.fx details>summary{color:var(--fx-p-ink)}
+/* Tasks: keep the done/undone button beside its title on phones. */
+.fx [data-testid="task"]>.row{flex-wrap:nowrap;align-items:flex-start;gap:10px;min-width:0}
+/* Inline apply forms (Jobs) wrap instead of pushing past the card on phones. */
+.fx .gig form.row{flex-wrap:wrap;min-width:0}
+.fx .gig form.row input{max-width:100%}
 @media (prefers-reduced-motion:reduce){.fx *{transition:none!important}}

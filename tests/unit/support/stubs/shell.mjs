@@ -2,6 +2,7 @@
 // default export, because the real Shell is an async server component that reads the session and notifications.
 import { createElement } from "react";
 export * from "../../../../src/app/Shell.tsx";
-export default function Shell({ children, title, active }) {
-  return createElement("div", { "data-shell": active, "data-title": title }, children);
+// Mirrors the real Shell's <main className={fx ? "fx" : undefined}> so pages' freelancer scope is testable.
+export default function Shell({ children, title, active, fx }) {
+  return createElement("main", { "data-shell": active, "data-title": title, className: fx ? "fx" : undefined }, children);
 }
