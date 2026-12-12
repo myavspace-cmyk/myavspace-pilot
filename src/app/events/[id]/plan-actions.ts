@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid, planError, planFileError } from "@/lib/floor-plans";
+import { guardRecord } from "@/lib/workspace-guard";
 
 type R<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -9,6 +10,7 @@ type R<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 export async function reservePlan(event: string, room: string, title: string, mime: string, bytes: number): Promise<R<{ plan: string; path: string }>> {
   if (!isUuid(event) || !isUuid(room)) return { ok: false, error: "Room not found." };
   const bad = planFileError({ type: mime, size: bytes }, title); if (bad) return { ok: false, error: bad };
+  await guardRecord("event", event);
   const sb = await createClient();
   const { data, error } = await sb.rpc("room_plan_reserve", { p_event: event, p_room: room, p_title: title.trim(), p_mime: mime, p_bytes: bytes });
   const row = (Array.isArray(data) ? data[0] : data) as { plan_id?: string; path?: string } | null;
@@ -28,6 +30,7 @@ export async function verifyPlan(plan: string): Promise<R> {
 // Step 4: publish (locks the room, checks the object is the one verified, versions, audits, notifies).
 export async function publishPlan(event: string, plan: string): Promise<R<{ version: number }>> {
   if (!isUuid(event) || !isUuid(plan)) return { ok: false, error: "Upload not found." };
+  await guardRecord("event", event);
   const sb = await createClient();
   const { data, error } = await sb.rpc("room_plan_publish", { p_plan: plan });
   if (error) return { ok: false, error: planError(error.message) };
