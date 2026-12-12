@@ -59,7 +59,7 @@ function setup(cookie, flag, { roster = FREE, memberships = ok(M), rpc = {} } = 
   return sb;
 }
 async function resolve(cookie, flag, o) { const sb = setup(cookie, flag, o); const s = await session.requireUser(); return { s, asked: sb.calls.some((c) => c[1] === "feature_on") }; }
-const denied = async (fn) => { try { await fn(); return null; } catch (e) { return String(e.message); } };
+const denied = async (fn) => { try { await fn(); return null; } catch (e) { return decodeURIComponent(String(e.message).replace(/\+/g, " ")); } };
 const skip = !session && !process.env.CI ? "TypeScript stubs not available here" : false;
 test("requireUser: flag off or missing function -> today's behavior, cookie ignored", { skip }, async () => {
   for (const flag of [ok(false), bad]) {

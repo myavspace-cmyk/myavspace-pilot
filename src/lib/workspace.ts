@@ -53,8 +53,9 @@ export function workspaceOrgError(s: Ctx, org: string): string | null {
 /** Record writes (feature on): the record's owning company on the acting side must be the active company. */
 export function workspaceRecordError(s: Ctx, owners: string[] | null): string | null {
   if (!s.workspaceActive) return null;
-  if (s.membershipsError || !owners) return "Couldn't confirm which company this belongs to. Reload the page and try again.";
+  if (s.membershipsError) return "Couldn't confirm which company this belongs to. Reload the page and try again.";
   if (s.workspace?.kind !== "company") return "You're working in your personal workspace. Switch to the company to make this change.";
+  if (!owners) return "Couldn't confirm which company this belongs to. Reload the page and try again.";
   return owners.includes(s.workspace.orgId) ? null : STALE;
 }
 

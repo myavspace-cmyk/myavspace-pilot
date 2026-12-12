@@ -31,7 +31,7 @@ async function owners(sb: Sb, kind: string, id: string) {
 export async function guardRecord(kind: RecordKind, id: string, optional = false) {
   const s = await requireUser();
   if (!s.workspaceActive || (optional && !id)) return;
-  const e = workspaceRecordError(s, await owners(s.supabase, kind, id));
+  const e = workspaceRecordError(s, s.workspace.kind === "company" && !s.membershipsError ? await owners(s.supabase, kind, id) : null);
   if (e) deny(e);
 }
 
