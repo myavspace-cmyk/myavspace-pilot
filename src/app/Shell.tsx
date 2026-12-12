@@ -73,6 +73,11 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   // Warehouse shows for production office staff (not in-house technicians).
   const prodOrg = memberships.find((m) => m.orgs.kind === "production")?.org_id;
   const { data: seesGear } = user && prodOrg ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false };
+  // In-house technicians (on their company's own staff roster) see only their own work: office-only items are hidden.
+  // Pages enforce access anyway; this keeps the menu honest. If the check fails, the menu is unchanged (as today).
+  const { data: techData } = user && org && isFreelancer ? await sb.rpc("is_inhouse_tech", { p_org: memberships[0].org_id }) : { data: false };
+  const tech = techData === true;
+  const OFFICE_ONLY = new Set(["/requests", "/crew", "/find", "/find-av", "/billing", "/evaluations", "/warehouse", "/rentals"]);
   // Preferred master position first ("A2 — Audio Technician"), then the free-text title, then the workspace role.
   const pp = (pref as { av_positions: { acronym: string; title: string } | null } | null)?.av_positions;
   const prefLabel = pp ? (pp.acronym.toLowerCase() === pp.title.toLowerCase() ? pp.title : `${pp.acronym} — ${pp.title}`) : null;
@@ -90,7 +95,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/classes", "Classes", "classes", kind !== "planner"],
     ["/gigs", "Gigs", "gigs", free || kind === "labor"],
     ["/jobs", "Jobs", "jobs", kind !== "planner"],
-    ["/schedule", free ? "My Schedule" : kind === "labor" ? "Crew Schedule" : "Show Schedule", "schedule", true],
+    ["/schedule", free || tech ? "My Schedule" : kind === "labor" ? "Crew Schedule" : "Show Schedule", "schedule", true],
     ["/invoices", "Invoices", "invoices", free],
     ["/history", "History", "history", true],
     ["/find-av", "Find AV Services", "find", kind === "planner"],
@@ -111,7 +116,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/plans", "Plans & Billing", "plans", true],
     ["/settings", "Settings", "settings", true],
   ];
-  const shown = tabs.filter((t) => t[3] && !(FEATURE_OF[t[0]] && off.has(FEATURE_OF[t[0]])));
+  const shown = tabs.filter((t) => t[3] && !(FEATURE_OF[t[0]] && off.has(FEATURE_OF[t[0]])) && !(tech && OFFICE_ONLY.has(t[0])));
   const GROUP = ["/bulletin", "/tasks", "/classes", "/gigs", "/jobs"];
   const grouped = shown.filter((t) => GROUP.includes(t[0]));
   const mi = ([href, label, icon]: [string, string, string, boolean]) => ({ href, label, icon: ICON[icon] });
