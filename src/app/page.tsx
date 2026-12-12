@@ -71,6 +71,26 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       </Shell>
     );
   }
+  // In-house staff: on their company's own staff roster (isFreelancer is true for them), identified by is_inhouse_tech.
+  // They get the freelancer-style dashboard for their own bookings, without invoices and gigs. A failed check keeps the shared home.
+  const sm = s.memberships[0];
+  if (s.isFreelancer && !s.membershipsError && sm && (sm.orgs?.kind === "production" || sm.orgs?.kind === "labor")) {
+    const [tech, todayRpc] = await Promise.all([s.supabase.rpc("is_inhouse_tech", { p_org: sm.org_id }), s.supabase.rpc("pilot_today")]);
+    if (!tech.error && tech.data === true) {
+      const clock = platformToday(todayRpc);
+      return (
+        <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
+          <div className="head fh-head"><div><h1>{first ? `Hi ${first}` : "Welcome"}</h1><p className="sub">{actsError ? "Couldn't load your to-do list" : todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} need${todo.length === 1 ? "s" : ""} you` : "You're all caught up"}</p></div></div>
+          <div className="sim-note pilot-note">Pilot. Every company, person and show here is fictional.</div>
+          <Flash msg={sp.msg} err={sp.err} />
+          {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Learn more"}</a>}</section>)}
+          <AdSlot placement="dashboard" />
+          <FreelancerHome sb={s.supabase} userId={s.user.id} todo={todo} todoError={!!actsError} events={list} eventsError={!!eventsError} today={clock.today} todayFallback={clock.fallback}
+            unread={unreadError ? null : unread ?? 0} staff={{ orgName: sm.orgs.name }} />
+        </Shell>
+      );
+    }
+  }
   // Event planners (company office, not dual-role, membership lookup ok) get the planner home.
   const pm = s.memberships[0];
   if (!s.isFreelancer && !s.membershipsError && pm?.orgs?.kind === "planner") {

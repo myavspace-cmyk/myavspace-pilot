@@ -25,16 +25,19 @@ function LoadError({ what }: { what: string }) {
   return <div className="flash err fh-err" role="alert" data-testid="load-error">Couldn&apos;t load {what}. Refresh the page to try again.</div>;
 }
 
-export default async function FreelancerHome({ sb, userId, todo, todoError, events, eventsError, today, todayFallback = false, unread }: {
+export default async function FreelancerHome({ sb, userId, todo, todoError, events, eventsError, today, todayFallback = false, unread, staff }: {
   sb: SupabaseClient; userId: string; todo: Act[]; todoError: boolean; events: Ev[]; eventsError: boolean; today: string;
   /** True when the platform clock (pilot_today) could not be read and `today` is the fallback date. */
-  todayFallback?: boolean; unread: number | null }) {
+  todayFallback?: boolean; unread: number | null;
+  /** In-house staff (technicians on their company's own staff roster): their bookings, hours and profile, without the
+   *  freelancer-only crew invoices and gig applications (staff on payroll don't invoice their company or apply to gigs). */
+  staff?: { orgName: string } }) {
   const [offersQ, changesQ, invsQ, appsQ, slugQ, quizQ] = await Promise.all([
     sb.from("offers").select("id, status, event_id, call_time, hours, location, change_pending, staffing_requests(position, work_date, call_time, hours), events(name, venue, city), worked_hours(hours, status)")
       .eq("freelancer_id", userId).in("status", ["sent", "confirmed"]),
     sb.from("call_changes").select("offer_id, prev_call, prev_hours, prev_location, new_call, new_hours, new_location, reason").eq("response", "pending"),
-    sb.from("crew_invoices").select("id, number, total, status, created_at, paid_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(4),
-    sb.from("gig_applications").select("gig_id, status, created_at, gigs(events(name), staffing_requests(position, work_date))").eq("user_id", userId).order("created_at", { ascending: false }).limit(5),
+    staff ? Promise.resolve({ data: [], error: null }) : sb.from("crew_invoices").select("id, number, total, status, created_at, paid_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(4),
+    staff ? Promise.resolve({ data: [], error: null }) : sb.from("gig_applications").select("gig_id, status, created_at, gigs(events(name), staffing_requests(position, work_date))").eq("user_id", userId).order("created_at", { ascending: false }).limit(5),
     sb.rpc("pro_my_slug"),
     sb.rpc("quiz_overview"),
   ]);
@@ -120,7 +123,8 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
     : <>{fmtDate(r.date)} · call time changed, see Schedule</>;
 
   return (
-    <div className="fh" data-testid="freelancer-home">
+    <div className="fh" data-testid={staff ? "staff-home" : "freelancer-home"}>
+      {staff && <p className="small mut" style={{ margin: "0 0 10px" }} data-testid="staff-note">Your assignments with {staff.orgName}. Hours go to your company for approval; payroll is handled by {staff.orgName}.</p>}
       <nav className="fh-glance" aria-label="At a glance" data-testid="fh-glance">
         {glance.map((g) => <Link key={g.k} href={g.href} className={`fh-tile${g.hot ? " fh-hot" : ""}`} data-testid={g.testid}>
           <span className="fh-tile-l">{g.label}</span><b className="fh-tile-v">{g.value}</b></Link>)}
@@ -165,16 +169,16 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
             {err.offers ? <LoadError what="your hours" /> : awaiting.length === 0 ? <div className="empty">No submitted hours waiting.</div> : <div className="list">{awaiting.slice(0, 4).map((r) => (
               <div key={r.id} className="hrow"><span><b>{r.title}</b><div className="small mut">{fmtDate(r.date)} · {r.worked!.hours} h submitted</div></span><Chip s="sent" label="Waiting" /></div>))}</div>}
           </section>
-          <section className="box" data-testid="invoice-status" aria-labelledby="fh-inv-h">
+          {!staff && <section className="box" data-testid="invoice-status" aria-labelledby="fh-inv-h">
             <div className="bh"><h2 id="fh-inv-h">Invoices</h2><Link className="small fh-more" href="/invoices">All invoices</Link></div>
             {err.invoices ? <LoadError what="your invoices" /> : invoices.length === 0 ? <div className="empty">No invoices yet.</div> : <div className="list">{invoices.map((v) => (
               <Link key={v.id} href="/invoices" className="hrow"><span><b>{v.number}</b><div className="small mut">{fmtDate(v.created_at.slice(0, 10))}{v.paid_at ? ` · paid ${fmtDate(v.paid_at.slice(0, 10))}` : ""}</div></span>
                 <span className="fh-acts"><b>{money(v.total)}</b><Chip s={v.status === "paid" ? "approved" : v.status} label={v.status} /></span></Link>))}</div>}
             <p className="small mut" style={{ margin: "8px 0 0" }}>Pilot: invoices are recorded in the app only. Nothing is emailed or paid out.</p>
-          </section>
+          </section>}
         </div>
 
-        <section className="box sec" data-testid="gig-applications" aria-labelledby="fh-gigs-h">
+        {!staff && <section className="box sec" data-testid="gig-applications" aria-labelledby="fh-gigs-h">
           <div className="bh"><h2 id="fh-gigs-h">Gig applications</h2><Link className="small fh-more" href="/gigs">Find gigs</Link></div>
           {err.apps ? <LoadError what="your gig applications" /> : applications.length === 0 ? <div className="empty">You haven&apos;t applied to any gigs. <Link href="/gigs">Browse open gigs</Link>.</div> : <div className="list">{applications.map((a) => {
             const [label, chip] = APP[a.status] ?? [a.status, "draft"];
@@ -182,7 +186,7 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
               <div className="small mut">{[a.gigs?.staffing_requests?.position, a.gigs?.staffing_requests?.work_date && fmtDate(a.gigs.staffing_requests.work_date)].filter(Boolean).join(" · ")}</div></span>
               <Chip s={chip} label={label} /></Link>;
           })}</div>}
-        </section>
+        </section>}
 
         <section className="sec" data-testid="upcoming-shows" aria-labelledby="fh-shows-h">
           <div className="bh"><h2 id="fh-shows-h">Upcoming shows</h2><Link className="small fh-more" href="/schedule">All shows</Link></div>
