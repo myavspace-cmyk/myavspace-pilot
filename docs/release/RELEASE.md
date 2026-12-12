@@ -34,7 +34,10 @@ Supporting files: `supabase/release/preflight.sql` `56f1e131…0da62`; disable s
    grant exists on `orgs`/`profiles` (by design). Apply 5 before ever turning on `workspaces`.
 4. **Post-check:** the four flags exist and are `off`; `select key, status from public.feature_flags where key in
    ('workspaces','ros','floor_plans','brand_overrides')`. Run the Supabase security advisor; expect no new warnings.
-5. **Stop.** Activation (flags on, internal accounts first via `allow_users`) and the floor-plans secret, Edge Function
+5. **Stop.** Activation is a separate approval. **Test accounts only** (verified against the pilot's real
+   `feature_enabled`, `supabase/tests/local/flag_semantics_test.sh`, 9/9): `status = 'on'`, `rollout_pct = 0`,
+   `allow_users = {test account ids}`. Not `status = 'off'` + `allow_users` (stays off: `feature_on` refuses `off`), and
+   not `beta` (also turns it on for every internal account). `emergency_off` turns it off for everyone. Activation and the floor-plans secret, Edge Function
    deploys and cleanup schedule (`docs/design/floor-plans-activation.md`) are separate approvals.
 
 ## 4. Non-destructive rollback (keeps all data)

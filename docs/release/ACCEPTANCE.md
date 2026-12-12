@@ -1,7 +1,8 @@
 # Founder acceptance checklist (signed-in, on a preview with internal test accounts)
 
-Use one internal test account per type. First pass with all new flags **off** (today's product); second pass with the
-flags on for those accounts only (`allow_users`). Mark each line pass/fail with a note.
+Use one test account per type. First pass with all new flags **off** (today's product). Second pass with the flags on
+for those accounts only: `status = 'on'`, `rollout_pct = 0`, `allow_users = {test ids}` (see RELEASE.md step 5).
+Mark each line pass/fail with a note.
 
 **Every account:** signs in and out; menu shows only its own items; pages are purple with 4px corners; text readable in
 light and dark mode; phone width works; no other company's data visible.
@@ -14,9 +15,13 @@ light and dark mode; phone width works; no other company's data visible.
    rooms, edit and import a CSV run of show, print it, assign crew to rooms, share a room with the planner, change the
    time zone, upload and publish a floor plan, set the company color; switch workspace between two companies and
    confirm a form opened in one is refused in the other.
-4. **Labor provider** — crew desk: requests, hours to review, past-unresolved items, billing; send a labor invoice;
+4. **Labor Department (production company staff in the labor department)** — crew desk for its own company's
+   shows; can route, offer and review hours; sees crew pay and labor invoices; no gigs if turned off; not shown other
+   companies' crew; *(flags on)* sees run of show and plans for its company's rooms, cannot change sharing or time zone.
+5. **Labor provider** — crew desk: requests, hours to review, past-unresolved items, billing; send a labor invoice;
    *(flags on)* sees run of show and plans only for rooms with its requests.
-5. **Event planner** — planner home: shows, quotes, changes, invoices; request quotes from Find AV; approve a quote;
+6. **Event planner** — planner home: shows, quotes, changes, invoices; request quotes from Find AV; approve a quote;
    *(flags on)* with two planning companies, the request is filed under the active one; sees shared rooms only.
-6. **Platform admin** — admin pages unchanged and always purple (no custom color); feature flags list shows the four
-   new flags **off**; turning one on for a test account affects only that account.
+**Additional role — Platform admin (MyAVSpace team)** — admin pages unchanged and always purple (no custom color);
+the feature list shows the four new flags **off**; the test-only setting above turns a feature on for the test accounts
+and nobody else (check with a non-test account and a team account).
