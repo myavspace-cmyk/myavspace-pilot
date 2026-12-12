@@ -1,4 +1,4 @@
-# Development checkpoint (Dec 12, 2026, 12:00 ET)
+# Development checkpoint (Dec 12, 2026, 13:20 ET)
 
 | PR | Branch → base | Head | State |
 |---|---|---|---|
@@ -6,19 +6,19 @@
 | #25 Freelancer Phase 3 | `claude/freelancer-phase3` → #23 | `592a78c` | CI green |
 | #26 Production phases 1–2 | `claude/production-experience` → #25 | `0c72d2e` | CI green |
 | #29 Labor experience | `claude/labor-experience` → #26 | `669cc4f` | CI green (87/87); review fixes done |
+| #31 Planner home | `claude/planner-experience` → #29 | `940c817` | CI green (90/90) |
+| #32 Staff home | `claude/staff-experience` → #31 | `b61a9ab` | CI green (92/92) |
 | #27 Landing | `claude/landing-redesign` → `main` | `69c6d55` | CI green; independent |
 | #28 Proposals (docs) | `claude/proposals` → `main` | `f3f90e6` | revision 3 awaiting review; nothing implemented |
 | #24 Bridge | `claude/bridge-v1` | `2238bff` | inactive; awaiting security review |
 | #30 Token policy | `claude/token-conservation` → `design/ai-collaboration` | this PR | awaiting review |
 
-**Release order:** #23 → #25 → #26 → #29. #27 is independent.
+**Release order:** #23 → #25 → #26 → #29 → #31 → #32. #27 and #30 are independent.
 
 **Next:**
-1. Event Planner experience.
-2. Internal Staff experience.
-3. Shared integration.
-4. Branding Phase A (code only).
-5. Proposals after approval.
+1. Shared integration (cross-role pass).
+2. Branding Phase A (code only).
+3. Proposals after approval.
 
 **Rules in force:** no migrations, policy changes, spending or feature activation without approval. Feature flags stay off.
 
