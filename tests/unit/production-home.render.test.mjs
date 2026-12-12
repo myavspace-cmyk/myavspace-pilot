@@ -117,6 +117,6 @@ test("Home: in-house technician, failed technician check, and dual-role keep the
     ]) {
     const { h, calls } = await homePage(name, who, rpc);
     assert.doesNotMatch(h, /data-testid="production-home"/, name); assert.match(h, /data-testid="home-stats"/, name);
-    if (name === "dual-role") assert.ok(!calls.some((c) => c[1] === "is_inhouse_tech"), `${name}: no technician check`);
+    // dual-role accounts are now checked for in-house staff (staff-home tests); here the check says no, so the shared home stays.
   }
 });

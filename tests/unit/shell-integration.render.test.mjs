@@ -24,7 +24,7 @@ async function home(who, { rpc = {}, dept = null } = {}) {
   globalThis.__TEST_SESSION__ = { supabase: sb, user: { id: "u1", email: "kim@example.com" }, profile: { id: "u1", full_name: "Kim Lee" }, membershipsError: false, freelancerOf: [], isFreelancer: false, ...who };
   const { prelude } = await prerender(await Home({ searchParams: Promise.resolve({}) }));
   let h = ""; for await (const c of prelude) h += c;
-  if (process.env.GITHUB_ACTIONS) console.log(`RENDER-HTML shell-${who.memberships[0].orgs.kind}-${dept ?? "none"}-${Object.keys(rpc).join("_") || "base"} ${Buffer.from(h).toString("base64")}`);
+  if (process.env.GITHUB_ACTIONS) console.log(`RENDER-HTML shell-${who.memberships[0]?.orgs.kind ?? "freelancer"}-${dept ?? "none"}-${Object.keys(rpc).join("_") || "base"} ${Buffer.from(h).toString("base64")}`);
   return h;
 }
 const nav = (h) => [...(/<nav class="nav">(.*?)<\/nav>/s.exec(h)?.[1] ?? "").matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
@@ -57,4 +57,23 @@ test("Real Shell + planner home: planner menu, no crew or warehouse items", { sk
   assert.match(h, /data-testid="planner-home"/);
   for (const r of ["/", "/find-av", "/requests", "/schedule", "/billing"]) assert.ok(items.includes(r), `menu has ${r}`);
   for (const r of ["/crew", "/gigs", "/warehouse", "/rentals", "/find", "/invoices"]) assert.ok(!items.includes(r), `menu has no ${r}`);
+});
+const roster = [{ labor_org: "P", orgs: { id: "P", name: "Northwind Productions" } }];
+test("Real Shell + in-house technician: staff dashboard, My Schedule, no office-only menu items", { skip }, async () => {
+  const h = await home({ memberships: [org("production", "P")], isFreelancer: true, freelancerOf: roster }, { rpc: { is_inhouse_tech: ok(true), quiz_overview: ok([]), pro_my_slug: ok(null) } });
+  const items = nav(h);
+  assert.match(h, /data-testid="staff-home"/); assert.match(h, /My Schedule/);
+  for (const r of ["/requests", "/crew", "/find", "/billing", "/evaluations", "/warehouse"]) assert.ok(!items.includes(r), `technician menu has no ${r}`);
+  for (const r of ["/", "/schedule", "/notifications", "/profile"]) assert.ok(items.includes(r), `technician menu has ${r}`);
+});
+test("Real Shell + independent freelancer: freelancer menu (gigs, invoices), no company items", { skip }, async () => {
+  const h = await home({ memberships: [], isFreelancer: true, freelancerOf: [{ labor_org: "L", orgs: { id: "L", name: "Lakeside Labor" } }] }, { rpc: { quiz_overview: ok([]), pro_my_slug: ok(null) } });
+  const items = nav(h);
+  assert.match(h, /data-testid="freelancer-home"/);
+  for (const r of ["/gigs", "/invoices", "/schedule"]) assert.ok(items.includes(r), `freelancer menu has ${r}`);
+  for (const r of ["/billing", "/crew", "/requests", "/team"]) assert.ok(!items.includes(r), `freelancer menu has no ${r}`);
+});
+test("Real Shell: a failed technician check leaves the company menu unchanged", { skip }, async () => {
+  const h = await home({ memberships: [org("production", "P")], isFreelancer: true, freelancerOf: roster }, { rpc: { is_inhouse_tech: { data: null, error: { message: "x" } } } });
+  assert.ok(nav(h).includes("/crew"));
 });
