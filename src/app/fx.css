@@ -42,6 +42,8 @@ html:root[data-app-theme=dark] .fx{--fx-p-ink:#c48af0;--fx-p-soft:color-mix(in s
 .fx .fx-open{color:var(--fx-p-ink)!important;font-weight:600}
 .fx [data-testid="notification"][data-unread="1"] button{color:var(--ink)}
 .fx details>summary{color:var(--fx-p-ink)}
+/* Tasks: keep the done/undone button beside its title on phones. */
+.fx [data-testid="task"]>.row{flex-wrap:nowrap;align-items:flex-start;gap:10px;min-width:0}
 /* Inline apply forms (Jobs) wrap instead of pushing past the card on phones. */
 .fx .gig form.row{flex-wrap:wrap;min-width:0}
 .fx .gig form.row input{max-width:100%}
