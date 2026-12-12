@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import Shell, { Chip, fmtDate, fmtTime } from "@/app/Shell";
 import { requireUser } from "@/lib/session";
+import RunOfShow from "../RunOfShow";
 
 // Show Day: crew, check-in, open spots, gear and rentals for one day of a show, on one page.
 // For production office staff and labor coordinators (outside labor companies see only their own crew).
@@ -132,6 +133,7 @@ export default async function ShowDay({ params, searchParams }: { params: Promis
 
       <div className="grid g2">
         <div className="grid" style={{ alignContent: "start" }}>
+          <RunOfShow sb={sb} eventId={id} start={date} end={date} />
           <section className="box" data-testid="day-crew">
             <div className="bh"><h2>Crew</h2>
               <span className="small mut" data-testid="day-crew-count">{confirmed.length} confirmed{myScopes.length ? ` · ${inNow} in · ${outNow} out` : ""}</span></div>

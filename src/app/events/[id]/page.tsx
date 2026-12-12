@@ -7,6 +7,7 @@ import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import CheckIn from "./CheckIn";
 import Changes, { changeTotals } from "./Changes";
+import RunOfShow from "./RunOfShow";
 import PositionRequestForm from "./PositionRequestForm";
 import { ASSIGNMENTS, LEVEL_LABEL } from "@/lib/positions";
 import { approveQuote, changeCall, editPosition, postGig, releaseStaffing, reviewHours, sendOffer, splitStaffing, uploadFile } from "./actions";
@@ -196,6 +197,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
             </section>
           )}
           <Changes id={id} sb={sb} role={role ?? ""} approved={approved} startDate={e.start_date} endDate={e.end_date} positions={reqList} />
+          <RunOfShow sb={sb} eventId={id} start={e.start_date} end={e.end_date} selRoom={sp.room} selDay={sp.day} />
 
           {role !== "freelancer" && (
             <section className="box">

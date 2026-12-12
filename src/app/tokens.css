@@ -21,3 +21,5 @@ html:root[data-app-theme=dark]{--accent:#9333ea;--accent-hover:#a24ff0;--brand-i
 .app main .head h1,.app main .box>.bh h2{font-family:Merriweather,Georgia,serif}
 .app a:focus-visible,.app button:focus-visible,.app summary:focus-visible,.app input:focus-visible,.app select:focus-visible,.app textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .ws-switch{display:grid;gap:4px;margin:10px 12px;color:var(--sideink)}.ws-switch select{width:100%}.ws-switch .btn{justify-self:start}
+.ros-room{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.ros-room h3{margin:0 0 6px;font-family:Merriweather,Georgia,serif}
+.ros-table td .chip{margin-left:6px}.ros-edit{margin-top:8px}.ros-edit code{font-size:12px}
