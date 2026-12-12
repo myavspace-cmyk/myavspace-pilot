@@ -1,0 +1,101 @@
+// Production Company Experience phase 2: renders the REAL production pages (quote requests, warehouse, rentals, staff
+// roster, team, billing, and the show's gear list, wrap, day-of and money pages) with React's streaming renderer and a
+// fake Supabase client. Checks the production scope (<main class="pd">, company colors) is set only for production
+// staff, and that a failed query shows an error instead of an empty state or a misleading action.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fakeSupabase } from "./support/fake-supabase.mjs";
+
+const P = {};
+let prerender, loadError = null;
+try {
+  ({ prerenderToNodeStream: prerender } = await import("react-dom/static"));
+  for (const [k, f] of Object.entries({ requests: "requests", warehouse: "warehouse", rentals: "rentals", crew: "crew", team: "team", billing: "billing",
+    gear: "events/[id]/gear", wrap: "events/[id]/wrap", day: "events/[id]/day", money: "events/[id]/money" }))
+    P[k] = (await import(`../../src/app/${f}/page.tsx`)).default;
+} catch (e) { loadError = e; }
+const skip = loadError && !process.env.CI ? `React/TypeScript not installed here (${loadError.code ?? loadError.message})` : false;
+if (loadError && process.env.CI) throw loadError;
+
+const ok = (data) => ({ data, error: null });
+const bad = { data: null, error: { message: "permission denied" } };
+const EV = "11111111-2222-3333-4444-555555555555";
+const PROD = { memberships: [{ org_id: "p1", role: "admin", orgs: { id: "p1", name: "Northwind Productions", kind: "production" } }], isFreelancer: false, freelancerOf: [] };
+const PLAN = { memberships: [{ org_id: "a1", role: "admin", orgs: { id: "a1", name: "Acme Planning", kind: "planner" } }], isFreelancer: false, freelancerOf: [] };
+const LAB = { memberships: [{ org_id: "l1", role: "admin", orgs: { id: "l1", name: "Lakeside Labor", kind: "labor" } }], isFreelancer: false, freelancerOf: [] };
+let seq = 0;
+async function page(Page, fx, { sp = {}, who = PROD, params = { id: EV } } = {}) {
+  const sb = fakeSupabase(fx);
+  globalThis.__TEST_SESSION__ = { supabase: sb, user: { id: "u1", email: "dana@example.com" }, profile: { id: "u1", full_name: "Dana Park" }, membershipsError: false, ...who };
+  const { prelude } = await prerender(await Page({ searchParams: Promise.resolve(sp), params: Promise.resolve(params) }));
+  let h = ""; for await (const c of prelude) h += c;
+  if (process.env.GITHUB_ACTIONS) console.log(`RENDER-HTML ${who === PROD ? "prod" : "role"}page-${String(++seq).padStart(2, "0")} ${Buffer.from(h).toString("base64")}`);
+  return h;
+}
+const text = (h) => h.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ");
+const PD = /<main[^>]*class="pd"/;
+const errs = (h) => (h.match(/data-testid="load-error"/g) ?? []).length;
+const ev = ok({ id: EV, name: "Harbor Tech Expo", venue: "Pier 9", city: "Seattle", start_date: "2026-12-16", end_date: "2026-12-16", production_org: "p1" });
+const gearRpc = { sees_gear: ok(true), is_warehouse: ok(true), pilot_today: ok("2026-12-12"), gear_availability: ok([]), event_role: ok("production"), is_inhouse_tech: ok(false) };
+
+test("Quote requests: production gets the pd scope; a failed load is an error, not 'No quote requests yet'", { skip }, async () => {
+  const h = await page(P.requests, { tables: { quote_requests: ok([]), orgs: ok({ listed: true, services: [], coverage: null, blurb: null }) } });
+  assert.match(h, PD); assert.match(text(h), /No quote requests yet/);
+  const e = text(await page(P.requests, { tables: { quote_requests: bad, orgs: ok({ listed: true }) } }));
+  assert.match(e, /Couldn't load quote requests/); assert.doesNotMatch(e, /No quote requests yet/);
+});
+test("Quote requests for a planner: unchanged (no pd scope); planner load error shown", { skip }, async () => {
+  const h = await page(P.requests, { tables: { briefs: ok([]) } }, { who: PLAN });
+  assert.doesNotMatch(h, PD); assert.match(text(h), /No requests yet/);
+  assert.match(text(await page(P.requests, { tables: { briefs: bad } }, { who: PLAN })), /Couldn't load your requests/);
+});
+const whFx = (o = {}) => ({ tables: { av_departments: ok([]), inventory_items: ok([]), kits: ok([]), kit_matches: ok([]), events: ok([]), ...o.tables }, rpc: { ...gearRpc, warehouse_shortages: ok([]), ...o.rpc } });
+test("Warehouse: inventory, kits and shortages each show their own load error", { skip }, async () => {
+  assert.match(await page(P.warehouse, whFx()), PD);
+  const inv = text(await page(P.warehouse, whFx({ tables: { inventory_items: bad } })));
+  assert.match(inv, /Couldn't load inventory/); assert.doesNotMatch(inv, /No items yet/);
+  const kits = text(await page(P.warehouse, whFx({ tables: { kits: bad } }), { sp: { tab: "kits" } }));
+  assert.match(kits, /Couldn't load kits/); assert.doesNotMatch(kits, /No kits yet/);
+  const sh = await page(P.warehouse, whFx({ rpc: { warehouse_shortages: bad } }), { sp: { tab: "short" } });
+  assert.match(text(sh), /Couldn't check shortages/); assert.doesNotMatch(sh, /permission denied/, "raw database errors are not shown");
+});
+const rentFx = (o = {}) => ({ tables: { orgs: ok({ rents_gear: true, rental_note: null }), rental_requests: ok([]), rental_offers: ok([]), ...o.tables }, rpc: { ...gearRpc, rental_vendors: ok([]), ...o.rpc } });
+test("Rentals: sent, received and vendor lists show errors instead of empty states", { skip }, async () => {
+  const sent = text(await page(P.rentals, rentFx({ tables: { rental_requests: bad } })));
+  assert.match(sent, /Couldn't load your rental requests/); assert.doesNotMatch(sent, /No rental requests yet\. When a show is short/);
+  const recv = text(await page(P.rentals, rentFx({ tables: { rental_offers: bad } }), { sp: { tab: "received" } }));
+  assert.match(recv, /Couldn't load rental requests you received/);
+  const h = await page(P.rentals, rentFx()); assert.match(h, PD);
+});
+test("Staff roster (production) and team: errors shown; labor company keeps no pd scope", { skip }, async () => {
+  const c = await page(P.crew, { tables: { memberships: bad, profiles: ok([]) } });
+  assert.match(c, PD); assert.match(text(c), /Couldn't load staff/); assert.doesNotMatch(text(c), /No staff match/);
+  const lab = await page(P.crew, { tables: { memberships: ok([]), profiles: ok([]) }, rpc: { labor_crew: bad } }, { who: LAB });
+  assert.doesNotMatch(lab, PD); assert.match(text(lab), /Couldn't load your crew list/); assert.doesNotMatch(text(lab), /No freelancers on your crew list yet/);
+  const t = text(await page(P.team, { tables: { pilot_invites: bad, memberships: bad, labor_roster: ok([]), signup_requests: ok([]), profiles: ok([]) } }));
+  assert.match(t, /Couldn't load invites/); assert.match(t, /Couldn't load members/); assert.doesNotMatch(t, /No invites yet/);
+});
+test("Billing: invoices error instead of 'No invoices yet'", { skip }, async () => {
+  const t = text(await page(P.billing, { tables: { invoices: bad }, rpc: { handles_crew: ok(false), is_labor_coordinator: ok(false) } }));
+  assert.match(t, /Couldn't load invoices/); assert.doesNotMatch(t, /No invoices yet\. Production companies/);
+});
+test("Gear list: failed sections never show 'No gear sections yet'", { skip }, async () => {
+  const fx = { tables: { events: ev, event_gear: ok(null), gear_sections: bad, gear_lines: ok([]), inventory_items: ok([]), kits: ok([]), quotes: ok([]), rental_requests: ok([]) }, rpc: gearRpc };
+  const h = await page(P.gear, fx);
+  assert.match(h, PD); assert.match(text(h), /Couldn't load this gear list/); assert.doesNotMatch(h, /data-testid="gear-empty"/);
+});
+test("Wrap: failed gear lines never claim 'All gear is checked in'", { skip }, async () => {
+  const h = await page(P.wrap, { tables: { events: ev, gear_sections: ok([]), gear_lines: bad, inventory_items: ok([]), rental_requests: ok([]) }, rpc: gearRpc });
+  assert.match(text(h), /Couldn't load the gear to check in/); assert.doesNotMatch(h, /data-testid="wrap-done"/);
+  assert.match(h, /data-testid="wrap-out">—</, "no '0 units still out' on a failed load");
+});
+test("Day-of: failed roster never shows 'No crew booked'", { skip }, async () => {
+  const h = await page(P.day, { tables: { events: ev, staffing_requests: ok([]), event_gear: ok(null), offers: ok([]), gear_sections: ok([]), gear_lines: ok([]), rental_requests: ok([]) },
+    rpc: { ...gearRpc, event_roster: bad, checkin_scopes: ok([]), event_crew_contacts: ok([]) } });
+  assert.match(h, PD); assert.match(text(h), /Couldn't load the crew for this day/); assert.doesNotMatch(text(h), /No crew booked for this day/);
+});
+test("Money: failed quotes show an error and hide the new-quote builder (no duplicate quotes)", { skip }, async () => {
+  const h = await page(P.money, { tables: { events: ok({ name: "Harbor Tech Expo", start_date: "2026-12-16", end_date: "2026-12-16" }), quotes: bad, invoices: ok([]), quote_revisions: ok([]), change_requests: ok([]) },
+    rpc: { event_role: ok("production"), event_money: ok([]) } });
+  assert.match(text(h), /Couldn't load quotes/); assert.doesNotMatch(h, /data-testid="new-quote"/); assert.doesNotMatch(text(h), /No quote yet/);
+});

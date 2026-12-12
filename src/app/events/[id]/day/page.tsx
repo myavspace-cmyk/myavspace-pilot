@@ -1,3 +1,4 @@
+import { isProductionMember } from "@/lib/production-home";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import Shell, { Chip, fmtDate, fmtTime } from "@/app/Shell";
@@ -82,7 +83,7 @@ export default async function ShowDay({ params, searchParams }: { params: Promis
 
   let gear: React.ReactNode = null;
   if (seesGear) {
-    const [{ data: secs }, { data: lines }, { data: rents }] = await Promise.all([
+    const [{ data: secs }, { data: lines, error: linesErr }, { data: rents }] = await Promise.all([
       sb.from("gear_sections").select("id, label, position").eq("event_id", id).order("position"),
       sb.from("gear_lines").select("section_id, qty, status").eq("event_id", id),
       sb.from("rental_requests").select("id, title, start_date, end_date, status, rental_offers(status, orgs(name))").eq("event_id", id).in("status", ["booked", "done"]),
@@ -96,7 +97,7 @@ export default async function ShowDay({ params, searchParams }: { params: Promis
       <section className="box sec" data-testid="day-gear">
         <div className="bh"><h2>Gear</h2><span className="small mut">{isPrep ? "Prep day" : date === ret ? "Return day" : ""}</span>
           <span className="r row small" style={{ gap: 10 }}><Link href={`/events/${id}/gear`}>Gear list</Link>{date >= (ev.end_date ?? ev.start_date) && <Link href={`/events/${id}/wrap`} data-testid="day-wrap-link">Wrap check-in</Link>}</span></div>
-        {ls.length === 0 ? <div className="empty">No gear list yet.</div> : <>
+        {linesErr ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load the gear list. Refresh the page to try again.</div> : ls.length === 0 ? <div className="empty">No gear list yet.</div> : <>
           <p className="small" style={{ margin: 0 }} data-testid="day-gear-total">{sum(ls).map(([st, n]) => `${n} ${GEAR_LABEL[st]}`).join(" · ")}</p>
           {isReturn && notBack > 0 && <p className="small" style={{ margin: "6px 0 0", color: "var(--amber, #b45309)" }}>{notBack} units still out. Check them in on Wrap check-in.</p>}
           <table className="stack" style={{ marginTop: 8 }}><thead><tr><th>Section</th><th>Status</th></tr></thead><tbody>
@@ -119,7 +120,7 @@ export default async function ShowDay({ params, searchParams }: { params: Promis
   }
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title={`${ev.name}: show day`}>
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} active="/" title={`${ev.name}: show day`}>
       <div className="head"><div>
         <Link href={`/events/${id}`} className="small mut">← {ev.name}</Link>
         <h1 style={{ marginTop: 6 }} data-testid="day-title">Show day · {dayLabel(date)}</h1>
@@ -134,7 +135,7 @@ export default async function ShowDay({ params, searchParams }: { params: Promis
           <section className="box" data-testid="day-crew">
             <div className="bh"><h2>Crew</h2>
               <span className="small mut" data-testid="day-crew-count">{confirmed.length} confirmed{myScopes.length ? ` · ${inNow} in · ${outNow} out` : ""}</span></div>
-            {todays.length === 0 ? <div className="empty">No crew booked for this day.</div> : teams.map((tm) => (
+            {roster.error ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load the crew for this day. Refresh the page to try again.</div> : todays.length === 0 ? <div className="empty">No crew booked for this day.</div> : teams.map((tm) => (
               <div key={tm} style={{ marginTop: 6 }}>
                 {teams.length > 1 && <b className="small">{tm}</b>}
                 <table className="stack"><thead><tr><th>Call</th><th>Position</th><th>Name</th><th>Check-in</th></tr></thead><tbody>

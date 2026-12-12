@@ -1,3 +1,4 @@
+import { isProductionMember } from "@/lib/production-home";
 import Link from "next/link";
 import Shell, { Chip, fmtDate, fmtTime, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -244,7 +245,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   }
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/schedule" title={title}>
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} active="/schedule" title={title}>
       <div className={fx ? "fx" : undefined}>
       <div className="head">
         <div><h1>{title}</h1><p className="sub">{mode === "me" ? "Your calls, offers and pay" : mode === "crew" ? "Every crew assignment on your shows" : "One entry per show per day"}</p></div>

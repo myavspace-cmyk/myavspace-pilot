@@ -1,3 +1,4 @@
+import { isProductionMember } from "@/lib/production-home";
 import Link from "next/link";
 import EvalBadge from "@/app/EvalBadge";
 import Shell, { Avatar, money } from "@/app/Shell";
@@ -32,7 +33,7 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
   const s = await requireUser();
   const m = s.memberships[0];
   if (!m) return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/crew" title="Crew">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} active="/crew" title="Crew">
       <div className="empty">Crew lists belong to companies. Your own details are on your <Link href="/profile">profile</Link>.</div>
     </Shell>
   );
@@ -41,10 +42,12 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
   const title = isLab ? "Crew Roster" : "Staff Roster";
   const q = (sp.q ?? "").trim().toLowerCase();
 
-  const { data: staffRows } = await s.supabase.from("memberships").select("user_id, role").eq("org_id", m.org_id);
+  const { data: staffRows, error: staffErr } = await s.supabase.from("memberships").select("user_id, role").eq("org_id", m.org_id);
   const ids = (staffRows ?? []).map((r) => r.user_id);
   const { data: staffProfiles } = ids.length ? await s.supabase.from("profiles").select("id, full_name, email, phone, role_title").in("id", ids).order("full_name") : { data: [] };
-  const crew = isLab ? (((await s.supabase.rpc("labor_crew", { p_labor_org: m.org_id })).data ?? []) as Crew[]) : [];
+  const crewQ = isLab ? await s.supabase.rpc("labor_crew", { p_labor_org: m.org_id }) : { data: [], error: null };
+  const crewErr = !!crewQ.error;
+  const crew = (crewQ.data ?? []) as Crew[];
   const staffList = (staffProfiles ?? []) as { id: string; full_name: string; email: string; phone: string | null; role_title: string | null }[];
   const allIds = [...new Set([...crew.map((c) => c.user_id), ...staffList.map((p) => p.id)])];
   const pro = await loadPeoplePro(s.supabase, allIds);
@@ -82,7 +85,7 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
   const staffShown = staffList.filter((p) => keep(p.id, [p.full_name ?? "", "", p.role_title ?? ""]));
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/crew" title={title}>
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} active="/crew" title={title}>
       <div className="head">
         <div><h1>{title}</h1><p className="sub">{isLab ? `${crew.length} freelancer${crew.length === 1 ? "" : "s"} on the ${m.orgs.name} crew list · ${(staffProfiles ?? []).length} office staff` : `${(staffProfiles ?? []).length} people at ${m.orgs.name}`}</p></div>
         {isAdmin && <div className="acts"><Link className="btn pri" href="/team">Invite {isLab ? "crew" : "staff"}</Link></div>}
@@ -105,7 +108,7 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
       </form>
       {isLab && (
         <>
-          {shown.length === 0 ? <div className="empty">{crew.length ? "No one on the crew list matches." : "No freelancers on your crew list yet. Invite them from Team & invites."}</div> : (
+          {crewErr ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load your crew list. Refresh the page to try again.</div> : shown.length === 0 ? <div className="empty">{crew.length ? "No one on the crew list matches." : "No freelancers on your crew list yet. Invite them from Team & invites."}</div> : (
             <div className="cards sec">{shown.map((c) => (
               <div key={c.user_id} className="box" data-testid="crew-card" data-name={c.full_name}>
                 <div className="row"><Avatar name={c.full_name} /><div style={{ minWidth: 0 }}><b>{c.full_name}</b> <EvalBadge pro={pro.get(c.user_id)} /><div className="small mut" data-testid="under-name">{underName(pro.get(c.user_id), c.role_title) ?? "Freelancer"}</div>{c.city && <div className="small mut">{c.city}</div>}</div>
@@ -141,7 +144,7 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
 
       <section className="box">
         <div className="bh"><h2>{isLab ? "Office staff" : "Staff"}</h2></div>
-        {staffShown.length === 0 && <div className="empty">No staff match.</div>}
+        {staffErr ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load staff. Refresh the page to try again.</div> : staffShown.length === 0 && <div className="empty">No staff match.</div>}
         <div className="list">{staffShown.map((p) => {
           const role = (staffRows ?? []).find((r) => r.user_id === p.id)?.role;
           return (

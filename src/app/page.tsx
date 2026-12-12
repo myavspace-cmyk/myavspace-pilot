@@ -9,6 +9,8 @@ import Flash from "./Flash";
 import { requireUser } from "@/lib/session";
 import FreelancerHome from "./FreelancerHome";
 import { platformToday, showFreelancerHome } from "@/lib/freelancer-home";
+import ProductionHome from "./ProductionHome";
+import { isProductionMember, type ProdEvent } from "@/lib/production-home";
 
 export async function generateMetadata() {
   const title = "MyAVSpace | The AV Industry Marketplace";
@@ -65,6 +67,28 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <FreelancerHome sb={s.supabase} userId={s.user.id} todo={todo} todoError={!!actsError} events={list} eventsError={!!eventsError} today={clock.today} todayFallback={clock.fallback} unread={unreadError ? null : unread ?? 0} />
       </Shell>
     );
+  }
+  // Production office staff get the production dashboard. In-house technicians (they see only their own bookings) and
+  // dual-role accounts keep this shared page; if the technician check fails, the shared page is used (fail closed).
+  const prodOrg = isProductionMember(s);
+  if (prodOrg) {
+    const [tech, gear, todayRpc] = await Promise.all([s.supabase.rpc("is_inhouse_tech", { p_org: prodOrg }), s.supabase.rpc("sees_gear", { p_org: prodOrg }), s.supabase.rpc("pilot_today")]);
+    if (!tech.error && tech.data === false) {
+      const clock = platformToday(todayRpc);
+      const orgName = s.memberships[0]?.orgs?.name ?? "Your company";
+      return (
+        <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
+          <div className="home-hero"><div className="head"><div><h1>{first ? `Hi ${first}` : "Welcome"}</h1>
+            <p className="sub">{orgName} · {actsError ? "Couldn't load your to-do list" : todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} need${todo.length === 1 ? "s" : ""} you` : "You're all caught up"}</p></div></div></div>
+          <div className="sim-note pilot-note">Pilot. Every company, person and show here is fictional.</div>
+          <Flash msg={sp.msg} err={sp.err} />
+          {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Get started"}</a>}</section>)}
+          <AdSlot placement="dashboard" />
+          <ProductionHome sb={s.supabase} orgId={prodOrg} orgName={orgName} todo={todo} todoError={!!actsError} events={list as unknown as ProdEvent[]} eventsError={!!eventsError}
+            today={clock.today} todayFallback={clock.fallback} unread={unreadError ? null : unread ?? 0} seesGear={gear.data === true} />
+        </Shell>
+      );
+    }
   }
   return (
     <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
