@@ -1,4 +1,4 @@
-# Freelancer Experience: inventory and design plan
+# Freelancer Experience: inventory, design and Phase 2
 
 Status: Phase 1, home dashboard. This is a draft for ChatGPT's technical review. The founder's visual review and signed-in acceptance happen after the designs are complete.
 
@@ -47,32 +47,68 @@ Starting point: PR #14 (functional dashboard), carried onto current `main` with 
 - **Header:** room is reserved for the home watermark, as on the shared home.
 - **Unchanged:** data access, queries, the role gate, ads (`AdSlot` stays above the dashboard; the database still decides who sees ads), membership rules and permissions.
 
-## Phase 2 and Phase 3 (proposed, not started)
+## Phase 2 (this PR): Schedule, Gigs, Invoices, review fixes
 
-**Phase 2:** My Schedule (offers, call-change answers and hours with the same tokens), Gigs and Invoices.
-- Mobile order: put the calendar right after offers. Today it comes after every main-column section, because the side column stacks below. Reordering across columns needs either a layout change or `display: contents`, which has accessibility caveats, so it is proposed rather than done here.
+Review fixes from ChatGPT's PR #23 review:
+- **One money format:** the dashboard uses the canonical `Shell.money` (`$1,250.00`).
+- **Past calls:** the platform clock is `pilot_today()`, the existing setting, so no new timezone is invented. Today's call stays listed and labelled "Today"; earlier calls drop out. Offers waiting for an answer are never hidden: a past-dated offer reads "Offer · date passed". There are boundary tests for both.
+- **Clock failure:** if `pilot_today` fails or returns malformed data, the date falls back to America/Chicago, and a notice says "today" is approximate.
+- **Calendar:** a notice appears when availability can't be loaded, and there is a "Limited" legend entry. On phones the calendar sits right after booking offers. It renders twice, with one copy shown per width, so no cross-column reorder is needed.
+- **Call changes:** if the change details fail to load, the page never implies a confirmed revised time. It says "call time changed, see Schedule", and no answer buttons are shown.
 
-**Phase 3:** Notifications, Messages, History, Bulletin, Tasks, Classes and Jobs, using the same tokens.
-- If the founder approves, also align the app-wide `--pri` to `#8208C9` for every role.
+New in Phase 2, using the same tokens and scoped to the freelancer view (`.fx`, `src/app/fx.css`):
+- **My Schedule:**
+  - brand next-call card;
+  - an offers load error is shown instead of "Nothing on the schedule yet";
+  - a change entry without details shows "call time changed" and no answer buttons;
+  - notices for a change-load error and for the clock fallback.
+- **Gigs:** a load error is shown instead of an empty list; the brand rate is highlighted.
+- **Invoices:** load errors show "—" and a notice instead of `$0.00` or empty states.
+- **Plain text links** (event names) use brand ink instead of browser blue.
 
-## Unresolved functional findings (flagged, not changed)
+**Changed for every role:** My Schedule's "today" now comes from `pilot_today()` for company users as well. Before, it came from the server clock (UTC), so after 6 PM Chicago time it was already "tomorrow". The page and data access are otherwise unchanged for companies. The company view gets no `.fx` styling, and a test covers that.
 
-1. **Two money formats:** the dashboard's invoice amounts use `money` from `src/lib/memberships.ts` (`$1250.00`, no thousands separator), while `Shell.money` formats `$1,250.00`. The dashboard should use one format. This needs a decision on which helper is canonical.
-2. **Past calls still count:** "Next call" and "Offers waiting" include calls dated today whose call time has already passed. The date comparison ignores the time of day.
-3. **Global link styling:** the shared home and other shared pages have the same browser-default blue, underlined list-row links that this PR fixes only inside the freelancer view. This is a Phase 3 candidate.
-4. **Dual-role accounts** (roster plus company) don't get the freelancer dashboard. This is intentional per PR #14, but needs product confirmation.
+**Unchanged:**
+- queries and RLS policies;
+- the dual-role gate;
+- navigation;
+- booking and acceptance actions, hours submission and invoice actions;
+- ads (free members only, decided by the database);
+- billing (live billing is still off) and permissions.
+
+**RLS (read-only check, no changes):** RLS is enabled on offers, call_changes, crew_invoices, gig_applications, memberships, labor_roster, worked_hours, staffing_requests and events. Freelancer access is limited to their own rows (`freelancer_id`/`user_id = auth.uid()`) or to `manages_offer`/`is_member`.
+
+## Phase 3 (proposed, not started)
+
+Notifications, Messages, History, Bulletin, Tasks, Classes and Jobs, using the same tokens.
+- If the founder approves, also align the app-wide `--pri` to `#8208C9` for every role, and fix the default-blue links on shared pages.
+- Still open for product: dual-role accounts (roster plus company) don't get the freelancer dashboard. This is intentional per PR #14.
 
 ## Engineering QA (no accounts, no network, no deployment)
 
 | Check | Command | What it covers |
 |---|---|---|
-| Dashboard rule tests | `npm run test:unit` (also in CI) | Role gate, the call shown during a pending call change, quiz actions |
-| Visual mock and layout checks | `node tests/mock/freelancer-home.mjs` | Real stylesheets with markup mirroring the component, at 390, 820 and 1366px in light and dark. Checks: no horizontal overflow, 4px corners, brand primary, tile and column layout, no default-blue links, section spacing. Screenshots go to `shots/` |
+| Logic tests | `npm run test:unit` (CI) | Role gate, the call shown during a change, platform clock and fallback (CST and CDT), past-call and past-offer boundaries |
+| **Real React render tests** | same (CI) | The actual components and pages rendered with mocked authorized data, through a fake Supabase client. Dashboard: normal, change, change-error, errors, clock-fallback, empty, long-text. Pages: Schedule (normal, offers error, changes error, clock fallback, company view), Gigs (normal, error), Invoices (normal, errors) |
+| Rendered-HTML layout checks | `node tests/mock/render-shots.mjs <dir> <out>` | The HTML **from the CI render tests**, with the real stylesheets, at 390, 820 and 1366px in light and dark. Checks: no overflow, 4px corners, no default-blue links, exactly one calendar shown, phone calendar after offers, keyboard Tab reaches every visible link with a 2px focus outline |
+| Static mock | `node tests/mock/freelancer-home.mjs` | The earlier hand-written markup mirror. Kept for reference; **it is not the component** |
 | Type check and build | CI (`ci.yml`) | Whole app |
 
-**The visual mock is not a render of the React component.** Signed-in acceptance on real data is the founder's step after the designs are complete.
+The render tests use stubbed Next.js and Supabase modules, so they don't prove server behavior. Signed-in acceptance on real data is still the founder's step.
 
-## Screenshots (visual mock, fictional data)
+## Screenshots (real component renders, fictional data)
+
+| Dashboard, phone light | Dashboard, desktop dark | Schedule, desktop light | Schedule, phone dark |
+|---|---|---|---|
+| ![](freelancer-pages/normal-phone-light.jpg) | ![](freelancer-pages/normal-desktop-dark.jpg) | ![](freelancer-pages/page-schedule-desktop-light.jpg) | ![](freelancer-pages/page-schedule-phone-dark.jpg) |
+
+| Schedule, change-load error | Gigs, phone dark | Invoices, tablet light | Invoices, load error |
+|---|---|---|---|
+| ![](freelancer-pages/page-schedule-changes-error-desktop-light.jpg) | ![](freelancer-pages/page-gigs-phone-dark.jpg) | ![](freelancer-pages/page-invoices-tablet-light.jpg) | ![](freelancer-pages/page-invoices-error-desktop-light.jpg) |
+
+The sidebar in these shots is a test frame, not the app's Shell.
+
+## Phase 1 screenshots (static mock, fictional data)
 
 | | Light | Dark |
 |---|---|---|

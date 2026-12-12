@@ -12,12 +12,12 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const IN = resolve(process.argv[2] ?? "shots/render");
 const OUT = resolve(process.argv[3] ?? join(ROOT, "shots/freelancer-render"));
 mkdirSync(OUT, { recursive: true });
-const css = ["src/app/demo.css", "src/app/globals.css", "src/app/fhome.css"].map((f) => readFileSync(join(ROOT, f), "utf8")).join("\n");
-const page = (body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+const css = ["src/app/demo.css", "src/app/globals.css", "src/app/fhome.css", "src/app/fx.css"].map((f) => readFileSync(join(ROOT, f), "utf8")).join("\n");
+const page = (body, isPage) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>${css}</style></head><body><div class="app">
 <aside class="side"><div class="logo"><i></i>MyAVSpace <small>Pilot</small></div><nav class="nav"><a href="#">Notifications</a><a class="on" href="#">Home</a><a href="#">Messages</a><a href="#">My Schedule</a><a href="#">Invoices</a><a href="#">Profile</a></nav></aside>
 <div><header class="top"><div class="logo mlogo"><i></i>MyAVSpace</div><span class="ptitle">Home</span><div class="who"><span class="av">JR</span><span class="nm"><b>Jordan Reyes</b><small>Freelancer</small></span></div></header>
-<main><div class="head fh-head"><div><h1>Hi Jordan</h1><p class="sub">1 thing needs you</p></div></div>${body}</main></div></div></body></html>`;
+<main>${isPage ? "" : '<div class="head fh-head"><div><h1>Hi Jordan</h1><p class="sub">1 thing needs you</p></div></div>'}${body}</main></div></div></body></html>`;
 
 const req = createRequire(import.meta.url);
 let pw;
@@ -29,36 +29,44 @@ let n = 0;
 for (const f of readdirSync(IN).filter((x) => x.endsWith(".html")).sort()) {
   const name = basename(f, ".html");
   const file = join(OUT, `${name}.page.html`);
-  writeFileSync(file, page(readFileSync(join(IN, f), "utf8")));
+  const isPage = name.startsWith("page-");
+  writeFileSync(file, page(readFileSync(join(IN, f), "utf8"), isPage));
   for (const [vw, width] of [["phone", 390], ["tablet", 820], ["desktop", 1366]]) for (const theme of ["light", "dark"]) {
     const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: theme });
     const p = await ctx.newPage();
     await p.goto("file://" + file);
     await p.evaluate((t) => document.documentElement.setAttribute("data-app-theme", t), theme);
-    const r = await p.evaluate(() => {
+    const r = await p.evaluate((isPage) => {
+      const S = isPage ? ".fx" : ".fh";
+      // Company members keep the existing (unbranded) page: nothing to check beyond "no fx wrapper".
+      if (isPage && !document.querySelector(".fx")) return { noFx: true };
       const de = document.documentElement;
-      const overflowing = [...document.querySelectorAll(".fh *")].filter((e) => e.getBoundingClientRect().right > de.clientWidth + 1).map((e) => e.className || e.tagName).slice(0, 3);
-      const radii = [...new Set([...document.querySelectorAll(".fh .box, .fh-tile, .fh .chip, .fh .btn, .fh .empty, .fh .flash, .fh-change, .fh-date")].map((e) => getComputedStyle(e).borderTopLeftRadius))];
-      const blue = [...document.querySelectorAll(".fh a")].filter((e) => getComputedStyle(e).color === "rgb(0, 0, 238)").length;
+      const overflowing = [...document.querySelectorAll(`${S} *`)].filter((e) => e.getBoundingClientRect().right > de.clientWidth + 1).map((e) => e.className || e.tagName).slice(0, 3);
+      const radii = [...new Set([...document.querySelectorAll(isPage ? ".fx .box, .fx .chip, .fx .btn, .fx .empty, .fx .flash, .fx input:not([type=checkbox]):not([type=radio])" : ".fh .box, .fh-tile, .fh .chip, .fh .btn, .fh .empty, .fh .flash, .fh-change, .fh-date")].map((e) => getComputedStyle(e).borderTopLeftRadius))];
+      const blue = [...document.querySelectorAll(`${S} a`)].filter((e) => getComputedStyle(e).color === "rgb(0, 0, 238)").length;
+      if (isPage) return { overflow: de.scrollWidth - de.clientWidth, overflowing, radii, blue, links: [...document.querySelectorAll(".fx a, .fx button")].filter((e) => e.getClientRects().length).length, isPage };
       const cals = [...document.querySelectorAll(".fh-cal-box")].filter((e) => getComputedStyle(e).display !== "none");
       const calAfterOffers = cals.length === 1 && (cals[0].getBoundingClientRect().top > document.querySelector('[data-testid="pending-offers"]').getBoundingClientRect().top);
       const calTop = cals[0] ? Math.round(cals[0].getBoundingClientRect().top) : -1;
       const actTop = Math.round(document.querySelector('[data-testid="home-actions"]').getBoundingClientRect().top);
-      return { cals: cals.length, calAfterOffers, calBeforeActions: calTop < actTop, overflow: de.scrollWidth - de.clientWidth, overflowing, radii, blue, links: document.querySelectorAll(".fh a").length };
-    });
+      // Only displayed links count: the calendar copy hidden at this width is (correctly) not focusable.
+      const links = [...document.querySelectorAll(".fh a")].filter((e) => e.getClientRects().length).length;
+      return { isPage: false, links, cals: cals.length, calAfterOffers, calBeforeActions: calTop < actTop, overflow: de.scrollWidth - de.clientWidth, overflowing, radii, blue };
+    }, isPage);
     const tag = `${name} ${vw} ${theme}`;
+    if (r.noFx) { ok(name.includes("company"), `${tag}: page without freelancer styling is the company view`); await p.screenshot({ path: join(OUT, `${name}-${vw}-${theme}.png`), fullPage: true }); n++; await ctx.close(); continue; }
     ok(r.overflow <= 0 && r.overflowing.length === 0, `${tag}: no horizontal overflow (${r.overflow}px ${r.overflowing.join(",")})`);
     ok(r.radii.length === 1 && r.radii[0] === "4px", `${tag}: 4px corners (${r.radii.join(",")})`);
-    ok(r.cals === 1, `${tag}: exactly one calendar displayed (${r.cals})`);
-    if (vw === "phone") ok(r.calAfterOffers && r.calBeforeActions, `${tag}: calendar placed right after booking offers on phones`);
+    if (!r.isPage) ok(r.cals === 1, `${tag}: exactly one calendar displayed (${r.cals})`);
+    if (vw === "phone" && !r.isPage) ok(r.calAfterOffers && r.calBeforeActions, `${tag}: calendar placed right after booking offers on phones`);
     ok(r.blue === 0, `${tag}: no default-blue links (${r.blue})`);
     // Keyboard: Tab through every dashboard link; each must receive focus with a visible outline.
-    if (vw === "desktop") {
-      await p.focus(".fh a");
+    if (vw === "desktop" && r.links > 0) {
+      await p.evaluate((sel) => [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length).focus(), isPage ? ".fx a, .fx button" : ".fh a");
       let seen = 0, visible = 0;
       for (let i = 0; i < r.links; i++) {
         const st = await p.evaluate(() => { const a = document.activeElement; const cs = getComputedStyle(a);
-          return { inFh: !!a.closest(".fh"), outline: cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 2 }; });
+          return { inFh: !!a.closest(".fh, .fx"), outline: cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 2 }; });
         if (st.inFh) { seen++; if (st.outline) visible++; }
         await p.keyboard.press("Tab");
       }

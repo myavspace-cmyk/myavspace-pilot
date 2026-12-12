@@ -16,6 +16,8 @@ html:root[data-app-theme=dark] .fx{--fx-p-ink:#c48af0;--fx-p-soft:color-mix(in s
 .fx a.hrow{color:var(--ink);text-decoration:none}
 .fx a.hrow:hover b{color:var(--fx-p-ink);text-decoration:underline}
 .fx .empty a,.fx .flash a,.fx summary{color:var(--fx-p-ink)}
+/* Plain text links (event names etc.): brand ink instead of browser blue. Zero-specificity so component link styles still win. */
+:where(.fx) a:where(:not(.btn,.hrow)){color:var(--fx-p-ink)}
 .fx a:focus-visible,.fx button:focus-visible,.fx summary:focus-visible,.fx input:focus-visible,.fx select:focus-visible,.fx textarea:focus-visible{outline:2px solid var(--fx-p-ink);outline-offset:2px}
 .fx .bh h2{font-size:18px}
 
