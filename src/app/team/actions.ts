@@ -3,8 +3,10 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
+import { guardCompanyContext, guardWorkspaceOrg } from "@/lib/workspace-guard";
 
 export async function invite(f: FormData) {
+  await guardWorkspaceOrg(String(f.get("org") ?? ""));
   if (f.get("type") === "freelancer" && f.get("admin")) {
     redirect(`/team?err=${encodeURIComponent("Freelancers can't be admins. To make someone an admin, invite them as a Staff member. They can still be added to your crew list.")}`);
   }
@@ -19,6 +21,7 @@ export async function invite(f: FormData) {
 }
 
 export async function setDepartment(f: FormData) {
+  await guardWorkspaceOrg(String(f.get("org") ?? ""));
   const sb = await createClient();
   const { error } = await sb.rpc("set_member_department", { p_org: String(f.get("org")), p_user: String(f.get("user")), p_department: String(f.get("department") ?? "") });
   revalidatePath("/team");
@@ -26,6 +29,7 @@ export async function setDepartment(f: FormData) {
 }
 
 export async function setInHouse(f: FormData) {
+  await guardWorkspaceOrg(String(f.get("org") ?? ""));
   const sb = await createClient();
   const on = f.get("on") === "1";
   const args = { p_org: String(f.get("org")), p_user: String(f.get("user")) };

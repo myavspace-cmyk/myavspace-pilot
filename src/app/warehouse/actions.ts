@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
+import { guardCompanyContext, guardWorkspaceOrg } from "@/lib/workspace-guard";
 
 const back = (tab: string, q: string) => `/warehouse${tab === "kits" ? "?tab=kits&" : "?"}${q}`;
 const done = (tab: string, error: unknown, msg: string, keep = "") => {
@@ -11,6 +12,7 @@ const done = (tab: string, error: unknown, msg: string, keep = "") => {
 };
 
 export async function saveItem(f: FormData) {
+  await guardWorkspaceOrg(String(f.get("org") ?? ""));
   const sb = await createClient();
   const id = String(f.get("id") ?? "") || null;
   const qty = Number(f.get("quantity"));
@@ -24,6 +26,7 @@ export async function saveItem(f: FormData) {
 }
 
 export async function saveKit(f: FormData) {
+  await guardWorkspaceOrg(String(f.get("org") ?? ""));
   const sb = await createClient();
   const id = String(f.get("id") ?? "") || null;
   const rows = Number(f.get("rows") ?? 0);
@@ -42,6 +45,7 @@ export async function saveKit(f: FormData) {
 }
 
 export async function deleteKit(f: FormData) {
+  await guardCompanyContext();
   const sb = await createClient();
   if (f.get("confirm") !== "on") redirect(back("kits", `err=${encodeURIComponent("Tick the box to confirm deleting the kit.")}`));
   const { error } = await sb.rpc("delete_kit", { p_kit: String(f.get("id")) });

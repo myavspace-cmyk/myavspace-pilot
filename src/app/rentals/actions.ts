@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
+import { guardCompanyContext, guardWorkspaceOrg } from "@/lib/workspace-guard";
 
 const v = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 function done(f: FormData, r: { error: unknown } | null, msg: string, err?: string): never {
@@ -15,6 +16,7 @@ function done(f: FormData, r: { error: unknown } | null, msg: string, err?: stri
 }
 
 export async function createRequest(f: FormData) {
+  await guardCompanyContext();
   const sb = await createClient();
   const rows = Math.min(Math.max(Number(v(f, "rows")) || 0, 0), 60);
   const lines: { item_id?: string; label: string; qty: number }[] = [];
@@ -33,6 +35,7 @@ export async function createRequest(f: FormData) {
 }
 
 export async function respond(f: FormData) {
+  await guardCompanyContext();
   const sb = await createClient();
   const decline = v(f, "decline") === "1";
   done(f, await sb.rpc("respond_rental_offer", { p_offer: v(f, "offer"), p_total: Number(v(f, "total") || 0), p_note: v(f, "note"), p_decline: decline, p_reason: v(f, "reason") }),
@@ -40,32 +43,38 @@ export async function respond(f: FormData) {
 }
 
 export async function accept(f: FormData) {
+  await guardCompanyContext();
   const sb = await createClient();
   done(f, await sb.rpc("accept_rental_offer", { p_offer: v(f, "offer") }), "Rental booked. The gear now counts toward the show.");
 }
 
 export async function withdraw(f: FormData) {
+  await guardCompanyContext();
   const sb = await createClient();
   done(f, await sb.rpc("withdraw_rental_offer", { p_offer: v(f, "offer") }), "Request withdrawn from that company.");
 }
 
 export async function cancelRequest(f: FormData) {
+  await guardCompanyContext();
   const sb = await createClient();
   if (f.get("confirm") !== "on") done(f, null, "", "Tick the box to confirm.");
   done(f, await sb.rpc("cancel_rental_request", { p_req: v(f, "req") }), "Rental request closed.");
 }
 
 export async function delivered(f: FormData) {
+  await guardCompanyContext();
   const sb = await createClient();
   done(f, await sb.rpc("mark_rental_delivered", { p_offer: v(f, "offer") }), "Marked as delivered.");
 }
 
 export async function returned(f: FormData) {
+  await guardCompanyContext();
   const sb = await createClient();
   done(f, await sb.rpc("mark_rental_returned", { p_offer: v(f, "offer") }), "Marked as returned.");
 }
 
 export async function saveRentals(f: FormData) {
+  await guardWorkspaceOrg(String(f.get("org") ?? ""));
   const sb = await createClient();
   const on = f.get("on") === "on";
   done(f, await sb.rpc("set_org_rentals", { p_org: v(f, "org"), p_on: on, p_note: v(f, "note") }),

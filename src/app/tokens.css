@@ -20,3 +20,4 @@ html:root[data-app-theme=dark]{--accent:#9333ea;--accent-hover:#a24ff0;--brand-i
 /* Headings: Merriweather. */
 .app main .head h1,.app main .box>.bh h2{font-family:Merriweather,Georgia,serif}
 .app a:focus-visible,.app button:focus-visible,.app summary:focus-visible,.app input:focus-visible,.app select:focus-visible,.app textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.ws-switch{display:grid;gap:4px;margin:10px 12px;color:var(--sideink)}.ws-switch select{width:100%}.ws-switch .btn{justify-self:start}
