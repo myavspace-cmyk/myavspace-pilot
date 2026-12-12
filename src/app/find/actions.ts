@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
-import { guardCompanyContext, guardWorkspaceOrg } from "@/lib/workspace-guard";
+import { guardWorkspaceOrg } from "@/lib/workspace-guard";
 
 export async function addToRoster(f: FormData) {
   await guardWorkspaceOrg(String(f.get("org") ?? ""));

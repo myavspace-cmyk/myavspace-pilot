@@ -1,10 +1,12 @@
 "use server";
+import { guardPlanner } from "@/lib/workspace-guard";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
 
 export async function requestQuotes(f: FormData) {
+  await guardPlanner();
   const sb = await createClient();
   const v = (k: string) => String(f.get(k) ?? "").trim();
   const head = v("headcount");

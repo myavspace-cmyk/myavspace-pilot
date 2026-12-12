@@ -12,7 +12,7 @@ export async function setWorkspace(f: FormData) {
   const { data: on, error } = await s.supabase.rpc("feature_on", { p_key: "workspaces" });
   if (error || on !== true) redirect("/");
   const v = String(f.get("ws") ?? "");
-  const ok = workspaceChoices(s.allMemberships, s.isFreelancer).some((c) => c.value === v);
+  const ok = workspaceChoices(s.allMemberships, s.hasPersonal).some((c) => c.value === v);
   const jar = await cookies();
   if (ok) jar.set(WS_COOKIE, `${s.user.id}:${v}`, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 });
   else jar.delete(WS_COOKIE);

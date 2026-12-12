@@ -1,10 +1,12 @@
 "use server";
+import { guardRecord } from "@/lib/workspace-guard";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
 
 export async function wrapGear(f: FormData) {
+  await guardRecord("event", String(f.get("event") ?? ""));
   const sb = await createClient();
   const ev = String(f.get("event") ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(ev)) redirect("/warehouse");
