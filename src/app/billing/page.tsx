@@ -7,12 +7,14 @@ import CrewInvoice, { type CrewInv } from "@/app/invoices/CrewInvoice";
 import { markCrewPaid } from "@/app/invoices/actions";
 import LaborInvoice, { type LaborInv } from "./LaborInvoice";
 import { payLaborInvoice, saveBillRate, voidLaborInvoice } from "./labor-actions";
+import { denyInhouseTech } from "@/lib/office-guard";
 
 type Row = { id: string; number: string; kind: string; total: number; status: string; due_date: string | null; event_id: string; events: { name: string } | null };
 
 export default async function Billing({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireUser();
+  await denyInhouseTech(s);
   // Crew invoices: an outside labor company's members, or a production company's admins and labor coordinators
   // (in-house freelancers bill the production company directly).
   const outside = s.memberships.find((m) => m.orgs?.kind === "labor");

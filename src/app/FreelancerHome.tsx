@@ -31,9 +31,9 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
   todayFallback?: boolean; unread: number | null;
   /** In-house staff (technicians on their company's own staff roster): their bookings, hours and profile, without the
    *  freelancer-only crew invoices and gig applications (staff on payroll don't invoice their company or apply to gigs). */
-  staff?: { orgName: string } }) {
+  staff?: { orgName: string; orgId?: string } }) {
   const [offersQ, changesQ, invsQ, appsQ, slugQ, quizQ] = await Promise.all([
-    sb.from("offers").select("id, status, event_id, call_time, hours, location, change_pending, staffing_requests(position, work_date, call_time, hours), events(name, venue, city), worked_hours(hours, status)", { count: "exact" })
+    sb.from("offers").select("id, status, event_id, call_time, hours, location, change_pending, staffing_requests(position, work_date, call_time, hours, labor_org), events(name, venue, city), worked_hours(hours, status)", { count: "exact" })
       .eq("freelancer_id", userId).in("status", ["sent", "confirmed"]),
     sb.from("call_changes").select("offer_id, prev_call, prev_hours, prev_location, new_call, new_hours, new_location, reason").eq("response", "pending"),
     staff ? Promise.resolve({ data: [], error: null }) : sb.from("crew_invoices").select("id, number, total, status, created_at, paid_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(4),
@@ -48,7 +48,8 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
     profile: !!slugQ.error || !!proQ?.error };
   const pro = (proQ?.data ?? null) as Pro | null;
   const chg = new Map(((changesQ.data ?? []) as Change[]).map((c) => [c.offer_id, c]));
-  const rows = ((offersQ.data ?? []) as unknown as Offer[]).filter((o) => o.staffing_requests).map((o) => {
+  // Staff home: only bookings with the employer (a technician may also freelance for other companies).
+  const rows = ((offersQ.data ?? []) as unknown as Offer[]).filter((o) => o.staffing_requests && (!staff?.orgId || (o.staffing_requests as { labor_org?: string | null }).labor_org === staff.orgId)).map((o) => {
     const r = o.staffing_requests!; const w = Array.isArray(o.worked_hours) ? o.worked_hours[0] ?? null : o.worked_hours;
     const change = o.change_pending ? chg.get(o.id) ?? null : null;
     const call = effectiveCall(o, r, change);
