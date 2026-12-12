@@ -5,6 +5,7 @@ import Shell, { fmtDate } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { saveNote } from "./actions";
+import { noteVersion } from "@/lib/note-version";
 
 type Show = { event_id: string; name: string; venue: string | null; city: string | null; start_date: string; end_date: string; my_role: string; positions: string | null; my_note: boolean; shared_notes: number };
 type Note = { event_id: string; went_well: string | null; improve: string | null; remember: string | null; shared: boolean };
@@ -15,11 +16,14 @@ export default async function History({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const s = await requireUser();
   const free = s.memberships.length === 0;
-  const [{ data: shows, error: showsErr }, { data: mine, error: mineErr }] = await Promise.all([
-    s.supabase.rpc("history_shows"),
-    s.supabase.from("show_notes").select("event_id, went_well, improve, remember, shared").eq("author", s.user.id),
-  ]);
+  const { data: shows, error: showsErr } = await s.supabase.rpc("history_shows");
   const list = (shows ?? []) as Show[];
+  // Only the notes for the shows listed, with an exact count: a missing note would show an empty form that overwrites it.
+  const ids = list.map((x) => x.event_id);
+  const notesQ = ids.length ? await s.supabase.from("show_notes").select("event_id, went_well, improve, remember, shared", { count: "exact" }).eq("author", s.user.id).in("event_id", ids)
+    : { data: [], error: null, count: 0 };
+  const mine = notesQ.data;
+  const mineErr = !!notesQ.error || (notesQ.count ?? (mine ?? []).length) > (mine ?? []).length;
   const notes = new Map(((mine ?? []) as Note[]).map((n) => [n.event_id, n]));
   const withShared = list.filter((x) => x.shared_notes > 0);
   const sharedRows = await Promise.all(withShared.map((x) => s.supabase.rpc("shared_show_notes", { p_event: x.event_id })));
@@ -44,6 +48,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
               <summary className="small"><b>{n ? `Your notes${n.shared ? " (shared)" : " (private)"}` : "Add your notes"}</b></summary>
               <form action={saveNote} className="sec" style={{ display: "grid", gap: 8 }}>
                 <input type="hidden" name="event" value={x.event_id} />
+                <input type="hidden" name="was" value={noteVersion(n ?? null)} />
                 <label className="f">What went well<textarea name="well" rows={2} maxLength={2000} defaultValue={n?.went_well ?? ""} data-testid="note-well" /></label>
                 <label className="f">What to do better<textarea name="improve" rows={2} maxLength={2000} defaultValue={n?.improve ?? ""} data-testid="note-improve" /></label>
                 <label className="f">Remember for next time (venue, client, gear)<textarea name="remember" rows={2} maxLength={2000} defaultValue={n?.remember ?? ""} data-testid="note-remember" /></label>

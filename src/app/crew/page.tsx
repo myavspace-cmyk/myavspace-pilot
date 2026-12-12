@@ -6,6 +6,7 @@ import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { saveTerms } from "./actions";
 import { LEVEL_LABEL, LEVEL_RANK, loadPeoplePro, posLabel, underName, type PersonPro } from "@/lib/positions";
+import { denyInhouseTech } from "@/lib/office-guard";
 
 // Expanded roster details: every qualified position with its self-reported level and years.
 function Quals({ pro, hit }: { pro: PersonPro | undefined; hit?: string }) {
@@ -31,6 +32,7 @@ type Crew = { user_id: string; full_name: string; email: string; phone: string |
 export default async function CrewPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireUser();
+  await denyInhouseTech(s);
   const m = s.memberships[0];
   if (!m) return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/crew" title="Crew">
