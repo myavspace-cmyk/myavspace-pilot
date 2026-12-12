@@ -6,6 +6,7 @@ import Shell from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { setAdPersonalization, setMessagePrefs, setTheme } from "./actions";
+import AccentSettings from "./AccentSettings";
 
 const THEMES: [string, string, string][] = [["light", "Light", "Bright background"], ["dark", "Dark", "Easier on the eyes at load-out"], ["system", "System", "Follow this device"]];
 
@@ -61,6 +62,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <button className="btn">{personal ? "Turn matching off" : "Turn matching on"}</button>
         </form>
       </div>
+      <AccentSettings sb={s.supabase} userId={s.user.id} company={s.memberships[0] ? { org_id: s.memberships[0].org_id, name: s.memberships[0].orgs.name, admin: s.memberships[0].role === "admin" } : null} />
     </Shell>
   );
 }
