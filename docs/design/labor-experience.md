@@ -1,0 +1,28 @@
+# Labor Department Experience (and labor-provider companies)
+
+**Who it's for:** both groups coordinate crew for requests routed to them, so they share one **crew desk** home:
+- the **Labor department** of a production company: members whose membership has `department = 'labor'` and who aren't company admins;
+- **office staff of labor-provider companies.**
+
+**Who keeps their current home:**
+- production company admins keep the production dashboard;
+- the warehouse department and other production staff keep the production dashboard;
+- in-house technicians keep the shared home (this is fail-closed: if the technician check fails, they also keep the shared home);
+- dual-role accounts keep the shared home; their redesign is in workspace Proposal 3.
+
+## Crew desk
+- **At a glance:** action required, seats to fill, waiting on crew, hours to review, gig applicants, crew invoices to pay, and crew on the roster.
+- **Requests to staff:** requests routed to this labor org from today on. Each shows crew confirmed of the headcount, offers waiting for an answer, declines while seats are still open, and seats still to fill (or "Covered"). Filled requests count as fully staffed.
+- **Hours to review:** submitted hours for **this labor org's crew only**. Production staff can also read outside providers' crew hours, so those are filtered out.
+- **Open gigs:** each gig with its number of applicants.
+- **Crew invoices:** invoices received and not yet paid.
+- **Tools:** the Crew or Staff Roster, Crew Schedule, Gigs (labor providers), Billing, Find freelancers and History.
+- **Errors and dates:** each failed query shows its own error (never an empty state), and tiles show "—". The platform date comes from `pilot_today()` with a Chicago fallback and a notice.
+
+**Data:** the same tables and row-level security as the show pages, Crew Roster, Gigs and Billing. No new queries against new data, and no database, permission or theme changes. Company colors are kept.
+
+## Tests
+- 3 logic tests: routing, crew counts and the hours filter.
+- 6 real-render tests of the component and home-page routing. Routing covers labor staff, the Labor department, a production admin, the warehouse department, a failed department lookup, an in-house tech, a failed tech check, dual-role and a planner.
+
+**Next:** labor-provider pages (Crew Roster, Gigs, Crew Schedule, Billing) get the same `pd` styling and error states as the production pages, followed by the planner experience.

@@ -11,6 +11,8 @@ import FreelancerHome from "./FreelancerHome";
 import { platformToday, showFreelancerHome } from "@/lib/freelancer-home";
 import ProductionHome from "./ProductionHome";
 import { isProductionMember, type ProdEvent } from "@/lib/production-home";
+import CrewDeskHome from "./CrewDeskHome";
+import { crewDeskOrg } from "@/lib/labor-home";
 
 export async function generateMetadata() {
   const title = "MyAVSpace | The AV Industry Marketplace";
@@ -67,6 +69,35 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <FreelancerHome sb={s.supabase} userId={s.user.id} todo={todo} todoError={!!actsError} events={list} eventsError={!!eventsError} today={clock.today} todayFallback={clock.fallback} unread={unreadError ? null : unread ?? 0} />
       </Shell>
     );
+  }
+  // Crew desk: labor-provider office staff, and a production company's Labor department (non-admins). For a production
+  // member the department comes from their membership row; if that lookup fails they get the production dashboard below.
+  const m0 = s.memberships[0];
+  const deptQ = !s.isFreelancer && !s.membershipsError && m0?.orgs?.kind === "production"
+    ? await s.supabase.from("memberships").select("department").eq("org_id", m0.org_id).eq("user_id", s.user.id).maybeSingle()
+    : { data: null };
+  const deskOrg = crewDeskOrg(s, (deptQ.data as { department: string | null } | null)?.department ?? null);
+  if (deskOrg && m0) {
+    const [tech, todayRpc] = await Promise.all([
+      m0.orgs.kind === "production" ? s.supabase.rpc("is_inhouse_tech", { p_org: deskOrg }) : Promise.resolve({ data: false, error: null }),
+      s.supabase.rpc("pilot_today"),
+    ]);
+    if (!tech.error && tech.data === false) {
+      const clock = platformToday(todayRpc);
+      const orgName = m0.orgs.name;
+      return (
+        <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
+          <div className="home-hero"><div className="head"><div><h1>{first ? `Hi ${first}` : "Welcome"}</h1>
+            <p className="sub">{orgName}{m0.orgs.kind === "production" ? " · Labor department" : ""} · {actsError ? "Couldn't load your to-do list" : todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} need${todo.length === 1 ? "s" : ""} you` : "You're all caught up"}</p></div></div></div>
+          <div className="sim-note pilot-note">Pilot. Every company, person and show here is fictional.</div>
+          <Flash msg={sp.msg} err={sp.err} />
+          {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Get started"}</a>}</section>)}
+          <AdSlot placement="dashboard" />
+          <CrewDeskHome sb={s.supabase} laborOrg={deskOrg} orgName={orgName} kind={m0.orgs.kind === "labor" ? "labor" : "department"} todo={todo} todoError={!!actsError}
+            today={clock.today} todayFallback={clock.fallback} />
+        </Shell>
+      );
+    }
   }
   // Production office staff get the production dashboard. In-house technicians (they see only their own bookings) and
   // dual-role accounts keep this shared page; if the technician check fails, the shared page is used (fail closed).
