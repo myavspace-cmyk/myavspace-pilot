@@ -120,6 +120,12 @@ test("Crew desk: exact counts when lists are cut; Gigs hidden when the feature i
   const off = await desk({ rpc: { my_features_off: ok(["gigs"]) } });
   assert.doesNotMatch(off, /data-testid="(desk-gigs|tile-gigs)"/); assert.doesNotMatch(off, /href="\/gigs"/);
 });
+test("Crew desk: feature lookup failure hides Gigs (fail closed); short offers load is an error, not undercounted crew", { skip }, async () => {
+  const fe = await desk({ rpc: { my_features_off: bad } });
+  assert.doesNotMatch(fe, /data-testid="(desk-gigs|tile-gigs)"/); assert.doesNotMatch(fe, /href="\/gigs"/);
+  const sh = await desk({ tables: { offers: { ...fixture().tables.offers, count: 5000 } } });
+  assert.match(sh, /data-testid="tile-open"[^>]*>.*?<b>—<\/b>/s); assert.match(text(sh), /Couldn't load/);
+});
 test("Home: a labor-provider member who is a technician on its own roster gets no crew desk; a failed check neither", { skip }, async () => {
   for (const rpc of [{ is_inhouse_tech: ok(true) }, { is_inhouse_tech: bad }]) assert.doesNotMatch(await homePage({ memberships: M("labor") }, { rpc }), /data-testid="crew-desk"/);
 });
