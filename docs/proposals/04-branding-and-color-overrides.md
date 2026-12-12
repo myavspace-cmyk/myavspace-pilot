@@ -36,7 +36,7 @@
   alter table public.profiles add column accent_color text check (accent_color ~ '^#[0-9a-fA-F]{6}$'),
     add column accent_source text not null default 'company' check (accent_source in ('company','personal','brand'));
   ```
-  - Company accent: written by company admins through a `security definer` function `set_org_accent(org, color)` that checks `is_admin(org)`.
+  - Company accent: written by company admins through a `security definer` function `set_org_accent(org, color)` that checks the caller is an `admin` in `memberships` for that org (as Team & invites does).
   - Personal accent: written by the user, under the existing profile update rule.
 - **Settings UI:**
   - Company → Branding: color picker and a live preview of buttons, chips and a card in light and dark, with the contrast result.
