@@ -1,0 +1,50 @@
+# DRAFT, NOT ACTIVE. GitHub runs only files in .github/workflows/; this file sits in workflow-drafts/ until it is
+# reviewed and approved, then moved. Purpose: real migration-stack, Storage API, Edge Function auth and grant tests
+# on a THROWAWAY local Supabase stack inside the runner. It never connects to the pilot.
+#
+# Secretless by design: uses no repository or environment secrets. The local stack prints its own demo keys, which
+# exist only inside this runner and are discarded when it stops.
+#
+# BEFORE ACTIVATION (reviewer):
+#   - Replace each "@vN" below with the full 40-character commit SHA of that release (pinning). Marked PIN.
+#   - Confirm the Supabase CLI version.
+#   - Decide triggers. Draft: manual only (workflow_dispatch). Optionally add pull_request after a dry run.
+name: Supabase integration (local, secretless)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: supabase-integration-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4            # PIN
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4          # PIN
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1          # PIN
+        with:
+          version: 2.65.5                    # confirm before activation
+      - run: npm ci
+      # Local project config only (not committed). Starting the stack applies every file in supabase/migrations.
+      - run: supabase init --force
+      - run: supabase start -x studio,imgproxy,inbucket,vector,logflare,supavisor
+      - name: Serve Edge Functions (plans-verify keeps JWT verification on)
+        run: |
+          nohup supabase functions serve > functions.log 2>&1 &
+          for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:54321/functions/v1/plans-verify && break; sleep 2; done
+      - name: Integration tests
+        run: |
+          eval "$(supabase status -o env | sed 's/^/export /')"
+          export INT_API_URL="$API_URL" INT_ANON_KEY="$ANON_KEY" INT_SERVICE_KEY="$SERVICE_ROLE_KEY"
+          node --test tests/integration/*.int.mjs
+      - if: failure()
+        run: tail -n 200 functions.log || true
+      - if: always()
+        run: supabase stop --no-backup
