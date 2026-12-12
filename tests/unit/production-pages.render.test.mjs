@@ -119,3 +119,21 @@ test("Billing (labor provider): crew invoices error instead of 'No crew invoices
   const t = text(await page(P.billing, { tables: { invoices: ok([]), crew_invoices: bad }, rpc: { handles_crew: ok(true), is_labor_coordinator: ok(false) } }, { who: LAB }));
   assert.match(t, /Couldn't load crew invoices/); assert.doesNotMatch(t, /No crew invoices yet/);
 });
+
+// ---------- Show page (shared by every role): staffing, offers, hours, roster, files, activity ----------
+let EVP = null; if (!loadError) EVP = (await import("../../src/app/events/[id]/page.tsx")).default;
+const evRow = ok({ id: EV, name: "Harbor Tech Expo", venue: "Pier 9", city: "Seattle", start_date: "2026-12-16", end_date: "2026-12-16", status: "staffing", labor_org: null, production_org: "p1",
+  planner: { name: "Acme Planning" }, production: { name: "Northwind Productions" }, labor: null });
+const evFx = (o = {}) => ({ tables: { events: evRow, memberships: ok({ role: "admin", department: null }), quotes: ok([]), staffing_requests: ok([]), offers: ok([]), worked_hours: ok([]), event_files: ok([]),
+  labor_roster: ok([]), activity: ok([]), av_skills: ok([]), av_certifications: ok([]), av_departments: ok([]), av_positions: ok([]), change_requests: ok([]), gigs: ok([]), ...o.tables },
+  rpc: { event_role: ok("production"), event_roster: ok([]), event_crew_contacts: ok([]), labor_companies: ok([]), is_inhouse_tech: ok(false), remember_notes: ok([]), pilot_today: ok("2026-12-12"), ...o.rpc } });
+test("Show page: failed offers or positions never show an empty or crew-less staffing list; raw errors hidden", { skip }, async () => {
+  const h = await page(EVP, evFx({ tables: { offers: bad, quotes: bad, event_files: bad, activity: bad }, rpc: { event_roster: bad } }));
+  const t = text(h);
+  assert.match(h, PD); assert.match(t, /Couldn't load staffing\. Positions and offers can't be changed until it loads/);
+  assert.doesNotMatch(t, /No positions yet/); assert.doesNotMatch(t, /No files yet|No crew confirmed yet/);
+  assert.match(t, /Couldn't load the quote/); assert.match(t, /Couldn't load the show roster/); assert.match(t, /Couldn't load files/); assert.match(t, /Couldn't load activity/);
+  assert.doesNotMatch(h, /permission denied/, "no raw database messages");
+  const ok2 = text(await page(EVP, evFx()));
+  assert.match(ok2, /No positions yet/); assert.doesNotMatch(ok2, /Couldn't load/);
+});
