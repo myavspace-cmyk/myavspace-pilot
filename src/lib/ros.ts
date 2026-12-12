@@ -1,0 +1,50 @@
+// Run of show text format (feature "ros", ships off). One item per line:
+//   09:00-10:30 Opening keynote #segment @A1 // notes
+//   23:00-02:00+ Strike #strike          ("+" = ends the next day)
+//   01:30b Second 1:30 AM after the clock change ("a"/"b" after a time = first/second occurrence on a DST change day)
+// Times are local wall-clock times in the show's time zone. Parsed and validated here; the database validates again.
+export const ROS_KINDS = ["segment", "cue", "break", "doors", "rehearsal", "load_in", "strike"] as const;
+export type RosItem = { starts: string; ends: string | null; ends_next_day: boolean; start_fold: 0 | 1; end_fold: 0 | 1; kind: string; title: string; owner_position: string | null; notes: string | null };
+const T = /^([01]?\d|2[0-3]):([0-5]\d)([ab])?$/;
+const fold = (x?: string): 0 | 1 => (x === "b" ? 1 : 0);
+const hm = (m: RegExpMatchArray) => `${m[1].padStart(2, "0")}:${m[2]}`;
+
+export function parseRos(text: string): { items: RosItem[]; errors: string[] } {
+  const items: RosItem[] = []; const errors: string[] = [];
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length > 300) return { items: [], errors: ["Up to 300 items per room and day."] };
+  lines.forEach((line, i) => {
+    const n = i + 1;
+    const m = /^(\S+?)(?:-(\S+?)(\+)?)?\s+(.+)$/.exec(line);
+    if (!m) { errors.push(`Line ${n}: start with a time, like "09:00-10:30 Opening keynote".`); return; }
+    const s = T.exec(m[1]); const e = m[2] ? T.exec(m[2]) : null;
+    if (!s || (m[2] && !e)) { errors.push(`Line ${n}: times look like 09:00 or 9:00 (24-hour).`); return; }
+    let rest = m[4]; let notes: string | null = null; let kind = "segment"; let owner: string | null = null;
+    const c = rest.indexOf("//"); if (c >= 0) { notes = rest.slice(c + 2).trim() || null; rest = rest.slice(0, c).trim(); }
+    rest = rest.replace(/(^|\s)#(\w+)/g, (_x, sp, k) => { if ((ROS_KINDS as readonly string[]).includes(k)) { kind = k; return sp; } errors.push(`Line ${n}: unknown type #${k}.`); return sp; });
+    rest = rest.replace(/(^|\s)@(\S{1,40})/g, (_x, sp, o) => { owner = o; return sp; }).trim();
+    if (errors.some((x) => x.startsWith(`Line ${n}:`))) return;
+    if (!rest || rest.length > 140) { errors.push(`Line ${n}: a title of 1 to 140 characters is required.`); return; }
+    if (notes && notes.length > 2000) { errors.push(`Line ${n}: notes are too long.`); return; }
+    const starts = hm(s), ends = e ? hm(e) : null, next = !!m[3];
+    if (next && !ends) { errors.push(`Line ${n}: "+" needs an end time.`); return; }
+    if (ends && !next && ends <= starts) { errors.push(`Line ${n}: the end is before the start. Add "+" if it ends the next day.`); return; }
+    items.push({ starts, ends, ends_next_day: next, start_fold: fold(s[3]), end_fold: e ? fold(e[3]) : 0, kind, title: rest, owner_position: owner, notes });
+  });
+  return { items, errors };
+}
+
+/** Back to text for the editor. */
+export function formatRos(items: { starts: string; ends: string | null; ends_next_day: boolean; start_fold: number; end_fold: number; kind: string; title: string; owner_position: string | null; notes: string | null }[]) {
+  const t = (x: string, f: number) => x.slice(0, 5) + (f ? "b" : "");
+  return items.map((i) => `${t(i.starts, i.start_fold)}${i.ends ? `-${t(i.ends, i.end_fold)}${i.ends_next_day ? "+" : ""}` : ""} ${i.title}${i.kind !== "segment" ? ` #${i.kind}` : ""}${i.owner_position ? ` @${i.owner_position}` : ""}${i.notes ? ` // ${i.notes}` : ""}`).join("\n");
+}
+
+/** Database errors to plain messages. */
+export function rosError(m: string) {
+  if (/ROS_CONFLICT/.test(m)) return "Someone changed this room's run of show. Reload to see their changes, then edit again.";
+  if (/ROS_GAP/.test(m)) return m.replace(/^.*ROS_GAP:\s*/, "This time doesn't exist: ");
+  if (/off/i.test(m)) return "Run of show is switched off.";
+  if (/Not allowed|production company/i.test(m)) return "You can't edit this run of show.";
+  return "Couldn't save the run of show. Check the times and try again.";
+}
