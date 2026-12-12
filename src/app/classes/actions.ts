@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
-import { guardCompanyContext, guardWorkspaceOrg } from "@/lib/workspace-guard";
+import { guardPersonal, guardRecord, guardWorkspaceOrg } from "@/lib/workspace-guard";
 
 const v = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 function done(r: { error: unknown }, msg: string): never {
@@ -11,7 +11,7 @@ function done(r: { error: unknown }, msg: string): never {
   redirect(`/classes?${r.error ? `err=${encodeURIComponent(errMsg(r.error))}` : `msg=${encodeURIComponent(msg)}`}`);
 }
 export async function registerClass(f: FormData) {
-  await guardCompanyContext();
+  await guardPersonal();
   const sb = await createClient();
   const on = v(f, "on") === "1";
   done(await sb.rpc("register_class", { p_class: v(f, "class"), p_on: on }), on ? "You're registered." : "Registration cancelled.");
@@ -25,7 +25,7 @@ export async function saveClass(f: FormData) {
     p_position: /^[0-9a-f-]{36}$/i.test(v(f, "position")) ? v(f, "position") : null }), "Class listed.");
 }
 export async function cancelClass(f: FormData) {
-  await guardCompanyContext();
+  await guardRecord("class", v(f, "class"));
   const sb = await createClient();
   done(await sb.rpc("cancel_class", { p_class: v(f, "class") }), "Class cancelled. Registered people were notified.");
 }

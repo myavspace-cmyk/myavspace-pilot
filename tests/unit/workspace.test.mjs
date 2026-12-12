@@ -1,8 +1,8 @@
-// Workspace switching (ships off): cookie validation, view memberships, stale-form rejection, and the real requireUser()
-// resolution (flag fail-closed, revoked membership, other account's cookie). Pure parts run anywhere; requireUser needs CI.
+// Workspace switching (ships off): cookie validation, scoped memberships, write binding (org, record, personal, assignment),
+// and the real requireUser() and guards (no cookie, tampered cookie, revoked membership, two companies, stale forms). Pure parts run anywhere; requireUser needs CI.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseWorkspace, viewMemberships, workspaceOrgError, defaultWorkspace, workspaceChoices } from "../../src/lib/workspace.ts";
+import { parseWorkspace, viewMemberships, workspaceOrgError, workspaceRecordError, workspacePersonalError, defaultWorkspace, workspaceChoices } from "../../src/lib/workspace.ts";
 
 const U = "11111111-1111-1111-1111-111111111111", A = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", B = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const M = [{ org_id: A, orgs: { name: "Northwind" } }, { org_id: B, orgs: { name: "Lakeside" } }];
@@ -15,41 +15,89 @@ test("cookie validation: own user, current membership, personal only for roster 
   assert.equal(parseWorkspace(`${U}:personal`, U, [], true), null, "roster-only accounts already are personal");
   for (const bad of [undefined, "", "garbage", `${U}:`, `${U}:x`.padEnd(200, "x")]) assert.equal(parseWorkspace(bad, U, M, true), null);
 });
-test("view memberships: active first; none in personal; default = today's behavior", () => {
-  assert.deepEqual(viewMemberships(M, { kind: "company", orgId: B }).map((m) => m.org_id), [B, A]);
+test("view memberships: only the active company (other companies hidden); none in personal", () => {
+  assert.deepEqual(viewMemberships(M, { kind: "company", orgId: B }).map((m) => m.org_id), [B]);
   assert.deepEqual(viewMemberships(M, { kind: "personal" }), []);
   assert.deepEqual(defaultWorkspace(M), { kind: "company", orgId: A }); assert.deepEqual(defaultWorkspace([]), { kind: "personal" });
   assert.deepEqual(workspaceChoices(M, true).map((c) => c.value), ["personal", A, B]); assert.deepEqual(workspaceChoices(M, false).map((c) => c.value), [A, B]);
 });
-test("company writes: non-member rejected; stale form from another workspace rejected even when a member of both", () => {
-  const s = (ws, chosen = true) => ({ workspace: ws, workspaceChosen: chosen, allMemberships: M, memberships: M });
-  assert.equal(workspaceOrgError(s({ kind: "company", orgId: A }), A), null);
-  assert.match(workspaceOrgError(s({ kind: "company", orgId: A }), B), /another workspace/);
-  assert.match(workspaceOrgError(s({ kind: "personal" }), A), /another workspace/);
-  assert.match(workspaceOrgError(s({ kind: "company", orgId: A }), "cccccccc-cccc-cccc-cccc-cccccccccccc"), /aren't a member/);
-  assert.equal(workspaceOrgError(s({ kind: "company", orgId: A }, false), B), null, "no workspace chosen: unchanged (RLS decides)");
+const C = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+const ctx = (ws, extra = {}) => ({ workspace: ws, workspaceActive: true, allMemberships: M, memberships: M, ...extra });
+test("org writes: non-member and stale form rejected (member of both); membership error fails closed; feature off unchanged", () => {
+  assert.equal(workspaceOrgError(ctx({ kind: "company", orgId: A }), A), null);
+  assert.match(workspaceOrgError(ctx({ kind: "company", orgId: A }), B), /another workspace/, "stale form, two companies");
+  assert.match(workspaceOrgError(ctx({ kind: "personal" }), A), /another workspace/);
+  assert.match(workspaceOrgError(ctx({ kind: "company", orgId: A }), C), /aren't a member/);
+  assert.match(workspaceOrgError(ctx({ kind: "personal" }, { membershipsError: true }), A), /Couldn't confirm/);
+  assert.equal(workspaceOrgError(ctx({ kind: "company", orgId: A }, { workspaceActive: false }), B), null, "feature off: RLS decides");
+});
+test("record writes: owner must be the active company; personal, unknown owner and membership error fail closed", () => {
+  assert.equal(workspaceRecordError(ctx({ kind: "company", orgId: A }), [A]), null);
+  assert.match(workspaceRecordError(ctx({ kind: "company", orgId: A }), [B]), /another workspace/, "cross-company record (member of both)");
+  assert.match(workspaceRecordError(ctx({ kind: "company", orgId: A }), []), /another workspace/, "record of a company you left");
+  assert.match(workspaceRecordError(ctx({ kind: "company", orgId: A }), null), /Couldn't confirm/, "lookup failed");
+  assert.match(workspaceRecordError(ctx({ kind: "personal" }), [A]), /personal workspace/);
+  assert.match(workspaceRecordError(ctx({ kind: "company", orgId: A }, { membershipsError: true }), [A]), /Couldn't confirm/);
+  assert.equal(workspaceRecordError(ctx({ kind: "company", orgId: A }, { workspaceActive: false }), null), null, "feature off");
+});
+test("personal writes: only from personal when the account also has a company", () => {
+  assert.equal(workspacePersonalError(ctx({ kind: "personal" }, { hasPersonal: true })), null);
+  assert.match(workspacePersonalError(ctx({ kind: "company", orgId: A }, { hasPersonal: true })), /personal action/);
+  assert.equal(workspacePersonalError(ctx({ kind: "company", orgId: A }, { hasPersonal: false })), null, "company-only account");
+  assert.equal(workspacePersonalError(ctx({ kind: "company", orgId: A }, { hasPersonal: true, workspaceActive: false })), null, "feature off");
 });
 
-// ---- real requireUser() (src/lib/session.ts) with the fake client ----
-let session = null; try { session = await import("../../src/lib/session.ts"); } catch (e) { if (process.env.CI) throw e; }
+// ---- real requireUser() (src/lib/session.ts) and guards with the fake client ----
+let session = null, guard = null;
+try { session = await import("../../src/lib/session.ts"); guard = await import("../../src/lib/workspace-guard.ts"); } catch (e) { if (process.env.CI) throw e; }
 const { fakeSupabase } = await import("./support/fake-supabase.mjs");
-const ok = (d) => ({ data: d, error: null });
-async function resolve(cookie, flag, { roster = [{ labor_org: "L" }], memberships = M } = {}) {
-  const sb = fakeSupabase({ user: { id: U }, tables: { profiles: ok({ id: U, full_name: "Dana" }), memberships: ok(memberships), labor_roster: ok(roster) }, rpc: { feature_on: flag } });
+const ok = (d) => ({ data: d, error: null }); const bad = { data: null, error: { message: "x" } };
+const FREE = [{ labor_org: "L", staff: false }];
+function setup(cookie, flag, { roster = FREE, memberships = ok(M), rpc = {} } = {}) {
+  const sb = fakeSupabase({ user: { id: U }, tables: { profiles: ok({ id: U, full_name: "Dana" }), memberships, labor_roster: ok(roster) }, rpc: { feature_on: flag, ...rpc } });
   globalThis.__TEST_SESSION__ = { supabase: sb }; globalThis.__TEST_COOKIES__ = cookie ? { ws: cookie } : {};
-  const s = await session.requireUser(); return { s, asked: sb.calls.some((c) => c[1] === "feature_on") };
+  return sb;
 }
+async function resolve(cookie, flag, o) { const sb = setup(cookie, flag, o); const s = await session.requireUser(); return { s, asked: sb.calls.some((c) => c[1] === "feature_on") }; }
+const denied = async (fn) => { try { await fn(); return null; } catch (e) { return String(e.message); } };
 const skip = !session && !process.env.CI ? "TypeScript stubs not available here" : false;
-test("requireUser: no cookie -> unchanged and the flag isn't even asked", { skip }, async () => {
-  const { s, asked } = await resolve(null, ok(true)); assert.equal(asked, false); assert.equal(s.workspaceChosen, false); assert.equal(s.memberships[0].org_id, A);
-});
-test("requireUser: flag off or missing function (error) -> cookie ignored (fail closed)", { skip }, async () => {
-  for (const flag of [ok(false), { data: null, error: { message: "function public.feature_on does not exist" } }]) {
-    const { s } = await resolve(`${U}:${B}`, flag); assert.equal(s.workspaceChosen, false); assert.equal(s.memberships[0].org_id, A);
+test("requireUser: flag off or missing function -> today's behavior, cookie ignored", { skip }, async () => {
+  for (const flag of [ok(false), bad]) {
+    const { s } = await resolve(`${U}:${B}`, flag); assert.equal(s.workspaceActive, false); assert.equal(s.workspaceChosen, false); assert.deepEqual(s.memberships.map((m) => m.org_id), [A, B]);
   }
 });
-test("requireUser: flag on -> valid company reorders; personal hides companies; revoked falls back", { skip }, async () => {
-  let { s } = await resolve(`${U}:${B}`, ok(true)); assert.equal(s.workspaceChosen, true); assert.equal(s.memberships[0].org_id, B); assert.equal(s.allMemberships.length, 2);
-  ({ s } = await resolve(`${U}:personal`, ok(true))); assert.equal(s.memberships.length, 0); assert.equal(s.isFreelancer, true); assert.equal(s.allMemberships.length, 2);
-  ({ s } = await resolve(`${U}:${B}`, ok(true), { memberships: [M[0]] })); assert.equal(s.workspaceChosen, false); assert.equal(s.memberships[0].org_id, A);
+test("requireUser: flag on WITHOUT a cookie -> validated default is active and scoped", { skip }, async () => {
+  const { s, asked } = await resolve(null, ok(true)); assert.equal(asked, true);
+  assert.equal(s.workspaceActive, true); assert.equal(s.workspaceChosen, false); assert.deepEqual(s.memberships.map((m) => m.org_id), [A]);
+});
+test("requireUser: tampered, other account's, invalid or revoked cookie -> default; valid company scopes; personal hides companies", { skip }, async () => {
+  for (const c of [`${U}:${C}`, `22222222-2222-2222-2222-222222222222:${B}`, "garbage", `${U}:personal-x`]) {
+    const { s } = await resolve(c, ok(true)); assert.deepEqual(s.workspace, { kind: "company", orgId: A }, c);
+  }
+  let { s } = await resolve(`${U}:${B}`, ok(true), { memberships: ok([M[0]]) }); assert.deepEqual(s.workspace, { kind: "company", orgId: A }, "revoked B");
+  ({ s } = await resolve(`${U}:${B}`, ok(true))); assert.deepEqual(s.memberships.map((m) => m.org_id), [B]);
+  ({ s } = await resolve(`${U}:personal`, ok(true))); assert.equal(s.memberships.length, 0); assert.equal(s.hasPersonal, true);
+  ({ s } = await resolve(`${U}:personal`, ok(true), { roster: [{ labor_org: A, staff: true }] })); assert.equal(s.workspace.kind, "company", "in-house staff rows give no personal workspace");
+});
+test("requireUser: membership load error with the flag on -> no company workspace (writes fail closed)", { skip }, async () => {
+  const { s } = await resolve(`${U}:${A}`, ok(true), { memberships: bad }); assert.equal(s.workspaceActive, true); assert.equal(s.membershipsError, true); assert.equal(s.workspace.kind, "personal");
+});
+test("guards: org, record (cross-company, stale form, no cookie), personal and assignment writes", { skip }, async () => {
+  setup(null, ok(true), { rpc: { ws_target_orgs: ok([B]) } });
+  assert.match(await denied(() => guard.guardRecord("task", "dddddddd-dddd-dddd-dddd-dddddddddddd")), /another workspace/, "no cookie still bound: B record in A workspace");
+  assert.match(await denied(() => guard.guardWorkspaceOrg(B)), /another workspace/);
+  setup(`${U}:${B}`, ok(true), { rpc: { ws_target_orgs: ok([B]) } });
+  assert.equal(await denied(() => guard.guardRecord("task", "dddddddd-dddd-dddd-dddd-dddddddddddd")), null);
+  assert.match(await denied(() => guard.guardRecord("task", "not-a-uuid")), /Couldn't confirm/);
+  assert.equal(await denied(() => guard.guardRecord("quote", "", true)), null, "optional new record");
+  setup(`${U}:${B}`, ok(true), { rpc: { ws_target_orgs: bad } });
+  assert.match(await denied(() => guard.guardRecord("task", "dddddddd-dddd-dddd-dddd-dddddddddddd")), /Couldn't confirm/, "lookup error fails closed");
+  setup(`${U}:${A}`, ok(true)); assert.match(await denied(() => guard.guardPersonal()), /personal action/);
+  setup(`${U}:personal`, ok(true)); assert.equal(await denied(() => guard.guardPersonal()), null);
+  assert.match(await denied(() => guard.guardRecord("task", "dddddddd-dddd-dddd-dddd-dddddddddddd")), /personal workspace/);
+  setup(`${U}:${A}`, ok(true), { rpc: { ws_target_orgs: ok([B]) } });
+  assert.match(await denied(() => guard.guardAssignment("dddddddd-dddd-dddd-dddd-dddddddddddd")), /own bookings/, "freelance booking from a company workspace");
+  setup(`${U}:${A}`, ok(true), { rpc: { ws_target_orgs: ok([A]) } }); assert.equal(await denied(() => guard.guardAssignment("dddddddd-dddd-dddd-dddd-dddddddddddd")), null, "in-house booking");
+  setup(`${U}:${B}`, ok(false), { rpc: { ws_target_orgs: ok([]) } });
+  for (const g of [() => guard.guardRecord("task", "x"), () => guard.guardWorkspaceOrg(B), () => guard.guardPersonal(), () => guard.guardAssignment("x")]) assert.equal(await denied(g), null, "feature off: unchanged");
 });

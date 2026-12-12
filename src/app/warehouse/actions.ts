@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
-import { guardCompanyContext, guardWorkspaceOrg } from "@/lib/workspace-guard";
+import { guardRecord, guardWorkspaceOrg } from "@/lib/workspace-guard";
 
 const back = (tab: string, q: string) => `/warehouse${tab === "kits" ? "?tab=kits&" : "?"}${q}`;
 const done = (tab: string, error: unknown, msg: string, keep = "") => {
@@ -45,7 +45,7 @@ export async function saveKit(f: FormData) {
 }
 
 export async function deleteKit(f: FormData) {
-  await guardCompanyContext();
+  await guardRecord("kit", String(f.get("id") ?? ""));
   const sb = await createClient();
   if (f.get("confirm") !== "on") redirect(back("kits", `err=${encodeURIComponent("Tick the box to confirm deleting the kit.")}`));
   const { error } = await sb.rpc("delete_kit", { p_kit: String(f.get("id")) });

@@ -1,22 +1,63 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
-import { WS_COOKIE, workspaceOrgError } from "@/lib/workspace";
+import { workspaceOrgError, workspacePersonalError, workspaceRecordError } from "@/lib/workspace";
 
-/** Company writes: when a workspace has been chosen, the posted org must be a current membership AND the active
- *  workspace (a form opened in another tab/workspace is rejected, even if the user belongs to both companies).
- *  Without a workspace cookie nothing changes (RLS and the database functions decide, as today). */
+// Write guards for workspace switching. With the feature off they change nothing (RLS and the database functions decide,
+// as today). With it on they bind every write to the active workspace, whether or not a cookie was sent.
+const deny = (e: string): never => redirect(`/?${new URLSearchParams({ err: e })}`);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Kinds understood by the database helper ws_target_orgs (record -> owning company on the acting side). */
+export type RecordKind = "kit" | "task" | "post" | "job" | "class" | "rental_request_event" | "rental_offer_vendor" | "rental_offer_renter"
+  | "rental_request" | "labor_invoice_labor" | "labor_invoice_production" | "quote_request_production" | "quote_request_planner" | "brief" | "evaluation"
+  | "gig" | "crew_invoice_labor" | "event" | "quote" | "change" | "invoice" | "gear_section" | "gear_line" | "staffing_request" | "offer";
+
+/** Writes that post an org id. */
 export async function guardWorkspaceOrg(org: string) {
-  if (!(await cookies()).get(WS_COOKIE)) return;
   const s = await requireUser();
   const e = workspaceOrgError(s, org);
-  if (e) redirect(`/?${new URLSearchParams({ err: e })}`);
+  if (e) deny(e);
 }
 
-/** Company writes that post a resource id instead of an org (remove a task, close a job, …): rejected from the personal
- *  workspace (a stale company form from another tab). The resource's company is still enforced by RLS. */
-export async function guardCompanyContext() {
-  if (!(await cookies()).get(WS_COOKIE)) return;
+type Sb = Awaited<ReturnType<typeof requireUser>>["supabase"];
+async function owners(sb: Sb, kind: string, id: string) {
+  if (!UUID.test(id)) return null;
+  const { data, error } = await sb.rpc("ws_target_orgs", { p_kind: kind, p_id: id });
+  return error || !Array.isArray(data) ? null : (data as string[]);
+}
+
+/** Writes that post a record id: the record's company (for the side this action acts as) must be the active company.
+ *  Pass an empty id with optional=true for "new or existing" forms (e.g. save a quote that may not exist yet). */
+export async function guardRecord(kind: RecordKind, id: string, optional = false) {
   const s = await requireUser();
-  if (s.workspaceChosen && s.workspace.kind === "personal") redirect(`/?${new URLSearchParams({ err: "You're working in your personal workspace. Switch to the company to make this change." })}`);
+  if (!s.workspaceActive || (optional && !id)) return;
+  const e = workspaceRecordError(s, await owners(s.supabase, kind, id));
+  if (e) deny(e);
+}
+
+/** The person's own assignment (respond to an offer, submit hours): from the personal workspace, or from the company
+ *  workspace of the labor company that staffed it (in-house technicians). */
+export async function guardAssignment(offer: string) {
+  const s = await requireUser();
+  if (!s.workspaceActive || s.workspace.kind === "personal") return;
+  const o = await owners(s.supabase, "assignment", offer);
+  if (!o || !o.includes(s.workspace.orgId)) deny("This is one of your own bookings. Switch to your personal workspace to answer it.");
+}
+
+/** Planner writes where the database picks the planner company itself (create_brief): the active workspace must be that
+ *  company. Accounts in more than one planner company are refused until the database takes the company explicitly. */
+export async function guardPlanner() {
+  const s = await requireUser();
+  if (!s.workspaceActive) return;
+  const planners = s.allMemberships.filter((m) => m.orgs?.kind === "planner");
+  if (s.membershipsError || s.workspace.kind !== "company" || !planners.some((m) => m.org_id === s.workspace.orgId))
+    deny("Switch to your planning company to request quotes.");
+  if (planners.length > 1) deny("Requesting quotes from an account in more than one planning company isn't supported yet.");
+}
+
+/** The person's own writes (apply for a job, register for a class, request an evaluation). */
+export async function guardPersonal() {
+  const s = await requireUser();
+  const e = workspacePersonalError(s);
+  if (e) deny(e);
 }

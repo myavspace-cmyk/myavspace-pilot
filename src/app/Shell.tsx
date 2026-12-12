@@ -86,7 +86,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   if (user && !wsOn.error && wsOn.data === true) {
     const [{ data: allMem }, { data: rost }] = await Promise.all([
       sb.from("memberships").select("org_id, orgs(name)").eq("user_id", user.id),
-      sb.from("labor_roster").select("labor_org").eq("user_id", user.id).limit(1),
+      sb.from("labor_roster").select("labor_org").eq("user_id", user.id).eq("staff", false).limit(1),
     ]);
     wsChoices = workspaceChoices(((allMem ?? []) as unknown as { org_id: string; orgs: { name: string } }[]), (rost ?? []).length > 0);
     const raw = (await cookies()).get(WS_COOKIE)?.value ?? "";
