@@ -26,3 +26,13 @@
 - 6 real-render tests of the component and home-page routing. Routing covers labor staff, the Labor department, a production admin, the warehouse department, a failed department lookup, an in-house tech, a failed tech check, dual-role and a planner.
 
 **Next:** labor-provider pages (Crew Roster, Gigs, Crew Schedule, Billing) get the same `pd` styling and error states as the production pages, followed by the planner experience.
+
+## QA
+- **Layout and accessibility** on the CI-rendered HTML: 18 views, 0 failures.
+- **Fixed in QA:** a request with every seat offered but not all confirmed showed "Covered". It now shows "All seats offered", and "Covered" appears only when the headcount is confirmed.
+
+These shots are taken against an older render; the "All seats offered" fix isn't shown. The sidebar is a test frame, not the app's Shell.
+
+| Desktop light | Phone dark | Load errors | Labor department (dark) |
+|---|---|---|---|
+| ![](labor/desk-desktop-light.jpg) | ![](labor/desk-phone-dark.jpg) | ![](labor/desk-errors-tablet.jpg) | ![](labor/desk-department-desktop-dark.jpg) |

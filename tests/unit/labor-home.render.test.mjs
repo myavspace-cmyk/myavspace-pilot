@@ -43,6 +43,8 @@ test("Crew desk: requests with crew counts, hours to review (own crew only), gig
   if (process.env.GITHUB_ACTIONS) console.log(`RENDER-HTML prod-desk-normal ${Buffer.from(h).toString("base64")}`);
   assert.equal(count(h, "desk-row"), 3);
   assert.match(t, /1 of 2 confirmed/); assert.match(t, /1 waiting/); assert.match(t, /1 of 6 confirmed/); assert.match(t, /1 declined/); assert.match(t, /5 to fill/); assert.match(t, /Covered/);
+  assert.equal(count(h, "desk-offers-out"), 1, "1 confirmed + 1 waiting of 2 is not 'Covered'");
+  assert.equal((t.match(/Covered/g) ?? []).length, 1, "only the filled request is Covered");
   assert.match(h, /data-testid="tile-open"[^>]*>.*?<b>5<\/b>/s); assert.match(h, /data-testid="tile-waiting"[^>]*>.*?<b>1<\/b>/s);
   assert.equal(count(h, "desk-hour"), 1, "another labor company's crew hours are not shown"); assert.match(t, /11 h/);
   assert.match(t, /2 applied/); assert.match(t, /\$42\.50\/h/); assert.match(t, /\$1,062\.50/); assert.match(h, /data-testid="tile-roster"[^>]*>.*?<b>14<\/b>/s);

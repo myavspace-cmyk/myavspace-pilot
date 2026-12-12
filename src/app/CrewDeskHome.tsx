@@ -66,7 +66,8 @@ export default async function CrewDeskHome({ sb, laborOrg, orgName, kind, todo, 
                     <span className="small" data-testid="desk-count">{r.confirmed} of {r.headcount} confirmed</span>
                     {r.waiting > 0 && <span className="chip amber">{r.waiting} waiting</span>}
                     {r.declined > 0 && r.open > 0 && <span className="chip red">{r.declined} declined</span>}
-                    {r.open > 0 ? <span className="chip blue" data-testid="desk-open">{r.open} to fill</span> : <span className="chip green">Covered</span>}
+                    {r.open > 0 ? <span className="chip blue" data-testid="desk-open">{r.open} to fill</span>
+                      : r.confirmed >= r.headcount ? <span className="chip green">Covered</span> : <span className="chip" data-testid="desk-offers-out">All seats offered</span>}
                   </span>
                 </Link>))}
                 {rows.length > 12 && <div className="small mut">And {rows.length - 12} more on the <Link href="/schedule">Crew Schedule</Link>.</div>}
