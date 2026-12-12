@@ -2,10 +2,10 @@ import Link from "next/link";
 import Shell from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
-import { LOGIN_DEFAULT, type LandingContent } from "@/lib/landing";
+import { LIMITS, LOGIN_DEFAULT, platformOf, type LandingContent } from "@/lib/landing";
 import { PROVIDERS, configuredProviders } from "@/lib/auth-providers";
 import SiteImageInput from "./SiteImageInput";
-import { publishLanding, restoreLanding, saveLanding } from "./actions";
+import { loadSuggestedCopy, publishLanding, restoreLanding, saveLanding, undoSuggestedCopy } from "./actions";
 
 // Content Management > Landing page: edit the public page visitors see at "/", preview the draft, publish, restore old versions.
 type A = { draft: LandingContent; version: number; updated_at: string; updated_by: string | null; published_at: string | null; published_by: string | null;
@@ -19,6 +19,7 @@ export default async function LandingEditor({ searchParams }: { searchParams: Pr
   const a = data as A | null;
   const d = a?.draft;
   const lg = { ...LOGIN_DEFAULT, ...(d?.login ?? {}) };
+  const pf = d ? platformOf(d) : null;
   const Show = ({ name, on, label = "Show this section" }: { name: string; on: boolean; label?: string }) =>
     <label className="f row small full" style={{ gap: 6 }}><input type="checkbox" name={name} value="1" defaultChecked={on} style={{ width: "auto" }} /> {label}</label>;
   return (
@@ -33,6 +34,19 @@ export default async function LandingEditor({ searchParams }: { searchParams: Pr
             {a.unpublished_changes ? <> <span className="chip amber">Draft has unpublished changes</span></> : <> <span className="chip green">Draft matches live</span></>}</p>
           <form action={publishLanding}><button className="btn sm pri" disabled={!a.unpublished_changes} data-testid="landing-publish">Publish draft</button></form>
         </section>
+        <section className="box sec" id="suggested" data-testid="suggested-box">
+          <h2 style={{ marginTop: 0, fontSize: 17 }}>Suggested platform copy</h2>
+          <p className="small" style={{ margin: "0 0 8px" }}>Replaces only the <b>draft</b> hero headline, tagline and description, the Join text and benefits, and the network diagram labels.
+            Pictures, screenshots, links and every other section stay as they are. Visitors see nothing until you publish, and the live version stays in Published versions.</p>
+          {d.previous_copy ? <form action={undoSuggestedCopy} className="row" style={{ gap: 8 }}><span className="chip amber">Suggested copy is in the draft</span>
+            <button className="btn sm" data-testid="landing-undo-suggested">Undo suggested copy</button></form> : (
+            <form action={loadSuggestedCopy} className="grid" style={{ gap: 8 }}>
+              {a.unpublished_changes && <div className="flash err" role="alert" data-testid="suggested-warning">The draft has unpublished changes (last saved {when(a.updated_at)}{a.updated_by ? ` by ${a.updated_by}` : ""}).
+                Loading suggested copy replaces that draft text. You can undo it afterwards, until the next save.</div>}
+              {a.unpublished_changes && <label className="row small" style={{ gap: 6 }}><input type="checkbox" name="confirm" value="1" required style={{ width: "auto" }} data-testid="suggested-confirm" /> Replace the draft&apos;s hero, Join and diagram text</label>}
+              <div><button className="btn sm" data-testid="landing-suggested">Load suggested copy into the draft</button></div>
+            </form>)}
+        </section>
         <form action={saveLanding} className="grid" style={{ gap: 14 }}>
           <details className="box sec" open><summary><b>Hero (top of the page)</b></summary><div className="form" style={{ marginTop: 12 }}>
             <label className="f">Headline, line 1<input name="h_title1" required maxLength={40} defaultValue={d.hero.title1} /></label>
@@ -43,10 +57,36 @@ export default async function LandingEditor({ searchParams }: { searchParams: Pr
             <label className="f">Photo description for screen readers<input name="h_image_alt" maxLength={160} defaultValue={d.hero.image_alt} /></label>
             <label className="f">Join button text<input name="h_join" maxLength={24} defaultValue={d.hero.join_label} /></label>
             <label className="f">Login button text<input name="h_login" maxLength={24} defaultValue={d.hero.login_label} /></label>
-            <Show name="h_phones" on={d.hero.show_phones} label="Show the two phone screens" />
-            <SiteImageInput name="h_phone1" label="Phone 1 screenshot (optional; else an example marketplace screen)" folder="phones" defaultValue={d.hero.phone1_image} />
-            <SiteImageInput name="h_phone2" label="Phone 2 screenshot (optional; else an example company search)" folder="phones" defaultValue={d.hero.phone2_image} />
+            <Show name="h_phones" on={d.hero.show_phones} label="Show the panel beside the headline" />
+            <p className="small mut full" style={{ margin: 0 }}>With no screenshots, the panel shows an example show with fictional data. Screenshots you add (or added before as phone screens) show instead.</p>
+            <SiteImageInput name="h_phone1" label="Screenshot 1 (optional)" folder="phones" defaultValue={d.hero.phone1_image} />
+            <SiteImageInput name="h_phone2" label="Screenshot 2 (optional, shown after screenshot 1)" folder="phones" defaultValue={d.hero.phone2_image} />
           </div></details>
+
+          {pf && <details className="box sec" data-testid="landing-platform"><summary><b>Pilot note, account types and show flow</b></summary><div className="form" style={{ marginTop: 12 }}>
+            <Show name="p_show" on={pf.pilot.show} label="Show the pilot note under the hero" />
+            <label className="f full">Pilot note<textarea name="p_text" rows={2} maxLength={LIMITS.text} defaultValue={pf.pilot.text} /></label>
+            <Show name="r_show" on={pf.roles.show} label="Show the account types section" />
+            <label className="f">Title<input name="r_title" maxLength={80} defaultValue={pf.roles.title} /></label>
+            <label className="f full">Subtitle<input name="r_sub" maxLength={200} defaultValue={pf.roles.subtitle} /></label>
+            <p className="small mut full" style={{ margin: 0 }}>List only what the app does today under benefits. Anything not built yet goes under &quot;Planned&quot;, which visitors see labelled as planned.</p>
+            {pf.roles.cards.map((r) => <fieldset key={r.key} className="full" style={{ border: "1px solid var(--line)", borderRadius: 4, padding: 12 }}>
+              <legend className="small"><b>{r.title}</b></legend><div className="form">
+                <label className="f">Title<input name={`r_${r.key}_title`} required maxLength={40} defaultValue={r.title} /></label>
+                <Show name={`r_${r.key}_show`} on={r.show} label="Show this account type" />
+                <label className="f full">Who it&apos;s for<input name={`r_${r.key}_who`} maxLength={160} defaultValue={r.who} /></label>
+                <label className="f full">Benefits (one per line, up to {LIMITS.roleBenefits})<textarea name={`r_${r.key}_benefits`} rows={5} defaultValue={r.benefits.join("\n")} /></label>
+                <label className="f full">Planned (one per line, up to {LIMITS.rolePlanned})<textarea name={`r_${r.key}_planned`} rows={2} defaultValue={r.planned.join("\n")} /></label>
+              </div></fieldset>)}
+            <Show name="w_show" on={pf.workflow.show} label="Show the show flow section" />
+            <label className="f">Title<input name="w_title" maxLength={80} defaultValue={pf.workflow.title} /></label>
+            <label className="f full">Subtitle<input name="w_sub" maxLength={200} defaultValue={pf.workflow.subtitle} /></label>
+            {Array.from({ length: LIMITS.steps }, (_, i) => <fieldset key={i} className="full" style={{ border: "1px solid var(--line)", borderRadius: 4, padding: 12 }}>
+              <legend className="small"><b>Step {i + 1}</b>{i >= pf.workflow.steps.length ? " (blank = not shown)" : ""}</legend><div className="form">
+                <label className="f">Title<input name={`w_${i}_title`} maxLength={60} defaultValue={pf.workflow.steps[i]?.title ?? ""} /></label>
+                <label className="f full">Description<input name={`w_${i}_body`} maxLength={160} defaultValue={pf.workflow.steps[i]?.body ?? ""} /></label></div></fieldset>)}
+            <label className="f full">Note under the steps<textarea name="w_note" rows={2} maxLength={LIMITS.text} defaultValue={pf.workflow.note} /></label>
+          </div></details>}
 
           <details className="box sec"><summary><b>Promotional banner</b> {d.banner.show ? <span className="chip green">On</span> : <span className="chip">Off</span>}</summary><div className="form" style={{ marginTop: 12 }}>
             <Show name="b_show" on={d.banner.show} label="Show a banner above the page" />

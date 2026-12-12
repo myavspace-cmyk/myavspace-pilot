@@ -1,3 +1,5 @@
+import { companyStaff } from "@/lib/company-scope";
+import { showFreelancerHome } from "@/lib/freelancer-home";
 import ReportLink from "@/app/ReportLink";
 import AdSlot from "@/app/AdSlot";
 import Shell, { fmtDate, fmtTime, money } from "@/app/Shell";
@@ -12,7 +14,7 @@ export default async function Classes({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const s = await requireUser();
   const m = s.memberships[0];
-  const { data } = await s.supabase.rpc("list_classes");
+  const { data, error: classesErr } = await s.supabase.rpc("list_classes");
   const list = (data ?? []) as C[];
   // Which quiz position each class prepares for (optional), and the positions that have a quiz.
   const [{ data: prep }, { data: quizPos }] = await Promise.all([
@@ -24,7 +26,7 @@ export default async function Classes({ searchParams }: { searchParams: Promise<
   const rosters = new Map<string, { full_name: string; role_title: string | null }[]>();
   await Promise.all(list.filter((c) => c.can_manage).map(async (c) => { rosters.set(c.id, ((await s.supabase.rpc("class_roster", { p_class: c.id })).data ?? []) as { full_name: string; role_title: string | null }[]); }));
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/classes" title="Classes">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/classes" title="Classes">
       <div className="head"><div><h1>Classes</h1><p className="sub">AV training sessions from local and online providers. Payment is handled by the provider; MyAVSpace never charges during the pilot.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       <AdSlot placement="classes" />
@@ -49,7 +51,7 @@ export default async function Classes({ searchParams }: { searchParams: Promise<
           </form>
         </details>
       )}
-      {list.length === 0 && <div className="empty">No upcoming classes.</div>}
+      {classesErr ? <div className="flash err" data-testid="load-error">Classes couldn&apos;t load. Refresh to try again.</div> : list.length === 0 && <div className="empty">No upcoming classes.</div>}
       <div className="cards">{list.map((c) => {
         const full = c.taken >= c.seats && !c.mine;
         const roster = rosters.get(c.id) ?? [];

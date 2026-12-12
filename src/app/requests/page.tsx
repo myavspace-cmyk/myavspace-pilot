@@ -1,3 +1,4 @@
+import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
 import Shell, { Chip, fmtDate, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -20,7 +21,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
   const m = s.memberships[0];
   const kind = m?.orgs.kind;
   const shell = (body: React.ReactNode) => (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/requests" title="Quote requests">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/requests" title="Quote requests">
       <div className="head"><div><h1>Quote requests</h1><p className="sub">{kind === "planner" ? "Requests you sent through Find AV Services" : "Planners asking your company for a quote"}</p></div>
         {kind === "planner" && <div className="acts"><Link className="btn pri" href="/find-av">Find AV Services</Link></div>}</div>
       <Flash msg={sp.msg} err={sp.err} />
@@ -30,12 +31,13 @@ export default async function Requests({ searchParams }: { searchParams: Promise
   if (kind !== "planner" && kind !== "production") return shell(<div className="empty">Quote requests are between event planners and production companies.</div>);
 
   if (kind === "planner") {
-    const { data } = await s.supabase.from("briefs")
+    const { data, error } = await s.supabase.from("briefs")
       .select("id, title, venue, city, start_date, end_date, headcount, needs, deadline, status, awarded_event, planner_org, quote_requests(id, brief_id, production_org, note, status, quote_total, quote_scope, decline_reason, responded_at, orgs(name))")
       .eq("planner_org", m.org_id).order("created_at", { ascending: false });
     const briefs = (data ?? []) as unknown as Brief[];
     return shell(<>
-      {briefs.length === 0 && <div className="empty">No requests yet. Use <Link href="/find-av">Find AV Services</Link> to ask companies for quotes.</div>}
+      {error && <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load your requests. Refresh the page to try again.</div>}
+      {!error && briefs.length === 0 && <div className="empty">No requests yet. Use <Link href="/find-av">Find AV Services</Link> to ask companies for quotes.</div>}
       {briefs.map((b) => (
         <section key={b.id} className="box sec" data-testid="brief" data-title={b.title}>
           <div className="bh"><h2>{b.title}</h2><span className="small mut">{dates(b)} · {[b.venue, b.city].filter(Boolean).join(", ")}{b.deadline ? ` · quotes due ${fmtDate(b.deadline)}` : ""}</span>
@@ -60,14 +62,15 @@ export default async function Requests({ searchParams }: { searchParams: Promise
     </>);
   }
 
-  const [{ data }, { data: org }] = await Promise.all([
+  const [{ data, error }, { data: org }] = await Promise.all([
     s.supabase.from("quote_requests").select("id, brief_id, production_org, note, status, quote_total, quote_scope, decline_reason, responded_at, briefs(id, title, venue, city, start_date, end_date, headcount, needs, deadline, status, awarded_event, planner_org, orgs(name))")
       .eq("production_org", m.org_id).order("created_at", { ascending: false }),
     s.supabase.from("orgs").select("listed, services, coverage, blurb").eq("id", m.org_id).maybeSingle(),
   ]);
   const reqs = (data ?? []) as unknown as (QR & { briefs: Brief })[];
   return shell(<>
-    {reqs.length === 0 && <div className="empty">No quote requests yet.{org?.listed ? "" : " Turn on your directory listing below so planners can find you."}</div>}
+    {error && <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load quote requests. Refresh the page to try again.</div>}
+    {!error && reqs.length === 0 && <div className="empty">No quote requests yet.{org?.listed ? "" : " Turn on your directory listing below so planners can find you."}</div>}
     {reqs.map((r) => {
       const b = r.briefs;
       const open = b.status === "open" && (r.status === "requested" || r.status === "quoted");

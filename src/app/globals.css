@@ -167,8 +167,8 @@ label.chk input[type=checkbox]{width:auto;min-height:0;flex:none;margin:2px 0 0}
 @media (max-width:760px){.study-toc{columns:1}}
 .chip.purple{background:color-mix(in srgb,#7c3aed 12%,transparent);color:#6d28d9}
 /* ===== Skills quiz page (Dec 7 design): position rows with Study / Take quiz / Get evaluated ===== */
-:root{--qz-pur:#8208C9;--qz-line:#8208C9;--qz-pur-h:#6e07ab;--qz-pur-a:#5c0690;--qz-ink:#8208C9;--qz-soft:#f3e8fc;--qz-tint:color-mix(in srgb,#8208C9 7%,transparent)}
-@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]){--qz-pur:#8208C9;--qz-line:#b06cf0;--qz-pur-h:#9524dc;--qz-pur-a:#a43de6;--qz-ink:#d1a6ff;--qz-soft:#2a1542;--qz-tint:color-mix(in srgb,#c084fc 12%,transparent)}}
+:root{--qz-pur:var(--brand);--qz-line:var(--brand);--qz-pur-h:#6e07ab;--qz-pur-a:#5c0690;--qz-ink:var(--brand-ink);--qz-soft:#f3e8fc;--qz-tint:color-mix(in srgb,var(--brand) 7%,transparent)}
+@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]){--qz-pur:var(--brand);--qz-line:#b06cf0;--qz-pur-h:#9524dc;--qz-pur-a:#a43de6;--qz-ink:#d1a6ff;--qz-soft:#2a1542;--qz-tint:color-mix(in srgb,#c084fc 12%,transparent)}}
 .qz-badge{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:600;background:var(--greenbg);color:var(--green)}
 .qz-badge.purple{background:var(--qz-soft);color:var(--qz-ink)}.qz-badge.none{background:var(--amberbg);color:var(--amber)}
 .qz-row{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;padding:14px 0;border-top:1px solid var(--line)}

@@ -1,3 +1,5 @@
+import { companyStaff } from "@/lib/company-scope";
+import { showFreelancerHome } from "@/lib/freelancer-home";
 import Shell, { Chip, fmtDate, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
@@ -27,7 +29,7 @@ export default async function Plans({ searchParams }: { searchParams: Promise<Re
   const curPlan = catalog.find((p) => p.code === active);
   const charges = (ch ?? []) as Charge[];
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/plans" title="Plans & Billing">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/plans" title="Plans & Billing">
       <div className="head"><div><h1>Plans &amp; Billing</h1><p className="sub">{can ? "Your plan, renewal date and billing history." : `Your access is included in ${m!.orgs.name}'s plan.`}</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       <div className="sim-note" data-testid="billing-sandbox">🧪 <b>Billing sandbox.</b> Live charges are off. Nothing here charges a real card, and everyone keeps full pilot access whatever plan is picked.</div>

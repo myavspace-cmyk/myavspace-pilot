@@ -1,3 +1,4 @@
+import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import Shell, { Chip, fmtDate, money } from "@/app/Shell";
@@ -36,7 +37,7 @@ export default async function Rentals({ searchParams }: { searchParams: Promise<
   const P = org.org_id;
   const isAdmin = org.role === "admin";
   const tab = sp.tab === "received" ? "received" : "sent";
-  const [{ data: manage }, { data: me }, { data: vendorsRaw }, { data: sentRaw }, { data: recvRaw }] = await Promise.all([
+  const [{ data: manage }, { data: me }, { data: vendorsRaw, error: vendorsErr }, { data: sentRaw, error: sentErr }, { data: recvRaw, error: recvErr }] = await Promise.all([
     s.supabase.rpc("is_warehouse", { p_org: P }),
     s.supabase.from("orgs").select("rents_gear, rental_note").eq("id", P).maybeSingle(),
     s.supabase.rpc("rental_vendors", { p_org: P }),
@@ -69,7 +70,7 @@ export default async function Rentals({ searchParams }: { searchParams: Promise<
         <section className="box sec" data-testid="rental-new">
           <div className="bh"><h2>Request a rental: {ev.name}</h2><Link href={`/events/${ev.id}/gear`} className="r small">Back to gear list</Link></div>
           <p className="small mut" style={{ marginTop: 0 }}>For {dates(from, to)}, the show&apos;s gear hold including prep and return days. Each company you pick quotes one total; you book one.</p>
-          {vendors.length === 0 ? <div className="empty" data-testid="no-vendors">No other company on MyAVSpace takes rental requests yet. A company admin turns this on under Rentals → Received.</div> : (
+          {vendorsErr ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load rental companies. Refresh the page to try again.</div> : vendors.length === 0 ? <div className="empty" data-testid="no-vendors">No other company on MyAVSpace takes rental requests yet. A company admin turns this on under Rentals → Received.</div> : (
             <form action={createRequest} className="roster-filters">
               <input type="hidden" name="event" value={ev.id} /><input type="hidden" name="back" value="new" /><input type="hidden" name="rows" value={rows} />
               <div className="full">
@@ -109,7 +110,7 @@ export default async function Rentals({ searchParams }: { searchParams: Promise<
   }
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/rentals" title="Rentals">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/rentals" title="Rentals">
       <div className="head"><div><h1>Rentals</h1>
         <p className="sub">{org.orgs.name} · gear you rent from other AV companies, and rental requests sent to you.{can ? "" : " View only: the warehouse manager or a company admin makes changes."}</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
@@ -120,7 +121,8 @@ export default async function Rentals({ searchParams }: { searchParams: Promise<
       </div>
 
       {tab === "sent" && <>
-        {sent.length === 0 && <div className="empty" data-testid="sent-empty">No rental requests yet. When a show is short on gear, open its gear list and choose Request a rental.</div>}
+        {sentErr && <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load your rental requests. Refresh the page to try again.</div>}
+        {!sentErr && sent.length === 0 && <div className="empty" data-testid="sent-empty">No rental requests yet. When a show is short on gear, open its gear list and choose Request a rental.</div>}
         {sent.map((r) => {
           const offers = [...(r.rental_offers ?? [])].sort((a, b) => (b.quote_total ? 1 : 0) - (a.quote_total ? 1 : 0));
           const open = r.status === "open";
@@ -170,7 +172,8 @@ export default async function Rentals({ searchParams }: { searchParams: Promise<
           </form>
         )}
         {!isAdmin && !me?.rents_gear && <p className="small mut">Your company doesn&apos;t take rental requests. A company admin can turn this on here.</p>}
-        {recv.length === 0 && <div className="empty" data-testid="received-empty">{me?.rents_gear ? "No rental requests yet." : "No rental requests. Turn on We rent gear so other companies can ask you."}</div>}
+        {recvErr && <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load rental requests you received. Refresh the page to try again.</div>}
+        {!recvErr && recv.length === 0 && <div className="empty" data-testid="received-empty">{me?.rents_gear ? "No rental requests yet." : "No rental requests. Turn on We rent gear so other companies can ask you."}</div>}
         {recv.map((o) => {
           const r = o.rental_requests;
           const open = r.status === "open" && (o.status === "requested" || o.status === "quoted");

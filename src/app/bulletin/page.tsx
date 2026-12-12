@@ -1,3 +1,5 @@
+import { companyStaff } from "@/lib/company-scope";
+import { showFreelancerHome } from "@/lib/freelancer-home";
 import ReportLink from "@/app/ReportLink";
 import AdSlot from "@/app/AdSlot";
 import Link from "next/link";
@@ -20,13 +22,13 @@ export default async function Bulletin({ searchParams }: { searchParams: Promise
   let q = s.supabase.from("posts").select("id, org_id, author, kind, audience, title, body, event_id, pinned, created_at, orgs(name), events(name)")
     .order("pinned", { ascending: false }).order("created_at", { ascending: false }).limit(100);
   if (tab !== "all") q = q.eq("kind", tab);
-  const [{ data }, { data: evs }] = await Promise.all([q, m ? s.supabase.from("events").select("id, name").order("start_date") : Promise.resolve({ data: [] as { id: string; name: string }[] })]);
+  const [{ data, error: postsErr }, { data: evs }] = await Promise.all([q, m ? s.supabase.from("events").select("id, name").order("start_date") : Promise.resolve({ data: [] as { id: string; name: string }[] })]);
   const posts = (data ?? []) as unknown as Post[];
   const ids = [...new Set(posts.map((p) => p.author))];
   const { data: profs } = ids.length ? await s.supabase.rpc("people_names", { p_ids: ids }) : { data: [] };
   const names = new Map(((profs ?? []) as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name]));
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/bulletin" title="Bulletin">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/bulletin" title="Bulletin">
       <div className="head"><div><h1>Bulletin</h1><p className="sub">Industry news, last-minute crew notices and company updates. You see posts meant for you.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       <AdSlot placement="bulletin" />
@@ -44,7 +46,7 @@ export default async function Bulletin({ searchParams }: { searchParams: Promise
           </form>
         </details>
       )}
-      {posts.length === 0 && <div className="empty">No posts yet.</div>}
+      {postsErr ? <div className="flash err" data-testid="load-error">Posts couldn&apos;t load. Refresh to try again.</div> : posts.length === 0 && <div className="empty">No posts yet.</div>}
       <div className="grid">{posts.map((p) => {
         const [kl, kc] = KIND[p.kind] ?? ["Post", ""];
         const canManage = m && m.org_id === p.org_id && m.role === "admin";

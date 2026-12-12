@@ -1,3 +1,4 @@
+import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Shell, { Chip, fmtDate, money } from "@/app/Shell";
@@ -33,7 +34,7 @@ export default async function MoneyPage({ params, searchParams }: { params: Prom
   const s = await requireUser(); const sb = s.supabase;
   const { data: role } = await sb.rpc("event_role", { p_event: id });
   if (role !== "planner" && role !== "production") notFound();
-  const [{ data: ev }, { data: qs }, { data: invs }, { data: sum }, { data: revs }, { data: chg }] = await Promise.all([
+  const [{ data: ev }, { data: qs, error: qErr }, { data: invs, error: iErr }, { data: sum }, { data: revs }, { data: chg }] = await Promise.all([
     sb.from("events").select("name, start_date, end_date").eq("id", id).maybeSingle(),
     sb.from("quotes").select("id, number, title, amount, status, rev, lines, subtotal, tax_rate, valid_until, notes, change_note, approved_rev").eq("event_id", id).order("created_at"),
     sb.from("invoices").select("id, number, kind, lines, subtotal, tax_rate, total, due_date, notes, status, sent_at, paid_at, paid_note").eq("event_id", id).order("created_at"),
@@ -56,7 +57,7 @@ export default async function MoneyPage({ params, searchParams }: { params: Prom
   ] : [];
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Quote & invoices">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/" title="Quote & invoices">
       <div className="head"><div><Link href={`/events/${id}`} className="small mut">← {ev.name}</Link><h1 style={{ marginTop: 6 }}>Quote &amp; invoices</h1><p className="sub">{fmtDate(ev.start_date)}{ev.end_date !== ev.start_date ? ` – ${fmtDate(ev.end_date)}` : ""}</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       <div className="sim-note" style={{ marginBottom: 14 }}>Live billing is off. No cards are charged and no money moves through the app. &quot;Paid&quot; only records a payment made outside the app.</div>
@@ -73,7 +74,8 @@ export default async function MoneyPage({ params, searchParams }: { params: Prom
       <div className="grid g2">
         <section className="box" style={{ alignSelf: "start" }}>
           <div className="bh"><h2>Quotes</h2></div>
-          {quotes.length === 0 && <div className="empty">{prod ? "No quote yet. Build one below." : "Production hasn't sent a quote yet."}</div>}
+          {qErr && <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load quotes. Refresh the page to try again.</div>}
+          {!qErr && quotes.length === 0 && <div className="empty">{prod ? "No quote yet. Build one below." : "Production hasn't sent a quote yet."}</div>}
           {quotes.map((q) => (
             <div key={q.id} className="box flat" style={{ marginBottom: 10 }} data-testid="quote-card">
               <div className="hrow"><span><b>{q.number}</b> · {q.title} <span className="small mut">rev {q.rev}</span></span><Chip s={QTONE[q.status]} label={QLABEL[q.status]} testid="quote-card-status" /></div>
@@ -104,7 +106,7 @@ export default async function MoneyPage({ params, searchParams }: { params: Prom
               )}
             </div>
           ))}
-          {prod && !approvedQ && (
+          {prod && !approvedQ && !qErr && (
             <details style={{ marginTop: 6 }} open={quotes.length === 0}>
               <summary className="btn sm" data-testid="new-quote">New quote</summary>
               <form action={saveQuote} className="form" style={{ marginTop: 8 }}>
@@ -122,7 +124,8 @@ export default async function MoneyPage({ params, searchParams }: { params: Prom
 
         <section className="box" style={{ alignSelf: "start" }}>
           <div className="bh"><h2>Invoices</h2></div>
-          {invoices.length === 0 && <div className="empty">{approvedQ ? "No invoices yet." : "Invoices open after the quote is approved."}</div>}
+          {iErr && <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load invoices. Refresh the page to try again.</div>}
+          {!iErr && invoices.length === 0 && <div className="empty">{approvedQ ? "No invoices yet." : "Invoices open after the quote is approved."}</div>}
           {invoices.map((i) => (
             <div key={i.id} className="box flat" style={{ marginBottom: 10 }} data-testid="invoice-card">
               <div className="hrow"><span><b>{i.number}</b> · {i.kind} invoice{i.due_date ? <span className="small mut"> · due {fmtDate(i.due_date)}</span> : null}</span><Chip s={i.status === "paid" ? "approved" : i.status === "void" ? "declined" : i.status} label={i.status === "paid" ? "recorded paid" : i.status} testid="invoice-status" /></div>

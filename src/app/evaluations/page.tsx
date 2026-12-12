@@ -1,3 +1,4 @@
+import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
 import Shell, { money } from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -18,7 +19,7 @@ export default async function Evaluations({ searchParams }: { searchParams: Prom
   const s = await requireUser();
   const m = s.memberships.find((x) => x.orgs.kind === "production");
   const shell = (c: React.ReactNode) => (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/evaluations" title="Evaluations">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/evaluations" title="Evaluations">
       <div className="head"><div><h1>Evaluations</h1><p className="sub">Test techs hands-on for a fee. Techs who pass show as <span className="chip purple">Evaluated</span> to every company.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       {c}

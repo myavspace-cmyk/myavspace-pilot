@@ -1,0 +1,41 @@
+/* Production company dashboard. Company colors come from the app theme (--pri, --onpri, --card, --panel, --line, --ink,
+   --mut), so this does not change the global theme (pending founder approval). Adds layout, 4px corners and type only. */
+.ph{--ph-r:4px}
+.ph .box,.ph .empty,.ph .flash,.ph .chip,.ph .btn,.ph-tile,.ph-date,.ph a.hrow,.ph .hrow{border-radius:var(--ph-r)!important}
+.ph .bh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;row-gap:6px;margin-bottom:12px}
+.ph .bh h2{margin:0;font-size:18px;font-family:Merriweather,Georgia,serif}
+.ph-more{margin-left:auto;font-weight:600;color:var(--pri)}
+.ph .empty a{color:var(--pri);font-weight:600}
+
+.ph-glance{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px}
+.ph-tile{display:flex;flex-direction:column;gap:4px;padding:12px 14px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;min-width:0}
+.ph-tile span{font-size:13px;color:var(--mut)}
+.ph-tile b{font:900 26px/1.1 Merriweather,Georgia,serif}
+.ph-tile.hot{border-color:var(--pri);box-shadow:inset 3px 0 0 var(--pri)}
+.ph-tile:hover{border-color:var(--pri)}
+
+.ph-cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
+.ph-main,.ph-side{min-width:0}
+@media (max-width:1100px){.ph-cols{grid-template-columns:minmax(0,1fr)}}
+
+.ph .list{display:grid;gap:2px}
+.ph a.hrow,.ph a.btn{color:var(--ink);text-decoration:none}
+.ph a.btn:hover{border-color:var(--pri);color:var(--pri)}
+.ph a.hrow:hover b,.ph a.hrow:focus-visible b{color:var(--pri);text-decoration:underline}
+.ph .hrow>span:first-child{min-width:0;overflow-wrap:anywhere}
+.ph-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}
+
+.ph-show{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.ph-show:first-child{border-top:0;padding-top:0}
+.ph-date{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--pri);color:var(--onpri,#fff);height:52px}
+.ph-date b{font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.ph-date span{font:900 20px/1 Merriweather,Georgia,serif}
+.ph-show-body{display:grid;gap:3px;min-width:0}
+.ph-show-body .row{gap:6px;flex-wrap:wrap}
+.ph-show-name{font-weight:700;font-size:16px;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.ph-show-name:hover{color:var(--pri);text-decoration:underline}
+.ph-links,.ph-tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.ph-links a,.ph-tools a{font-size:13px;font-weight:600;padding:4px 10px;border:1px solid var(--line);border-radius:var(--ph-r);color:var(--ink);text-decoration:none;background:var(--card)}
+.ph-links a:hover,.ph-tools a:hover{border-color:var(--pri);color:var(--pri)}
+.ph a:focus-visible,.ph button:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.ph *{transition:none!important}}
