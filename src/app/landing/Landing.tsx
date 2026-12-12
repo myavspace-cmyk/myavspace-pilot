@@ -136,7 +136,7 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
           <div className="lp-foot-brand"><img src="/brand/logo-watermark-white.png" alt="MyAVSpace" className="lp-logo-foot" /><p>{c.footer.about}</p>
             {social.length > 0 && <div className="lp-social">{social.map(([k, v]) => <a key={k} href={v} aria-label={k} rel="noopener" target="_blank"><Icon name={k} size={18} /></a>)}</div>}</div>
           <nav className="lp-foot-links" aria-label="Footer">
-            <div><b>MyAVSpace</b>{pages.has("about") && <a href="/p/about">About MyAVSpace</a>}<a href="#explore">Explore the Marketplace</a><a href="/plans">Memberships</a>
+            <div><b>MyAVSpace</b>{pages.has("about") && <a href="/p/about">About MyAVSpace</a>}{c.explore.show && <a href="#explore">Explore the Marketplace</a>}<a href="/plans">Memberships</a>
               {pages.has("advertise") ? <a href="/p/advertise">Advertise with MAVS</a> : email ? <a href={`mailto:${email}?subject=Advertising%20on%20MyAVSpace`}>Advertise with MAVS</a> : null}</div>
             <div><b>Support</b><a href="/help">Help Center</a>{email ? <a href={`mailto:${email}`}>Contact Us</a> : <a href="/support/new">Contact Us</a>}<a href="/signup">Join MAVS</a><a href="/login">Log in</a></div>
             <div><b>Legal</b><a href="/legal/terms">Terms &amp; Conditions</a><a href="/legal/privacy">Privacy Policy</a><a href="/legal/guidelines">Community Guidelines</a></div>
