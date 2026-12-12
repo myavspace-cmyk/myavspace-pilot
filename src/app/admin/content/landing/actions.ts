@@ -21,7 +21,7 @@ function done(err: unknown, msg: string, anchor = ""): never {
 async function fresh(sb: Awaited<ReturnType<typeof createClient>>, f: FormData) {
   const { data, error } = await sb.rpc("admin_landing");
   if (error) done(error, "");
-  const cur = data as { draft: LandingContent; updated_at: string | null; updated_by: string | null };
+  const cur = data as { draft: LandingContent; updated_at: string | null; updated_by: string | null; unpublished_changes: boolean };
   if (!f.has("was") || v(f, "was") !== String(cur.updated_at ?? "")) {
     revalidatePath(HERE);
     redirect(`${HERE}?${new URLSearchParams({ err: `The draft was changed${cur.updated_by ? ` by ${cur.updated_by}` : ""} after you opened this page. Nothing was changed; reload to see the latest draft.` })}`);
