@@ -2,35 +2,183 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/myavspace-cmyk/myavspace-pilot/docs/bridge/claude-report.schema.json",
   "title": "MyAVSpace Claude task report v1",
-  "description": "Posted by the Claude workflow's report job as a JSON code block in an issue comment that also carries <!-- claude-report:v1 source=... started=... -->. Fields follow TOKEN_POLICY.md's completion format.",
+  "description": "Posted by the Claude workflow's report job as a JSON code block in an issue comment that also carries <!-- claude-report:v1 source=... started=... -->. Authenticity: the comment author must be github-actions[bot] (performed_via_github_app.slug github-actions) and GET /repos/{repo}/actions/runs/{run_id} must show path .github/workflows/claude.yml on main with the same head_sha. Fields follow TOKEN_POLICY.md's completion format.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema", "status", "source", "source_app", "issue", "run_id", "run_attempt", "run_url", "claude_step", "export",
-               "patch_validation", "tests", "changed_files", "branch", "commit", "draft_pr", "blockers", "usage", "next_action", "finished_at"],
+  "required": [
+    "schema",
+    "status",
+    "workflow",
+    "head_sha",
+    "source",
+    "source_app",
+    "issue",
+    "run_id",
+    "run_attempt",
+    "run_url",
+    "claude_step",
+    "export",
+    "patch_validation",
+    "tests",
+    "changed_files",
+    "branch",
+    "commit",
+    "draft_pr",
+    "blockers",
+    "usage",
+    "next_action",
+    "finished_at"
+  ],
   "properties": {
-    "schema": {"const": "myavspace.claude-report/v1"},
-    "status": {"enum": ["draft_pr_opened", "no_changes", "export_failed", "rejected", "publish_failed", "claude_failed",
-                        "did_not_start", "skipped_duplicate", "skipped_daily_limit"]},
-    "source": {"type": "string", "pattern": "^(comment:[0-9]+|label:[0-9]+:run-[0-9]+)$"},
-    "source_app": {"type": "string"},
-    "issue": {"type": "integer"},
-    "run_id": {"type": "integer"},
-    "run_attempt": {"type": "integer"},
-    "run_url": {"type": "string", "pattern": "^https://github\\.com/"},
-    "claude_step": {"type": "string"},
-    "export": {"type": "string"},
-    "patch_validation": {"type": "string"},
-    "tests": {"type": "object", "additionalProperties": false, "required": ["npm_ci", "typecheck", "build"],
-              "properties": {"npm_ci": {"type": "string"}, "typecheck": {"type": "string"}, "build": {"type": "string"}}},
-    "changed_files": {"type": "array", "items": {"type": "string"}},
-    "branch": {"type": ["string", "null"]},
-    "commit": {"type": ["string", "null"], "pattern": "^[0-9a-f]{40}$"},
-    "draft_pr": {"type": ["string", "null"]},
-    "blockers": {"type": "array", "items": {"type": "string"}},
-    "usage": {"type": "object", "additionalProperties": false, "required": ["turns", "reported_cost_usd", "duration_ms", "billing"],
-              "properties": {"turns": {"type": ["number", "null"]}, "reported_cost_usd": {"type": ["number", "null"]},
-                             "duration_ms": {"type": ["number", "null"]}, "billing": {"const": "subscription"}}},
-    "next_action": {"enum": ["chatgpt_review_draft_pr", "chatgpt_triage", "none"]},
-    "finished_at": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$"}
+    "schema": {
+      "const": "myavspace.claude-report/v1"
+    },
+    "status": {
+      "enum": [
+        "draft_pr_opened",
+        "no_changes",
+        "export_failed",
+        "rejected",
+        "publish_failed",
+        "claude_failed",
+        "did_not_start",
+        "skipped_duplicate",
+        "skipped_daily_limit",
+        "skipped_edited",
+        "skipped_check_failed",
+        "skipped_reservation_failed"
+      ]
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^comment:[0-9]+$"
+    },
+    "source_app": {
+      "type": "string"
+    },
+    "issue": {
+      "type": "integer"
+    },
+    "run_id": {
+      "type": "integer"
+    },
+    "run_attempt": {
+      "type": "integer"
+    },
+    "run_url": {
+      "type": "string",
+      "pattern": "^https://github\\.com/"
+    },
+    "claude_step": {
+      "type": "string"
+    },
+    "export": {
+      "type": "string"
+    },
+    "patch_validation": {
+      "type": "string"
+    },
+    "tests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "npm_ci",
+        "typecheck",
+        "build"
+      ],
+      "properties": {
+        "npm_ci": {
+          "type": "string"
+        },
+        "typecheck": {
+          "type": "string"
+        },
+        "build": {
+          "type": "string"
+        }
+      }
+    },
+    "changed_files": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "branch": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "commit": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "draft_pr": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "turns",
+        "reported_cost_usd",
+        "duration_ms",
+        "billing"
+      ],
+      "properties": {
+        "turns": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reported_cost_usd": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "duration_ms": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "billing": {
+          "const": "subscription"
+        }
+      }
+    },
+    "next_action": {
+      "enum": [
+        "chatgpt_review_draft_pr",
+        "chatgpt_triage",
+        "none"
+      ]
+    },
+    "finished_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$"
+    },
+    "workflow": {
+      "const": ".github/workflows/claude.yml"
+    },
+    "head_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    }
   }
 }

@@ -31,7 +31,7 @@ text = open(os.path.join(ROOT, ".github/workflows/claude.yml")).read()
 E = "$" + "{{"
 
 # --- Triggers and gating
-check(set(wf["on"]) == {"issue_comment", "issues"}, "triggers are issue comments and issue labels only (no pull_request_target, workflow_run)")
+check(set(wf["on"]) == {"issue_comment"}, "trigger is new issue comments only (no labels, pull_request_target, workflow_run)")
 check(wf["permissions"] == {}, "workflow-level permissions are empty")
 gate = "contains(fromJSON(vars.CLAUDE_COORDINATORS || '[\"myavspace-cmyk\"]'), github.actor)"
 check(gate in J["claude"]["if"] and "!github.event.issue.pull_request" in J["claude"]["if"], "only coordinators start runs; pull request comments do not")

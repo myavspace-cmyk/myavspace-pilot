@@ -33,6 +33,9 @@ def check(c, m):
 
 # ---------------------------------------------------------------- static gate
 gate = J["claude"]["if"]
+TRIG = WF.get("on", WF.get(True))
+check(set(TRIG) == {"issue_comment"} and TRIG["issue_comment"] == {"types": ["created"]}, "trigger: new issue comments only (label path removed)")
+check("label" not in gate and "github.event_name == 'issues'" not in gate, "gate: no label path")
 check("contains(github.event.comment.body, '<!-- claude-task:v1 -->')" in gate, "gate: explicit task marker required")
 check("startsWith(github.event.comment.body, '@claude')" in gate, "gate: comment must start with @claude")
 check("!contains(github.event.comment.body, '<!-- no-claude -->')" in gate, "gate: no-claude marker always wins")
@@ -41,146 +44,160 @@ check("contains(fromJSON(vars.CLAUDE_COMMENT_APPS || '[\"claude\",\"\"]'), githu
       "gate: allowlisted source app; default excludes chatgpt-codex-connector (bridge off until the owner sets the variable)")
 check("github.event.comment.user.type != 'Bot'" in gate and "!github.event.issue.pull_request" in gate, "gate: no bots, no PR comments")
 check(gate.count("vars.CLAUDE_COORDINATORS") == 2, "gate: actor and triggering actor are coordinators")
-check(J["claude"]["concurrency"] == {"group": "claude-engineering", "cancel-in-progress": False}, "one task at a time")
+check(J["claude"]["concurrency"] == {"group": "claude-engineering", "cancel-in-progress": False}, "authorization and reservation run inside the serialized claude job")
+steps = J["claude"]["steps"]
+check(steps[0].get("id") == "wanted" and all("if" in st and "steps.wanted.outputs.go == 'true'" in st["if"] for st in steps[1:2]),
+      "authorize-and-reserve is the first step; the checkout and everything after depend on it")
+claude_action = next(st for st in steps if str(st.get("uses", "")).startswith("anthropics/claude-code-action"))
+check("label_trigger" not in claude_action["with"], "action has no label trigger")
 
-# No untrusted event text is ever interpolated into a shell script.
 UNTRUSTED = re.compile(r"\$\{\{\s*github\.event\.(comment\.body|issue\.body|issue\.title|pull_request\.(title|body|head\.ref)|label\.description)")
-bad = [(j, s.get("name") or s.get("id")) for j, job in J.items() for s in job["steps"] if UNTRUSTED.search(s.get("run", ""))]
+bad = [(j, st.get("name") or st.get("id")) for j, job in J.items() for st in job["steps"] if UNTRUSTED.search(st.get("run", ""))]
 check(not bad, f"no comment/issue text is interpolated into any run script {bad or ''}")
 
-# ---------------------------------------------------------------- gh stub
-STUB = r'''#!/usr/bin/env python3
+# Requeue: only re-runs runs whose claude job was cancelled before any step ran (never failed or finished runs).
+rq = J["requeue"]["steps"][0]["run"]
+check('status=cancelled' in rq and '"cancelled 0"' in rq and "exit 0" in rq and "rerun" in rq and "rerun-failed" not in rq,
+      "requeue re-runs at most one run that never started; no automatic retries of failed or finished runs")
+
+# ---------------------------------------------------------------- stateful gh stub
+STUB = r"""#!/usr/bin/env python3
 import json, os, subprocess, sys
 a = sys.argv[1:]
-fx = json.load(open(os.environ["GH_FIX"]))
-open(os.environ["GH_FIX"] + ".log", "a").write(json.dumps(a) + "\n")
+st = json.load(open(os.environ["GH_STATE"]))
+open(os.environ["GH_STATE"] + ".log", "a").write(json.dumps(a) + "\n")
 path = next((x for x in a[1:] if x.startswith("repos/")), "")
-for rule in fx:
-    if rule["match"] in path:
-        if rule.get("code", 0):
-            sys.stderr.write("HTTP 500\n"); sys.exit(rule["code"])
-        data = rule["data"]
-        if "--jq" in a:
-            out = subprocess.run(["jq", "-r", a[a.index("--jq") + 1]], input=json.dumps(data), capture_output=True, text=True)
-            sys.stdout.write(out.stdout); sys.exit(out.returncode)
-        sys.stdout.write(json.dumps(data)); sys.exit(0)
-sys.stderr.write("HTTP 404: Not Found\n"); sys.exit(1)
-'''
+is_post = "-X" in a and "POST" in a
+for m in st.get("fail", []):
+    if (m.startswith("POST:") and is_post and path.startswith(m[5:])) or (not m.startswith("POST:") and not is_post and m in path):
+        sys.stderr.write("HTTP 500\n"); sys.exit(1)
+if is_post:
+    body = next(x.split("=", 1)[1] for x in a if x.startswith("body="))
+    st["comments"].append({"id": 900000 + len(st["comments"]), "user": {"login": "github-actions[bot]", "type": "Bot"},
+                            "performed_via_github_app": {"slug": "github-actions"}, "body": body, "issue": int(path.split("/")[4])})
+    json.dump(st, open(os.environ["GH_STATE"], "w")); sys.exit(0)
+if "/issues/comments/" in path:
+    c = st.get("comment")
+    if c is None: sys.stderr.write("HTTP 404\n"); sys.exit(1)
+    data = c
+elif path.endswith("/comments?per_page=100") and "/issues/" in path:
+    n = int(path.split("/")[4]); data = [c for c in st["comments"] if c.get("issue") == n]
+elif "issues/comments?since=" in path:
+    data = st["comments"]
+else:
+    sys.stderr.write("HTTP 404\n"); sys.exit(1)
+if "--jq" in a:
+    out = subprocess.run(["jq", "-r", a[a.index("--jq") + 1]], input=json.dumps(data), capture_output=True, text=True)
+    sys.stdout.write(out.stdout); sys.exit(out.returncode)
+sys.stdout.write(json.dumps(data))
+"""
 tmp = tempfile.mkdtemp()
 bindir = os.path.join(tmp, "bin")
 os.makedirs(bindir)
 open(os.path.join(bindir, "gh"), "w").write(STUB)
 os.chmod(os.path.join(bindir, "gh"), 0o755)
+STATE = os.path.join(tmp, "state.json")
 
 
-def run_step(step, env, fixtures, exprs=None):
+def run_step(step, env, exprs=None):
     script = step["run"]
     for k, v in (exprs or {}).items():
         script = script.replace("${{ " + k + " }}", v)
     assert "${{" not in script, script
-    fx = os.path.join(tmp, "fx.json")
-    json.dump(fixtures, open(fx, "w"))
     out = os.path.join(tmp, "out")
     open(out, "w").close()
     f = os.path.join(tmp, "s.sh")
     open(f, "w").write(script)
-    e = {**os.environ, "PATH": bindir + ":" + os.environ["PATH"], "RUNNER_TEMP": tmp, "GITHUB_OUTPUT": out, "GH_FIX": fx, **env}
+    e = {**os.environ, "PATH": bindir + ":" + os.environ["PATH"], "RUNNER_TEMP": tmp, "GITHUB_OUTPUT": out, "GH_STATE": STATE, **env}
     r = subprocess.run(["bash", "-e", f], env=e, capture_output=True, text=True)
     o = {}
     for line in open(out):
         if "=" in line:
             k, v = line.rstrip("\n").split("=", 1)
             o[k] = v
-    log = [json.loads(l) for l in open(fx + ".log")] if os.path.exists(fx + ".log") else []
-    if os.path.exists(fx + ".log"):
-        os.remove(fx + ".log")
+    log = [json.loads(l) for l in open(STATE + ".log")] if os.path.exists(STATE + ".log") else []
+    if os.path.exists(STATE + ".log"):
+        os.remove(STATE + ".log")
     return r, o, log
 
 
-wanted = next(s for s in J["claude"]["steps"] if s.get("id") == "wanted")
-BASE_ENV = {"GH_TOKEN": "x", "REPO": "o/r", "EVENT": "issue_comment", "COMMENT_ID": "111", "ISSUE": "12", "RUN_ID": "900",
-            "COORDINATORS": '["myavspace-cmyk"]', "APPS": '["claude",""]', "ISSUES": "[12]", "DAILY_LIMIT": "6"}
+wanted = J["claude"]["steps"][0]
 TASK = "@claude Do the thing.\n<!-- claude-task:v1 -->"
-
-
-def comment(body=TASK, login="myavspace-cmyk", utype="User", app="chatgpt-codex-connector", cid=111):
-    return {"id": cid, "body": body, "user": {"login": login, "type": utype},
-            "performed_via_github_app": ({"slug": app} if app else None)}
-
-
-def report_body(source, started):
-    return f"**Claude run finished** ... <!-- no-claude --> <!-- claude-report:v1 source={source} started={started} -->"
-
-
-LABEL_EVENTS = []
-
-
-def label_event(login="myavspace-cmyk", utype="User", app=None, label="claude-task"):
-    return {"event": "labeled", "label": {"name": label}, "actor": {"login": login, "type": utype},
-            "performed_via_github_app": ({"slug": app} if app else None)}
-
-
-def fixtures(c, issue_reports=(), recent=(), fail=()):
-    fx = []
-    for m in fail:
-        fx.append({"match": m, "code": 1})
-    if c is not None:
-        fx.append({"match": "issues/comments/111", "data": c})
-    fx.append({"match": "issues/12/comments", "data": [{"user": {"login": "github-actions[bot]"}, "body": b} for b in issue_reports]
-               + [{"user": {"login": "myavspace-cmyk"}, "body": report_body("comment:111", "true")}]})  # a human pasting the marker never counts
-    fx.append({"match": "issues/comments?since=", "data": [{"user": {"login": "github-actions[bot]"}, "body": b} for b in recent]
-               + [{"user": {"login": "myavspace-cmyk"}, "body": report_body("comment:1", "true")} for _ in range(10)]})
-    fx.append({"match": "issues/12/labels", "data": [{"name": "claude-task"}]})
-    fx.append({"match": "issues/12/events", "data": LABEL_EVENTS})
-    return fx
-
-
-def case(name, env, fx, go, skip="", extra=None):
-    r, o, log = run_step(wanted, {**BASE_ENV, **env}, fx)
-    ok = r.returncode == 0 and o.get("go") == go and o.get("skip", "") == skip and all(o.get(k) == v for k, v in (extra or {}).items())
-    check(ok, f"wanted: {name} -> go={o.get('go')} skip={o.get('skip')!r}" + ("" if ok else f" | {r.stderr[-300:]} {o}"))
-
-
+BASE_ENV = {"GH_TOKEN": "x", "REPO": "o/r", "COMMENT_ID": "111", "ISSUE": "12", "RUN_ID": "900", "RUN_ATTEMPT": "1",
+            "EVENT_BODY": TASK, "EVENT_LOGIN": "myavspace-cmyk",
+            "COORDINATORS": '["myavspace-cmyk"]', "APPS": '["claude",""]', "ISSUES": "[12]", "DAILY_LIMIT": "6"}
 ON = {"APPS": '["claude","","chatgpt-codex-connector"]'}
-case("ChatGPT task while the bridge is off (default apps)", {}, fixtures(comment()), "false", "not_authorized")
-case("ChatGPT task with the bridge enabled", ON, fixtures(comment()), "true", "",
-     {"source": "comment:111", "app": "chatgpt-codex-connector"})
-case("founder posting directly (no app)", {}, fixtures(comment(app=None)), "true", "", {"app": ""})
-case("Claude maintainer session (claude app)", {}, fixtures(comment(app="claude")), "true")
-case("another app acting for the owner", ON, fixtures(comment(app="some-other-app")), "false", "not_authorized")
-case("non-coordinator", ON, fixtures(comment(login="someone-else")), "false", "not_authorized")
-case("bot account", ON, fixtures(comment(utype="Bot")), "false", "not_authorized")
-case("issue not allowlisted", {**ON, "ISSUE": "99"}, fixtures(comment()), "false", "not_authorized")
-case("task marker missing", ON, fixtures(comment(body="@claude Do the thing.")), "false", "not_authorized")
-case("no-claude marker present", ON, fixtures(comment(body=TASK + " <!-- no-claude -->")), "false", "not_authorized")
-case("does not start with @claude", ON, fixtures(comment(body="Please @claude do it <!-- claude-task:v1 -->")), "false", "not_authorized")
-case("comment deleted before the run started", ON, fixtures(None), "false", "gone")
-case("duplicate: a report for this comment exists", ON, fixtures(comment(), issue_reports=[report_body("comment:111", "true")]), "false", "duplicate")
-case("duplicate check is exact (comment:1111 is a different task)", ON, fixtures(comment(), issue_reports=[report_body("comment:1111", "true")]), "true")
-case("daily limit reached (6 started)", ON, fixtures(comment(), recent=[report_body(f"comment:{i}", "true") for i in range(6)]), "false", "daily_limit")
-case("under the daily limit (5 started, 3 skipped)", ON, fixtures(comment(), recent=[report_body(f"comment:{i}", "true") for i in range(5)]
-     + [report_body(f"comment:{i}", "false") for i in range(3)]), "true")
-case("invalid limit value falls back to 6", {**ON, "DAILY_LIMIT": "lots"}, fixtures(comment(), recent=[report_body(f"c:{i}", "true") for i in range(6)]), "false", "daily_limit")
-case("dedup check cannot complete: fail closed", ON, fixtures(comment(), fail=["issues/12/comments"]), "false", "check_failed")
-case("daily-cap check cannot complete: fail closed", ON, fixtures(comment(), fail=["issues/comments?since="]), "false", "check_failed")
-LBL = {"EVENT": "issues", "COMMENT_ID": ""}
-LABEL_EVENTS[:] = [label_event()]
-case("label task applied by the founder", LBL, fixtures(None), "true", "", {"source": "label:12:run-900"})
-case("label task re-run after it reported", LBL, fixtures(None, issue_reports=[report_body("label:12:run-900", "true")]), "false", "duplicate")
-LABEL_EVENTS[:] = [label_event(), label_event(app="chatgpt-codex-connector")]
-case("label applied through ChatGPT while the bridge is off (latest event counts)", LBL, fixtures(None), "false", "not_authorized")
-case("label applied through ChatGPT with the bridge enabled", {**LBL, **ON}, fixtures(None), "true", "", {"app": "chatgpt-codex-connector"})
-LABEL_EVENTS[:] = [label_event(app="some-other-app")]
-case("label applied through another app", {**LBL, **ON}, fixtures(None), "false", "not_authorized")
-LABEL_EVENTS[:] = [label_event(login="someone-else")]
-case("label applied by a non-coordinator", {**LBL, **ON}, fixtures(None), "false", "not_authorized")
-LABEL_EVENTS[:] = [label_event()]
-case("label events cannot be read: fail closed", LBL, fixtures(None, fail=["issues/12/events"]), "false", "check_failed")
+MISSING = object()
 
-# The comment body is data only: shell metacharacters in it are never executed.
+
+def comment(body=TASK, login="myavspace-cmyk", utype="User", app="chatgpt-codex-connector", issue=12, edited=False):
+    c = {"id": 111, "body": body, "user": {"login": login, "type": utype}, "issue_url": f"https://api.github.com/repos/o/r/issues/{issue}",
+         "created_at": "2026-12-12T10:00:00Z", "updated_at": "2026-12-12T10:05:00Z" if edited else "2026-12-12T10:00:00Z"}
+    if app is not MISSING:
+        c["performed_via_github_app"] = {"slug": app} if app else None
+    return c
+
+
+def reservation(source, issue=12, by="github-actions[bot]", utype="Bot", app="github-actions"):
+    return {"user": {"login": by, "type": utype}, "performed_via_github_app": ({"slug": app} if app else None), "issue": issue,
+            "body": f"Claude task accepted ... <!-- no-claude --> <!-- claude-reservation:v1 source={source} run=1 -->"}
+
+
+def state(c, comments=(), fail=()):
+    json.dump({"comment": c, "comments": list(comments), "fail": list(fail)}, open(STATE, "w"))
+
+
+def case(name, env, go, skip="", extra=None, reserve=None):
+    r, o, log = run_step(wanted, {**BASE_ENV, **env})
+    posts = [x for x in log if "POST" in x]
+    ok = r.returncode == 0 and o.get("go") == go and o.get("skip", "") == skip and all(o.get(k) == v for k, v in (extra or {}).items())
+    if reserve is not None:
+        ok = ok and len(posts) == (1 if reserve else 0)
+        if reserve:
+            body = next(x.split("=", 1)[1] for x in posts[0] if x.startswith("body="))
+            ok = ok and "<!-- claude-reservation:v1 source=comment:111 run=900 -->" in body and "<!-- no-claude -->" in body and not body.startswith("@claude")
+    check(ok, f"authorize: {name} -> go={o.get('go')} skip={o.get('skip')!r} posts={len(posts)}" + ("" if ok else f" | {r.stderr[-300:]} {o}"))
+
+
+# Authorization and provenance
+state(comment()); case("ChatGPT task while the bridge is off (default apps)", {}, "false", "not_authorized", reserve=False)
+state(comment()); case("ChatGPT task with the bridge enabled: reserved before Claude starts", ON, "true", "", {"source": "comment:111", "app": "chatgpt-codex-connector"}, reserve=True)
+state(comment(app=None)); case("founder posting directly (provenance key present, null)", {}, "true", "", {"app": ""}, reserve=True)
+state(comment(app=MISSING)); case("provenance key missing (unknown, not treated as the founder)", ON, "false", "not_authorized", reserve=False)
+state(comment(app="claude")); case("Claude maintainer session (claude app)", {}, "true", reserve=True)
+state(comment(app="some-other-app")); case("another app acting for the owner", ON, "false", "not_authorized")
+state(comment(login="someone-else")); case("non-coordinator", {**ON, "EVENT_LOGIN": "someone-else"}, "false", "not_authorized")
+state(comment()); case("payload author differs from the live comment author", {**ON, "EVENT_LOGIN": "someone-else"}, "false", "not_authorized")
+state(comment(utype="Bot")); case("bot account", ON, "false", "not_authorized")
+state(comment()); case("issue not allowlisted", {**ON, "ISSUE": "99"}, "false", "not_authorized")
+state(comment(issue=13)); case("comment belongs to a different issue than the event", ON, "false", "not_authorized")
+state(comment(body="@claude Do the thing.")); case("task marker missing", {**ON, "EVENT_BODY": "@claude Do the thing."}, "false", "not_authorized")
+state(comment(body=TASK + " <!-- no-claude -->")); case("no-claude marker present", {**ON, "EVENT_BODY": TASK + " <!-- no-claude -->"}, "false", "not_authorized")
+state(comment(body="Please @claude do it <!-- claude-task:v1 -->")); case("does not start with @claude", {**ON, "EVENT_BODY": "Please @claude do it <!-- claude-task:v1 -->"}, "false", "not_authorized")
+state(None); case("comment deleted before the run started", ON, "false", "gone", reserve=False)
+state(comment(edited=True)); case("comment edited after posting", ON, "false", "edited", reserve=False)
+state(comment(body=TASK + " extra")); case("live text differs from the event payload (replay of changed text)", ON, "false", "edited", reserve=False)
+
+# Reservation: deduplication, serialization, cap, fail closed
+state(comment())
+case("first delivery reserves", ON, "true", reserve=True)
+case("second delivery of the same comment (serialized after the first) is a duplicate", {**ON, "RUN_ID": "901"}, "false", "duplicate", reserve=False)
+case("re-run after cancellation or report failure (same run, attempt 2) is a duplicate", {**ON, "RUN_ATTEMPT": "2"}, "false", "duplicate", reserve=False)
+state(comment(), [reservation("comment:1111")]); case("dedup is exact (comment:1111 is a different task)", ON, "true", reserve=True)
+state(comment(), [reservation("comment:111", by="myavspace-cmyk", utype="User", app="chatgpt-codex-connector")])
+case("a human pasting a reservation marker does not block or count", ON, "true", reserve=True)
+state(comment(), [reservation("comment:111", app=None)]); case("a bot reservation without the github-actions app is ignored", ON, "true", reserve=True)
+state(comment(), [reservation(f"comment:{i}", issue=30 + i) for i in range(6)])
+case("daily cap counts reservations repository-wide, even with no reports (6 reserved)", ON, "false", "daily_limit", reserve=False)
+state(comment(), [reservation(f"comment:{i}") for i in range(5)]); case("under the daily cap (5 reserved)", ON, "true", reserve=True)
+state(comment(), [reservation(f"c:{i}") for i in range(6)]); case("invalid limit value falls back to 6", {**ON, "DAILY_LIMIT": "lots"}, "false", "daily_limit")
+state(comment(), fail=["repos/o/r/issues/12/comments"]); case("reservation lookup fails: fail closed", ON, "false", "check_failed", reserve=False)
+state(comment(), fail=["repos/o/r/issues/comments?since="]); case("daily-cap lookup fails: fail closed", ON, "false", "check_failed", reserve=False)
+state(comment(), fail=["POST:repos/o/r/issues/12/comments"]); case("reservation cannot be written: fail closed", ON, "false", "reservation_failed")
+
 marker = os.path.join(tmp, "PWNED")
 evil = f'@claude $(touch {marker}) `touch {marker}` "; touch {marker}; " <!-- claude-task:v1 -->'
-case("hostile comment body", ON, fixtures(comment(body=evil)), "true")
+state(comment(body=evil)); case("hostile comment body", {**ON, "EVENT_BODY": evil}, "true", reserve=True)
 check(not os.path.exists(marker), "hostile comment body was not executed")
 
 # ---------------------------------------------------------------- report step
@@ -190,7 +207,8 @@ REP_ENV = {"GH_TOKEN": "x", "REPO": "o/r", "NUMBER": "12", "RUN_URL": "https://g
            "PATCH": "success", "REASON": "", "INSTALL": "success", "TYPECHECK": "success", "BUILD": "success",
            "BRANCH": "claude/issue-12-run-900", "SHA": "a" * 40, "PR_URL": "https://github.com/o/r/pull/30", "PR_NOTE": "",
            "FILES": "README.md,src/app/page.tsx", "WANTED": "true", "SKIP": "", "SOURCE": "comment:111",
-           "SOURCE_APP": "chatgpt-codex-connector", "TURNS": "9", "COST": "0.2763", "DURATION": "13012", "RUN_ID": "900", "RUN_ATTEMPT": "1"}
+           "SOURCE_APP": "chatgpt-codex-connector", "TURNS": "9", "COST": "0.2763", "DURATION": "13012", "RUN_ID": "900", "RUN_ATTEMPT": "1",
+           "HEAD_SHA": "b" * 40}
 
 
 def validate(doc, schema):
@@ -228,7 +246,8 @@ def validate(doc, schema):
 
 
 def report(name, env, expect_status, started, more=None):
-    r, _, log = run_step(rep, {**REP_ENV, **env}, [{"match": "issues/12/comments", "data": {}}])
+    state(None)
+    r, _, log = run_step(rep, {**REP_ENV, **env})
     body = next((x.split("=", 1)[1] for call in log for x in call if x.startswith("body=")), "")
     m = re.search(r"```json\n(.*?)\n\s*```", body, re.S)
     doc = None
@@ -248,7 +267,8 @@ def report(name, env, expect_status, started, more=None):
 d = report("draft PR opened", {}, "draft_pr_opened", "true",
            [lambda d: d["usage"] == {"turns": 9, "reported_cost_usd": 0.2763, "duration_ms": 13012, "billing": "subscription"},
             lambda d: d["changed_files"] == ["README.md", "src/app/page.tsx"], lambda d: d["next_action"] == "chatgpt_review_draft_pr",
-            lambda d: d["source_app"] == "chatgpt-codex-connector" and d["issue"] == 12 and d["run_id"] == 900])
+            lambda d: d["source_app"] == "chatgpt-codex-connector" and d["issue"] == 12 and d["run_id"] == 900,
+            lambda d: d["workflow"] == ".github/workflows/claude.yml" and d["head_sha"] == "b" * 40])
 report("no changes", {"EXPORT_STATUS": "empty", "CHANGED": "false", "PATCH": "not run", "BRANCH": "", "SHA": "", "PR_URL": "",
                       "FILES": "", "EXPORT_NOTE": "no file changes"}, "no_changes", "true", [lambda d: d["blockers"] == []])
 report("export failed (reason with quotes and backticks stays valid JSON)",
@@ -272,10 +292,14 @@ report("daily limit skipped", {"WANTED": "false", "SKIP": "daily_limit", "RULES"
 report("non-numeric usage is dropped, not injected", {"TURNS": "9; rm -rf /", "COST": "$(x)", "DURATION": "1e9"}, "draft_pr_opened", "true",
        [lambda d: d["usage"]["turns"] is None and d["usage"]["reported_cost_usd"] is None and d["usage"]["duration_ms"] is None])
 
-# Report job condition: posts for started tasks and for duplicate/limit skips only.
+for sk in ("edited", "check_failed", "reservation_failed"):
+    report(f"{sk} skipped", {"WANTED": "false", "SKIP": sk, "RULES": "", "SANDBOX": "", "CLAUDE": "", "EXPORT_STATUS": "", "PATCH": "not run",
+                             "BRANCH": "", "SHA": "", "PR_URL": "", "FILES": "", "TURNS": "", "COST": "", "DURATION": ""}, f"skipped_{sk}", "false")
+
+# Report job condition: posts for started tasks and for authorized-but-skipped tasks; never for unauthorized comments.
 cond = J["report"]["if"]
-check("needs.claude.outputs.skip == 'duplicate'" in cond and "needs.claude.outputs.skip == 'daily_limit'" in cond
-      and "not_authorized" not in cond and "gone" not in cond, "report posts for started tasks and duplicate/limit skips; never for unauthorized comments")
+check('["duplicate","daily_limit","edited","check_failed","reservation_failed"]' in cond and "not_authorized" not in cond and "gone" not in cond,
+      "report posts for started tasks and authorized skips; never replies to unauthorized or deleted comments")
 
 # Usage step: numbers only.
 use = next(s for s in J["claude"]["steps"] if s.get("id") == "usage")["run"]

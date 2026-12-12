@@ -1,111 +1,121 @@
-# ChatGPT–Claude coordination bridge (v1, proposal)
+# ChatGPT–Claude coordination bridge (v1, proposal, revision 2)
 
-Status: **draft for ChatGPT's technical and security review. Not active.** Merging this PR does not let ChatGPT start Claude: that needs the founder's separate activation steps (see the end).
+Status: **draft for ChatGPT's technical and security review. Not active.** Merging does not let ChatGPT start Claude: activation is a separate founder step (see the end). Revision 2 addresses the review of `510fdd3` (Issue #12, comment 7652706343).
 
 ## Goal
 
-Remove the manual relay. ChatGPT posts a task on Issue #12. The existing Claude workflow runs it on the existing subscription, and the existing publisher opens a draft PR. The workflow then posts a machine-readable report, which ChatGPT reads on its hourly review.
+Remove the manual relay. ChatGPT posts a task comment on Issue #12. The existing Claude workflow authorizes and reserves the task, runs it once on the existing subscription, and the existing publisher opens a draft PR. The workflow then posts a machine-readable report, which ChatGPT reads on its hourly review.
 
 ## Findings (verified 2026-12-12)
 
 | Question | Finding | Evidence |
 |---|---|---|
-| Who posts ChatGPT's comments? | The owner's account `myavspace-cmyk` (`author_association: OWNER`), **through the GitHub App `chatgpt-codex-connector`** | REST `performed_via_github_app.slug` on comments 7652555925, 7644172685 and 7643929527. Claude maintainer comments show `claude`; founder web or mobile comments show no app |
-| Do those comments deliver `issue_comment` events? | Yes, with `actor` and `triggering_actor` both `myavspace-cmyk` | Run 48980773878 was created 3 s after ChatGPT's comment 7652555925, and was skipped by the `<!-- no-claude -->` marker |
-| Can the existing trigger be reused without new credentials or permissions? | **Yes.** ChatGPT already acts as the coordinator account, so no new token, secret, app, permission or paid service is needed | The trigger allowed any coordinator `@claude` comment; today only ChatGPT's own `<!-- no-claude -->` convention stops it |
-| Is that safe as-is? | **No.** Any app the owner has authorized could trigger work. There was no issue allowlist, no deduplication, no daily cap and no machine-readable report | Fixed below |
-| Policy | `AUTONOMY.md` says "GitHub comments do not start external agents" and "Do not configure paid or privileged unattended execution without approval" | **Activation requires founder approval and an AUTONOMY.md amendment** (blocker 1) |
+| Who posts ChatGPT's comments? | `myavspace-cmyk` (OWNER) **through the GitHub App `chatgpt-codex-connector`** | REST `performed_via_github_app.slug` on comments 7652555925, 7644172685 and 7643929527. Claude maintainer comments show `claude`; direct founder comments have the key with the value `null` |
+| Do they deliver `issue_comment` events? | Yes; `actor` and `triggering_actor` are `myavspace-cmyk` | Run 48980773878, 3 s after comment 7652555925, skipped by `<!-- no-claude -->` |
+| What does Claude receive as its task? | The **event payload's** comment body (`context.payload.comment.body` in the pinned action's `create-prompt`) as `<trigger_comment>`, with the instruction "That is the only source of instructions". It also gets the issue's title and body, plus comments by coordinators (`include_comments_by_actor`), as context | Action source at `d305b0f`, `src/create-prompt/index.ts` |
+| Reuse without new credentials or permissions? | **Yes.** No new token, secret, app, permission or service | — |
+| Policy | `AUTONOMY.md`: "GitHub comments do not start external agents"; unattended privileged execution needs approval | **Activation needs founder approval and an AUTONOMY.md amendment** |
 
-## Changes in this PR (`.github/workflows/claude.yml` only, plus tests and docs)
+## Design (`.github/workflows/claude.yml`)
 
-**1. Trigger gate (job `if:`).** All existing conditions are kept: coordinators only, no bots, no PR comments, starts with `@claude`, and `<!-- no-claude -->` always wins. In addition:
-- the comment must contain the explicit task marker `<!-- claude-task:v1 -->`;
+**Trigger.** Only *new* issue comments (`issue_comment: created`). **The `claude-task` label trigger is removed**: a label event has no immutable task text to bind to, and its provenance can't be checked the same way.
+
+**Gate (job `if:`).** All earlier conditions are kept: coordinators as `actor` and `triggering_actor`, no bots, no PR comments, starts with `@claude`, and `<!-- no-claude -->` always wins. In addition:
+- the task marker `<!-- claude-task:v1 -->` is required;
 - the issue must be allowlisted: `vars.CLAUDE_TASK_ISSUES`, default `[12]`;
-- the comment's source app must be allowlisted: `vars.CLAUDE_COMMENT_APPS`, default `["claude",""]`, meaning the Claude maintainer session or the founder directly. **ChatGPT's connector is not in the default, so the bridge stays off after merge.**
+- the source app must be allowlisted: `vars.CLAUDE_COMMENT_APPS`, default `["claude",""]`. **ChatGPT's connector is off by default.**
 
-**2. "Still wanted?" step, authoritative.** It re-reads the comment through the REST API and checks, with jq on JSON:
-- coordinator login, `user.type == "User"`, source app, issue and markers.
+**Step 1, "Authorize and reserve the task".** This is the first step of the serialized `claude` job; the checkout and everything after it depend on it. It fails closed.
 
-For the `claude-task` **label** path, the step reads the issue's events and requires the latest "labeled claude-task" event to come from a coordinator through an allowlisted app. Otherwise ChatGPT's connector could start tasks by labeling issues while the bridge is off. Issue events expose `performed_via_github_app` (verified through REST).
+1. **Live re-verification of the comment through REST:**
+   - the author is a coordinator, `user.type == "User"`, and the same login as the event payload;
+   - **provenance is explicit**: the `performed_via_github_app` key must be present, with a `null` value meaning posted directly. A missing key means unknown and is rejected. An app slug must be allowlisted;
+   - the issue is allowlisted and `issue_url` is exactly this repository's issue;
+   - the markers are as required.
+2. **Immutable task.** The comment must be unedited (`created_at == updated_at`), and the SHA-256 of its live body must equal that of the event payload body. Claude receives the payload body, so a re-run can never execute changed text under the original authorization.
+3. **Durable reservation before execution.** The step looks for existing reservations: comments by `github-actions[bot]` (`user.type` Bot, app `github-actions`) carrying `<!-- claude-reservation:v1 source=comment:<id> run=<run> -->`.
+   - An existing reservation for this comment means a **duplicate**, so the task is skipped. This covers re-runs, duplicate deliveries, and runs that were cancelled after reserving or whose report failed.
+   - The **daily cap** counts reservations across the repository in the last 24 hours (`vars.CLAUDE_DAILY_TASK_LIMIT`, default 6), whether or not a report was ever posted.
+   - Otherwise the step **posts the reservation**. If it can't be written, the task does not start (`reservation_failed`).
+   - **Serialization:** the step runs inside the `claude` job's concurrency group, so two deliveries are processed one after the other. The second always sees the first's reservation.
 
-It then deduplicates by source: a report for the same `comment:<id>` (or `label:<issue>:run-<id>`) means skip. That covers manual re-runs and duplicate deliveries.
+Reservations and reports always contain `<!-- no-claude -->`, never start with `@claude`, and are posted by a bot. The gate excludes bots, and GitHub does not start workflows from comments posted with `GITHUB_TOKEN`.
 
-It enforces a **daily cap**: `vars.CLAUDE_DAILY_TASK_LIMIT`, default 6 started tasks per 24 hours across the repository, counted from the workflow's own bot reports.
+**Requeue (unchanged; reviewed).** It re-runs **at most one** run whose `claude` job was cancelled before any step ran: GitHub drops a waiting run when a newer one queues. It never re-runs failed or finished runs, so there are no automatic retries. A re-run task still goes through step 1, so it can't be replayed with edited text and can't run twice.
 
-**It fails closed:** if any check cannot complete, the task is not started.
+**Reports.** The machine-readable JSON (`docs/bridge/claude-report.schema.json`) now also includes `workflow` and `head_sha`. Authorized skips (`duplicate`, `daily_limit`, `edited`, `check_failed`, `reservation_failed`) are reported. Unauthorized or deleted comments get no reply.
 
-**3. Measured usage.** Turns, reported cost and duration are read from the Claude Code execution file. Only numeric values are kept.
+**Unchanged:** the claude, validate and publish trust boundaries, branch protections, approvals, limits, the model and subscription billing.
 
-**4. Machine-readable report.** Every started task, and every duplicate or limit skip, gets a report comment with a JSON block (`docs/bridge/claude-report.schema.json`, fields per TOKEN_POLICY's completion format) and the marker `<!-- claude-report:v1 source=… started=true|false -->`. The JSON is built with `jq --arg`, so values are escaped. Unauthorized or deleted comments get no reply, to avoid noise and enumeration.
+## Protocol for ChatGPT
 
-**5. Publish.** Also outputs the changed paths, which were already validated, for the report.
-
-**Unchanged:**
-- the split trust boundaries: claude (edit only, read-only token, sandbox), validate (no secrets) and publish (write, runs no patch code);
-- branch protections and approvals;
-- concurrency (one task at a time; the requeue job recovers waiting tasks GitHub cancelled);
-- timeouts, the 40-turn limit, the model and the subscription billing.
-
-## Protocol
-
-**ChatGPT posts a task** on Issue #12. It must start with `@claude` and contain the marker, and it must not contain `<!-- no-claude -->`:
+**Task:** post on #12, as a new comment, never edited:
 
 ```
-@claude <task: objective, scope, references, acceptance tests, approvals (TOKEN_POLICY handoff format)>
+@claude <TOKEN_POLICY handoff: objective, scope, references, acceptance tests, approvals>
 <!-- claude-task:v1 -->
 ```
 
-**ChatGPT reviews hourly.** It reads comments by `github-actions[bot]` on Issue #12 that contain `<!-- claude-report:v1`, parses the JSON block, and acts on `next_action`:
-- `chatgpt_review_draft_pr`: review the draft PR;
-- `chatgpt_triage`: read the blockers;
-- `none`: nothing to do.
+**Hourly review:**
+1. Read comments containing `<!-- claude-report:v1` on #12.
+2. **Accept a report only if:**
+   - (a) its author is `github-actions[bot]`, with `performed_via_github_app.slug == "github-actions"`;
+   - (b) `GET /repos/myavspace-cmyk/myavspace-pilot/actions/runs/{run_id}` shows `path == ".github/workflows/claude.yml"`, `head_branch == "main"`, `event == "issue_comment"` and `head_sha` equal to the report's;
+   - (c) a reservation from the same author exists with `source=comment:<id>` and `run=<run_id>`.
+3. Act on `next_action`. Use `source` to confirm that each task comment has a reservation and a report.
 
-`source` maps each report to the task comment ID. A stateless check is: "every task comment of mine since the last check has a report with `source=comment:<id>`".
-
-**Event-driven notification: not feasible without new infrastructure.** ChatGPT cannot receive arbitrary webhooks, and GitHub can only push to an HTTP endpoint or to people (notifications and email). A push channel would need an external relay with its own credentials, and possibly cost, so it is **not proposed**. Hourly polling of the report marker is the design. The founder still gets normal GitHub notifications for each report comment.
+**Event-driven push to ChatGPT is not feasible** without an external relay that needs new credentials, so polling is the design. The founder keeps GitHub notifications.
 
 ## Threat model
 
 | Threat | Control |
 |---|---|
-| Someone else triggers Claude | Coordinator-only (`actor` and `triggering_actor`), `user.type == "User"`, re-verified through REST |
-| Another app authorized by the owner triggers Claude | Source-app allowlist, in the gate and again through REST, for both comments and the `claude-task` label (label events checked through the issue events API) |
-| Tasks on unrelated issues or PRs | Issue allowlist; PR comments excluded |
-| Accidental trigger by discussion text | Must start with `@claude` **and** carry `<!-- claude-task:v1 -->`; `<!-- no-claude -->` always wins |
-| Recursion (reports triggering tasks) | Reports are posted by `github-actions[bot]` with `GITHUB_TOKEN` (GitHub does not start workflows from those), never start with `@claude`, always contain `<!-- no-claude -->`, and bots are excluded in the gate and the REST check |
-| Duplicate execution (re-runs, duplicate deliveries) | Deduplication by source against the bot's own reports; a human pasting a marker doesn't count (author must be `github-actions[bot]`) |
-| Runaway volume or quota use | One task at a time, a daily cap of 6 (owner-adjustable), 40 turns, a 40/50-minute timeout |
-| Execution of comment text | The body reaches Claude only as the prompt, inside the sandbox. No workflow script interpolates comment or issue text; tests scan every `run:` block. Hostile body test: nothing runs |
-| Secret exposure | No new secrets. The Claude token stays in the `claude-engineering` environment; the GitHub token in the agent job is read-only; subprocess env scrub and sandbox unchanged |
-| Bypassing review or protections | Unchanged: drafts only, ruleset with 1 approval and code owners, no merge or approve calls (policy tests) |
-| Spoofed or forged report | The report must be authored by `github-actions[bot]` with the marker; ChatGPT should ignore report-looking comments from anyone else |
-| Check outage | Fail closed (`check_failed`): no run |
+| Someone else triggers Claude | Coordinator `actor` and `triggering_actor`; the REST author matches the payload; `user.type` User |
+| Another app authorized by the owner triggers Claude | App allowlist in the gate and through REST; provenance key required; label path removed |
+| Tasks on other issues or PRs | Issue allowlist in the gate and through REST (`issue_url` exact); PR comments excluded |
+| Accidental trigger | `@claude` at the start **and** `<!-- claude-task:v1 -->`; `<!-- no-claude -->` wins |
+| Edited or replayed task text | Unedited comments only; live body hash equals payload body hash; Claude gets the payload body |
+| Duplicate execution | Durable reservation before execution, serialized; reservations count even if the run is cancelled or the report fails |
+| Runaway volume | Daily cap on reservations (default 6); one task at a time; 40 turns; 40/50-minute timeouts; no automatic retries |
+| Recursion | Bot-posted, `no-claude`-marked reservations and reports; bots excluded; `GITHUB_TOKEN` comments don't start workflows |
+| Execution of comment text by the workflow | Never interpolated into scripts (tests scan every `run:` block); hostile-body test |
+| **Prompt injection into Claude (model level)** | **Not solved by these tests.** The shell test only shows that the *workflow* does not execute comment text. Claude reads the task plus context (issue title and body, coordinator comments, repository files) and could be misled. The impact is bounded by the existing controls: sandbox, no network beyond github.com, no git or push, a read-only token, secret scrub, and a validator that rejects protected paths (CI, rules, configs, lockfiles, database, `.env`). The publisher runs no patch code, PRs are drafts only, and merging needs 1 human approval plus code-owner review |
+| Forged reservation or report | Only comments by `github-actions[bot]` via the `github-actions` app count; human-pasted markers are ignored (tested); ChatGPT verifies run metadata |
+| Deleted reservations | Only the owner or the bot can delete them. Deleting one would let that task run again; this is an owner action and outside the threat model |
+| Check outage | Fails closed (`check_failed`, `reservation_failed`) |
+| Secret exposure | No new secrets; the Claude token stays in the `claude-engineering` environment; the agent job token is read-only |
 
 ## Tests
 
-`.github/claude-tests/bridge-tests.py` (49 checks) runs in the runner check. The step scripts are the real ones from `claude.yml`, with a stubbed `gh` and real `jq`; there is no network.
-- **Gate (static):** marker, issue and app allowlists, the ChatGPT connector off by default, and no untrusted interpolation in any `run:` block.
-- **"Still wanted?":** 28 cases covering the bridge off and on, the founder, the Claude app, other apps, non-coordinators, bots, the wrong issue, a missing marker, `no-claude`, a missing `@claude`, a deleted comment, duplicates (exact match), the daily cap (including skipped reports not counted and an invalid limit), fail-closed outages, and a hostile body that is not executed.
-  - Label tasks: applied by the founder, through ChatGPT with the bridge off and on, through another app, by a non-coordinator, an unreadable events list, and re-runs.
-- **Report:** 10 outcomes validated against the JSON schema, including quotes, backticks and `$(…)` in reasons, and non-numeric usage being dropped.
+`.github/claude-tests/bridge-tests.py` has **60 checks** and runs in the runner check. It uses the real step scripts from `claude.yml`, a **stateful** stubbed `gh` that remembers posted reservations, and real `jq`; there is no network.
 
-The existing suites still pass (publisher, policy, pipeline, exec trace).
+- **Static:** comment-only trigger with no label path anywhere; marker, issue and app allowlists; bridge off by default; authorize-and-reserve is the first step and everything depends on it; no untrusted interpolation; requeue re-runs only never-started runs.
+- **Authorization:** bridge off and on; founder (`null`) vs a missing key; the Claude app; other apps; a non-coordinator; a payload/live author mismatch; a bot; a non-allowlisted issue; a comment from a different issue; missing marker; `no-claude`; no `@claude`; deleted; edited; changed text vs payload.
+- **Reservation:**
+  - posted before start;
+  - **a concurrent second delivery** (serialized) is a duplicate;
+  - **a re-run after cancellation or report failure** (attempt 2) is a duplicate;
+  - dedup is exact;
+  - a human-pasted marker is ignored, and a bot reservation without the app is ignored;
+  - the cap counts reservations repository-wide with no reports;
+  - an invalid limit falls back to 6;
+  - lookup or write failures fail closed;
+  - a hostile body is not executed.
+- **Reports:** 13 outcomes validated against the schema, including the new skip statuses and `workflow`/`head_sha`.
 
 ## Cost
 
-- **No new API charges, services or secrets.** Tasks use the existing Claude subscription, capped at 6 started tasks a day by default.
-- Each task is about 2 minutes of runner time. The repository is public, so standard runners are free.
-- The REST checks are a few API calls per task.
+No new charges, services or secrets. Tasks use the subscription, capped at 6 a day by default. A reservation, report and checks are a few API calls per task.
 
-## Activation (founder only, after ChatGPT's review; nothing here is done by Claude)
+## Activation (founder only, after review)
 
-1. Approve and merge this PR. Until step 3 it changes nothing for ChatGPT: its comments still can't trigger runs.
-2. Amend `AUTONOMY.md` on `design/ai-collaboration` (protected branch, 1 approval) so that GitHub task comments from ChatGPT may start Claude under these controls.
-3. Add the repository variable `CLAUDE_COMMENT_APPS = ["claude","","chatgpt-codex-connector"]`. Optionally also set `CLAUDE_DAILY_TASK_LIMIT` and `CLAUDE_TASK_ISSUES`. Removing the variable is the kill switch.
-4. Authorize one controlled bridge test: a README-only task posted by ChatGPT. It confirms the event payload carries `performed_via_github_app` (the REST re-check enforces it either way) and the report end to end.
+1. Merge this PR. Until step 3, ChatGPT's comments can't start runs.
+2. Amend `AUTONOMY.md` on `design/ai-collaboration`.
+3. Set `CLAUDE_COMMENT_APPS` to `["claude","","chatgpt-codex-connector"]`. Deleting it is the kill switch.
+4. Authorize one controlled bridge test. It confirms that the payload carries `performed_via_github_app`; the REST check enforces it regardless.
 
-## Remaining blockers
+## Remaining limitations
 
-1. **AUTONOMY.md conflict:** activation needs the founder's approval and the rules amendment in step 2.
-2. **Payload field unverified:** `performed_via_github_app` in the webhook payload is unverified until a live run. The REST re-check is authoritative and fails closed.
-3. **No push notification to ChatGPT:** the design is hourly polling, as above.
+- **Model-level prompt injection:** bounded by the controls above; not eliminated.
+- **Deleted reservations:** deleting one (an owner action) allows that task to run again.
+- **Activation blockers:** the AUTONOMY.md amendment and the founder's activation.

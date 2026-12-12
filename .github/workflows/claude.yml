@@ -5,8 +5,10 @@
 #
 # How to assign a task (authorized coordinators only: repository variable CLAUDE_COORDINATORS, a JSON list of
 # GitHub logins; defaults to ["myavspace-cmyk"]):
-#   - a comment on an issue (not a pull request) that STARTS with "@claude", or
-#   - the label "claude-task" on an issue (the issue body is the task).
+#   - a comment on an allowlisted issue (CLAUDE_TASK_ISSUES, default [12]; not a pull request) that STARTS with
+#     "@claude" and contains the marker <!-- claude-task:v1 -->, posted directly or through an allowlisted app
+#     (CLAUDE_COMMENT_APPS, default ["claude",""]; ChatGPT's connector is not included until the owner adds it).
+#     The comment must not be edited. Each task is reserved once (durable bot comment) and runs at most once.
 #
 # Jobs and what each one can reach:
 #   claude   Code generation only. Installs the command sandbox (bubblewrap, socat, AppArmor profile for bwrap only) and
@@ -29,7 +31,8 @@
 #   - A comment containing <!-- no-claude --> never triggers a run.
 #   - One engineering task at a time (job-level concurrency group, nothing in progress is cancelled).
 #   - Fail closed: if the collaboration rules cannot be loaded, Claude does not start and the issue is told why.
-#   - A waiting task whose comment was deleted, or whose claude-task label was removed, is dropped when it starts.
+#   - A waiting task whose comment was deleted or edited is dropped when it starts. At most CLAUDE_DAILY_TASK_LIMIT
+#     (default 6) tasks are reserved per 24 hours.
 #   - Auth uses the owner's Claude subscription (CLAUDE_CODE_OAUTH_TOKEN). No API key, no extra billing.
 #     Store that secret in the "claude-engineering" environment, limited to the main branch, so workflows on
 #     other branches cannot read it.
@@ -47,10 +50,10 @@
 name: Claude engineering
 
 on:
+  # Comment tasks only. The claude-task label trigger was removed (bridge review): a label event carries no immutable
+  # task text or provenance comparable to a comment.
   issue_comment:
     types: [created]
-  issues:
-    types: [labeled]
 
 permissions: {}
 
@@ -71,8 +74,7 @@ jobs:
           contains(github.event.comment.body, '<!-- claude-task:v1 -->') &&
           !contains(github.event.comment.body, '<!-- no-claude -->') &&
           contains(fromJSON(vars.CLAUDE_TASK_ISSUES || '[12]'), github.event.issue.number) &&
-          contains(fromJSON(vars.CLAUDE_COMMENT_APPS || '["claude",""]'), github.event.comment.performed_via_github_app.slug || '')) ||
-        (github.event_name == 'issues' && github.event.label.name == 'claude-task')
+          contains(fromJSON(vars.CLAUDE_COMMENT_APPS || '["claude",""]'), github.event.comment.performed_via_github_app.slug || ''))
       )
     # Job-level, so runs for unrelated comments (whose job is skipped) never displace a waiting task.
     concurrency:
@@ -112,74 +114,74 @@ jobs:
       # Best-effort scrub of Anthropic, cloud and Actions secrets from Claude's subprocess environments.
       CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
     steps:
-      # Re-checks the task against the live GitHub record (the REST API is authoritative for who posted it and
-      # through which app), then deduplicates by source and enforces a daily cap. Nothing from the comment body is
-      # executed: only fixed markers are searched for, with jq on JSON.
-      - name: Still wanted?
+      # Authorizes and reserves the task before anything else runs. Inside the serialized claude job (concurrency group
+      # claude-engineering), so reservations cannot race. Fails closed: if any check or the reservation fails, Claude
+      # does not start. Nothing from the comment body is executed: it is hashed and compared, and only fixed markers
+      # are searched for with jq on JSON.
+      - name: Authorize and reserve the task
         id: wanted
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          EVENT: ${{ github.event_name }}
           COMMENT_ID: ${{ github.event.comment.id }}
           ISSUE: ${{ github.event.issue.number }}
           RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          # The task text Claude will receive is the event payload's comment body (the action reads it from the payload).
+          EVENT_BODY: ${{ github.event.comment.body }}
+          EVENT_LOGIN: ${{ github.event.comment.user.login }}
           COORDINATORS: ${{ vars.CLAUDE_COORDINATORS || '["myavspace-cmyk"]' }}
           APPS: ${{ vars.CLAUDE_COMMENT_APPS || '["claude",""]' }}
           ISSUES: ${{ vars.CLAUDE_TASK_ISSUES || '[12]' }}
           DAILY_LIMIT: ${{ vars.CLAUDE_DAILY_TASK_LIMIT || '6' }}
         run: |
           set +e -uo pipefail
-          go=true; skip=""; source=""; app=""
-          case "$EVENT" in
-            issue_comment)
-              source="comment:$COMMENT_ID"
-              if ! c=$(gh api "repos/$REPO/issues/comments/$COMMENT_ID"); then go=false; skip=gone
-              else
-                app=$(jq -r '.performed_via_github_app.slug // ""' <<<"$c")
-                jq -e --argjson co "$COORDINATORS" --argjson apps "$APPS" --argjson issues "$ISSUES" --argjson n "$ISSUE" '
-                  .user.login as $u | (.performed_via_github_app.slug // "") as $a
-                  | ($co | any(. == $u)) and .user.type == "User"
-                  and ($apps | any(. == $a))
-                  and ($issues | any(. == $n))
-                  and (.body | startswith("@claude")) and (.body | contains("<!-- claude-task:v1 -->"))
-                  and ((.body | contains("<!-- no-claude -->")) | not)' <<<"$c" >/dev/null || { go=false; skip=not_authorized; }
-              fi ;;
-            issues)
-              source="label:$ISSUE:run-$RUN_ID"
-              labels=$(gh api "repos/$REPO/issues/$ISSUE/labels" --jq '.[].name') || labels=""
-              if ! grep -qx 'claude-task' <<<"$labels"; then go=false; skip=gone
-              # Who applied the label, and through which app: the latest "labeled claude-task" event must come from a
-              # coordinator through an allowlisted app (so the label path cannot bypass the comment rules).
-              elif ! ev=$(gh api --paginate "repos/$REPO/issues/$ISSUE/events?per_page=100" \
-                      --jq '.[] | select(.event == "labeled" and .label.name == "claude-task")' | jq -s 'last // {}'); then
-                go=false; skip=check_failed
-              else
-                app=$(jq -r '.performed_via_github_app.slug // ""' <<<"$ev")
-                jq -e --argjson co "$COORDINATORS" --argjson apps "$APPS" '
-                  (.actor.login // "") as $u | (.performed_via_github_app.slug // "") as $a
-                  | ($co | any(. == $u)) and (.actor.type == "User") and ($apps | any(. == $a))' <<<"$ev" >/dev/null \
-                  || { go=false; skip=not_authorized; }
-              fi ;;
-          esac
-          # Fail closed: if a check cannot be completed, the task is not started.
+          go=true; skip=""; source="comment:$COMMENT_ID"; app=""
+          # 1. The live comment must be exactly the authorized task in the event: same author, unedited, same text.
+          if ! c=$(gh api "repos/$REPO/issues/comments/$COMMENT_ID"); then go=false; skip=gone
+          else
+            app=$(jq -r '.performed_via_github_app.slug // ""' <<<"$c")
+            live_hash=$(jq -j '.body' <<<"$c" | sha256sum | cut -d' ' -f1)
+            event_hash=$(printf '%s' "$EVENT_BODY" | sha256sum | cut -d' ' -f1)
+            jq -e --argjson co "$COORDINATORS" --argjson apps "$APPS" --argjson issues "$ISSUES" --argjson n "$ISSUE" \
+                  --arg repo "$REPO" --arg login "$EVENT_LOGIN" '
+              .user.login as $u
+              | ($co | any(. == $u)) and $u == $login and .user.type == "User"
+              # Provenance must be explicit: key present; null means posted directly (no app); missing means unknown.
+              and has("performed_via_github_app")
+              and ((.performed_via_github_app.slug // "") as $a | $apps | any(. == $a))
+              and ($issues | any(. == $n))
+              and (.issue_url | endswith("/repos/" + $repo + "/issues/" + ($n | tostring)))
+              and (.body | startswith("@claude")) and (.body | contains("<!-- claude-task:v1 -->"))
+              and ((.body | contains("<!-- no-claude -->")) | not)' <<<"$c" >/dev/null || { go=false; skip=not_authorized; }
+            if [ "$go" = true ]; then
+              # Edited comments are rejected, so a re-run can never replay changed text under the original authorization.
+              if [ "$(jq -r '.created_at == .updated_at' <<<"$c")" != true ] || [ "$live_hash" != "$event_hash" ]; then go=false; skip=edited; fi
+            fi
+          fi
+          # 2. Reservations are durable bot comments posted before Claude starts; they decide duplicates and the daily cap
+          #    (completion reports are not trusted for this: a run can be cancelled or fail before reporting).
+          reservations() { gh api --paginate "$1" --jq '.[] | select(.user.login == "github-actions[bot]" and .user.type == "Bot"
+            and (.performed_via_github_app.slug // "") == "github-actions") | .body'; }
           if [ "$go" = true ]; then
-            # Deduplicate: a report for this source already exists (a re-run of a finished task, or a duplicate delivery).
-            if gh api --paginate "repos/$REPO/issues/$ISSUE/comments?per_page=100" \
-                 --jq '.[] | select(.user.login == "github-actions[bot]") | .body' > "$RUNNER_TEMP/issue-reports.txt"; then
-              grep -qF "<!-- claude-report:v1 source=$source " "$RUNNER_TEMP/issue-reports.txt" && { go=false; skip=duplicate; }
+            if reservations "repos/$REPO/issues/$ISSUE/comments?per_page=100" > "$RUNNER_TEMP/issue-bot.txt"; then
+              grep -qF "<!-- claude-reservation:v1 source=$source " "$RUNNER_TEMP/issue-bot.txt" && { go=false; skip=duplicate; }
             else go=false; skip=check_failed; fi
           fi
           if [ "$go" = true ]; then
-            # Daily cap across the repository: count reports of runs where Claude started in the last 24 hours.
             since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
             [[ "$DAILY_LIMIT" =~ ^[0-9]+$ ]] || DAILY_LIMIT=6
-            if gh api --paginate "repos/$REPO/issues/comments?since=$since&per_page=100" \
-                 --jq '.[] | select(.user.login == "github-actions[bot]") | .body' > "$RUNNER_TEMP/recent-reports.txt"; then
-              used=$(grep -c '<!-- claude-report:v1 source=[^ ]* started=true -->' "$RUNNER_TEMP/recent-reports.txt")
-              echo "Tasks started in the last 24 h: $used of $DAILY_LIMIT"
+            # "since" filters by update time; reservations are never edited, so this is their creation time.
+            if reservations "repos/$REPO/issues/comments?since=$since&per_page=100" > "$RUNNER_TEMP/recent-bot.txt"; then
+              used=$(grep -c '<!-- claude-reservation:v1 source=' "$RUNNER_TEMP/recent-bot.txt")
+              echo "Tasks reserved in the last 24 h: $used of $DAILY_LIMIT"
               [ "$used" -ge "$DAILY_LIMIT" ] && { go=false; skip=daily_limit; }
             else go=false; skip=check_failed; fi
+          fi
+          # 3. Reserve. If the reservation cannot be written, the task does not start.
+          if [ "$go" = true ]; then
+            body="Claude task accepted: run $RUN_ID (attempt $RUN_ATTEMPT). A report follows when it finishes. <!-- no-claude --> <!-- claude-reservation:v1 source=$source run=$RUN_ID -->"
+            gh api -X POST "repos/$REPO/issues/$ISSUE/comments" -f body="$body" --silent || { go=false; skip=reservation_failed; }
           fi
           { echo "go=$go"; echo "skip=$skip"; echo "source=$source"; echo "app=$app"; } >> "$GITHUB_OUTPUT"
           [ "$go" = true ] || echo "::notice::Task not started: ${skip}."
@@ -259,7 +261,6 @@ jobs:
           # Workflow token (contents: read) instead of the Claude App token, so nothing in this job can push.
           github_token: ${{ github.token }}
           trigger_phrase: "@claude"
-          label_trigger: "claude-task"
           settings: |
             {
               "permissions": {
@@ -507,7 +508,7 @@ jobs:
     needs: [claude, validate, publish]
     if: >-
       always() && (needs.claude.outputs.wanted == 'true' ||
-        needs.claude.outputs.skip == 'duplicate' || needs.claude.outputs.skip == 'daily_limit')
+        contains(fromJSON('["duplicate","daily_limit","edited","check_failed","reservation_failed"]'), needs.claude.outputs.skip))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -544,10 +545,17 @@ jobs:
           DURATION: ${{ needs.claude.outputs.duration_ms }}
           RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           if [ "$WANTED" != true ]; then
-            BODY="**Claude task not started: ${SKIP//_/ }.** $([ "$SKIP" = duplicate ] && echo "This task already has a report; re-runs never repeat a task." || echo "The daily task limit was reached; post the task again later or raise CLAUDE_DAILY_TASK_LIMIT (owner).")"
+            case "$SKIP" in
+              duplicate) WHY="This task was already accepted once; re-runs and duplicate deliveries never repeat a task." ;;
+              daily_limit) WHY="The daily task limit was reached; post the task again later or raise CLAUDE_DAILY_TASK_LIMIT (owner)." ;;
+              edited) WHY="The task comment was edited after it was posted. Post the task again as a new comment." ;;
+              *) WHY="An authorization check or the task reservation could not be completed, so nothing ran. Post the task again." ;;
+            esac
+            BODY="**Claude task not started: ${SKIP//_/ }.** $WHY"
           elif [ "$RULES" != success ]; then
             BODY="**Claude did not start.** The collaboration rules could not be loaded from \`design/ai-collaboration\` (AUTONOMY.md, TOKEN_POLICY.md and CLAUDE.md are required), so the run stopped before Claude ran. Nothing was changed. Fix the rules branch, then assign the task again."
           elif [ "$SANDBOX" != success ]; then
@@ -584,8 +592,8 @@ jobs:
             --arg export "${EXPORT_STATUS:-}" --arg patch "$PATCH" --arg reason "${REASON:-}" --arg install "$INSTALL" \
             --arg typecheck "$TYPECHECK" --arg build "$BUILD" --arg branch "${BRANCH:-}" --arg sha "${SHA:-}" \
             --arg pr "${PR_URL:-}" --arg pr_note "${PR_NOTE:-}" --arg files "${FILES:-}" --arg export_note "${EXPORT_NOTE:-}" \
-            --argjson turns "$(num "$TURNS")" --argjson cost "$(num "$COST")" --argjson dur "$(num "$DURATION")" '
-            { schema: "myavspace.claude-report/v1", status: $status, source: $source, source_app: $app, issue: $issue,
+            --arg head_sha "$HEAD_SHA" --argjson turns "$(num "$TURNS")" --argjson cost "$(num "$COST")" --argjson dur "$(num "$DURATION")" '
+            { schema: "myavspace.claude-report/v1", status: $status, workflow: ".github/workflows/claude.yml", head_sha: $head_sha, source: $source, source_app: $app, issue: $issue,
               run_id: $run_id, run_attempt: $attempt, run_url: $run_url,
               claude_step: $claude, export: $export, patch_validation: $patch,
               tests: { npm_ci: $install, typecheck: $typecheck, build: $build },
