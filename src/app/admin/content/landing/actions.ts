@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
 import { adminRedirectFor } from "@/lib/admin";
-import type { LandingContent } from "@/lib/landing";
+import { LIMITS, PLATFORM_DEFAULT, SUGGESTED_COPY, platformOf, type LandingContent } from "@/lib/landing";
 
 const HERE = "/admin/content/landing";
 const v = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -34,6 +34,13 @@ export async function saveLanding(f: FormData) {
     strip: { show: on(f, "s_show"), images: d.strip.images.map((_, i) => ({ image: v(f, `s_${i}_image`), alt: v(f, `s_${i}_alt`), label: v(f, `s_${i}_label`) })) },
     login: { image: v(f, "l_image"), darkness: Math.round(Number(v(f, "l_dark") || 75)), logo: v(f, "l_logo"), heading: v(f, "l_heading"),
       subtitle: v(f, "l_sub"), slogan: v(f, "l_slogan"), providers: { google: on(f, "l_google"), apple: on(f, "l_apple"), azure: on(f, "l_azure") } },
+    // Platform sections (account types, show flow, pilot note): same document, no database change.
+    pilot: { show: on(f, "p_show"), text: v(f, "p_text").slice(0, LIMITS.text) },
+    roles: { show: on(f, "r_show"), title: v(f, "r_title"), subtitle: v(f, "r_sub"), cards: PLATFORM_DEFAULT.roles.cards.map((c) => ({ key: c.key,
+      title: v(f, `r_${c.key}_title`) || c.title, who: v(f, `r_${c.key}_who`), show: on(f, `r_${c.key}_show`),
+      benefits: lines(v(f, `r_${c.key}_benefits`)).slice(0, LIMITS.roleBenefits), planned: lines(v(f, `r_${c.key}_planned`)).slice(0, LIMITS.rolePlanned) })) },
+    workflow: { show: on(f, "w_show"), title: v(f, "w_title"), subtitle: v(f, "w_sub"), note: v(f, "w_note").slice(0, LIMITS.text),
+      steps: Array.from({ length: LIMITS.steps }, (_, i) => ({ title: v(f, `w_${i}_title`), body: v(f, `w_${i}_body`) })).filter((x) => x.title) },
     footer: { about: v(f, "f_about"), copyright: v(f, "f_copy"), social: { instagram: v(f, "f_instagram"), linkedin: v(f, "f_linkedin"), facebook: v(f, "f_facebook"), youtube: v(f, "f_youtube") } },
   };
   done((await sb.rpc("admin_landing_save", { p: next })).error, "Draft saved. Preview it, then publish when it's ready.");
@@ -46,4 +53,16 @@ export async function publishLanding() {
 export async function restoreLanding(f: FormData) {
   const sb = await createClient();
   done((await sb.rpc("admin_landing_restore", { p_version: Number(v(f, "version")) })).error, `Version ${v(f, "version")} copied into the draft. Publish to make it live.`);
+}
+
+// Loads the suggested platform copy into the DRAFT hero, Join and network-diagram text (and the platform sections, if the
+// draft has none yet). Nothing changes for visitors until an admin previews and publishes.
+export async function loadSuggestedCopy() {
+  const sb = await createClient();
+  const { data, error: e0 } = await sb.rpc("admin_landing");
+  if (e0) done(e0, "");
+  const d = (data as { draft: LandingContent }).draft;
+  const next: LandingContent = { ...d, ...platformOf(d),
+    hero: { ...d.hero, ...SUGGESTED_COPY.hero }, join: { ...d.join, ...SUGGESTED_COPY.join }, ecosystem: { ...d.ecosystem, ...SUGGESTED_COPY.ecosystem } };
+  done((await sb.rpc("admin_landing_save", { p: next })).error, "Suggested copy loaded into the draft. Preview it, edit anything, then publish.");
 }

@@ -1,6 +1,15 @@
 import "./landing.css";
 import Icon, { iconPaths } from "./icons";
-import { NODE_ICONS, STRIP_ICONS, type LandingContent } from "@/lib/landing";
+import { NODE_ICONS, ROLE_ICONS, STRIP_ICONS, platformOf, type LandingContent } from "@/lib/landing";
+
+// Example show for the hero panel. Fictional data, labelled as an example on the page.
+const EXAMPLE: [string, string, string][] = [
+  ["done", "Quote approved", "Acme Planning approved revision 2: $48,250.00"],
+  ["done", "Gear list ready", "214 items, no warehouse shortages"],
+  ["now", "Crew 12 of 14 confirmed", "2 stagehands with Lakeside Labor"],
+  ["next", "Show sheet", "Call 6:00 AM, Ballroom B"],
+  ["next", "Wrap", "Hours approved, invoices recorded, recap"],
+];
 
 // The public landing page for signed-out visitors. Everything on it comes from Content Management > Landing page.
 // Photos are optional: until an admin uploads one, each spot shows a lit-stage treatment instead of a stock picture.
@@ -12,6 +21,9 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
   const social = Object.entries(c.footer.social ?? {}).filter(([, v]) => v);
   const year = new Date().getFullYear();
   const nodes = c.ecosystem.nodes.slice(0, 8);
+  const pf = platformOf(c);
+  const roles = pf.roles.cards.filter((r) => r.show);
+  const closed = c.contact?.registration_open === false;
   return (
     <div className={`lp${h.image ? " lp-fixed" : ""}`}>
       {/* Fixed photo behind the whole page (stays put while content scrolls; works on iOS, unlike background-attachment: fixed). */}
@@ -24,7 +36,7 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
       <header className="lp-hero">
         {h.image ? (h.image_alt ? <span className="lp-sr">{h.image_alt}</span> : null) : <><div className="lp-stage" aria-hidden="true"><i /><i /><i /><i /><b /></div><div className="lp-hero-shade" aria-hidden="true" /></>}
         <nav className="lp-top" aria-label="Site">
-          <div className="lp-top-links"><a href="#explore">Explore</a>
+          <div className="lp-top-links">{pf.roles.show && roles.length > 0 && <a href="#who" className="lp-nav-x">Who it&apos;s for</a>}{pf.workflow.show && <a href="#how" className="lp-nav-x">How it works</a>}{c.explore.show && <a href="#explore">Explore</a>}
             <a href="/signup" className="lp-btn lp-btn-pri lp-btn-sm" data-testid="lp-join">{h.join_label || "JOIN MAVS"}</a>
             <a href="/login" className="lp-btn lp-btn-ghost lp-btn-sm" data-testid="lp-login">{h.login_label || "LOGIN"}</a></div>
         </nav>
@@ -35,34 +47,41 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
             <p className="lp-tagline">{h.tagline}</p>
             <p className="lp-lead">{h.body}</p>
           </div>
-          {h.show_phones && <div className="lp-phones" aria-label="Example MyAVSpace screens">
-            <div className="lp-phone lp-phone-a"><div className="lp-screen">
-              {h.phone1_image ? <img src={h.phone1_image} alt="MyAVSpace marketplace on a phone" /> : <>
-                <div className="ph-top"><img src="/brand/logo-watermark-white.png" alt="" /><span className="ph-dot" /></div>
-                <div className="ph-search"><Icon name="search" size={14} />Search companies, crew, gear…</div>
-                <p className="ph-h">Marketplace</p>
-                <div className="ph-grid">{[["store", "Companies"], ["users", "Professionals"], ["speaker", "Equipment Rental"], ["sparkles", "Services"], ["briefcase", "Jobs & Gigs"], ["building", "B2B Marketplace"]].map(([i, l]) =>
-                  <div key={l} className="ph-tile"><Icon name={i} size={20} /><span>{l}</span></div>)}</div>
-                <p className="ph-h">Near you</p>
-                <div className="ph-row"><span className="ph-chip">Audio</span><span className="ph-chip">Video</span><span className="ph-chip">Lighting</span></div>
-              </>}
-            </div></div>
-            <div className="lp-phone lp-phone-b"><div className="lp-screen">
-              {h.phone2_image ? <img src={h.phone2_image} alt="Searching AV production companies on a phone" /> : <>
-                <p className="ph-title">AV Production Companies</p>
-                <div className="ph-search"><Icon name="search" size={14} />Company name</div>
-                <div className="ph-loc"><Icon name="pin" size={13} />Your city</div>
-                <div className="ph-row"><span className="ph-chip on">Audio</span><span className="ph-chip">Video</span><span className="ph-chip">Lighting</span><span className="ph-chip">LED</span></div>
-                {["Audio · Video", "Lighting · LED walls", "Staging · Rigging"].map((s, i) => <div key={i} className="ph-card">
-                  <div className={`ph-img ph-img-${i}`} aria-hidden="true" />
-                  <div className="ph-card-body"><b>Example company</b><span>{s}</span><span className="ph-rate"><Icon name="star" size={11} />Reviews coming soon</span></div>
-                  <span className="ph-save" aria-hidden="true"><Icon name="bookmark" size={15} /></span></div>)}
-              </>}
-            </div></div>
-            <p className="lp-phones-note">Example screens</p>
-          </div>}
+          {h.show_phones && <figure className="lp-example" data-testid="lp-example" aria-labelledby="lp-ex-cap">
+            {h.phone1_image ? <img src={h.phone1_image} alt="A show in MyAVSpace" className="lp-example-shot" /> : <>
+              <div className="lp-ex-head"><div><b>Northwind Summit 2026</b><span>Lakeside Convention Center, Chicago · Mar 3 to 5</span></div><span className="lp-ex-chip">Staffing</span></div>
+              <ol className="lp-ex-steps">{EXAMPLE.map(([st, t, d]) => <li key={t} className={`lp-ex-${st}`}><span className="lp-ex-dot" aria-hidden="true">{st === "done" ? <Icon name="check" size={13} strokeWidth={3} /> : null}</span>
+                <span><b>{t}</b><span>{d}</span></span><span className="lp-sr">{st === "done" ? "(done)" : st === "now" ? "(in progress)" : "(next)"}</span></li>)}</ol>
+              <div className="lp-ex-teams" aria-label="Teams on this show">{["Planner", "Production", "Labor", "Crew"].map((x) => <span key={x}>{x}</span>)}</div>
+            </>}
+            <figcaption id="lp-ex-cap" className="lp-phones-note">Example show with fictional data</figcaption>
+          </figure>}
         </div>
       </header>
+
+      {pf.pilot.show && pf.pilot.text && <p className="lp-pilot" data-testid="lp-pilot"><b>Pilot</b>{pf.pilot.text}</p>}
+
+      {pf.roles.show && roles.length > 0 && <section id="who" className="lp-sec" aria-labelledby="lp-who">
+        <div className="lp-wrap">
+          <h2 id="lp-who" className="lp-h2">{pf.roles.title}</h2>
+          <p className="lp-sub">{pf.roles.subtitle}</p>
+          <ul className="lp-roles">{roles.map((r) => <li key={r.key} className="lp-role" data-testid="lp-role" data-role={r.key}>
+            <span className="lp-cat-ico"><Icon name={ROLE_ICONS[r.key] ?? "sparkles"} size={22} /></span>
+            <h3>{r.title}</h3>{r.who && <p className="lp-role-who">{r.who}</p>}
+            <ul className="lp-benefits lp-role-list">{r.benefits.map((b) => <li key={b}><span className="lp-check"><Icon name="check" size={14} strokeWidth={2.5} /></span>{b}</li>)}
+              {r.planned.map((b) => <li key={b} className="lp-planned" data-testid="lp-planned"><span className="lp-soon">Planned</span>{b}</li>)}</ul>
+          </li>)}</ul>
+        </div>
+      </section>}
+
+      {pf.workflow.show && pf.workflow.steps.length > 0 && <section id="how" className="lp-sec lp-how-sec" aria-labelledby="lp-how">
+        <div className="lp-wrap">
+          <h2 id="lp-how" className="lp-h2">{pf.workflow.title}</h2>
+          <p className="lp-sub">{pf.workflow.subtitle}</p>
+          <ol className="lp-flow">{pf.workflow.steps.map((st, i) => <li key={i} data-testid="lp-step"><span className="lp-flow-n" aria-hidden="true">{i + 1}</span><b>{st.title}</b><span>{st.body}</span></li>)}</ol>
+          {pf.workflow.note && <p className="lp-flow-note">{pf.workflow.note}</p>}
+        </div>
+      </section>}
 
       {c.explore.show && <section id="explore" className="lp-sec" aria-labelledby="lp-explore">
         <div className="lp-wrap">
@@ -101,6 +120,7 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
             <p className="lp-lead">{c.join.body}</p>
             <ul className="lp-benefits">{c.join.benefits.map((b) => <li key={b}><span className="lp-check"><Icon name="check" size={16} strokeWidth={2.5} /></span>{b}</li>)}</ul>
             <a href="/signup" className="lp-btn lp-btn-pri">{c.join.cta_label || "JOIN MAVS"}</a>
+            {closed && <p className="lp-closed" data-testid="lp-closed">{c.contact?.registration_closed_message || "New sign-ups are paused for now."}</p>}
           </div>}
         </div>
       </section>}
