@@ -68,7 +68,7 @@ export default async function PlannerHome({ sb, orgId, orgName, todo, todoError,
             {eventsError ? <LoadError what="your shows" /> : shows.length === 0 ? <div className="empty">No shows in the next 30 days. <Link href="/find-av">Find AV services</Link>.</div> : (
               <div className="list">{shows.map((e) => (
                 <Link key={e.id} href={`/events/${e.id}`} className="hrow" data-testid="pl-show">
-                  <span><b>{e.name}</b><div className="small mut">{fmtDate(e.start_date)}{e.end_date !== e.start_date ? ` to ${fmtDate(e.end_date)}` : ""}{e.venue ? ` · ${e.venue}` : ""} · {e.production?.name ?? "Production not set"}</div></span>
+                  <span><b>{e.name}</b><div className="small mut">{fmtDate(e.start_date)}{e.end_date !== e.start_date ? ` to ${fmtDate(e.end_date)}` : ""}{e.venue ? ` · ${e.venue}` : ""} · {(e as PEv).production?.name ?? "Production not set"}</div></span>
                   <span className="ph-acts"><Chip s={e.status} /></span>
                 </Link>))}</div>)}
           </section>
