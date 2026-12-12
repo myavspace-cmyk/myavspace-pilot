@@ -43,13 +43,20 @@ if (mode === "pull") {
   process.exit(0);
 }
 if (mode === "verify") {
+  // Exact container set for this run's project: names, the CLI's project label, and verified image IDs.
   if (!/^myav-int-\d+$/.test(project ?? "")) die("verify needs the project id myav-int-<run id>");
+  const withEdge = process.argv.includes("--with-edge");
+  const expected = ["db", "kong", "auth", "rest", "realtime", "storage", ...(withEdge ? ["edge_runtime"] : [])].map((s) => `supabase_${s}_${project}`).sort();
   const ok = new Set(lock.map((e) => docker("image", "inspect", "--format", "{{.Id}}", `public.ecr.aws/supabase/${e.name}@${e.digest}`)));
-  const ids = docker("ps", "-aq", "--filter", `label=com.supabase.cli.project=${project}`).split("\n").filter(Boolean);
-  if (!ids.length) die("No containers found for this project (label check failed)");
-  let bad = 0;
-  for (const c of ids) { const img = docker("inspect", "--format", "{{.Image}}", c); if (!ok.has(img)) { bad++; console.error(`Container ${c} runs an unverified image ${img}`); } }
-  if (bad) process.exit(1);
-  console.log(`All ${ids.length} containers run verified images`); process.exit(0);
+  const rows = docker("ps", "-a", "--filter", `label=com.supabase.cli.project=${project}`, "--format", "{{.ID}} {{.Names}}").split("\n").filter(Boolean).map((l) => l.split(" "));
+  const names = rows.map((r) => r[1]).sort();
+  if (JSON.stringify(names) !== JSON.stringify(expected)) die(`Container set differs. Expected ${expected.join(", ")}; got ${names.join(", ") || "none"}`);
+  const all = docker("ps", "-a", "--format", "{{.Names}}").split("\n").filter((n) => n.startsWith("supabase_"));
+  if (all.length !== names.length) die(`Supabase containers outside this run's label: ${all.filter((n) => !names.includes(n)).join(", ")}`);
+  for (const [id, name] of rows) {
+    if (docker("inspect", "--format", '{{index .Config.Labels "com.supabase.cli.project"}}', id) !== project) die(`Wrong project label on ${name}`);
+    const img = docker("inspect", "--format", "{{.Image}}", id); if (!ok.has(img)) die(`Container ${name} runs an unverified image ${img}`);
+  }
+  console.log(`Exactly the ${rows.length} expected containers, all on verified images`); process.exit(0);
 }
 die(`Unknown mode ${mode}`);

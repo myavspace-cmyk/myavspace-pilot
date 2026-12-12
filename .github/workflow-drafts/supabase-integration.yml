@@ -6,8 +6,9 @@
 # Order of trust (each step fails closed before the next):
 #   1. preflight job (NO third-party actions): pinned action commits re-verified against the official tags; CLI
 #      checksum cross-checked between the pinned value and the release's official checksums.txt; image lock complete.
-#   2. integration job: CLI installed only if its SHA-256 matches; every image pulled BY DIGEST and verified before
-#      `supabase start`; after start, every container of this run's project must run a verified image.
+#   2. integration job: CLI installed only if its SHA-256 matches; every image pulled BY DIGEST and verified; then every
+#      container registry is blocked (a test pull must fail), so `supabase start` can only use the verified images;
+#      after start: exactly the expected containers, this run's label, verified image IDs.
 name: Supabase integration (local, secretless)
 on:
   workflow_dispatch:
@@ -43,9 +44,15 @@ jobs:
           curl -fsSL --proto '=https' -o checksums.txt "https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/checksums.txt"
           grep -qx "${SUPABASE_CLI_SHA256}  supabase_${SUPABASE_CLI_VERSION}_linux_amd64.tar.gz" checksums.txt
       - name: Image lock complete (no PENDING, no missing or unexpected images)
+        env:
+          GH_TOKEN: ${{ github.token }}   # this job's temporary read-only token (permissions: contents: read); never saved
         run: |
           set -euo pipefail
-          git clone --depth 1 --no-tags "https://github.com/${GITHUB_REPOSITORY}" repo && cd repo && git fetch --depth 1 origin "${GITHUB_SHA}" && git checkout -q "${GITHUB_SHA}"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git init -q repo && cd repo
+          git -c http.extraheader="$auth" fetch -q --depth 1 --no-tags "https://github.com/${GITHUB_REPOSITORY}" "${GITHUB_SHA}"
+          git checkout -q FETCH_HEAD
+          ! git config --get-regexp 'http\..*extraheader' >/dev/null   # nothing persisted
           node tests/integration/image-lock.mjs check .github/workflow-drafts/supabase-images.lock
   integration:
     needs: preflight
@@ -70,6 +77,12 @@ jobs:
       - name: Pull every image BY DIGEST and verify, before anything starts
         run: node tests/integration/image-lock.mjs pull .github/workflow-drafts/supabase-images.lock
       - run: npm ci
+      - name: Cut off every container registry so nothing unverified can be pulled from here on (fails closed)
+        run: |
+          set -euo pipefail
+          for h in registry-1.docker.io auth.docker.io index.docker.io production.cloudflare.docker.com public.ecr.aws ghcr.io pkg-containers.githubusercontent.com; do
+            echo "0.0.0.0 $h" | sudo tee -a /etc/hosts >/dev/null; done
+          if docker pull --quiet public.ecr.aws/supabase/postgres:latest >/dev/null 2>&1; then echo "Registry still reachable; refusing to start"; exit 1; fi
       - name: Local project config (not committed), uniquely named so cleanup touches only this stack
         run: |
           set -euo pipefail
@@ -78,7 +91,7 @@ jobs:
           grep -qx "project_id = \"myav-int-${GITHUB_RUN_ID}\"" supabase/config.toml
       - name: Start the stack (applies every migration; images already present and verified)
         run: supabase start -x studio,imgproxy,mailpit,vector,logflare,supavisor,postgres-meta
-      - name: Every container of this run runs a verified image (else stop)
+      - name: Exactly the expected containers, correct label, verified images (else stop)
         run: node tests/integration/image-lock.mjs verify .github/workflow-drafts/supabase-images.lock "myav-int-${GITHUB_RUN_ID}"
       - name: Export local stack settings (strict allow-listed parsing, no eval)
         run: supabase status -o env | node tests/integration/parse-status.mjs >> "$GITHUB_ENV"
@@ -88,7 +101,7 @@ jobs:
           nohup supabase functions serve > "$RUNNER_TEMP/functions.log" 2>&1 &
           for i in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w '%{http_code}' --max-redirs 0 -X POST "${INT_API_URL}/functions/v1/plans-verify" || true)
-            [ "$code" = "401" ] && { node tests/integration/image-lock.mjs verify .github/workflow-drafts/supabase-images.lock "myav-int-${GITHUB_RUN_ID}"; exit 0; }
+            [ "$code" = "401" ] && { node tests/integration/image-lock.mjs verify .github/workflow-drafts/supabase-images.lock "myav-int-${GITHUB_RUN_ID}" --with-edge; exit 0; }
             sleep 2
           done
           echo "Edge Functions not ready after 120 s"; tail -n 100 "$RUNNER_TEMP/functions.log"; exit 1
