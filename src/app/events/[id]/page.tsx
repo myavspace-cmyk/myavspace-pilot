@@ -49,7 +49,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     sb.from("quotes").select("id, title, amount, status, approved_at, number, rev").eq("event_id", id).order("created_at"),
     sb.from("staffing_requests").select("id, position, work_date, call_time, hours, headcount, status, labor_org, change_id, returned_by_org, returned_note, position_id, min_level, req_skills, req_certs, assignment_type, room, extra_responsibilities, av_positions(overview, qualification_required, qualification_note)").eq("event_id", id).order("work_date").order("call_time"),
     sb.from("offers").select("id, request_id, freelancer_id, status, call_time, hours, location, change_pending, replaces, offer_pay(pay_rate)").eq("event_id", id),
-    role === "production" || role === "labor" ? sb.from("worked_hours").select("offer_id, time_in, time_out, break_min, hours, note, status, review_note").eq("event_id", id) : Promise.resolve({ data: [] as Hours[] }),
+    role === "production" || role === "labor" ? sb.from("worked_hours").select("offer_id, time_in, time_out, break_min, hours, note, status, review_note").eq("event_id", id) : Promise.resolve({ data: [] as Hours[], error: null }),
     sb.rpc("event_roster", { p_event: id }),
     role === "production" || role === "labor" ? sb.rpc("event_crew_contacts", { p_event: id }) : Promise.resolve({ data: [] as { offer_id: string; phone: string | null }[] }),
     sb.from("event_files").select("id, name, storage_path, created_at, sheet_date, sheet_scope").eq("event_id", id).order("created_at", { ascending: false }),
@@ -128,7 +128,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const remember = ((remRaw ?? []) as Rem[]);
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/" title={e.name}>
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} fx={showFreelancerHome(s)} active="/" title={e.name}>
       <div className="head">
         <div>
           <Link href="/" className="small mut">← Shows</Link>

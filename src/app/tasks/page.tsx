@@ -35,7 +35,7 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<Re
   const clock = platformToday(todayRpc);
   const today = clock.today;
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/tasks" title="Tasks">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} fx={showFreelancerHome(s)} active="/tasks" title="Tasks">
       <div className="head"><div><h1>{m ? "Checklists" : "My tasks"}</h1><p className="sub">{m ? "Assign checklist items with owners and due dates." : "Tasks companies assigned to you."}</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       {clock.fallback && <div className="flash small" role="status" data-testid="clock-fallback">Couldn&apos;t read the platform date; &quot;overdue&quot; uses the default platform time zone (Chicago).</div>}
