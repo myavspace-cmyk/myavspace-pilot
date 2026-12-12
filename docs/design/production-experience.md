@@ -51,3 +51,18 @@ These are new UI only. They use the tables listed above with no new queries, tab
 2. **Structured run of show and room list:** new tables, so this is a **database change that needs separate approval**. Today these are files and per-request room text.
 3. **Client list:** planners you've worked with, derived from `events` and `briefs`. UI only.
 4. **Dual-role and in-house technician home:** pending a founder decision.
+
+## QA
+- **Logic:** `tests/unit/production-home.test.mjs`.
+- **Real renders:** `tests/unit/production-home.render.test.mjs`, covering the component and home-page routing.
+- **Layout and accessibility:** `tests/mock/render-shots.mjs` on the CI-rendered HTML at phone, tablet and desktop, light and dark. Checks: overflow, 4px corners, no default-blue links, keyboard focus on every control. Role views without the dashboard are checked as unchanged.
+
+The sidebar in these shots is a test frame, not the app's Shell.
+
+| Desktop light | Desktop dark | Phone dark |
+|---|---|---|
+| ![](production/prod-normal-desktop-light.jpg) | ![](production/prod-normal-desktop-dark.jpg) | ![](production/prod-normal-phone-dark.jpg) |
+
+| Load errors (tablet) | No warehouse access | Home page, production staff |
+|---|---|---|
+| ![](production/prod-errors-tablet-light.jpg) | ![](production/prod-no-gear-desktop-light.jpg) | ![](production/homepage-production-desktop-light.jpg) |

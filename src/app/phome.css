@@ -19,7 +19,8 @@
 @media (max-width:1100px){.ph-cols{grid-template-columns:minmax(0,1fr)}}
 
 .ph .list{display:grid;gap:2px}
-.ph a.hrow{color:var(--ink);text-decoration:none}
+.ph a.hrow,.ph a.btn{color:var(--ink);text-decoration:none}
+.ph a.btn:hover{border-color:var(--pri);color:var(--pri)}
 .ph a.hrow:hover b,.ph a.hrow:focus-visible b{color:var(--pri);text-decoration:underline}
 .ph .hrow>span:first-child{min-width:0;overflow-wrap:anywhere}
 .ph-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}
