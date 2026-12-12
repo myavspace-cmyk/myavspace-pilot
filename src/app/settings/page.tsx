@@ -1,9 +1,12 @@
+import { companyStaff } from "@/lib/company-scope";
+import { showFreelancerHome } from "@/lib/freelancer-home";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import Shell from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { setAdPersonalization, setMessagePrefs, setTheme } from "./actions";
+import AccentSettings, { loadAccentSettings } from "./AccentSettings";
 
 const THEMES: [string, string, string][] = [["light", "Light", "Bright background"], ["dark", "Dark", "Easier on the eyes at load-out"], ["system", "System", "Follow this device"]];
 
@@ -16,8 +19,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const { data: cp } = await s.supabase.rpc("my_comm_prefs");
   const prefs = { marketing_in_app: true, marketing_email: false, email_reminders: true, ...(cp ?? {}) } as { marketing_in_app: boolean; marketing_email: boolean; email_reminders: boolean };
   const personal = (adPref as { ad_personalization?: boolean } | null)?.ad_personalization !== false;
+  const accent = await loadAccentSettings(s.supabase, s.user.id, s.memberships[0] ? { org_id: s.memberships[0].org_id, name: s.memberships[0].orgs.name, admin: s.memberships[0].role === "admin" } : null);
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/settings" title="Settings">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/settings" title="Settings">
       <div className="head"><div><h1>Settings</h1><p className="sub">Preferences for {s.profile?.full_name}. They apply on this device.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       <div className="grid g2">
@@ -59,6 +63,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <button className="btn">{personal ? "Turn matching off" : "Turn matching on"}</button>
         </form>
       </div>
+      <AccentSettings data={accent} />
     </Shell>
   );
 }

@@ -1,3 +1,4 @@
+import { companyStaff } from "@/lib/company-scope";
 import ReportLink from "@/app/ReportLink";
 import AdSlot from "@/app/AdSlot";
 import Shell from "@/app/Shell";
@@ -5,6 +6,7 @@ import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { SERVICES } from "@/lib/services";
 import { requestQuotes } from "./actions";
+import { denyInhouseTech } from "@/lib/office-guard";
 
 type Co = { org_id: string; name: string; services: string[]; coverage: string | null; blurb: string | null; matched: number; wanted: number; covers_city: boolean };
 
@@ -14,12 +16,13 @@ export default async function FindAV({ searchParams }: { searchParams: Promise<R
   const needs = ([] as string[]).concat(sp.need ?? []).filter((n) => SERVICES.includes(n));
   const city = one("city"), q = one("q");
   const s = await requireUser();
+  await denyInhouseTech(s);
   const isPlanner = s.memberships[0]?.orgs.kind === "planner";
   const { data } = isPlanner ? await s.supabase.rpc("av_directory", { p_needs: needs, p_city: city, p_q: q }) : { data: [] };
   const cos = (data ?? []) as Co[];
   const full = (c: Co) => c.covers_city && c.matched === c.wanted;
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/find-av" title="Find AV Services">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/find-av" title="Find AV Services">
       <div className="head"><div><h1>Find AV Services</h1><p className="sub">Tell us what your event needs, pick companies, and send them one request.</p></div></div>
       <Flash msg={one("msg")} err={one("err")} />
       <AdSlot placement="marketplace" />
@@ -36,6 +39,7 @@ export default async function FindAV({ searchParams }: { searchParams: Promise<R
           </div>
         </form>
         <form action={requestQuotes}>
+          {s.workspaceActive && s.workspace.kind === "company" && <input type="hidden" name="planner" value={s.workspace.orgId} />}
           <input type="hidden" name="q" value={q} />
           {needs.map((n) => <input key={n} type="hidden" name="need" value={n} />)}
           <section className="box sec">

@@ -1,3 +1,5 @@
+import { companyStaff } from "@/lib/company-scope";
+import { showFreelancerHome } from "@/lib/freelancer-home";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Shell, { Chip, fmtDate, fmtTime, money } from "@/app/Shell";
@@ -5,6 +7,8 @@ import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import CheckIn from "./CheckIn";
 import Changes, { changeTotals } from "./Changes";
+import RunOfShow from "./RunOfShow";
+import FloorPlans from "./FloorPlans";
 import PositionRequestForm from "./PositionRequestForm";
 import { ASSIGNMENTS, LEVEL_LABEL } from "@/lib/positions";
 import { approveQuote, changeCall, editPosition, postGig, releaseStaffing, reviewHours, sendOffer, splitStaffing, uploadFile } from "./actions";
@@ -47,7 +51,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     sb.from("quotes").select("id, title, amount, status, approved_at, number, rev").eq("event_id", id).order("created_at"),
     sb.from("staffing_requests").select("id, position, work_date, call_time, hours, headcount, status, labor_org, change_id, returned_by_org, returned_note, position_id, min_level, req_skills, req_certs, assignment_type, room, extra_responsibilities, av_positions(overview, qualification_required, qualification_note)").eq("event_id", id).order("work_date").order("call_time"),
     sb.from("offers").select("id, request_id, freelancer_id, status, call_time, hours, location, change_pending, replaces, offer_pay(pay_rate)").eq("event_id", id),
-    role === "production" || role === "labor" ? sb.from("worked_hours").select("offer_id, time_in, time_out, break_min, hours, note, status, review_note").eq("event_id", id) : Promise.resolve({ data: [] as Hours[] }),
+    role === "production" || role === "labor" ? sb.from("worked_hours").select("offer_id, time_in, time_out, break_min, hours, note, status, review_note").eq("event_id", id) : Promise.resolve({ data: [] as Hours[], error: null }),
     sb.rpc("event_roster", { p_event: id }),
     role === "production" || role === "labor" ? sb.rpc("event_crew_contacts", { p_event: id }) : Promise.resolve({ data: [] as { offer_id: string; phone: string | null }[] }),
     sb.from("event_files").select("id, name, storage_path, created_at, sheet_date, sheet_scope").eq("event_id", id).order("created_at", { ascending: false }),
@@ -126,7 +130,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const remember = ((remRaw ?? []) as Rem[]);
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title={e.name}>
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} fx={showFreelancerHome(s)} active="/" title={e.name}>
       <div className="head">
         <div>
           <Link href="/" className="small mut">← Shows</Link>
@@ -154,6 +158,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           {(role === "planner" || role === "production") && (
             <section className="box">
               <div className="bh"><h2>Quote</h2></div>
+              {quotes.error && <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load the quote. Refresh the page to try again.</div>}
               {(quotes.data ?? []).map((q) => (
                 <div key={q.id} className="app-row" data-testid="quote">
                   <span className="chip">Quote</span>
@@ -193,12 +198,16 @@ export default async function EventPage({ params, searchParams }: { params: Prom
             </section>
           )}
           <Changes id={id} sb={sb} role={role ?? ""} approved={approved} startDate={e.start_date} endDate={e.end_date} positions={reqList} />
+          <RunOfShow sb={sb} eventId={id} start={e.start_date} end={e.end_date} selRoom={sp.room} selDay={sp.day} />
+          <FloorPlans sb={sb} eventId={id} />
 
           {role !== "freelancer" && (
             <section className="box">
               <div className="bh"><h2>Staffing</h2>{role === "labor" && myLabor && <span className="chip blue" style={{ marginLeft: "auto" }} data-testid="my-labor">{myLabor}</span>}</div>
-              {reqList.length === 0 && <div className="empty">No positions yet.</div>}
-              {reqList.map((r) => {
+              {/* A failed positions or offers load never shows an empty or crew-less list: that would invite duplicate positions or offers. */}
+              {(reqs.error || offers.error) && <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load staffing. Positions and offers can&apos;t be changed until it loads. Refresh the page to try again.</div>}
+              {!reqs.error && !offers.error && reqList.length === 0 && <div className="empty">No positions yet.</div>}
+              {!reqs.error && !offers.error && reqList.map((r) => {
                 const ro = offerList.filter((o) => o.request_id === r.id);
                 return (
                   <div key={r.id} className="req" data-testid="staffing-row">
@@ -375,7 +384,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
 
           <section className="box">
             <div className="bh"><h2>Show roster</h2></div>
-            {roster.error ? <p className="flash err">{roster.error.message}</p> : ((roster.data ?? []) as RosterRow[]).length === 0 ? <div className="empty">No crew confirmed yet.</div> : (
+            {roster.error ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load the show roster. Refresh the page to try again.</div> : ((roster.data ?? []) as RosterRow[]).length === 0 ? <div className="empty">No crew confirmed yet.</div> : (
               <table className="stack" data-testid="roster"><thead><tr><th>Date</th><th>Call</th><th>Position</th><th>Crew</th>{multiTeam && <th>Team</th>}{showPhones && <th>Phone</th>}<th>Status</th></tr></thead>
                 <tbody>{((roster.data ?? []) as RosterRow[]).map((r) => (
                   <tr key={r.offer_id} data-testid="roster-row"><td data-l="Date">{fmtDate(r.work_date)}</td><td data-l="Call">{fmtTime(r.call_time)}</td><td data-l="Position">{r.position}</td><td data-l="Crew"><b>{r.crew_name}</b></td>{multiTeam && <td data-l="Team" data-testid="roster-team">{r.team ?? "—"}</td>}{showPhones && <td data-l="Phone" data-testid="roster-phone">{phones.get(r.offer_id) ? <a href={`tel:${phones.get(r.offer_id)}`}>{phones.get(r.offer_id)}</a> : <span className="mut">—</span>}</td>}<td data-l="Status"><Chip s={r.status} /></td></tr>
@@ -385,7 +394,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           {(role === "production" || role === "labor") && !isTech && offerList.some((o) => o.status === "confirmed" && teamOf.has(o.id)) && (
             <section className="box" data-testid="hours-box">
               <div className="bh"><h2>Booked vs worked hours</h2></div>
-              <table className="stack"><thead><tr><th>Crew</th><th>Position</th>{multiTeam && <th>Team</th>}<th className="num">Booked</th><th className="num">Worked</th><th>Status</th></tr></thead>
+              {worked.error ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load worked hours. Hours can&apos;t be reviewed until they load. Refresh the page to try again.</div> : <table className="stack"><thead><tr><th>Crew</th><th>Position</th>{multiTeam && <th>Team</th>}<th className="num">Booked</th><th className="num">Worked</th><th>Status</th></tr></thead>
                 <tbody>{offerList.filter((o) => o.status === "confirmed" && teamOf.has(o.id)).map((o) => {
                   const rq = reqList.find((x) => x.id === o.request_id);
                   const w = ((worked.data ?? []) as Hours[]).find((x) => x.offer_id === o.id);
@@ -408,7 +417,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                       </td>
                     </tr>
                   );
-                })}</tbody></table>
+                })}</tbody></table>}
               <p className="note" style={{ marginTop: 8 }}>Booked hours come from the confirmed call. Worked hours are what the tech submits after the show.</p>
             </section>
           )}
@@ -427,7 +436,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           </section>
           <section className="box">
             <div className="bh"><h2>Files</h2></div>
-            {signed.length === 0 ? <div className="empty">No files yet.</div> : (
+            {files.error ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load files. Refresh the page to try again.</div> : signed.length === 0 ? <div className="empty">No files yet.</div> : (
               <div className="list">{signed.map((f) => <div key={f.id} className="hrow" data-testid="file-row">{f.url ? <a href={f.url} target="_blank" rel="noreferrer">{f.name}</a> : f.name}{f.sheet_date ? <span className="chip">Signed sheet · {fmtDate(f.sheet_date)}</span> : null}</div>)}</div>
             )}
             {role !== "freelancer" && (
@@ -440,7 +449,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           </section>
           <section className="box">
             <div className="bh"><h2>Activity</h2></div>
-            {(activity.data ?? []).length === 0 ? <p className="small mut">Nothing yet.</p> : (
+            {activity.error ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load activity. Refresh the page to try again.</div> : (activity.data ?? []).length === 0 ? <p className="small mut">Nothing yet.</p> : (
               <div className="list">{(activity.data ?? []).map((a) => <div key={a.id} className="hrow small"><span>{a.action.replace(/_/g, " ")}: {a.detail}</span><span className="mut">{new Date(a.created_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span></div>)}</div>
             )}
           </section>

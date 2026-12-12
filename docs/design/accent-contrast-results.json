@@ -1,0 +1,99 @@
+{
+ "colors": 139,
+ "checks": 2502,
+ "fails": 0,
+ "unmeasured": 0,
+ "worstByProbe": {
+  "light nav-active": {
+   "min": 4.54,
+   "hex": "#767676",
+   "need": 4.5
+  },
+  "light nav-badge": {
+   "min": 4.54,
+   "hex": "#767676",
+   "need": 4.5
+  },
+  "light primary-button": {
+   "min": 4.54,
+   "hex": "#767676",
+   "need": 4.5
+  },
+  "light primary-button-fill": {
+   "min": 3.44,
+   "hex": "#519B7B",
+   "need": 3
+  },
+  "light link-button": {
+   "min": 5.16,
+   "hex": "#009688",
+   "need": 4.5
+  },
+  "light inline-link": {
+   "min": 9.4,
+   "hex": "#E8544E",
+   "need": 4.5
+  },
+  "light system-chip": {
+   "min": 4.5,
+   "hex": "#FF6F00",
+   "need": 4.5
+  },
+  "light filter-chip-on": {
+   "min": 4.54,
+   "hex": "#767676",
+   "need": 4.5
+  },
+  "light focus-ring": {
+   "min": 5.16,
+   "hex": "#009688",
+   "need": 3
+  },
+  "dark nav-active": {
+   "min": 4.54,
+   "hex": "#767676",
+   "need": 4.5
+  },
+  "dark nav-badge": {
+   "min": 4.54,
+   "hex": "#767676",
+   "need": 4.5
+  },
+  "dark primary-button": {
+   "min": 4.54,
+   "hex": "#767676",
+   "need": 4.5
+  },
+  "dark primary-button-fill": {
+   "min": 3,
+   "hex": "#3F51B5",
+   "need": 3
+  },
+  "dark link-button": {
+   "min": 4.5,
+   "hex": "#795548",
+   "need": 4.5
+  },
+  "dark inline-link": {
+   "min": 7.55,
+   "hex": "brand",
+   "need": 4.5
+  },
+  "dark system-chip": {
+   "min": 4.5,
+   "hex": "#795548",
+   "need": 4.5
+  },
+  "dark filter-chip-on": {
+   "min": 4.54,
+   "hex": "#767676",
+   "need": 4.5
+  },
+  "dark focus-ring": {
+   "min": 4.5,
+   "hex": "#795548",
+   "need": 3
+  }
+ },
+ "failures": []
+}

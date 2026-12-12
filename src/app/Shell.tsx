@@ -7,6 +7,12 @@ import Bell from "@/app/Bell";
 import MobileMenu from "@/app/MobileMenu";
 import { createClient } from "@/lib/supabase/server";
 import SiteBanner from "./SiteBanner";
+import "./fx.css";
+import "./pd.css";
+import { cookies } from "next/headers";
+import { WS_COOKIE, workspaceChoices } from "@/lib/workspace";
+import { setWorkspace } from "./workspace/actions";
+import { accentCss, resolveAccent } from "@/lib/contrast";
 
 // Icons copied from the demo's ICON set.
 const ICON: Record<string, string> = {
@@ -41,8 +47,12 @@ export function Avatar({ name }: { name: string }) {
 
 const KIND: Record<string, string> = { planner: "Event Planner", production: "Production Company", labor: "Labor Provider" };
 
-export default async function Shell({ name, memberships, isFreelancer, active, title, children }: {
-  name: string; memberships: Membership[]; isFreelancer: boolean; active: string; title?: string; children: ReactNode;
+// fx: the page is shown to a freelancer-only account (showFreelancerHome), so <main> gets the scoped brand styles in fx.css.
+// Purely visual: nothing about data, navigation or permissions depends on it.
+// pd: the viewer is production company staff (isProductionMember), so <main> gets the production styles in pd.css, which
+// keep the company's own colors. Visual only, like fx.
+export default async function Shell({ name, memberships, isFreelancer, active, title, children, fx, pd }: {
+  name: string; memberships: Membership[]; isFreelancer: boolean; active: string; title?: string; children: ReactNode; fx?: boolean; pd?: boolean;
 }) {
   const isAdmin = memberships.some((m) => m.role === "admin");
   const org = memberships[0]?.orgs;
@@ -67,6 +77,40 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   // Warehouse shows for production office staff (not in-house technicians).
   const prodOrg = memberships.find((m) => m.orgs.kind === "production")?.org_id;
   const { data: seesGear } = user && prodOrg ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false };
+  // In-house technicians (on their company's own staff roster) see only their own work: office-only items are hidden.
+  // Pages enforce access anyway; this keeps the menu honest. If the check fails, the menu is unchanged (as today).
+  const { data: techData } = user && org && isFreelancer ? await sb.rpc("is_inhouse_tech", { p_org: memberships[0].org_id }) : { data: false };
+  const tech = techData === true;
+  // Custom accent (feature "brand_overrides", off by default; fail-closed). Never on admin pages. The company color comes
+  // only from the active workspace (memberships[0]); CSS is built from derived #RRGGBB values only.
+  let accentStyle: string | null = null;
+  if (user && !active.startsWith("/admin")) {
+    const bo = await sb.rpc("feature_on", { p_key: "brand_overrides" });
+    if (!bo.error && bo.data === true) {
+      const orgId = memberships[0]?.org_id;
+      const [meQ, oQ] = await Promise.all([
+        sb.from("profiles").select("accent_source, accent_color").eq("id", user.id).maybeSingle(),
+        orgId ? sb.from("orgs").select("accent_color").eq("id", orgId).maybeSingle() : Promise.resolve({ data: null, error: null }),
+      ]);
+      const me = (meQ.error ? null : meQ.data) as { accent_source?: string; accent_color?: string | null } | null;
+      const hex = resolveAccent({ on: true, source: me?.accent_source, personal: me?.accent_color, company: oQ.error ? null : (oQ.data as { accent_color?: string | null } | null)?.accent_color });
+      accentStyle = hex ? accentCss(hex) : null;
+    }
+  }
+  // Workspace switcher (feature "workspaces", off by default; fail-closed: any error hides it).
+  const wsOn = user ? await sb.rpc("feature_on", { p_key: "workspaces" }) : { data: false, error: null };
+  let wsChoices: { value: string; label: string }[] = []; let wsCurrent = "";
+  if (user && !wsOn.error && wsOn.data === true) {
+    const [{ data: allMem }, { data: rost }] = await Promise.all([
+      sb.from("memberships").select("org_id, orgs(name)").eq("user_id", user.id),
+      sb.from("labor_roster").select("labor_org").eq("user_id", user.id).eq("staff", false).limit(1),
+    ]);
+    wsChoices = workspaceChoices(((allMem ?? []) as unknown as { org_id: string; orgs: { name: string } }[]), (rost ?? []).length > 0);
+    const raw = (await cookies()).get(WS_COOKIE)?.value ?? "";
+    const v = raw.startsWith(`${user.id}:`) ? raw.slice(user.id.length + 1) : "";
+    wsCurrent = wsChoices.some((c) => c.value === v) ? v : !org ? "personal" : memberships[0]?.org_id ?? "";
+  }
+  const OFFICE_ONLY = new Set(["/requests", "/crew", "/find", "/find-av", "/billing", "/evaluations", "/warehouse", "/rentals"]);
   // Preferred master position first ("A2 — Audio Technician"), then the free-text title, then the workspace role.
   const pp = (pref as { av_positions: { acronym: string; title: string } | null } | null)?.av_positions;
   const prefLabel = pp ? (pp.acronym.toLowerCase() === pp.title.toLowerCase() ? pp.title : `${pp.acronym} — ${pp.title}`) : null;
@@ -84,7 +128,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/classes", "Classes", "classes", kind !== "planner"],
     ["/gigs", "Gigs", "gigs", free || kind === "labor"],
     ["/jobs", "Jobs", "jobs", kind !== "planner"],
-    ["/schedule", free ? "My Schedule" : kind === "labor" ? "Crew Schedule" : "Show Schedule", "schedule", true],
+    ["/schedule", free || tech ? "My Schedule" : kind === "labor" ? "Crew Schedule" : "Show Schedule", "schedule", true],
     ["/invoices", "Invoices", "invoices", free],
     ["/history", "History", "history", true],
     ["/find-av", "Find AV Services", "find", kind === "planner"],
@@ -105,7 +149,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/plans", "Plans & Billing", "plans", true],
     ["/settings", "Settings", "settings", true],
   ];
-  const shown = tabs.filter((t) => t[3] && !(FEATURE_OF[t[0]] && off.has(FEATURE_OF[t[0]])));
+  const shown = tabs.filter((t) => t[3] && !(FEATURE_OF[t[0]] && off.has(FEATURE_OF[t[0]])) && !(tech && OFFICE_ONLY.has(t[0])));
   const GROUP = ["/bulletin", "/tasks", "/classes", "/gigs", "/jobs"];
   const grouped = shown.filter((t) => GROUP.includes(t[0]));
   const mi = ([href, label, icon]: [string, string, string, boolean]) => ({ href, label, icon: ICON[icon] });
@@ -113,7 +157,8 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     <Link key={href} href={href} className={active === href || (href === "/admin" && active.startsWith("/admin")) ? "on" : ""} aria-current={active === href ? "page" : undefined}><Svg k={icon} />{label}</Link>
   );
   return (
-    <div className="app">
+    <div className="app" data-accent={accentStyle ? "" : undefined}>
+      {accentStyle && <style data-testid="accent-css" dangerouslySetInnerHTML={{ __html: accentStyle }} />}
       <aside className="side">
         <div className="logo"><i></i>MyAVSpace <small>Pilot</small></div>
         <nav className="nav">
@@ -124,6 +169,12 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
             return link(t);
           })}
         </nav>
+        {wsChoices.length > 1 && (
+          <form action={setWorkspace} className="ws-switch" data-testid="ws-switch">
+            <label className="small" htmlFor="ws-select">Working as</label>
+            <select id="ws-select" name="ws" defaultValue={wsCurrent}>{wsChoices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select>
+            <button className="btn sm">Switch</button>
+          </form>)}
         <div className="side-user"><Avatar name={name} /><div style={{ minWidth: 0 }}><b>{name}</b><span>{typeL}</span></div></div>
         <div className="foot">Pilot. Every company, person and show is fictional. Billing is off.
           <form action="/auth/signout" method="post"><button className="so" style={{ marginTop: 10 }}>Sign out</button></form>
@@ -143,7 +194,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
         </header>
         {active === "/" && <div className="wm-anchor"><span className="wm" aria-hidden="true" data-testid="watermark" /></div>}
         {!inAdmin && <SiteBanner items={(notices ?? []) as { id: string; kind: string; title: string; body: string | null; link_url: string | null; link_label: string | null }[]} />}
-        <main>{inAdmin ? <div className="adm-layout"><AdminNav active={active} perms={adm!.permissions} isSuper={adm!.role === "super_admin"} /><div className="adm-main">{children}</div></div> : children}</main>
+        <main className={inAdmin ? undefined : fx ? "fx" : pd ? "pd" : undefined}>{inAdmin ? <div className="adm-layout"><AdminNav active={active} perms={adm!.permissions} isSuper={adm!.role === "super_admin"} /><div className="adm-main">{children}</div></div> : children}</main>
         {inAdmin && <AdminIdle />}
       </div>
     </div>

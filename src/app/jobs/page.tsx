@@ -1,3 +1,5 @@
+import { companyStaff } from "@/lib/company-scope";
+import { showFreelancerHome } from "@/lib/freelancer-home";
 import ReportLink from "@/app/ReportLink";
 import AdSlot from "@/app/AdSlot";
 import { loadPeoplePro, posLabel, underName } from "@/lib/positions";
@@ -18,7 +20,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   const s = await requireUser();
   const m = s.memberships[0];
-  const [{ data }, { data: mine }] = await Promise.all([
+  const [{ data, error: jobsErr }, { data: mine, error: appsErr }] = await Promise.all([
     s.supabase.from("jobs").select("id, org_id, title, job_type, location, pay, description, requirements, status, orgs(name), av_positions(acronym, title, overview, qualification_note)").order("created_at", { ascending: false }),
     s.supabase.from("job_applications").select("job_id, status").eq("user_id", s.user.id),
   ]);
@@ -32,7 +34,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
         s.supabase.from("av_positions").select("id, department_id, acronym, title").eq("active", true).order("display_order")])
     : [{ data: [] }, { data: [] }];
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/jobs" title="Jobs">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/jobs" title="Jobs">
       <div className="head"><div><h1>Jobs</h1><p className="sub">Staff positions and longer-term contracts.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       <AdSlot placement="gigs_jobs" />
@@ -54,7 +56,9 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
           </form>
         </details>
       )}
-      {jobs.length === 0 && <div className="empty">No open positions right now.</div>}
+      {jobsErr ? <div className="flash err" data-testid="load-error">Jobs couldn&apos;t load. Refresh to try again.</div> : jobs.length === 0 && <div className="empty">No open positions right now.</div>}
+      {/* Without your applications we can't tell which jobs you already applied to, so Apply/Withdraw are held back. */}
+      {!jobsErr && appsErr && <div className="flash err" data-testid="apps-error">Your applications couldn&apos;t load, so applying is paused. Refresh to try again.</div>}
       <div className="cards">{jobs.map((j) => {
         const own = m && j.org_id === m.org_id;
         const st = myApps.get(j.id);
@@ -69,11 +73,11 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
             {j.description && <p className="small" style={{ margin: 0 }}>{j.description}</p>}
             {j.requirements.length > 0 && <ul className="small mut" style={{ margin: "6px 0 0", paddingLeft: 18 }}>{j.requirements.map((r, i) => <li key={i}>{r}</li>)}</ul>}
             <div className="row" style={{ marginTop: 10 }}><b>{j.pay}</b><span style={{ flex: 1 }} />
-              {!own && j.status === "open" && (!st || st === "withdrawn") && (
+              {!own && !appsErr && j.status === "open" && (!st || st === "withdrawn") && (
                 <form action={applyJob} className="row"><input type="hidden" name="job" value={j.id} /><input name="note" placeholder="Short note (optional)" maxLength={1000} style={{ width: 170 }} data-testid="job-note" /><button className="btn sm pri" data-testid="apply-job">Apply</button></form>
               )}
               {!own && st && st !== "withdrawn" && <span data-testid="job-status"><Chip s={CHIPS[st]} label={LABEL[st]} /></span>}
-              {!own && (st === "applied" || st === "reviewing") && <form action={withdrawJob}><input type="hidden" name="job" value={j.id} /><button className="btn sm" data-testid="withdraw-job">Withdraw</button></form>}
+              {!own && !appsErr && (st === "applied" || st === "reviewing") && <form action={withdrawJob}><input type="hidden" name="job" value={j.id} /><button className="btn sm" data-testid="withdraw-job">Withdraw</button></form>}
               {own && j.status === "open" && m?.role === "admin" && <form action={closeJob}><input type="hidden" name="job" value={j.id} /><button className="btn sm" data-testid="close-job">Close</button></form>}
             </div>
             {own && (

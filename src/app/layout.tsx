@@ -1,5 +1,6 @@
 import "./demo.css";
 import "./globals.css";
+import "./tokens.css";
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 

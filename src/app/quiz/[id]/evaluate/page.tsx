@@ -1,3 +1,5 @@
+import { companyStaff } from "@/lib/company-scope";
+import { showFreelancerHome } from "@/lib/freelancer-home";
 import Link from "next/link";
 import Shell, { money } from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -31,7 +33,7 @@ export default async function Evaluate({ params, searchParams }: { params: Promi
   const open = reqs.find((r) => r.status === "requested" || r.status === "scheduled");
   const back = `/quiz/${id}/evaluate`;
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/quiz" title="Get evaluated">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/quiz" title="Get evaluated">
       <div className="head"><div><h1>{pos ? `${pos.acronym} evaluation` : "Get evaluated"}</h1>
         <p className="sub"><Link href="/quiz">← All quizzes</Link>{pos ? ` · ${pos.title}` : ""}</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />

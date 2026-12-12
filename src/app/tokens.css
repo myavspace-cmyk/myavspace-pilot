@@ -1,0 +1,25 @@
+/* MyAVSpace brand tokens (Unified Branding, Phase A: code only, no database, no overrides).
+   Single source of truth for the brand color, accent, corners and headings. Loaded last so it wins.
+   Contrast is checked by tests/unit/tokens.test.mjs (WCAG 2.1) in light and dark mode.
+   The logo files are never recolored. The landing page keeps its own palette (landing.css). */
+:root{
+  --brand:#8208C9; --brand-hover:#6e07ab; --brand-ink:#8208C9; --brand-soft:#f3e7fd;
+  --accent:var(--brand); --accent-hover:var(--brand-hover); --accent-ink:var(--brand-ink); --accent-on:#ffffff;
+  --r:4px; --focus:var(--accent-ink);
+  /* Existing app variables become aliases, so current CSS keeps working. */
+  --pri:var(--accent); --prih:var(--accent-hover); --prit:var(--accent-ink); --pribg:var(--brand-soft); --onpri:var(--accent-on); --r-btn:var(--r);
+}
+/* Dark surfaces: the brand hue, lightened enough for 3:1 on dark cards (UI) and 4.5:1 for purple text. */
+html:root[data-app-theme=dark]{--accent:#9333ea;--accent-hover:#a24ff0;--brand-ink:#c48af0;--brand-soft:#2a1542}
+@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]){--accent:#9333ea;--accent-hover:#a24ff0;--brand-ink:#c48af0;--brand-soft:#2a1542}}
+
+/* 4px corners everywhere in the app (avatars and the profile ring stay round). */
+.app .box,.app .btn,.app .chip,.app .empty,.app .flash,.app .stat,.app .req,.app .seg,.app .seg a,.app .tabs a,.app input,.app select,.app textarea,
+.app .evcard,.app .app-row,.app .hrow,.app .calrow,.app .pc-cell,.app .pc-ev,.app .acct-sum,.app .kv,.app .sim-note,.app .note,.app .post,.app .gig,.app table,.app fieldset,
+.app .nav a,.app .nav-grp,.app .ym{border-radius:var(--r)!important}
+/* Headings: Merriweather. */
+.app main .head h1,.app main .box>.bh h2{font-family:Merriweather,Georgia,serif}
+.app a:focus-visible,.app button:focus-visible,.app summary:focus-visible,.app input:focus-visible,.app select:focus-visible,.app textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.ws-switch{display:grid;gap:4px;margin:10px 12px;color:var(--sideink)}.ws-switch select{width:100%}.ws-switch .btn{justify-self:start}
+.ros-room{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.ros-room h3{margin:0 0 6px;font-family:Merriweather,Georgia,serif}
+.ros-table td .chip{margin-left:6px}.ros-edit{margin-top:8px}.ros-edit code{font-size:12px}

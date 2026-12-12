@@ -1,3 +1,4 @@
+import { companyStaff } from "@/lib/company-scope";
 import { redirect } from "next/navigation";
 import Shell, { Avatar } from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -12,7 +13,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
   const admin = s.memberships.filter((m) => m.role === "admin");
   if (admin.length === 0) redirect("/");
   const orgIds = admin.map((m) => m.org_id);
-  const [{ data: invites }, { data: members }, { data: crew }, { data: joins }] = await Promise.all([
+  const [{ data: invites, error: invErr }, { data: members, error: memErr }, { data: crew }, { data: joins }] = await Promise.all([
     s.supabase.from("pilot_invites").select("email, full_name, role, org_id, freelancer_of, accepted_at, created_at").order("created_at", { ascending: false }),
     s.supabase.from("memberships").select("org_id, role, user_id, department").in("org_id", orgIds),
     s.supabase.from("labor_roster").select("labor_org, user_id, staff").in("labor_org", orgIds),
@@ -24,7 +25,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
   const { data: profiles } = ids.length ? await s.supabase.from("profiles").select("id, full_name, email").in("id", ids) : { data: [] };
   const pn = new Map((profiles ?? []).map((p) => [p.id, p]));
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/team" title="Team & invites">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/team" title="Team & invites">
       <div className="head"><div><h1>Team &amp; invites</h1><p className="sub">Invite people, or approve people who asked to join from the sign-up page.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       {joinList.length > 0 && (
@@ -60,7 +61,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
       <div className="grid g2">
         <section className="box">
           <div className="bh"><h2>Invites</h2></div>
-          {(invites ?? []).length === 0 ? <div className="empty">No invites yet.</div> : (
+          {invErr ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load invites. Refresh the page to try again.</div> : (invites ?? []).length === 0 ? <div className="empty">No invites yet.</div> : (
             <table className="stack"><thead><tr><th>Name</th><th>Email</th><th>Type</th><th>Status</th></tr></thead>
               <tbody>{(invites ?? []).map((i) => <tr key={i.email}><td data-l="Name">{i.full_name}</td><td data-l="Email" className="small">{i.email}</td><td data-l="Type">{i.freelancer_of ? "Freelancer" : i.role}</td><td data-l="Status"><span className={`chip ${i.accepted_at ? "green" : "amber"}`}>{i.accepted_at ? "Joined" : "Invited"}</span></td></tr>)}</tbody></table>
           )}
@@ -70,6 +71,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
             <section className="box" key={m.org_id}>
               <div className="bh"><h2>{m.orgs.name}</h2></div>
               {m.orgs.kind === "production" && <p className="small mut" style={{ margin: "0 0 8px" }}>Labor department members are labor coordinators: they send staffing to your in-house crew or outside companies and book your in-house crew. In-house crew can be offered work on your shows.</p>}
+              {memErr && <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load members. Refresh the page to try again.</div>}
               <div className="list">{(members ?? []).filter((x) => x.org_id === m.org_id).map((x) => {
                 const inHouse = (crew ?? []).some((c) => c.labor_org === m.org_id && c.user_id === x.user_id && c.staff);
                 return (

@@ -1,0 +1,94 @@
+/* Freelancer dashboard (Freelancer Experience, phase 1).
+   Brand: purple #8208C9 with black, white and dark gray; 4px corners on every box, tile, chip, button, notice and
+   calendar cell in this view (the profile ring stays round). Colors come from scoped tokens so light and dark themes
+   follow the app's theme variables (--card, --panel, --line, --ink, --mut). Scoped under .fh / .fh-head only. */
+.fh,.fh-head{--fh-p:var(--brand);--fh-p-h:#6e07ab;--fh-p-ink:var(--brand-ink);--fh-p-soft:color-mix(in srgb,var(--brand) 9%,transparent);--fh-r:4px}
+html:root[data-app-theme=dark] .fh,html:root[data-app-theme=dark] .fh-head{--fh-p-ink:#c48af0;--fh-p-soft:color-mix(in srgb,var(--brand) 22%,transparent)}
+@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]) .fh,html:root:not([data-app-theme=light]) .fh-head{--fh-p-ink:#c48af0;--fh-p-soft:color-mix(in srgb,var(--brand) 22%,transparent)}}
+
+/* Header: leave room for the home watermark (same rule as the shared home's .home-hero .head). */
+.fh-head{padding-right:190px}
+.fh-head h1{font-family:Merriweather,Georgia,serif;font-weight:900}
+@media (max-width:760px){.fh-head{padding-right:108px}}
+
+/* Layout: main column + right column (calendar, profile, verification). */
+.fh{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
+.fh-main,.fh-side{min-width:0}
+.fh-side{position:sticky;top:14px}
+
+/* Consistent corners and headings inside the view. */
+.fh .box,.fh .empty,.fh .flash,.fh .chip,.fh .btn,.fh .btn.sm,.fh-tile,.fh-change,.fh-date{border-radius:var(--fh-r)!important}
+.fh .box{min-width:0}
+.fh .bh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;row-gap:6px;margin-bottom:12px}
+.fh .bh h2{margin:0;font-size:18px}
+.fh-more{margin-left:auto;color:var(--fh-p-ink);font-weight:600}
+.fh .empty a{color:var(--fh-p-ink);font-weight:600}
+.fh .hrow>span:first-child{min-width:0;overflow-wrap:anywhere}
+/* List rows are links: keep them readable (no browser-default blue underline), show the link on hover and focus. */
+.fh a.hrow{color:var(--ink);text-decoration:none;border-radius:var(--fh-r)}
+.fh a.hrow:hover b,.fh a.hrow:focus-visible b{color:var(--fh-p-ink);text-decoration:underline}
+.fh-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}
+.fh-quiz .fh-acts{width:100%;justify-content:flex-start}
+.fh-err{margin:0}
+.fh-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.fh a.btn{color:var(--ink);text-decoration:none}
+.fh a.btn:not(.pri):hover{border-color:var(--fh-p);color:var(--fh-p-ink)}
+.fh-change a{color:var(--fh-p-ink);font-weight:700}
+.fh .btn.pri{background:var(--fh-p);border-color:var(--fh-p);color:#fff}
+.fh .btn.pri:hover{background:var(--fh-p-h);border-color:var(--fh-p-h)}
+.fh a:focus-visible,.fh .btn:focus-visible{outline:2px solid var(--fh-p-ink);outline-offset:2px}
+
+/* At a glance: four tiles across the top; two by two on phones. */
+.fh-glance{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.fh-tile{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;min-width:0}
+.fh-tile:hover{border-color:var(--fh-p)}
+.fh-tile-l{font-size:12.5px;font-weight:600;color:var(--mut)}
+.fh-tile-v{font:900 24px/1.1 Merriweather,Georgia,serif;overflow-wrap:anywhere}
+.fh-tile.fh-hot{border-color:var(--fh-p);background:var(--fh-p-soft)}
+.fh-tile.fh-hot .fh-tile-v{color:var(--fh-p-ink)}
+
+/* Next call */
+.fh-next{border-left:4px solid var(--fh-p)!important;margin-bottom:16px}
+.fh-next-body{display:flex;gap:14px;align-items:flex-start}
+.fh-next-info{min-width:0;flex:1}
+.fh-date{flex:none;width:64px;display:flex;flex-direction:column;align-items:center;padding:6px 0;background:var(--fh-p);color:#fff;line-height:1.1}
+.fh-date span{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.fh-date b{font:900 26px/1.1 Merriweather,Georgia,serif}
+.fh-next-t{display:flex;flex-direction:column;gap:2px}.fh-next-t b{font-size:19px;overflow-wrap:anywhere}
+.fh-next-when{font-size:17px;font-weight:700;color:var(--fh-p-ink);margin:6px 0 2px}
+.fh-change{margin-top:10px;padding:8px 10px;background:color-mix(in srgb,#f59e0b 15%,transparent);font-size:14px}
+.fh-count.fh-count-on{background:var(--fh-p);color:#fff}
+.fh-pair{gap:18px}
+
+/* Month calendar */
+.fh-cal{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;text-align:center;font-size:13px}
+.fh-cal th{color:var(--mut);font-weight:700;font-size:11.5px;padding:0}
+.fh-cal td{padding:5px 0;border-radius:var(--fh-r);border:1px solid transparent}
+.fh-cal td.fh-today{border-color:var(--fh-p);font-weight:800}.fh-cal td.fh-past{opacity:.45}
+.fh-cal .fh-booked,.fh-legend .fh-booked{background:var(--fh-p);color:#fff;font-weight:700}
+.fh-cal .fh-offer,.fh-legend .fh-offer{box-shadow:inset 0 0 0 2px var(--fh-p)}
+.fh-cal .fh-available,.fh-legend .fh-available{background:color-mix(in srgb,#16a34a 16%,transparent)}
+.fh-cal .fh-limited,.fh-legend .fh-limited{background:color-mix(in srgb,#f59e0b 18%,transparent)}
+.fh-cal .fh-unavailable,.fh-legend .fh-unavailable{background:var(--panel);text-decoration:line-through}
+.fh-legend{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-top:8px}
+.fh-legend span{display:inline-flex;align-items:center;gap:5px}
+.fh-legend .fh-k{width:12px;height:12px;padding:0;margin:0;border-radius:var(--fh-r);display:inline-block;flex:none;border:1px solid var(--line)}
+.fh-wide{margin-top:10px;width:100%;justify-content:center}
+
+/* Profile progress (the ring is a progress indicator, so it stays circular) */
+.fh-prog{display:flex;gap:14px;align-items:center}
+.fh-ring{--pct:0;width:86px;height:86px;border-radius:50%;flex:none;display:grid;place-items:center;
+  background:radial-gradient(closest-side,var(--card) 78%,transparent 79% 100%),conic-gradient(var(--fh-p) calc(var(--pct)*1%),var(--line) 0)}
+.fh-ring b{font:900 19px/1 Merriweather,Georgia,serif}
+.fh-prog ul{margin:0;padding-left:16px;font-size:14px;display:grid;gap:4px;min-width:0}
+.fh-prog a{color:var(--fh-p-ink)}
+
+/* Calendar placement: side column on wide screens, after booking offers on phones (one copy displayed). */
+.fh-cal-main{display:none;margin-top:16px}
+@media (max-width:860px){.fh-cal-main{display:block}.fh-cal-side{display:none}}
+
+/* Tablet: narrower side column. Phone: one column, glance tiles two by two. */
+@media (max-width:1100px){.fh{grid-template-columns:minmax(0,1fr) 280px}}
+@media (max-width:860px){.fh{grid-template-columns:1fr}.fh-side{position:static}.fh-pair{grid-template-columns:1fr}.fh-glance{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:420px){.fh-prog{flex-direction:column;align-items:flex-start}.fh .btn.sm{white-space:normal}.fh-tile-v{font-size:21px}.fh-date{width:56px}}
+@media (prefers-reduced-motion:reduce){.fh *{transition:none!important}}
