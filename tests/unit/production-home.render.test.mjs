@@ -111,12 +111,12 @@ test("Home: production office staff get the production dashboard", { skip }, asy
   const { h } = await homePage("production", { memberships: [PROD] });
   assert.match(h, /data-testid="production-home"/); assert.match(h, /data-ad-slot="dashboard"/, "ad slot kept"); assert.doesNotMatch(h, /data-testid="home-stats"/);
 });
-test("Home: in-house technician, failed technician check, dual-role and planner keep the shared home (labor staff get the crew desk: labor-home tests)", { skip }, async () => {
+test("Home: in-house technician, failed technician check, and dual-role keep the shared home (labor staff: crew desk; planners: planner home)", { skip }, async () => {
   for (const [name, who, rpc] of [["tech", { memberships: [PROD] }, { is_inhouse_tech: ok(true) }], ["tech-error", { memberships: [PROD] }, { is_inhouse_tech: bad }],
     ["dual-role", { memberships: [PROD], isFreelancer: true, freelancerOf: [{ labor_org: "l1", orgs: { id: "l1", name: "Lakeside Labor" } }] }, {}],
-    ["planner", { memberships: [{ org_id: "a1", role: "admin", orgs: { id: "a1", name: "Acme Planning", kind: "planner" } }] }, {}]]) {
+    ]) {
     const { h, calls } = await homePage(name, who, rpc);
     assert.doesNotMatch(h, /data-testid="production-home"/, name); assert.match(h, /data-testid="home-stats"/, name);
-    if (name === "dual-role" || name === "planner") assert.ok(!calls.some((c) => c[1] === "is_inhouse_tech"), `${name}: no technician check`);
+    if (name === "dual-role") assert.ok(!calls.some((c) => c[1] === "is_inhouse_tech"), `${name}: no technician check`);
   }
 });
