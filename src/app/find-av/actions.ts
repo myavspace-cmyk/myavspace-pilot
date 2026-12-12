@@ -7,8 +7,10 @@ import { errMsg } from "@/lib/session";
 
 export async function requestQuotes(f: FormData) {
   const planner = await guardPlanner();
-  const sb = await createClient();
   const v = (k: string) => String(f.get(k) ?? "").trim();
+  // Stale form: rendered under another planning company than the one active now. Refuse rather than file it elsewhere.
+  if (planner && v("planner") !== planner) redirect(`/find-av?${new URLSearchParams({ err: "This form was opened in another workspace. Reload the page and try again." })}`);
+  const sb = await createClient();
   const head = v("headcount");
   // Workspaces on: the active planning company is named explicitly. Off: the original function (unchanged behavior).
   const r = await sb.rpc(planner ? "create_brief_for" : "create_brief", {

@@ -25,4 +25,5 @@ begin
   return bid;
 end $$;
 drop function if exists public.create_brief_for(uuid, text, text, text, date, date, int, text[], date, uuid[], text);
+drop function if exists public.create_brief_internal(uuid, text, text, text, date, date, int, text[], date, uuid[], text);
 commit;
