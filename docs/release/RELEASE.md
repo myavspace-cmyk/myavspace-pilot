@@ -40,7 +40,20 @@ Supporting files: `supabase/release/preflight.sql` `56f1e131…0da62`; disable s
    not `beta` (also turns it on for every internal account). `emergency_off` turns it off for everyone. Activation and the floor-plans secret, Edge Function
    deploys and cleanup schedule (`docs/design/floor-plans-activation.md`) are separate approvals.
 
-## 4. Non-destructive rollback (keeps all data)
+## 4. Known limitations (accepted for release, documented)
+- **Show notes (history and recap):** a save is refused if the note changed since the form loaded (fingerprint
+  re-checked on the server). The check and the write are two steps, not one transaction: two saves of the same note
+  within the same instant can still let the later one win. Closing this fully needs a version check inside
+  `save_show_note` (a database change, not in this release).
+- **Landing page admin:** save, publish, restore, load suggested copy and undo are refused if another admin saved the
+  draft since the page loaded (draft last-saved time). Same residual: two writes within the same instant can still
+  race; closing it needs a version check inside `admin_landing_save` / `admin_landing_publish`.
+- **Office actions and in-house technicians:** office pages refuse in-house technicians on the server; the office
+  actions behind them rely on the existing database role checks (unchanged by this release).
+- **Job applications:** re-applying to a job resets a previously rejected application to "applied" (`apply_job`
+  upsert; database change, not in this release).
+
+## 5. Non-destructive rollback (keeps all data)
 In reverse order, as needed: `…brand_overrides_disable.sql` → `…room_floor_plans_disable.sql` (also
 `select cron.unschedule('plans-cleanup')` if it was ever scheduled) → `…room_run_of_show_disable.sql` →
 `…workspaces_flag_disable.sql` → `…create_brief_planner_rollback.sql` (restores the original `create_brief` exactly,
