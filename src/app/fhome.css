@@ -2,9 +2,9 @@
    Brand: purple #8208C9 with black, white and dark gray; 4px corners on every box, tile, chip, button, notice and
    calendar cell in this view (the profile ring stays round). Colors come from scoped tokens so light and dark themes
    follow the app's theme variables (--card, --panel, --line, --ink, --mut). Scoped under .fh / .fh-head only. */
-.fh,.fh-head{--fh-p:#8208C9;--fh-p-h:#6e07ab;--fh-p-ink:#8208C9;--fh-p-soft:color-mix(in srgb,#8208C9 9%,transparent);--fh-r:4px}
-html:root[data-app-theme=dark] .fh,html:root[data-app-theme=dark] .fh-head{--fh-p-ink:#c48af0;--fh-p-soft:color-mix(in srgb,#8208C9 22%,transparent)}
-@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]) .fh,html:root:not([data-app-theme=light]) .fh-head{--fh-p-ink:#c48af0;--fh-p-soft:color-mix(in srgb,#8208C9 22%,transparent)}}
+.fh,.fh-head{--fh-p:var(--brand);--fh-p-h:#6e07ab;--fh-p-ink:var(--brand-ink);--fh-p-soft:color-mix(in srgb,var(--brand) 9%,transparent);--fh-r:4px}
+html:root[data-app-theme=dark] .fh,html:root[data-app-theme=dark] .fh-head{--fh-p-ink:#c48af0;--fh-p-soft:color-mix(in srgb,var(--brand) 22%,transparent)}
+@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]) .fh,html:root:not([data-app-theme=light]) .fh-head{--fh-p-ink:#c48af0;--fh-p-soft:color-mix(in srgb,var(--brand) 22%,transparent)}}
 
 /* Header: leave room for the home watermark (same rule as the shared home's .home-hero .head). */
 .fh-head{padding-right:190px}
