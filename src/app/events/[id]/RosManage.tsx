@@ -8,17 +8,24 @@ import { assignRoom, deleteRoom, renameRoom, setSharing, setTimeZone } from "./r
 type Room = { id: string; name: string; floor: string | null; ros_version: number };
 const ZONES = (() => { try { return Intl.supportedValuesOf("timeZone"); } catch { return ["America/Chicago", "America/New_York", "America/Denver", "America/Los_Angeles", "UTC"]; } })();
 
-export default async function RosManage({ sb, eventId, rooms, tz }: { sb: SupabaseClient; eventId: string; rooms: Room[]; tz: string | null }) {
+export type ManageData = { reqs: { id: string; position: string; work_date: string; room_id: string | null; labor_org: string | null }[]; reqErr: boolean;
+  orgIds: string[]; names: [string, string][]; access: { org_id: string; room_id: string | null; level: string }[] };
+
+/** Loaded by the run-of-show section (so this panel renders synchronously). RLS limits what comes back. */
+export async function loadRosManage(sb: SupabaseClient, eventId: string): Promise<ManageData> {
   const [reqQ, evQ, accQ] = await Promise.all([
     sb.from("staffing_requests").select("id, position, work_date, room_id, labor_org").eq("event_id", eventId).order("work_date").order("position").limit(500),
     sb.from("events").select("planner_org").eq("id", eventId).maybeSingle(),
     sb.from("ros_access").select("org_id, room_id, level").eq("event_id", eventId),
   ]);
-  const reqs = (reqQ.data ?? []) as { id: string; position: string; work_date: string; room_id: string | null; labor_org: string | null }[];
+  const reqs = (reqQ.data ?? []) as ManageData["reqs"];
   const orgIds = [...new Set([(evQ.data as { planner_org?: string } | null)?.planner_org, ...reqs.map((r) => r.labor_org)].filter(Boolean))] as string[];
   const namesQ = orgIds.length ? await sb.from("orgs").select("id, name").in("id", orgIds) : { data: [], error: null };
-  const names = new Map(((namesQ.data ?? []) as { id: string; name: string }[]).map((o) => [o.id, o.name]));
-  const access = (accQ.data ?? []) as { org_id: string; room_id: string | null; level: string }[];
+  return { reqs, reqErr: !!reqQ.error, orgIds, names: ((namesQ.data ?? []) as { id: string; name: string }[]).map((o) => [o.id, o.name]), access: (accQ.data ?? []) as ManageData["access"] };
+}
+
+export default function RosManage({ eventId, rooms, tz, data }: { eventId: string; rooms: Room[]; tz: string | null; data: ManageData }) {
+  const { reqs, orgIds, access } = data; const names = new Map(data.names);
   const roomName = (id: string | null) => (id ? rooms.find((r) => r.id === id)?.name ?? "a removed room" : "All rooms");
   const H = <input type="hidden" name="event" value={eventId} />;
   const versions = JSON.stringify(Object.fromEntries(rooms.map((r) => [r.id, r.ros_version])));
@@ -35,7 +42,7 @@ export default async function RosManage({ sb, eventId, rooms, tz }: { sb: Supaba
             <label className="small"><input type="checkbox" name="detach" /> also clear crew assignments</label><button className="btn sm">Remove</button></form>
         </div>))}
       <h3 className="small" style={{ marginTop: 12 }}>Crew positions by room</h3>
-      {reqQ.error ? <div className="flash err" role="alert">Couldn&apos;t load crew positions.</div> : reqs.length === 0 ? <p className="small mut">No crew positions yet.</p> : (
+      {data.reqErr ? <div className="flash err" role="alert">Couldn&apos;t load crew positions.</div> : reqs.length === 0 ? <p className="small mut">No crew positions yet.</p> : (
         <table className="stack"><thead><tr><th>Position</th><th>Day</th><th>Room</th></tr></thead><tbody>{reqs.map((q) => (
           <tr key={q.id} data-testid="ros-assign"><td data-l="Position">{q.position}</td><td data-l="Day">{fmtDate(q.work_date)}</td>
             <td data-l="Room"><form action={assignRoom} className="inl">{H}<input type="hidden" name="request" value={q.id} />

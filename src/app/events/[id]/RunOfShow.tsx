@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fmtDate } from "@/app/Shell";
 import { formatRos } from "@/lib/ros";
 import { importRosCsv, saveRosDay, saveRosRoom } from "./ros-actions";
-import RosManage from "./RosManage";
+import RosManage, { loadRosManage } from "./RosManage";
 
 // Show page: rooms and their run of show (feature "ros", ships off). Fail-closed: if the flag check errors or is off,
 // nothing renders. Rows come through row-level security, so each person sees only the rooms they may see.
@@ -32,6 +32,7 @@ export default async function RunOfShow({ sb, eventId, start, end, selRoom, selD
   const truncated = new Set(rooms0.filter((_, i) => { const q = perRoom[i]; const n = (q.data ?? []).length; return n > MAX_ITEMS || (q.count ?? n) > n; }).map((r) => r.id));
   if (roomsQ.error || itemsErr) return <section className="box sec" id="run-of-show"><div className="bh"><h2>Run of show</h2></div><div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load the run of show. Refresh the page to try again.</div></section>;
   const rooms = rooms0;
+  const manage = addQ.data === true && rooms0.length > 0 ? await loadRosManage(sb, eventId) : null;
   const moreRooms = (roomsQ.count ?? rooms.length) > rooms.length;
   const edit = new Map(await Promise.all(rooms.map(async (r) => [r.id, (await sb.rpc("ros_can_edit", { p_event: eventId, p_room: r.id })).data === true] as const)));
   const tz = (tzQ.data as string | null) ?? "the show's time zone";
@@ -70,7 +71,7 @@ export default async function RunOfShow({ sb, eventId, start, end, selRoom, selD
       })}
       {moreRooms && <p className="small mut" data-testid="ros-more-rooms">Showing the first {MAX_ROOMS} rooms.</p>}
       <p className="small"><a href={`/events/${eventId}/run-of-show?day=${day}`} target="_blank" rel="noopener noreferrer" data-testid="ros-print">Printable run of show for {fmtDate(day)}</a></p>
-      {addQ.data === true && rooms.length > 0 && <RosManage sb={sb} eventId={eventId} rooms={rooms} tz={(tzQ.data as string | null) ?? null} />}
+      {manage && <RosManage eventId={eventId} rooms={rooms} tz={(tzQ.data as string | null) ?? null} data={manage} />}
       {addQ.data === true && (
         <form action={saveRosRoom} className="inl" data-testid="ros-add-room">
           <input type="hidden" name="event" value={eventId} />
