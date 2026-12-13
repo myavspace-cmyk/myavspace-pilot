@@ -300,3 +300,58 @@ test("Account cards match sign-up and company roles", { skip }, () => {
   const sub = L.PLATFORM_DEFAULT.roles.subtitle; assert.ok(sub.length <= 200, "roles subtitle fits the editor");
   for (const c of L.PLATFORM_DEFAULT.roles.cards) assert.ok(c.who.length <= 160, `${c.key}: description fits the editor`);
 });
+
+// The REAL published document (version 3, read from the pilot with a read-only query on 2026-12-13; draft = published).
+// Walks the founder's publishing path: load suggested copy -> preview (the real admin preview route) -> undo / publish ->
+// restore. Also checks compatibility: the old document renders with every approved photo and working links.
+const V3 = JSON.parse(readFileSync(new URL("./fixtures/landing-published-v3.json", import.meta.url), "utf8"));
+const PUBLIC = { ...V3, pages: [], contact: LIVE.contact };
+const emit = (name, out) => { if (process.env.GITHUB_ACTIONS) console.log(`RENDER-HTML landing-${name} ${Buffer.from(out).toString("base64")}`); return out; };
+const hrefs = (h) => [...new Set([...h.matchAll(/ href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&")))];
+const routeExists = (p) => { const path = p.split(/[?#]/)[0].replace(/^\/+|\/+$/g, ""); return path === "" ? existsSync("src/app/page.tsx") : existsSync(join("src/app", path, "page.tsx")) || existsSync(join("src/app", path, "route.ts")); };
+
+test("Published v3 content: renders unchanged copy with all approved photos, every link goes somewhere real", { skip }, () => {
+  const h = page("v3-published", PUBLIC); const t = text(h);
+  assert.match(t, /THE AV INDUSTRY MARKETPLACE/, "live headline unchanged until an admin publishes");
+  assert.equal(count(h, "lp-role"), 8); assert.equal(count(h, "lp-step"), 6);
+  for (const c of V3.explore.categories) assert.ok(t.includes(c.title), `${c.key} category kept`);
+  assert.match(t, /Warehouse Management/);
+  const imgs = [...h.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
+  assert.ok(imgs.length >= 16, "hero, 9 category and 6 strip photos");
+  for (const i of imgs) { const src = / src="([^"]*)"/.exec(i)?.[1] ?? ""; assert.match(src, /^\/brand\/[A-Za-z0-9_.-]+$/, `built-in photo: ${src}`); assert.ok(existsSync(join("public", src)), `${src} exists`); }
+  for (const i of imgs) for (const m of (/ srcSet="([^"]*)"/.exec(i)?.[1] ?? "").matchAll(/(\/brand\/[^\s,]+)/g)) assert.ok(existsSync(join("public", m[1])), `${m[1]} exists`);
+  for (const l of hrefs(h)) {
+    if (l.startsWith("#")) assert.ok(h.includes(` id="${l.slice(1)}"`), `anchor ${l} has a target`);
+    else if (l.startsWith("/") && !l.startsWith("/brand/")) assert.ok(routeExists(l), `link ${l} goes to a page`);
+    else assert.match(l, /^(https:\/\/|mailto:|\/brand\/)/, `link ${l}`);
+  }
+  for (const p of ["/signup", "/login"]) assert.ok(hrefs(h).includes(p), `${p} call to action present`);
+});
+
+test("Publishing path on the real v3 document: load suggested copy, preview, undo, publish, restore", { skip: skip || !actions }, async () => {
+  const loaded = await act(actions.loadSuggestedCopy, {}, { draft: V3, unpublished_changes: false });
+  assert.equal(loaded.saves.length, 1, "draft saved once (no confirmation needed: no unpublished work)"); const d = loaded.saves[0];
+  assert.equal(d.hero.title1, L.SUGGESTED_COPY.hero.title1); assert.equal(d.hero.title2, L.SUGGESTED_COPY.hero.title2); assert.equal(d.join.title2, L.SUGGESTED_COPY.join.title2);
+  for (const k of ["image", "image_alt", "join_label", "login_label", "show_phones", "phone1_image", "phone2_image"]) assert.deepEqual(d.hero[k], V3.hero[k], `hero.${k} kept`);
+  for (const k of ["explore", "strip", "footer", "login", "banner"]) assert.deepEqual(d[k], V3[k], `${k} not overwritten`);
+  assert.equal(d.join.cta_label, V3.join.cta_label, "CTA label kept"); assert.equal(d.join.show, V3.join.show);
+  assert.deepEqual(d.previous_copy.hero, { title1: V3.hero.title1, title2: V3.hero.title2, tagline: V3.hero.tagline, body: V3.hero.body }, "undo copy kept");
+  assert.ok(JSON.stringify(d).length < 60000, "fits landing_check's 60,000-character limit");
+  // Preview: the real admin preview route renders the draft (what the founder sees before publishing).
+  const { default: Preview } = await import("../../src/app/admin/content/landing/preview/page.tsx");
+  globalThis.__TEST_SESSION__ = { supabase: fakeSupabase({ rpc: { admin_landing: { data: { draft: d }, error: null }, landing_public: { data: PUBLIC, error: null } } }) };
+  const ph = emit("v3-suggested-preview", render(await Preview())); const pt = text(ph);
+  assert.match(pt, /ONE INDUSTRY\. ONE CONNECTED ECOSYSTEM\. ENDLESS POSSIBILITIES\./); assert.match(pt, /JOIN THE CONNECTED LIVE EVENTS INDUSTRY/);
+  assert.doesNotMatch(pt, /THE AV INDUSTRY MARKETPLACE|OPEN MARKETPLACE/); assert.doesNotMatch(ph, /previous_copy/);
+  for (const c of V3.explore.categories) assert.ok(pt.includes(c.title), `${c.key} category still in preview`);
+  // Undo puts the exact old text back.
+  const undone = await act(actions.undoSuggestedCopy, {}, { draft: d, unpublished_changes: true });
+  const u = undone.saves[0]; assert.deepEqual(u.hero, V3.hero); assert.deepEqual(u.join, V3.join); assert.deepEqual(u.ecosystem, V3.ecosystem); assert.equal(u.previous_copy, undefined);
+  // Publish strips the undo copy first, then publishes.
+  const pub = await act(actions.publishLanding, {}, { draft: d, unpublished_changes: true });
+  assert.equal(pub.saves[0].previous_copy, undefined); assert.ok(pub.published); assert.match(pub.to, /Published \(version 4\)/);
+  // Rollback: restoring version 3 copies it into the draft (then publish again).
+  const sb = fakeSupabase({ rpc: { admin_landing: { data: { draft: d, unpublished_changes: false }, error: null } } }); globalThis.__TEST_SESSION__ = { supabase: sb };
+  const fd = new FormData(); fd.set("was", ""); fd.set("version", "3"); let to = ""; try { await actions.restoreLanding(fd); } catch (e) { to = decodeURIComponent(String(e.message).replace(/\+/g, " ")); }
+  assert.deepEqual(sb.calls.find((c) => c[1] === "admin_landing_restore")?.[2], { p_version: 3 }); assert.match(to, /Version 3 copied into the draft/);
+});

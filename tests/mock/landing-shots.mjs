@@ -13,7 +13,8 @@ const b = await pw.chromium.launch({ executablePath: process.env.CHROME_PATH });
 let fails = 0, n = 0; const ok = (c, m) => { if (!c) { fails++; console.log("FAIL: " + m); } };
 for (const f of readdirSync(IN).filter((x) => x.endsWith(".html")).sort()) {
   const name = f.replace(/\.html$/, "");
-  const html = readFileSync(join(IN, f), "utf8").replaceAll('src="/', 'src="./').replaceAll('href="/brand', 'href="./brand');
+  const html = readFileSync(join(IN, f), "utf8").replaceAll('src="/', 'src="./').replaceAll('href="/brand', 'href="./brand')
+    .replace(/(srcset|srcSet)="([^"]*)"/g, (_, k, v) => `${k}="${v.replace(/(^|,\s*)\//g, "$1./")}"`); // srcset too, or photos show as broken
   const file = join(OUT, `${name}.page.html`);
   writeFileSync(file, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${base}"><style>body{margin:0}${css}</style></head><body>${html}</body></html>`);
   for (const [vw, width] of [["phone", 390], ["tablet", 820], ["desktop", 1366]]) {
