@@ -44,7 +44,7 @@ for (const f of readdirSync(IN).filter((x) => x.endsWith(".html")).sort()) {
       const overflowing = [...document.querySelectorAll(`${S} *`)].filter((e) => e.getBoundingClientRect().right > de.clientWidth + 1).map((e) => e.className || e.tagName).slice(0, 3);
       const radii = [...new Set([...document.querySelectorAll(isPage ? ".fx .box, .fx .chip, .fx .btn, .fx .empty, .fx .flash, .fx input:not([type=checkbox]):not([type=radio])" : ".fh .box, .fh-tile, .fh .chip, .fh .btn, .fh .empty, .fh .flash, .fh-change, .fh-date")].map((e) => getComputedStyle(e).borderTopLeftRadius))];
       const blue = [...document.querySelectorAll(`${S} a`)].filter((e) => getComputedStyle(e).color === "rgb(0, 0, 238)").length;
-      if (isPage) return { overflow: de.scrollWidth - de.clientWidth, overflowing, radii, blue, links: [...document.querySelectorAll(".fx a, .fx button")].filter((e) => e.getClientRects().length).length, isPage };
+      if (isPage) return { overflow: de.scrollWidth - de.clientWidth, overflowing, radii, blue, links: [...document.querySelectorAll(".fx a, .fx button")].filter((e) => e.getClientRects().length && !e.disabled).length, isPage };
       const cals = [...document.querySelectorAll(".fh-cal-box")].filter((e) => getComputedStyle(e).display !== "none");
       const calAfterOffers = cals.length === 1 && (cals[0].getBoundingClientRect().top > document.querySelector('[data-testid="pending-offers"]').getBoundingClientRect().top);
       const calTop = cals[0] ? Math.round(cals[0].getBoundingClientRect().top) : -1;

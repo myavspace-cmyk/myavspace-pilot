@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/session";
 import { saveNote } from "@/app/history/actions";
 import { saveCrewReview } from "@/app/pro/actions";
 import { SCORE } from "@/lib/pro";
+import { noteVersion, type NoteFields } from "@/lib/note-version";
 
 // Show recap: the numbers for a finished show, plus notes for next time (yours and your company's shared notes).
 type Recap = { crew_people: number; shifts: number; hours_approved: number; hours_waiting: number; late_checkins: number; gear_units: number; gear_returned: number;
@@ -18,7 +19,7 @@ export default async function RecapPage({ params, searchParams }: { params: Prom
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const s = await requireUser();
   const sb = s.supabase;
-  const [{ data: ev }, { data: today }, recap, { data: mine }, { data: shared }] = await Promise.all([
+  const [{ data: ev }, { data: today }, recap, { data: mine, error: mineErr }, { data: shared }] = await Promise.all([
     sb.from("events").select("id, name, venue, city, start_date, end_date").eq("id", id).maybeSingle(),
     sb.rpc("pilot_today"),
     sb.rpc("show_recap", { p_event: id }),
@@ -63,9 +64,9 @@ export default async function RecapPage({ params, searchParams }: { params: Prom
       <div className="grid g2">
         <section className="box" data-testid="recap-my-notes">
           <div className="bh"><h2>Your notes</h2></div>
-          {!ended ? <div className="empty">Notes open after the show ends.</div> : (
+          {!ended ? <div className="empty">Notes open after the show ends.</div> : mineErr ? <div className="flash err" role="alert" data-testid="notes-error">Your saved notes couldn&apos;t load, so editing is paused to avoid overwriting them. Refresh to try again.</div> : (
             <form action={saveNote} className="form">
-              <input type="hidden" name="event" value={id} /><input type="hidden" name="back" value="recap" />
+              <input type="hidden" name="event" value={id} /><input type="hidden" name="back" value="recap" /><input type="hidden" name="was" value={noteVersion((mine ?? null) as NoteFields)} />
               <label className="f full">What went well<textarea name="well" rows={2} maxLength={2000} defaultValue={mine?.went_well ?? ""} /></label>
               <label className="f full">What to improve<textarea name="improve" rows={2} maxLength={2000} defaultValue={mine?.improve ?? ""} /></label>
               <label className="f full">Remember for next time<textarea name="remember" rows={2} maxLength={2000} defaultValue={mine?.remember ?? ""} placeholder="e.g. Dock B closes at 6 pm. Ask for the freight elevator key." data-testid="recap-remember" /></label>

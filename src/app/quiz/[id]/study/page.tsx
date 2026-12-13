@@ -1,3 +1,4 @@
+import { showFreelancerHome } from "@/lib/freelancer-home";
 import Link from "next/link";
 import Shell, { fmtDate, fmtTime } from "@/app/Shell";
 import { requireUser } from "@/lib/session";
@@ -24,7 +25,7 @@ export default async function Study({ params }: { params: Promise<{ id: string }
   const label = pos?.acronym ?? pos?.title ?? "";
   const has = sections.length > 0 || mats.length > 0;
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/quiz" title="Study guide">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} active="/quiz" title="Study guide">
       <div className="head"><div><h1>{pos ? `${label} study guide` : "Study guide"}</h1>
         <p className="sub"><Link href="/quiz">← All quizzes</Link>{pos?.acronym ? ` · ${pos.title}` : ""}</p></div></div>
       {!has || !qz ? <div className="empty">There&apos;s no study guide for this position yet.</div> : <>
