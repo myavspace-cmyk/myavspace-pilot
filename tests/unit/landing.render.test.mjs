@@ -112,6 +112,7 @@ test("Explore the Industry: a photo on every category card, Warehouse Management
   const cats = [...h.matchAll(/src="(\/brand\/lp-cat-[a-z-]+-800\.webp)"/g)].map((m) => m[1]); assert.equal(new Set(cats).size, 9, "nine distinct photos");
   for (const m of h.matchAll(/\/brand\/lp-[a-z-]+-(?:480|800)\.webp/g)) assert.ok(existsSync(join("public", m[0])), `${m[0]} exists`);
   assert.equal(count(h, "lp-strip-photo"), 6, "photo strip filled"); assert.doesNotMatch(h, /lp-strip-fill/);
+  assert.match(h, /src="\/brand\/lp-strip-cameras-800\.webp" [^>]*alt="Cameras"/, "the Cameras cell shows a camera operator");
   for (const m of h.matchAll(/<img [^>]*lp-(?:cat|strip)-[^>]*>/g)) { assert.match(m[0], /loading="lazy"/); assert.match(m[0], /srcset="[^"]+480w[^"]+800w"/i); assert.match(m[0], /width="800" height="600"/); }
   const up = page("photo-upload", { ...c, explore: { ...c.explore, categories: c.explore.categories.map((x) => x.key === "crew" ? { ...x, image: "/brand/mine.webp", image_alt: "Our crew" } : x) } });
   assert.match(up, /src="\/brand\/mine\.webp" alt="Our crew"/, "an uploaded photo wins"); assert.doesNotMatch(up, /lp-cat-crew-800/);

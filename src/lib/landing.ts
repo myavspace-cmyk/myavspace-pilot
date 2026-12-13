@@ -29,7 +29,7 @@ export const CATEGORY_PHOTOS: Record<string, Photo> = {
   staging: photo("cat-staging"), event_services: photo("cat-event-services"), business: photo("cat-business"), venues: photo("cat-venues"), repair: photo("cat-repair"),
 };
 const STRIP_PHOTOS: [RegExp, Photo][] = [
-  [/camera|video|screen|led|projection/i, photo("strip-screens")], [/stage|rigging|truss/i, photo("strip-stages")],
+  [/camera|video|filming|broadcast/i, photo("strip-cameras")], [/screen|led|projection/i, photo("strip-screens")], [/stage|rigging|truss/i, photo("strip-stages")],
   [/warehouse|inventory|storage/i, photo("strip-warehouse")], [/transport|truck|logistic|freight/i, photo("strip-transportation")],
   [/equipment|gear|rental|lighting|audio/i, photo("strip-equipment")], [/conference|meeting|event|venue/i, photo("strip-conferences")],
   [/crew|team|people|staff|professional/i, photo("strip-crew")],
