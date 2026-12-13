@@ -1,6 +1,6 @@
 // Minimal stand-in for the Supabase client used by server components: from(table) returns a chainable builder that
 // resolves to the fixture for that table; rpc(name) resolves to the fixture for that function. Records every call.
-export function fakeSupabase({ tables = {}, rpc = {} } = {}) {
+export function fakeSupabase({ tables = {}, rpc = {}, user = { id: "u1" }, storage = {}, functions = {} } = {}) {
   const calls = [];
   const from = (table) => {
     const b = {};
@@ -9,5 +9,10 @@ export function fakeSupabase({ tables = {}, rpc = {} } = {}) {
     b.then = (res, rej) => Promise.resolve(tables[table] ?? { data: [], error: null }).then(res, rej);
     return b;
   };
-  return { from, rpc: (name, args) => { calls.push(["rpc", name, args]); return Promise.resolve(rpc[name] ?? { data: null, error: null }); }, calls };
+  const auth = { getUser: async () => ({ data: { user }, error: null }) };
+  // storage.from(bucket).createSignedUrl / functions.invoke: fixtures keyed by method or function name.
+  const st = { from: (bucket) => ({ createSignedUrl: (path, exp) => { calls.push(["storage", bucket, "createSignedUrl", path, exp]);
+    return Promise.resolve(storage.createSignedUrl ?? { data: { signedUrl: `https://signed.test/${bucket}/${path}` }, error: null }); } }) };
+  const fn = { invoke: (name, opts) => { calls.push(["functions", name, opts]); return Promise.resolve(functions[name] ?? { data: { ok: true }, error: null }); } };
+  return { auth, from, storage: st, functions: fn, rpc: (name, args) => { calls.push(["rpc", name, args]); return Promise.resolve(rpc[name] ?? { data: null, error: null }); }, calls };
 }
