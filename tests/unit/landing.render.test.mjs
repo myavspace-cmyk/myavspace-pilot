@@ -4,7 +4,7 @@
 // Runs in CI; skipped locally without node_modules.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fakeSupabase } from "./support/fake-supabase.mjs";
 
@@ -308,7 +308,12 @@ const V3 = JSON.parse(readFileSync(new URL("./fixtures/landing-published-v3.json
 const PUBLIC = { ...V3, pages: [], contact: LIVE.contact };
 const emit = (name, out) => { if (process.env.GITHUB_ACTIONS) console.log(`RENDER-HTML landing-${name} ${Buffer.from(out).toString("base64")}`); return out; };
 const hrefs = (h) => [...new Set([...h.matchAll(/ href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&")))];
-const routeExists = (p) => { const path = p.split(/[?#]/)[0].replace(/^\/+|\/+$/g, ""); return path === "" ? existsSync("src/app/page.tsx") : existsSync(join("src/app", path, "page.tsx")) || existsSync(join("src/app", path, "route.ts")); };
+// A path resolves to src/app/<segments>/page.tsx, where a segment may also match one dynamic [param] folder.
+const routeExists = (p) => {
+  let dirs = ["src/app"];
+  for (const seg of p.split(/[?#]/)[0].split("/").filter(Boolean)) dirs = dirs.flatMap((d) => existsSync(join(d, seg)) ? [join(d, seg)] : existsSync(d) ? readdirSync(d).filter((x) => /^\[[^.\]]+\]$/.test(x)).map((x) => join(d, x)) : []);
+  return dirs.some((d) => existsSync(join(d, "page.tsx")) || existsSync(join(d, "route.ts")));
+};
 
 test("Published v3 content: renders unchanged copy with all approved photos, every link goes somewhere real", { skip }, () => {
   const h = page("v3-published", PUBLIC); const t = text(h);
@@ -326,6 +331,8 @@ test("Published v3 content: renders unchanged copy with all approved photos, eve
     else assert.match(l, /^(https:\/\/|mailto:|\/brand\/)/, `link ${l}`);
   }
   for (const p of ["/signup", "/login"]) assert.ok(hrefs(h).includes(p), `${p} call to action present`);
+  const legal = readFileSync("src/app/legal/[doc]/page.tsx", "utf8");
+  for (const l of hrefs(h).filter((x) => x.startsWith("/legal/"))) assert.match(legal, new RegExp(`[{,]\\s*${l.slice(7)}:`), `${l} is a known legal document`);
 });
 
 test("Publishing path on the real v3 document: load suggested copy, preview, undo, publish, restore", { skip: skip || !actions }, async () => {
