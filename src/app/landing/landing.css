@@ -31,7 +31,7 @@
 .lp-hero-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(0,0,0,.88) 0%,rgba(0,0,0,.66) 34%,rgba(0,0,0,.22) 62%,rgba(0,0,0,0) 85%),linear-gradient(0deg,var(--bg) 0%,rgba(7,5,11,0) 18%)}
 .lp-top{display:flex;justify-content:flex-end;align-items:center;padding:18px clamp(20px,5vw,64px)}
 .lp-logo-sm{height:34px;width:auto;display:block}.lp-logo-link{display:inline-flex}
-.lp-top-links{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600}.lp-top-links>a:first-child{margin-right:10px}.lp-top-links>a:first-child{text-decoration:none;opacity:.9}
+.lp-top-links{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600}.lp-top-links>a:not(.lp-btn){margin-right:4px}.lp-top-links>a:not(.lp-btn){text-decoration:none;opacity:.9}
 .lp-hero-in{flex:1;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:40px;align-items:center;padding:8px clamp(20px,5vw,64px) 56px;max-width:1360px;width:100%;margin:0 auto}
 .lp-logo{width:min(250px,60%);height:auto;display:block;margin-bottom:22px}
 .lp-h1,.lp-h2{font-family:"Playfair Display",Georgia,serif;font-weight:900;letter-spacing:.005em;line-height:1;margin:0;text-transform:uppercase}
@@ -115,7 +115,7 @@ a.lp-cat:hover{transform:translateY(-4px);border-color:rgba(176,102,245,.7);box-
 @media (max-width:980px){.lp-hero-shade{background:linear-gradient(90deg,rgba(0,0,0,.82) 0%,rgba(0,0,0,.55) 55%,rgba(0,0,0,.3) 100%),linear-gradient(0deg,var(--bg) 0%,rgba(7,5,11,0) 22%)}.lp-hero-in{grid-template-columns:minmax(0,1fr)}.lp-h1{font-size:clamp(34px,7vw,64px)}.lp-phones{height:540px}.lp-two{grid-template-columns:minmax(0,1fr)}.lp-eco svg{max-width:520px}
   .lp-strip{grid-template-columns:repeat(3,minmax(0,1fr))}.lp-foot-in{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){.lp-cats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.lp-cat{height:190px}.lp-cat-body{padding:12px;gap:6px}.lp-cat-ico{width:36px;height:36px}
-  .lp-top-links>a:first-child{display:none}.lp-top{padding:14px 20px}.lp-top-links{gap:10px}.lp-top-links .lp-btn-sm{padding:0 14px}
+  .lp-top-links>a:not(.lp-btn){display:none}.lp-top{padding:14px 20px}.lp-top-links{gap:10px}.lp-top-links .lp-btn-sm{padding:0 14px}
   .lp-phones{height:400px;width:340px;max-width:100%}.lp-h1 span{white-space:normal}.lp-logo{width:170px;margin-bottom:16px}
   .lp-phone{width:172px;height:362px;border-radius:28px;padding:7px}.lp-screen{border-radius:22px;font-size:9px;padding:10px 8px;gap:6px}.lp-phone-b{top:34px}.lp-phone-b .lp-screen{padding-left:14px}
   .ph-tile{padding:7px 6px;gap:4px}.ph-tile span{font-size:9px}.ph-tile svg{width:15px;height:15px}.ph-title{font-size:12px}.ph-h{font-size:10.5px}.ph-chip{font-size:9px;padding:3px 7px}.ph-card-body b{font-size:9.5px}.ph-card-body span{font-size:8.5px}
@@ -125,3 +125,42 @@ a.lp-cat:hover{transform:translateY(-4px);border-color:rgba(176,102,245,.7);box-
 @media (prefers-reduced-motion:reduce){.lp-eco-line{animation:none}.lp *{transition:none!important}}
 /* Less empty space between the hero and the first section */
 .lp-hero + .lp-sec,.lp-hero + .lp-banner + .lp-sec{padding-top:clamp(24px,3.5vw,44px)}
+
+/* Landing redesign: example show panel, pilot note, account types, show flow. Same tokens, 4px corners. */
+.lp-example{margin:0;justify-self:center;width:min(500px,100%);background:rgba(14,10,21,.88);border:1px solid var(--line);border-radius:4px;padding:20px;box-shadow:0 30px 70px rgba(0,0,0,.5)}
+.lp-example .lp-phones-note{position:static;margin:14px 0 0;text-align:right}
+.lp-example-shot{display:block;width:100%;height:auto;border-radius:4px}
+.lp-ex-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.lp-ex-head b{display:block;font:800 20px/1.2 "Playfair Display",Georgia,serif}.lp-ex-head span{color:var(--mut);font-size:13px}
+.lp-ex-chip{flex:none;border-radius:4px;padding:3px 9px;font-size:12px!important;font-weight:700;background:rgba(130,8,201,.28);color:#e7ccff!important}
+.lp-ex-steps{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:0}
+.lp-ex-steps li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:12px;padding:9px 0;position:relative}
+.lp-ex-steps li:not(:last-child)::before{content:"";position:absolute;left:10px;top:31px;bottom:-9px;width:2px;background:var(--line)}
+.lp-ex-steps b{display:block;font-size:15px}.lp-ex-steps li>span:nth-child(2) span{color:var(--mut);font-size:13px}
+.lp-ex-dot{width:22px;height:22px;border-radius:4px;display:grid;place-items:center;border:2px solid var(--line);background:#0e0a15}
+.lp-ex-done .lp-ex-dot{background:var(--p);border-color:var(--p);color:#fff}
+.lp-ex-now .lp-ex-dot{border-color:var(--pt);box-shadow:0 0 0 4px rgba(176,102,245,.22)}.lp-ex-now b{color:var(--pt)}
+.lp-ex-next b{color:#ddd6e8}
+.lp-ex-teams{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.lp-ex-teams span{border:1px solid var(--line);border-radius:4px;padding:3px 9px;font-size:12px;color:#d8cfe6}
+.lp-pilot{margin:0;padding:12px clamp(20px,5vw,64px);background:rgba(130,8,201,.16);border-top:1px solid var(--line);border-bottom:1px solid var(--line);color:#efe6fb;font-size:15px;text-align:center}
+.lp-pilot b{display:inline-block;margin-right:10px;border-radius:4px;padding:1px 8px;background:var(--p);color:#fff;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.lp-roles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.lp-role{background:rgba(15,8,24,.82);border:1px solid var(--line);border-radius:4px;padding:22px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.lp-role h3{margin:6px 0 0;font:800 22px/1.2 "Playfair Display",Georgia,serif}
+.lp-role-who{margin:0;color:var(--mut);font-size:15px}
+.lp-role-list{margin:8px 0 0!important;gap:9px!important}.lp-role-list li{font-size:15px;overflow-wrap:anywhere}
+.lp-planned{color:#cfc5dc}.lp-planned .lp-soon{position:static;margin-right:8px;flex:none}
+.lp-how-sec{background:rgba(10,5,18,.45)}
+.lp-flow{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;counter-reset:f}
+.lp-flow li{position:relative;display:flex;flex-direction:column;gap:6px;padding:20px 18px;border:1px solid var(--line);border-radius:4px;background:rgba(15,8,24,.82);min-width:0}
+.lp-flow li:not(:last-child)::after{content:"";position:absolute;top:36px;right:-15px;width:16px;height:2px;background:var(--pt)}
+.lp-flow b{font-size:17px}.lp-flow li>span:last-child{color:var(--mut);font-size:14.5px}
+.lp-flow-n{width:30px;height:30px;border-radius:4px;display:grid;place-items:center;background:var(--p);font-weight:800}
+.lp-flow-note{margin:22px 0 0;color:var(--mut);font-size:16px;max-width:820px}
+.lp-closed{margin:12px 0 0;color:#ffd7a8;font-size:14px}
+@media (max-width:1100px){.lp-roles{grid-template-columns:repeat(2,minmax(0,1fr))}.lp-flow{grid-template-columns:repeat(2,minmax(0,1fr))}.lp-flow li::after{display:none}}
+@media (max-width:640px){.lp-roles,.lp-flow{grid-template-columns:minmax(0,1fr)}.lp-nav-x{display:none}.lp-ex-head{flex-direction:column}}
+.lp-role-list{grid-template-columns:minmax(0,1fr)!important}
+/* Long headlines (e.g. "FROM THE FIRST QUOTE") wrap instead of running under the example panel. */
+.lp-hero-copy{min-width:0}.lp-h1 span{white-space:normal;text-wrap:balance}
+.lp-shots{display:grid;gap:12px}
