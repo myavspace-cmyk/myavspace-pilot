@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
 import { adminRedirectFor } from "@/lib/admin";
-import { LIMITS, PLATFORM_DEFAULT, SUGGESTED_COPY, platformOf, type LandingContent } from "@/lib/landing";
+import { LIMITS, PLATFORM_DEFAULT, SUGGESTED_COPY, categoriesOf, platformOf, type LandingContent } from "@/lib/landing";
 
 const HERE = "/admin/content/landing";
 const v = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -32,7 +32,8 @@ export async function saveLanding(f: FormData) {
   const sb = await createClient();
   const data = await fresh(sb, f);
   const d = (data as { draft: LandingContent }).draft;
-  const cats = d.explore.categories.map((c) => ({
+  // categoriesOf adds Warehouse Management to a draft saved before it existed, so the editor's fields for it are kept.
+  const cats = categoriesOf(d).map((c) => ({
     ...c, title: v(f, `cat_${c.key}_title`), desc: v(f, `cat_${c.key}_desc`), image: v(f, `cat_${c.key}_image`), image_alt: v(f, `cat_${c.key}_alt`),
     link: v(f, `cat_${c.key}_link`), show: on(f, `cat_${c.key}_show`), order: Number(v(f, `cat_${c.key}_order`) || 0),
   })).sort((a, b) => a.order - b.order).map(({ order: _o, ...c }) => c); // eslint-disable-line @typescript-eslint/no-unused-vars

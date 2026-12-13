@@ -2,7 +2,7 @@ import Link from "next/link";
 import Shell from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
-import { LIMITS, LOGIN_DEFAULT, platformOf, type LandingContent } from "@/lib/landing";
+import { CATEGORY_PHOTOS, LIMITS, LOGIN_DEFAULT, categoriesOf, platformOf, type LandingContent } from "@/lib/landing";
 import { PROVIDERS, configuredProviders } from "@/lib/auth-providers";
 import SiteImageInput from "./SiteImageInput";
 import { loadSuggestedCopy, publishLanding, restoreLanding, saveLanding, undoSuggestedCopy } from "./actions";
@@ -20,6 +20,8 @@ export default async function LandingEditor({ searchParams }: { searchParams: Pr
   const d = a?.draft;
   const lg = { ...LOGIN_DEFAULT, ...(d?.login ?? {}) };
   const pf = d ? platformOf(d) : null;
+  // Includes Warehouse Management when the saved draft predates it; saving the draft stores it.
+  const cats = d ? categoriesOf(d) : [];
   const Show = ({ name, on, label = "Show this section" }: { name: string; on: boolean; label?: string }) =>
     <label className="f row small full" style={{ gap: 6 }}><input type="checkbox" name={name} value="1" defaultChecked={on} style={{ width: "auto" }} /> {label}</label>;
   return (
@@ -95,27 +97,27 @@ export default async function LandingEditor({ searchParams }: { searchParams: Pr
             <label className="f">Link text<input name="b_label" maxLength={30} defaultValue={d.banner.link_label} /></label>
           </div></details>
 
-          <details className="box sec"><summary><b>Explore the Industry</b> ({d.explore.categories.filter((c) => c.show).length} categories shown)</summary><div className="form" style={{ marginTop: 12 }}>
+          <details className="box sec"><summary><b>Explore the Industry</b> ({cats.filter((c) => c.show).length} categories shown)</summary><div className="form" style={{ marginTop: 12 }}>
             <Show name="e_show" on={d.explore.show} />
             <label className="f">Title<input name="e_title" maxLength={60} defaultValue={d.explore.title} /></label>
             <label className="f">Subtitle<input name="e_sub" maxLength={140} defaultValue={d.explore.subtitle} /></label>
-            <p className="small mut full" style={{ margin: 0 }}>A category without a link shows &quot;Coming soon&quot; and isn&apos;t clickable. Order: lower numbers show first.</p>
-            {d.explore.categories.map((c, i) => <fieldset key={c.key} className="full" style={{ border: "1px solid var(--line)", borderRadius: 10, padding: 12 }}>
-              <legend className="small"><b>{c.title}</b></legend>
+            <p className="small mut full" style={{ margin: 0 }}>A category without a link shows &quot;Coming soon&quot; and isn&apos;t clickable. Order: lower numbers show first. Leave a photo empty to use the built-in photograph for that category.</p>
+            {cats.map((c, i) => <fieldset key={c.key} className="full" style={{ border: "1px solid var(--line)", borderRadius: 10, padding: 12 }}>
+              <legend className="small"><b>{c.title}</b>{!d.explore.categories.some((x) => x.key === c.key) && <> <span className="chip amber" data-testid="cat-new">New, saved with the draft</span></>}</legend>
               <div className="form">
                 <label className="f">Title<input name={`cat_${c.key}_title`} required maxLength={40} defaultValue={c.title} /></label>
                 <label className="f">Order<input name={`cat_${c.key}_order`} type="number" defaultValue={i + 1} min={1} max={20} /></label>
                 <label className="f full">Description<input name={`cat_${c.key}_desc`} maxLength={200} defaultValue={c.desc} /></label>
                 <label className="f">Link (/page or https://…; blank = coming soon)<input name={`cat_${c.key}_link`} maxLength={300} defaultValue={c.link} /></label>
                 <Show name={`cat_${c.key}_show`} on={c.show} label="Show this category" />
-                <SiteImageInput name={`cat_${c.key}_image`} label="Photo" folder="categories" defaultValue={c.image} />
+                <SiteImageInput name={`cat_${c.key}_image`} label={CATEGORY_PHOTOS[c.key] ? "Photo (empty = built-in photograph)" : "Photo"} folder="categories" defaultValue={c.image} />
                 <label className="f">Photo description<input name={`cat_${c.key}_alt`} maxLength={160} defaultValue={c.image_alt} /></label>
               </div></fieldset>)}
           </div></details>
 
           <details className="box sec"><summary><b>Industry network diagram and Join section</b></summary><div className="form" style={{ marginTop: 12 }}>
             <Show name="eco_show" on={d.ecosystem.show} label="Show the network diagram" />
-            <label className="f full">Diagram labels (8, one per line, clockwise from the top)<textarea name="eco_nodes" rows={8} defaultValue={d.ecosystem.nodes.join("\n")} /></label>
+            <label className="f full">Diagram labels (up to 8, one per line, clockwise from the top). Warehouse Management and one combined Transportation &amp; Logistics node are always shown: a label of just &quot;Transportation&quot; or &quot;Logistics&quot; is shown as Transportation &amp; Logistics, and a missing one is added.<textarea name="eco_nodes" rows={8} defaultValue={d.ecosystem.nodes.join("\n")} /></label>
             <Show name="j_show" on={d.join.show} label="Show the Join section" />
             <label className="f">Headline, line 1<input name="j_title1" maxLength={40} defaultValue={d.join.title1} /></label>
             <label className="f">Headline, line 2 (purple)<input name="j_title2" maxLength={40} defaultValue={d.join.title2} /></label>
@@ -129,7 +131,7 @@ export default async function LandingEditor({ searchParams }: { searchParams: Pr
             <Show name="s_show" on={d.strip.show} />
             {d.strip.images.map((x, i) => <fieldset key={i} className="full" style={{ border: "1px solid var(--line)", borderRadius: 10, padding: 12 }}>
               <legend className="small"><b>Picture {i + 1}</b></legend><div className="form">
-                <SiteImageInput name={`s_${i}_image`} label="Photo" folder="strip" defaultValue={x.image} />
+                <SiteImageInput name={`s_${i}_image`} label="Photo (empty = built-in photograph matched to the label)" folder="strip" defaultValue={x.image} />
                 <label className="f">Label<input name={`s_${i}_label`} maxLength={30} defaultValue={x.label} /></label>
                 <label className="f">Photo description<input name={`s_${i}_alt`} maxLength={160} defaultValue={x.alt} /></label></div></fieldset>)}
           </div></details>

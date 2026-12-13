@@ -1,6 +1,15 @@
 import "./landing.css";
 import Icon, { iconPaths } from "./icons";
-import { NODE_ICONS, ROLE_ICONS, STRIP_ICONS, platformOf, type LandingContent } from "@/lib/landing";
+import type { CSSProperties } from "react";
+import { CATEGORY_PHOTOS, ROLE_ICONS, STRIP_ICONS, categoriesOf, ecosystemOf, platformOf, stripPhoto, type LandingContent } from "@/lib/landing";
+
+// Diagram labels longer than one short line wrap onto two lines at the space nearest the middle.
+const twoLines = (s: string) => {
+  if (s.length <= 13 || !s.includes(" ")) return [s];
+  const mid = s.length / 2; let at = -1;
+  for (let i = 0; i < s.length; i++) if (s[i] === " " && (at < 0 || Math.abs(i - mid) < Math.abs(at - mid))) at = i;
+  return [s.slice(0, at), s.slice(at + 1)];
+};
 
 // Example show for the hero panel. Fictional data, labelled as an example on the page.
 const EXAMPLE: [string, string, string][] = [
@@ -15,12 +24,15 @@ const EXAMPLE: [string, string, string][] = [
 // Photos are optional: until an admin uploads one, each spot shows a lit-stage treatment instead of a stock picture.
 export default function Landing({ c, preview }: { c: LandingContent; preview?: boolean }) {
   const h = c.hero;
-  const cats = c.explore.categories.filter((x) => x.show);
+  const cats = categoriesOf(c).filter((x) => x.show);
   const pages = new Set(c.pages ?? []);
   const email = c.contact?.support_email;
   const social = Object.entries(c.footer.social ?? {}).filter(([, v]) => v);
   const year = new Date().getFullYear();
-  const nodes = c.ecosystem.nodes.slice(0, 8);
+  const nodes = ecosystemOf(c.ecosystem.nodes);
+  // Join headline: each line stays on one line ("OPEN MARKETPLACE" included). The font size follows the column width and
+  // the longer line's length, so it never overflows at any width.
+  const fit = { "--fit": Math.max(8, c.join.title1.length, c.join.title2.length) } as CSSProperties;
   const pf = platformOf(c);
   const roles = pf.roles.cards.filter((r) => r.show);
   const closed = c.contact?.registration_open === false;
@@ -88,8 +100,12 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
           <h2 id="lp-explore" className="lp-h2">{c.explore.title}</h2>
           <p className="lp-sub">{c.explore.subtitle}</p>
           <ul className="lp-cats">{cats.map((x) => {
+            const ph = CATEGORY_PHOTOS[x.key];
             const inner = <>
-              {x.image ? <img src={x.image} alt={x.image_alt || ""} loading="lazy" className="lp-cat-img" /> : <span className={`lp-cat-fill lp-fill-${x.key}`} aria-hidden="true" />}
+              {x.image ? <img src={x.image} alt={x.image_alt || ""} loading="lazy" decoding="async" className="lp-cat-img" />
+                : ph ? <img src={ph.src} srcSet={ph.srcSet} sizes="(max-width: 640px) 50vw, (max-width: 1360px) 33vw, 440px" width={800} height={600}
+                  alt={x.image_alt || ""} loading="lazy" decoding="async" className="lp-cat-img" data-testid="lp-cat-photo" />
+                : <span className={`lp-cat-fill lp-fill-${x.key}`} aria-hidden="true" />}
               <span className="lp-cat-shade" aria-hidden="true" />
               <span className="lp-cat-body"><span className="lp-cat-ico"><Icon name={x.icon} size={22} /></span><b>{x.title}</b><span className="lp-cat-desc">{x.desc}</span>
                 {!x.link && <span className="lp-soon">Coming soon</span>}</span></>;
@@ -101,21 +117,23 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
       {(c.ecosystem.show || c.join.show) && <section className="lp-sec lp-eco-sec" aria-labelledby="lp-join">
         <div className="lp-wrap lp-two">
           {c.ecosystem.show && <figure className="lp-eco">
-            <svg viewBox="0 0 640 640" role="img" aria-label={`MyAVSpace connects ${nodes.join(", ")} in one network`}>
+            <svg viewBox="-20 -20 680 680" role="img" aria-label={`MyAVSpace connects ${nodes.map((n) => n.label).join(", ")} in one network`} data-nodes={nodes.length}>
               <defs><radialGradient id="lpglow"><stop offset="0" stopColor="#8208C9" stopOpacity=".55" /><stop offset="1" stopColor="#8208C9" stopOpacity="0" /></radialGradient></defs>
               <circle cx="320" cy="320" r="190" fill="url(#lpglow)" />
-              {nodes.map((n, i) => { const a = (i / nodes.length) * Math.PI * 2 - Math.PI / 2; const x = 320 + Math.cos(a) * 232; const y = 320 + Math.sin(a) * 232;
-                return <g key={n}>
-                  <line x1={320 + Math.cos(a) * 92} y1={320 + Math.sin(a) * 92} x2={x - Math.cos(a) * 40} y2={y - Math.sin(a) * 40} className="lp-eco-line" />
-                  <circle cx={x} cy={y} r="38" className="lp-eco-node" />
-                  <svg x={x - 15} y={y - 15} width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#c77dff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: iconPaths(NODE_ICONS[i] ?? "sparkles") }} />
-                  <text x={x} y={y + (Math.sin(a) > 0.3 ? 62 : -50)} textAnchor="middle" className="lp-eco-label">{n}</text></g>; })}
+              {nodes.map((n, i) => { const a = (i / nodes.length) * Math.PI * 2 - Math.PI / 2; const R = nodes.length > 8 ? 238 : 232; const r = nodes.length > 8 ? 34 : 38;
+                const x = 320 + Math.cos(a) * R; const y = 320 + Math.sin(a) * R; const below = Math.sin(a) > 0.3; const ls = twoLines(n.label);
+                return <g key={n.label} data-testid="lp-eco-node">
+                  <line x1={320 + Math.cos(a) * 92} y1={320 + Math.sin(a) * 92} x2={x - Math.cos(a) * (r + 2)} y2={y - Math.sin(a) * (r + 2)} className="lp-eco-line" />
+                  <circle cx={x} cy={y} r={r} className="lp-eco-node" />
+                  <svg x={x - 14} y={y - 14} width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#c77dff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: iconPaths(n.icon) }} />
+                  <text x={x} y={below ? y + r + 22 : y - r - 12} textAnchor="middle" className="lp-eco-label">
+                    {ls.map((l, k) => <tspan key={k} x={x} dy={k ? "1.1em" : below ? "0" : `${-(ls.length - 1) * 1.1}em`}>{l}</tspan>)}</text></g>; })}
               <circle cx="320" cy="320" r="88" className="lp-eco-core" />
               <image href="/brand/logo-watermark-white.png" x="252" y="285" width="136" height="70" />
             </svg>
           </figure>}
           {c.join.show && <div className="lp-join">
-            <h2 id="lp-join" className="lp-h2 lp-h2-big"><span>{c.join.title1}</span><span className="lp-purple">{c.join.title2}</span></h2>
+            <h2 id="lp-join" className="lp-h2 lp-h2-big lp-h2-fit" style={fit} data-testid="lp-join-title"><span>{c.join.title1}</span><span className="lp-purple">{c.join.title2}</span></h2>
             <p className="lp-tagline">{c.join.subtitle}</p>
             <p className="lp-lead">{c.join.body}</p>
             <ul className="lp-benefits">{c.join.benefits.map((b) => <li key={b}><span className="lp-check"><Icon name="check" size={16} strokeWidth={2.5} /></span>{b}</li>)}</ul>
@@ -126,9 +144,12 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
       </section>}
 
       {c.strip.show && <section className="lp-strip" aria-label="Live events industry">
-        {c.strip.images.map((s, i) => <div key={i} className="lp-strip-cell">
-          {s.image ? <img src={s.image} alt={s.alt || s.label} loading="lazy" /> : <span className={`lp-strip-fill lp-sf-${i % 6}`} aria-hidden="true"><Icon name={STRIP_ICONS[i % 6]} size={34} strokeWidth={1.25} /></span>}
-          {s.label && <span className="lp-strip-label">{s.label}</span>}</div>)}
+        {c.strip.images.map((s, i) => { const ph = stripPhoto(s.label ?? "", i); return <div key={i} className="lp-strip-cell">
+          {s.image ? <img src={s.image} alt={s.alt || s.label} loading="lazy" decoding="async" />
+            : ph ? <img src={ph.src} srcSet={ph.srcSet} sizes="(max-width: 640px) 50vw, (max-width: 980px) 33vw, 17vw" width={800} height={600}
+              alt={s.alt || s.label || ""} loading="lazy" decoding="async" data-testid="lp-strip-photo" />
+            : <span className={`lp-strip-fill lp-sf-${i % 6}`} aria-hidden="true"><Icon name={STRIP_ICONS[i % 6]} size={34} strokeWidth={1.25} /></span>}
+          {s.label && <span className="lp-strip-label">{s.label}</span>}</div>; })}
       </section>}
 
       <footer className="lp-foot">

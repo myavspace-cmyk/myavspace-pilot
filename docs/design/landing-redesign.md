@@ -63,3 +63,12 @@ To switch the copy, open Content Management → Landing page → **Load suggeste
 | Admin-edited (tablet) | Sign-ups closed, admin screenshot |
 |---|---|
 | ![](landing/landing-edited-tablet.jpg) | ![](landing/landing-closed-desktop.jpg) |
+
+## Industry photography, Warehouse Management, one-line Join headline (follow-up)
+- **Photos:** every Explore card and photo-strip cell shows a built-in WebP photograph from `/public/brand/lp-*.webp` (480 and 800 px, lazy-loaded with fixed dimensions) under a dark purple overlay. An admin upload always wins; the built-in photo only fills an empty spot. Strip photos are matched on the label.
+- **Warehouse Management** is its own category, after Transportation & Logistics, linking to the existing warehouse tools (inventory, kits, shortage check), so it isn't labelled "Coming soon". Drafts saved before it existed show it in the editor marked "New, saved with the draft".
+- **Network diagram:** Warehouse Management and one combined Transportation & Logistics node are always shown (a plain "Transportation" or "Logistics" label is shown combined; never two nodes). Existing nodes keep their icons; labels wrap onto two lines and are larger on phones.
+- **Join headline:** each line stays on one line at every width (Merriweather Bold kept). The font size follows the column width and the longer line's length.
+- **Database:** no change. The photos sit in `/brand`, which `landing_check` already accepts.
+- **Warehouse link access** (`tests/unit/warehouse-access.render.test.mjs`, real page, fake sessions): production company office staff and admins (`sees_gear`) open the warehouse; planners, labor providers, independent freelancers and in-house technicians are sent to their home page; signed-out visitors go to sign-in. The card's description says it is for production company warehouses.
+- **Real Merriweather check** (live production page, built-in browser, read-only): Merriweather 700 loads (`document.fonts`, computed family). "OPEN MARKETPLACE" is 10.97em in Merriweather Bold (Georgia fallback 11.72em) against the 12.8em budget (16 × 0.8em). With this branch's CSS applied in the browser it stays on one line with no overflow at 320 (240px in a 280px column), 360, 390, 430 and 1366px.

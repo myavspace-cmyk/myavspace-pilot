@@ -19,6 +19,60 @@ export type LandingContent = {
 export const NODE_ICONS = ["video", "users", "speaker", "briefcase", "sparkles", "truck", "rigging", "building"];
 export const STRIP_ICONS = ["video", "sparkles", "users", "truck", "speaker", "rigging"];
 
+// ---- Built-in photography, the Warehouse Management category and the network diagram (no database change).
+// Photos live in /public/brand (the folder landing_check accepts), so an admin can also pick them by path. An uploaded
+// photo always wins; the built-in one only fills an empty spot.
+export type Photo = { src: string; srcSet: string };
+const photo = (n: string): Photo => ({ src: `/brand/lp-${n}-800.webp`, srcSet: `/brand/lp-${n}-480.webp 480w, /brand/lp-${n}-800.webp 800w` });
+export const CATEGORY_PHOTOS: Record<string, Photo> = {
+  crew: photo("cat-crew"), equipment: photo("cat-equipment"), transport: photo("cat-transport"), warehouse: photo("cat-warehouse"),
+  staging: photo("cat-staging"), event_services: photo("cat-event-services"), business: photo("cat-business"), venues: photo("cat-venues"), repair: photo("cat-repair"),
+};
+const STRIP_PHOTOS: [RegExp, Photo][] = [
+  [/camera|video|filming|broadcast/i, photo("strip-cameras")], [/screen|led|projection/i, photo("strip-screens")], [/stage|rigging|truss/i, photo("strip-stages")],
+  [/warehouse|inventory|storage/i, photo("strip-warehouse")], [/transport|truck|logistic|freight/i, photo("strip-transportation")],
+  [/equipment|gear|rental|lighting|audio/i, photo("strip-equipment")], [/conference|meeting|event|venue/i, photo("strip-conferences")],
+  [/crew|team|people|staff|professional/i, photo("strip-crew")],
+];
+/** Built-in photo for a photo-strip cell: matched on its label, otherwise by position. */
+export const stripPhoto = (label: string, i: number): Photo => STRIP_PHOTOS.find(([re]) => re.test(label))?.[1] ?? STRIP_PHOTOS[i % STRIP_PHOTOS.length][1];
+
+/** Warehouse Management is its own category (Transportation & Logistics stays). Its link goes to the warehouse tools that
+ *  production companies already have (inventory, kits, shortage check), so it is not labelled "Coming soon". */
+export const WAREHOUSE_CATEGORY: Category = { key: "warehouse", title: "Warehouse Management",
+  desc: "AV inventory, kits and road cases in one place, with gear shortages flagged before each show. For production company warehouses.",
+  icon: "warehouse", image: "", image_alt: "", link: "/warehouse", show: true };
+/** Categories with Warehouse Management added (after Transportation & Logistics) when a saved document doesn't have it yet.
+ *  Once an admin saves the draft it is stored like any other category and can be edited, reordered or hidden. */
+export function categoriesOf(c: Pick<LandingContent, "explore">): Category[] {
+  const cats = (c.explore?.categories ?? []).slice(0, 12);
+  if (cats.some((x) => x.key === WAREHOUSE_CATEGORY.key) || cats.length >= 12) return cats;
+  const at = cats.findIndex((x) => x.key === "transport");
+  return at < 0 ? [...cats, WAREHOUSE_CATEGORY] : [...cats.slice(0, at + 1), WAREHOUSE_CATEGORY, ...cats.slice(at + 1)];
+}
+
+/** Network diagram: the admin's labels (up to 8, keeping their original icons), with Warehouse Management and a single
+ *  Transportation & Logistics node always present. A label that is just "Transportation" (or just "Logistics") is shown
+ *  as the combined "Transportation & Logistics"; a label that already names both is kept as written. A missing one is
+ *  added next to its closest neighbour. At most 10 nodes, never a separate Logistics node. */
+export const TRANSPORT_LOGISTICS = "Transportation & Logistics";
+export const ECO_REQUIRED = [
+  { label: "Warehouse Management", icon: "warehouse", has: /warehouse/i, after: /equipment|gear|rental/i },
+  { label: TRANSPORT_LOGISTICS, icon: "truck", has: /transport|logistic/i, after: /warehouse/i },
+];
+const combine = (label: string) => /^\s*(transportation|transport|logistics)\s*$/i.test(label) ? TRANSPORT_LOGISTICS : label;
+export function ecosystemOf(nodes: string[]): { label: string; icon: string }[] {
+  const out = nodes.filter((n) => typeof n === "string" && n.trim()).slice(0, 8).map((label, i) => ({ label: combine(label), icon: NODE_ICONS[i] ?? "sparkles" }))
+    // Separate "Transportation" and "Logistics" labels become one node.
+    .filter((n, i, all) => n.label !== TRANSPORT_LOGISTICS || all.findIndex((x) => x.label === TRANSPORT_LOGISTICS) === i);
+  for (const r of ECO_REQUIRED) {
+    if (out.some((n) => r.has.test(n.label))) continue;
+    const at = out.findIndex((n) => r.after.test(n.label));
+    out.splice(at < 0 ? out.length : at + 1, 0, { label: r.label, icon: r.icon });
+  }
+  return out;
+}
+
 // Login page look (Content Management > Landing page > Login page).
 export type LoginLook = { image: string; darkness: number; logo: string; heading: string; subtitle: string; slogan: string;
   providers: { google?: boolean; apple?: boolean; azure?: boolean } };
@@ -93,5 +147,5 @@ export const SUGGESTED_COPY = {
   join: { title1: "JOIN THE", title2: "MYAVSPACE PILOT", subtitle: "A limited pilot while we build with our first companies and crew.",
     body: "Planners, production companies, labor providers and freelancers can sign up. Labor departments and in-house staff join by invitation from their company. Billing is off during the pilot.",
     benefits: ["One show page shared by every team", "Quotes, schedules and gear lists in one place", "Staffing from request to confirmed crew", "Hours and invoices tracked to the show", "Notes that carry over to the next show"] },
-  ecosystem: { nodes: ["Planners", "Production", "Labor departments", "Labor providers", "Freelancers", "In-house staff", "Gear & rentals", "Venues"] },
+  ecosystem: { nodes: ["Planners", "Production", "Labor departments", "Labor providers", "Freelancers", "In-house staff", "Gear & rentals", "Venues"] }, // + Warehouse Management and Transportation & Logistics (ecosystemOf)
 };
