@@ -1,0 +1,12 @@
+/* Typography (independent of colors and layout).
+   Merriweather Bold: page titles and section headings (app, public landing page, sign-in).
+   Inter: body text, navigation, buttons, forms and tables.
+   Fonts are loaded once in the root layout. The Archivo logo wordmark is branding and is left unchanged.
+   Selectors are prefixed with "html" so they win over the older per-page heading fonts without !important. */
+:root{--font-head:Merriweather,Georgia,"Times New Roman",serif;--font-body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+html body{font-family:var(--font-body)}
+html :is(nav,button,input,select,textarea,label,table,th,td,.btn){font-family:var(--font-body)}
+html :is(h1,h2,h3),
+html :is(.top .ptitle,.fh-head h1,.fx .head h1,.fx .post h3,.fx .gig h3),
+html :is(.lp-h1,.lp-h2,.lp-role h3,.lp-ex-head b),
+html .lg-h1{font-family:var(--font-head);font-weight:700;letter-spacing:0}

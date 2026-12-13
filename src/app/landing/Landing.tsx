@@ -29,7 +29,6 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
       {/* Fixed photo behind the whole page (stays put while content scrolls; works on iOS, unlike background-attachment: fixed). */}
       {h.image && <div className="lp-bg" aria-hidden="true"><img src={h.image} alt="" fetchPriority="high" decoding="async"
         {...(h.image === "/brand/hero-live-events.webp" ? { srcSet: "/brand/hero-live-events-1000.webp 1000w, /brand/hero-live-events.webp 1672w", sizes: "100vw" } : {})} /></div>}
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&display=swap" precedence="default" />
       {preview && <div className="lp-preview" role="status">Preview of the draft. Visitors still see the published version.</div>}
       {c.banner.show && c.banner.text && <div className="lp-banner">{c.banner.text}{c.banner.link && <> <a href={c.banner.link}>{c.banner.link_label || "Learn more"}</a></>}</div>}
 
