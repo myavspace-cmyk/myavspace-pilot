@@ -3,6 +3,7 @@ import "./globals.css";
 import "./tokens.css";
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
+import "./typography.css";
 
 export const metadata = { title: "MyAVSpace pilot", robots: { index: false, follow: false } };
 
@@ -13,7 +14,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Inter:wght@400;500;600;700&family=Merriweather:wght@700;900&display=swap" rel="stylesheet" />
       </head>
       <body>{children}</body>
     </html>
