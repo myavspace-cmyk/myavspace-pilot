@@ -117,7 +117,7 @@ export default async function LandingEditor({ searchParams }: { searchParams: Pr
 
           <details className="box sec"><summary><b>Industry network diagram and Join section</b></summary><div className="form" style={{ marginTop: 12 }}>
             <Show name="eco_show" on={d.ecosystem.show} label="Show the network diagram" />
-            <label className="f full">Diagram labels (up to 8, one per line, clockwise from the top). Warehouse Management and Logistics are always shown: they are added next to Equipment and Transportation unless a label already names them.<textarea name="eco_nodes" rows={8} defaultValue={d.ecosystem.nodes.join("\n")} /></label>
+            <label className="f full">Diagram labels (up to 8, one per line, clockwise from the top). Warehouse Management and one combined Transportation &amp; Logistics node are always shown: a label of just &quot;Transportation&quot; or &quot;Logistics&quot; is shown as Transportation &amp; Logistics, and a missing one is added.<textarea name="eco_nodes" rows={8} defaultValue={d.ecosystem.nodes.join("\n")} /></label>
             <Show name="j_show" on={d.join.show} label="Show the Join section" />
             <label className="f">Headline, line 1<input name="j_title1" maxLength={40} defaultValue={d.join.title1} /></label>
             <label className="f">Headline, line 2 (purple)<input name="j_title2" maxLength={40} defaultValue={d.join.title2} /></label>

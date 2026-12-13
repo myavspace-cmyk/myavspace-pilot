@@ -51,14 +51,20 @@ export function categoriesOf(c: Pick<LandingContent, "explore">): Category[] {
   return at < 0 ? [...cats, WAREHOUSE_CATEGORY] : [...cats.slice(0, at + 1), WAREHOUSE_CATEGORY, ...cats.slice(at + 1)];
 }
 
-/** Network diagram: the admin's labels (up to 8, keeping their original icons) plus Warehouse Management and Logistics,
- *  each added next to its closest neighbour when no label covers it already. At most 10 nodes. */
+/** Network diagram: the admin's labels (up to 8, keeping their original icons), with Warehouse Management and a single
+ *  Transportation & Logistics node always present. A label that is just "Transportation" (or just "Logistics") is shown
+ *  as the combined "Transportation & Logistics"; a label that already names both is kept as written. A missing one is
+ *  added next to its closest neighbour. At most 10 nodes, never a separate Logistics node. */
+export const TRANSPORT_LOGISTICS = "Transportation & Logistics";
 export const ECO_REQUIRED = [
   { label: "Warehouse Management", icon: "warehouse", has: /warehouse/i, after: /equipment|gear|rental/i },
-  { label: "Logistics", icon: "route", has: /logistic/i, after: /transport/i },
+  { label: TRANSPORT_LOGISTICS, icon: "truck", has: /transport|logistic/i, after: /warehouse/i },
 ];
+const combine = (label: string) => /^\s*(transportation|transport|logistics)\s*$/i.test(label) ? TRANSPORT_LOGISTICS : label;
 export function ecosystemOf(nodes: string[]): { label: string; icon: string }[] {
-  const out = nodes.filter((n) => typeof n === "string" && n.trim()).slice(0, 8).map((label, i) => ({ label, icon: NODE_ICONS[i] ?? "sparkles" }));
+  const out = nodes.filter((n) => typeof n === "string" && n.trim()).slice(0, 8).map((label, i) => ({ label: combine(label), icon: NODE_ICONS[i] ?? "sparkles" }))
+    // Separate "Transportation" and "Logistics" labels become one node.
+    .filter((n, i, all) => n.label !== TRANSPORT_LOGISTICS || all.findIndex((x) => x.label === TRANSPORT_LOGISTICS) === i);
   for (const r of ECO_REQUIRED) {
     if (out.some((n) => r.has.test(n.label))) continue;
     const at = out.findIndex((n) => r.after.test(n.label));
@@ -141,5 +147,5 @@ export const SUGGESTED_COPY = {
   join: { title1: "JOIN THE", title2: "MYAVSPACE PILOT", subtitle: "A limited pilot while we build with our first companies and crew.",
     body: "Planners, production companies, labor providers and freelancers can sign up. Labor departments and in-house staff join by invitation from their company. Billing is off during the pilot.",
     benefits: ["One show page shared by every team", "Quotes, schedules and gear lists in one place", "Staffing from request to confirmed crew", "Hours and invoices tracked to the show", "Notes that carry over to the next show"] },
-  ecosystem: { nodes: ["Planners", "Production", "Labor departments", "Labor providers", "Freelancers", "In-house staff", "Gear & rentals", "Venues"] }, // + Warehouse Management and Logistics (ecosystemOf)
+  ecosystem: { nodes: ["Planners", "Production", "Labor departments", "Labor providers", "Freelancers", "In-house staff", "Gear & rentals", "Venues"] }, // + Warehouse Management and Transportation & Logistics (ecosystemOf)
 };
