@@ -64,18 +64,21 @@
 .lp-wrap{max-width:1360px;margin:0 auto;padding:0 clamp(20px,5vw,64px)}
 .lp-h2{font-size:clamp(32px,4vw,52px);text-transform:none}.lp-h2-big{text-transform:uppercase;font-size:clamp(34px,4.6vw,60px)}
 .lp-sub{color:var(--mut);margin:12px 0 36px;font-size:18px}
-.lp-cats{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:14px}
-.lp-cat{position:relative;display:flex;align-items:flex-end;height:300px;border-radius:8px;overflow:hidden;border:1px solid var(--line);text-decoration:none;isolation:isolate;container-type:inline-size;transition:transform .2s,border-color .2s,box-shadow .2s}
+.lp-cats{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.lp-cat{position:relative;display:flex;align-items:flex-end;height:280px;background:#0b0712;border-radius:8px;overflow:hidden;border:1px solid var(--line);text-decoration:none;isolation:isolate;container-type:inline-size;transition:transform .2s,border-color .2s,box-shadow .2s}
 a.lp-cat:hover{transform:translateY(-4px);border-color:rgba(176,102,245,.7);box-shadow:0 14px 34px rgba(130,8,201,.35)}
 .lp-cat-img,.lp-cat-fill{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform .4s}a.lp-cat:hover .lp-cat-img{transform:scale(1.05)}
 .lp-cat-fill{background:radial-gradient(ellipse 90% 60% at 50% 0%,rgba(130,8,201,.55),transparent 70%),linear-gradient(180deg,#1a0b2e,#0b0712)}
 .lp-fill-equipment,.lp-fill-business{background:radial-gradient(ellipse 80% 60% at 20% 10%,rgba(91,59,214,.55),transparent 70%),linear-gradient(180deg,#130d2a,#0b0712)}
 .lp-fill-transport,.lp-fill-venues{background:radial-gradient(ellipse 80% 60% at 80% 10%,rgba(176,40,122,.45),transparent 70%),linear-gradient(180deg,#1d0b24,#0b0712)}
-.lp-cat-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgba(7,5,11,.95) 0%,rgba(7,5,11,.55) 50%,rgba(7,5,11,.1) 100%)}
+/* Dark purple overlay over the photo: deepest behind the title and description so white text stays readable. */
+.lp-cat-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgba(8,3,16,.96) 0%,rgba(20,5,38,.84) 34%,rgba(44,8,82,.5) 66%,rgba(60,10,110,.22) 100%)}
 .lp-cat-body{display:flex;flex-direction:column;gap:8px;padding:16px}
 .lp-cat-ico{display:inline-flex;width:42px;height:42px;align-items:center;justify-content:center;border-radius:8px;background:rgba(130,8,201,.22);border:1px solid rgba(176,102,245,.45);color:#d29bff}
 .lp-cat-body b{font-size:17px;line-height:1.2;overflow-wrap:anywhere;hyphens:auto}.lp-cat-desc{font-size:13px;color:var(--mut);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 @container (max-width:190px){.lp-cat-desc{display:none}.lp-cat-body b{font-size:14px}.lp-cat-body{padding:14px 12px}}
+/* Narrowest phones (320px): long single words such as "Accommodations" fit instead of breaking mid-word. */
+@container (max-width:150px){.lp-cat-body{padding:12px 10px}.lp-cat-body b{font-size:13px;overflow-wrap:break-word;hyphens:auto}}
 .lp-soon{align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#e9d5ff;border:1px solid rgba(176,102,245,.5);border-radius:4px;padding:2px 7px}
 
 /* Ecosystem + join */
@@ -99,7 +102,8 @@ a.lp-cat:hover{transform:translateY(-4px);border-color:rgba(176,102,245,.7);box-
 .lp-strip-fill{display:flex;align-items:center;justify-content:center;width:100%;height:100%;color:rgba(214,170,255,.55)}
 .lp-sf-0{background:linear-gradient(160deg,#1b0d30,#090611)}.lp-sf-1{background:radial-gradient(ellipse at 50% 0,rgba(130,8,201,.6),#0b0712 70%)}.lp-sf-2{background:linear-gradient(200deg,#160c2b,#0a0712)}
 .lp-sf-3{background:radial-gradient(ellipse at 20% 100%,rgba(176,40,122,.45),#0b0712 70%)}.lp-sf-4{background:linear-gradient(160deg,#120b26,#08060f)}.lp-sf-5{background:radial-gradient(ellipse at 80% 0,rgba(91,59,214,.5),#0b0712 70%)}
-.lp-strip-label{position:absolute;left:12px;bottom:10px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 1px 6px #000}
+.lp-strip-cell::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(14,4,28,.82) 0%,rgba(40,8,74,.32) 45%,rgba(40,8,74,.08) 100%);pointer-events:none}
+.lp-strip-label{position:absolute;z-index:1;left:12px;bottom:10px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 1px 6px #000}
 
 /* Footer */
 .lp-foot{background:#040307;border-top:1px solid var(--line);padding:56px 0 24px}
@@ -111,17 +115,17 @@ a.lp-cat:hover{transform:translateY(-4px);border-color:rgba(176,102,245,.7);box-
 .lp-foot-links a{text-decoration:none;color:var(--mut)}.lp-foot-links a:hover{color:#fff;text-decoration:underline}
 .lp-copy{text-align:center;color:#8d84a0;font-size:13px;margin:40px 0 0;padding:0 20px}
 
-@media (max-width:1240px){.lp-cats{grid-template-columns:repeat(4,minmax(0,1fr))}.lp-cat{height:240px}}
+@media (max-width:1240px){.lp-cat{height:250px}}
 @media (max-width:980px){.lp-hero-shade{background:linear-gradient(90deg,rgba(0,0,0,.82) 0%,rgba(0,0,0,.55) 55%,rgba(0,0,0,.3) 100%),linear-gradient(0deg,var(--bg) 0%,rgba(7,5,11,0) 22%)}.lp-hero-in{grid-template-columns:minmax(0,1fr)}.lp-h1{font-size:clamp(34px,7vw,64px)}.lp-phones{height:540px}.lp-two{grid-template-columns:minmax(0,1fr)}.lp-eco svg{max-width:520px}
   .lp-strip{grid-template-columns:repeat(3,minmax(0,1fr))}.lp-foot-in{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:640px){.lp-cats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.lp-cat{height:190px}.lp-cat-body{padding:12px;gap:6px}.lp-cat-ico{width:36px;height:36px}
+@media (max-width:640px){.lp-cats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.lp-cat{height:190px}.lp-cats>li:last-child:nth-child(odd){grid-column:1/-1}.lp-cat-body{padding:12px;gap:6px}.lp-cat-ico{width:36px;height:36px}
   .lp-top-links>a:not(.lp-btn){display:none}.lp-top{padding:14px 20px}.lp-top-links{gap:10px}.lp-top-links .lp-btn-sm{padding:0 14px}
   .lp-phones{height:400px;width:340px;max-width:100%}.lp-h1 span{white-space:normal}.lp-logo{width:170px;margin-bottom:16px}
   .lp-phone{width:172px;height:362px;border-radius:28px;padding:7px}.lp-screen{border-radius:22px;font-size:9px;padding:10px 8px;gap:6px}.lp-phone-b{top:34px}.lp-phone-b .lp-screen{padding-left:14px}
   .ph-tile{padding:7px 6px;gap:4px}.ph-tile span{font-size:9px}.ph-tile svg{width:15px;height:15px}.ph-title{font-size:12px}.ph-h{font-size:10.5px}.ph-chip{font-size:9px;padding:3px 7px}.ph-card-body b{font-size:9.5px}.ph-card-body span{font-size:8.5px}
   .ph-card{grid-template-columns:40px minmax(0,1fr) auto}.ph-img{height:36px}
   .lp-benefits{grid-template-columns:minmax(0,1fr)}.lp-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.lp-foot-links{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .lp-eco-label{font-size:16px}}
+  .lp-eco-label{font-size:23px}}
 @media (prefers-reduced-motion:reduce){.lp-eco-line{animation:none}.lp *{transition:none!important}}
 /* Less empty space between the hero and the first section */
 .lp-hero + .lp-sec,.lp-hero + .lp-banner + .lp-sec{padding-top:clamp(24px,3.5vw,44px)}
@@ -164,3 +168,14 @@ a.lp-cat:hover{transform:translateY(-4px);border-color:rgba(176,102,245,.7);box-
 /* Long headlines (e.g. "FROM THE FIRST QUOTE") wrap instead of running under the example panel. */
 .lp-hero-copy{min-width:0}.lp-h1 span{white-space:normal;text-wrap:balance}
 .lp-shots{display:grid;gap:12px}
+
+/* Join headline: every line on one line at any width ("OPEN MARKETPLACE" at 320px included). --fit is the longer line's
+   length in characters; ~0.8em per uppercase Merriweather Bold character leaves a safety margin. Browsers without
+   container units keep the old wrapping size. */
+@supports (width:1cqi){
+  .lp-join{container-type:inline-size;min-width:0}
+  .lp-h2-fit{font-size:min(60px,calc(100cqi / (var(--fit) * .8)))}
+  .lp-h2-fit span{white-space:nowrap}
+}
+.lp-cat-img{object-position:center 40%}
+.lp-strip-cell img{background:#0b0712}

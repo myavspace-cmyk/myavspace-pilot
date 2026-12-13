@@ -63,3 +63,10 @@ To switch the copy, open Content Management → Landing page → **Load suggeste
 | Admin-edited (tablet) | Sign-ups closed, admin screenshot |
 |---|---|
 | ![](landing/landing-edited-tablet.jpg) | ![](landing/landing-closed-desktop.jpg) |
+
+## Industry photography, Warehouse Management, one-line Join headline (follow-up)
+- **Photos:** every Explore card and photo-strip cell shows a built-in WebP photograph from `/public/brand/lp-*.webp` (480 and 800 px, lazy-loaded with fixed dimensions) under a dark purple overlay. An admin upload always wins; the built-in photo only fills an empty spot. Strip photos are matched on the label.
+- **Warehouse Management** is its own category, after Transportation & Logistics, linking to the existing warehouse tools (inventory, kits, shortage check), so it isn't labelled "Coming soon". Drafts saved before it existed show it in the editor marked "New, saved with the draft".
+- **Network diagram:** Warehouse Management and Logistics are always shown (up to 10 nodes). Existing nodes keep their icons; labels wrap onto two lines and are larger on phones.
+- **Join headline:** each line stays on one line at every width (Merriweather Bold kept). The font size follows the column width and the longer line's length.
+- **Database:** no change. The photos sit in `/brand`, which `landing_check` already accepts.

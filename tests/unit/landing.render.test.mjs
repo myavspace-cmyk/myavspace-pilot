@@ -4,7 +4,7 @@
 // Runs in CI; skipped locally without node_modules.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fakeSupabase } from "./support/fake-supabase.mjs";
 
@@ -97,6 +97,44 @@ test("Clamping: oversized admin input is trimmed to safe sizes", { skip }, () =>
   assert.equal(f.benefits.length, L.LIMITS.roleBenefits); assert.equal(f.planned.length, L.LIMITS.rolePlanned); assert.equal(p.workflow.steps.length, L.LIMITS.steps);
 });
 
+// Industry photography, Warehouse Management, the network diagram and the one-line Join headline.
+const SEED = JSON.parse(readFileSync("supabase/migrations/20261209100000_landing_page.sql", "utf8").split("$j$")[1]);
+test("Explore the Industry: a photo on every category card, Warehouse Management added, Transportation & Logistics kept", { skip }, () => {
+  const c = { ...LIVE, explore: SEED.explore, strip: SEED.strip, ecosystem: SEED.ecosystem };
+  const h = page("photos", c); const t = text(h);
+  assert.equal(count(h, "lp-cat"), 9, "8 seeded categories + Warehouse Management");
+  assert.equal(count(h, "lp-cat-photo"), 9, "every card has a built-in photo"); assert.doesNotMatch(h, /lp-cat-fill/, "no empty gradient cards");
+  assert.match(t, /Transportation & Logistics/); assert.match(t, /Warehouse Management/);
+  assert.ok(t.indexOf("Transportation & Logistics") < t.indexOf("Warehouse Management"), "warehouse sits after transportation");
+  const wh = /<a href="\/warehouse" class="lp-cat"[^]*?<\/a>/.exec(h)?.[0] ?? "";
+  assert.match(wh, /lp-cat-warehouse-800\.webp/); assert.doesNotMatch(wh, /Coming soon/, "warehouse tools exist, so no Coming soon label");
+  assert.match(t, /Business Services[^]*Coming soon/, "unbuilt categories keep Coming soon");
+  const cats = [...h.matchAll(/src="(\/brand\/lp-cat-[a-z-]+-800\.webp)"/g)].map((m) => m[1]); assert.equal(new Set(cats).size, 9, "nine distinct photos");
+  for (const m of h.matchAll(/\/brand\/lp-[a-z-]+-(?:480|800)\.webp/g)) assert.ok(existsSync(join("public", m[0])), `${m[0]} exists`);
+  assert.equal(count(h, "lp-strip-photo"), 6, "photo strip filled"); assert.doesNotMatch(h, /lp-strip-fill/);
+  for (const m of h.matchAll(/<img [^>]*lp-(?:cat|strip)-[^>]*>/g)) { assert.match(m[0], /loading="lazy"/); assert.match(m[0], /srcset="[^"]+480w[^"]+800w"/i); assert.match(m[0], /width="800" height="600"/); }
+  const up = page("photo-upload", { ...c, explore: { ...c.explore, categories: c.explore.categories.map((x) => x.key === "crew" ? { ...x, image: "/brand/mine.webp", image_alt: "Our crew" } : x) } });
+  assert.match(up, /src="\/brand\/mine\.webp" alt="Our crew"/, "an uploaded photo wins"); assert.doesNotMatch(up, /lp-cat-crew-800/);
+  const hidden = page("warehouse-hidden", { ...c, explore: { ...c.explore, categories: [...c.explore.categories, { ...L.WAREHOUSE_CATEGORY, show: false }] } });
+  assert.equal(count(hidden, "lp-cat"), 8, "a saved, hidden Warehouse category stays hidden");
+});
+test("Network diagram: Warehouse Management and Logistics always present, original icons kept, no duplicates", { skip }, () => {
+  const n = L.ecosystemOf(SEED.ecosystem.nodes);
+  assert.deepEqual(n.map((x) => x.label), ["AV Companies", "Professionals", "Equipment Rental", "Warehouse Management", "Business Services", "Event Services", "Transportation", "Logistics", "Production Services", "Venues"]);
+  assert.deepEqual(n.filter((x) => !["Warehouse Management", "Logistics"].includes(x.label)).map((x) => x.icon), L.NODE_ICONS, "existing nodes keep their icons");
+  assert.equal(L.ecosystemOf(["Planners", "Warehouse", "Freight & logistics"]).length, 3, "not added twice");
+  assert.ok(L.ecosystemOf(Array.from({ length: 12 }, (_, i) => `N${i}`)).length <= 10);
+  const h = page("diagram", { ...LIVE, ecosystem: SEED.ecosystem });
+  assert.equal(count(h, "lp-eco-node"), 10); assert.match(h, /aria-label="MyAVSpace connects [^"]*Warehouse Management[^"]*Logistics/);
+  assert.match(h, /<image href="\/brand\/logo-watermark-white\.png"/, "logo unchanged");
+});
+test("Join headline: OPEN MARKETPLACE is sized to stay on one line", { skip }, () => {
+  const h = page("join-fit", LIVE);
+  assert.match(h, /<h2 id="lp-join" class="lp-h2 lp-h2-big lp-h2-fit" style="--fit:16"/);
+  const css = readFileSync("src/app/landing/landing.css", "utf8");
+  assert.match(css, /\.lp-h2-fit\{font-size:min\(60px,calc\(100cqi \/ \(var\(--fit\) \* \.8\)\)\)\}/); assert.match(css, /\.lp-h2-fit span\{white-space:nowrap\}/);
+  assert.match(readFileSync("src/app/typography.css", "utf8"), /\.lp-h2,/, "Merriweather Bold still applies");
+});
 // Every default benefit is backed by a page that exists in the app (claims checked against routes).
 const BACKED = {
   planner: ["requests", "events/[id]", "schedule", "events/[id]", "events/[id]"],
@@ -177,4 +215,12 @@ test("Actions: two admins at once: a write based on an older draft is refused an
   assert.equal(current.published, true, "control: the current fingerprint publishes");
   const none = await act(actions.publishLanding, {}, { ...now, updated_at: undefined });
   assert.equal(none.published, true, "never-saved draft (no timestamp) still publishes with matching empty fingerprint");
+});
+
+test("Editor and save: Warehouse Management fields appear and are saved with the draft", { skip: skip || !actions }, async () => {
+  const h = await editor(); assert.match(h, /name="cat_warehouse_title"/); assert.match(h, /data-testid="cat-new"/);
+  const form = {}; for (const x of L.categoriesOf(LIVE)) Object.assign(form, { [`cat_${x.key}_title`]: x.title, [`cat_${x.key}_link`]: x.link, [`cat_${x.key}_show`]: "1" });
+  const r = await act(actions.saveLanding, { ...form, eco_nodes: LIVE.ecosystem.nodes.join("\n") }, { draft: LIVE, unpublished_changes: false });
+  assert.equal(r.saves.length, 1); const keys = r.saves[0].explore.categories.map((x) => x.key);
+  assert.deepEqual(keys, ["crew", "transport", "warehouse"]); assert.equal(r.saves[0].explore.categories[2].link, "/warehouse");
 });
