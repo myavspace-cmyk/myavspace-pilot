@@ -1,6 +1,6 @@
 # MyAVSpace Master Feature & Competitive Gap Register
 
-Status: **planning document only, for ChatGPT review and founder approval.** Nothing here is approved for build, and it doesn't change any current engineering phase. It was checked against `main` (`7289080`) and the pilot's feature flags on 2026-12-13.
+Status: **planning document only, prepared for independent review and adoption as the permanent product planning reference.** Nothing here is approved for build, and it doesn't change any current engineering phase. It was checked against `main` (`7289080`) and the pilot's feature flags on 2026-12-13.
 
 ## Classification
 
@@ -34,36 +34,229 @@ Pilot flags on 2026-12-13: ads, bulletin, classes, evaluations, find_av, gigs, j
 
 ## Competitive differentiators
 
-| # | Differentiator | Class | What exists | Gap to close |
-|---|---|---|---|---|
-| 1 | Freelancer-first booking protections | Built but incomplete | Offers with position, date and call time; rates on profile; replacement flow when crew are unavailable | Rate on every offer; cancellation and kill-fee terms; payment-on-time signals |
-| 2 | Portable professional identity | Built but incomplete | `/pro` public profile, skills and positions, quiz badges, evaluations, certification uploads (`cert-docs`) | Third-party verification of credentials; profile and history that carry between companies |
-| 3 | Offline show-site operations | Built but incomplete → Future | Day-of page and printable sign-in sheets | Offline-capable app (local cache and sync); no plan yet |
-| 4 | Live change orders | Built but incomplete | `requestChange`, `proposeChange`, `respondChange`, `addChangePosition` | Pricing a change on site, client sign-off on a phone, updating every team at once |
-| 5 | Connected labor and equipment | Built but incomplete | Crew and gear on the same show | Automatic sync when the show changes (calls ↔ gear ↔ rooms); ROS (#35) helps |
-| 6 | Financial connectivity | Missing → Future | Invoices recorded; billing off | Payments (Stripe not yet integrated; **founder decision needed**), payouts, accounting export |
-| 7 | Industry-wide communication | Built but incomplete | Platform messages from MAVS Admin, notifications, bulletin, show-level updates | Direct and cross-company messaging, show threads |
-| 8 | Simplified onboarding and integrations | Built but incomplete | Three-path sign-up, company join with admin confirmation; Integrations status page | Calendar sync and export, accounting and payroll connectors, CSV import for crew and gear |
-| 9 | Venue intelligence | Future expansion | "Venues" category on the landing page (no link) | Venue records: docks, power, rigging points, house rules, shared notes |
-| 10 | Education and career development | Built and verified (core) | Classes, quizzes, evaluations, jobs (flags on) | Learning paths, credential tracks tied to positions |
-| 11 | Emergency crew replacement | Built but incomplete | "Send replacement offer" when a crew member is unavailable | Urgent broadcast to qualified, available crew; auto-fill rules; on-call lists |
-| 12 | Business-to-business marketplace | Built but incomplete | AV company directory (`find-av`), rentals between companies, gigs | Listings for services and transport; requests across all companies; reviews |
-| 13 | Safety and compliance | Missing | Certification uploads only | Safety briefings and acknowledgements, incident reports, certificate expiry alerts, insurance documents |
-| 14 | AI production assistance | Future expansion | None (no AI in the product) | Brief → gear, crew and schedule draft; needs a data-handling review first |
-| 15 | Industry intelligence | Future expansion | Admin reports only | Anonymised demand, rate and trend insight; needs a privacy design first |
+Summary:
 
-## Suggested sequencing (for discussion, not approval)
+| # | Differentiator | Class | Priority |
+|---|---|---|---|
+| 1 | Freelancer-first booking protections | Built but incomplete | P1 (Track C) |
+| 2 | Portable professional identity | Built but incomplete | P2 (Track C) |
+| 3 | Offline show-site operations | Built but incomplete → Future | P3 (Track C, after a design spike) |
+| 4 | Live change orders | Built but incomplete | P2 (Track C) |
+| 5 | Connected labor and equipment | Built but incomplete | P3 (Track C) |
+| 6 | Financial connectivity | Missing → Future (payments disabled) | Decision only (Track D) |
+| 7 | Industry-wide communication | Built but incomplete | P2 (Track C) |
+| 8 | Simplified onboarding and integrations | Built but incomplete | P1 for CSV and calendar (Track A/C) |
+| 9 | Venue intelligence | Future expansion | P4 (Track D) |
+| 10 | Education and career development | Built and verified (core) | P3 (Track C) |
+| 11 | Emergency crew replacement | Built but incomplete | P1 (Track C) |
+| 12 | Business-to-business marketplace | Built but incomplete | P3 (Track D) |
+| 13 | Safety and compliance | Missing | P1 for expiry alerts, P2 for the rest (Track C) |
+| 14 | AI production assistance | Future expansion | P4 (Track D, after review) |
+| 15 | Industry intelligence | Future expansion | P4 (Track D) |
 
-1. **Close "incomplete" gaps that build trust:**
-   - rate on every offer (1);
-   - certificate expiry alerts (13, partly);
-   - emergency broadcast for replacements (11).
+Priority key:
+- **P1:** next after Release A, small and builds on existing data.
+- **P2:** next quarter.
+- **P3:** needs design or dependencies first.
+- **P4:** research first.
+- **Decision only:** no build until a founder decision.
 
-   These are small, build on existing tables, and each ships off by default.
-2. **Founder decisions before any build:** payments provider (6), messaging scope (7).
-3. **Larger programmes:** offline (3), live change orders with client sign-off (4), marketplace (12).
-4. **Research first:** venue data (9), AI assistance (14), industry intelligence (15).
+### 1. Freelancer-first booking protections
+- **Class:** Built but incomplete
+- **Industry problem:** Freelancers accept work without knowing the rate, and they lose income to late cancellations and slow payment.
+- **Target accounts:** Freelancers, labor providers, production companies
+- **Existing implementation:** Booking offers with position, date and call time; replacement offers; day and hourly rates on profiles (`pro/actions.ts`); offers on gigs (`gigs/actions.ts`).
+- **Missing requirements:** Rate on every offer; cancellation terms and kill fee shown before acceptance; a record of on-time payment per company.
+- **Technical dependencies:** Offers table (rate and terms columns would need a reviewed migration); notifications.
+- **Security and privacy:** Rates are visible only to the parties to the offer; payment-record data must not identify individuals publicly.
+- **Estimated complexity:** Medium
+- **Acceptance criteria:** An offer can't be sent without a rate; the freelancer sees the rate and terms before accepting; changing the terms after acceptance requires the freelancer's consent; tests cover each.
+- **Recommended priority:** P1 (Track C)
 
+### 2. Portable professional identity
+- **Class:** Built but incomplete
+- **Industry problem:** Credentials and show history are scattered across companies, and crew re-prove themselves every time.
+- **Target accounts:** Freelancers, in-house staff, labor providers
+- **Existing implementation:** `/pro` public profiles, skills and positions, quiz badges, evaluations, certification uploads (`cert-docs`).
+- **Missing requirements:** Verification of credentials (who verified, when, expiry); a history that follows the person across companies.
+- **Technical dependencies:** Verifier roles; credential expiry jobs; possibly a third-party verification provider.
+- **Security and privacy:** Certificates are personal data: owner-controlled visibility, no public download, audit of verifier actions.
+- **Estimated complexity:** Medium–High
+- **Acceptance criteria:** A credential shows its verified or unverified state and expiry; the owner chooses visibility; expired credentials are flagged.
+- **Recommended priority:** P2 (Track C)
+
+### 3. Offline show-site operations
+- **Class:** Built but incomplete → Future
+- **Industry problem:** Venues have poor connectivity, and crews lose access to schedules and sign-in at the worst moment.
+- **Target accounts:** Crew, in-house staff, production companies, labor departments
+- **Existing implementation:** Day-of page and printable sign-in sheets.
+- **Missing requirements:** An offline-capable app (local cache, queued check-ins, conflict-safe sync).
+- **Technical dependencies:** Service worker and PWA; a sync design for check-ins and hours.
+- **Security and privacy:** Cached data on devices must be scoped to the user's own shows and cleared on sign-out.
+- **Estimated complexity:** High
+- **Acceptance criteria:** With the network off, a crew member can open today's schedule and record a check-in, which syncs once without duplicates.
+- **Recommended priority:** P3 (Track C, after a design spike)
+
+### 4. Live change orders
+- **Class:** Built but incomplete
+- **Industry problem:** Last-minute scope changes go undocumented and unbilled.
+- **Target accounts:** Planners, production companies
+- **Existing implementation:** `requestChange`, `proposeChange`, `respondChange`, `addChangePosition` on the show.
+- **Missing requirements:** Pricing a change on site; client sign-off on a phone; automatic update to crew, gear and invoice.
+- **Technical dependencies:** Quotes and money model; notifications; #35 run of show.
+- **Security and privacy:** Sign-off must be attributable (who, when); only the planner side can approve.
+- **Estimated complexity:** Medium–High
+- **Acceptance criteria:** A proposed change with a price can be approved on a phone in two taps; the approval is recorded and the quote is updated.
+- **Recommended priority:** P2 (Track C)
+
+### 5. Connected labor and equipment
+- **Class:** Built but incomplete
+- **Industry problem:** Labor, gear and production plans drift apart when the show changes.
+- **Target accounts:** Production companies, labor departments, warehouse teams
+- **Existing implementation:** Staffing, gear lists, kits, shortages and schedules on the same show.
+- **Missing requirements:** Changes to rooms and times flow to crew calls and gear lists, with a review step.
+- **Technical dependencies:** #35 (rooms and run of show), #36 (floor plans); gear and staffing tables.
+- **Security and privacy:** Each department sees only its own data (existing RLS).
+- **Estimated complexity:** High
+- **Acceptance criteria:** Moving a session's time produces suggested crew-call and gear changes that a coordinator accepts or rejects.
+- **Recommended priority:** P3 (Track C)
+
+### 6. Financial connectivity
+- **Class:** Missing → Future (payments disabled)
+- **Industry problem:** Invoices and payments are disconnected from the work, and crew wait to be paid.
+- **Target accounts:** All account types
+- **Existing implementation:** Invoices and approved hours are recorded; billing is off in the pilot; no payment provider in the code.
+- **Missing requirements:** **A financial architecture and provider decision first** (no Stripe, Adyen or other provider until that is approved); then payments, payouts and accounting export.
+- **Technical dependencies:** Provider choice, compliance, tax, payout identity checks.
+- **Security and privacy:** Highest sensitivity: no card or bank data in our database; provider-hosted flows only; separate security review.
+- **Estimated complexity:** High
+- **Acceptance criteria:** Deferred until a financial architecture is approved. No live transactions, commitments or payouts before then.
+- **Recommended priority:** Decision only (Track D)
+
+### 7. Industry-wide communication
+- **Class:** Built but incomplete
+- **Industry problem:** Show communication is spread across texts, email and calls.
+- **Target accounts:** All account types
+- **Existing implementation:** Platform messages from MAVS Admin, notifications, bulletin, show-level updates.
+- **Missing requirements:** Direct and cross-company messaging, and threads per show.
+- **Technical dependencies:** Messaging tables and moderation; notification preferences.
+- **Security and privacy:** Message privacy, retention, abuse reporting, and admin access rules.
+- **Estimated complexity:** Medium–High
+- **Acceptance criteria:** Two companies on a show can message in a show thread; messages are visible only to participants; reports reach an admin.
+- **Recommended priority:** P2 (Track C)
+
+### 8. Simplified onboarding and integrations
+- **Class:** Built but incomplete
+- **Industry problem:** Joining a new platform takes too long, and data lives in other tools.
+- **Target accounts:** All account types
+- **Existing implementation:** Three-path sign-up; joining a company with admin confirmation; Integrations status page.
+- **Missing requirements:** Calendar sync and export; CSV import for crew and gear; accounting and payroll connectors (after #6).
+- **Technical dependencies:** Import validation; OAuth for calendar providers.
+- **Security and privacy:** OAuth tokens stored securely; imports scoped to the importer's company.
+- **Estimated complexity:** Medium
+- **Acceptance criteria:** A company can import its crew list from CSV with a preview and error report; a crew member can subscribe to their schedule in a calendar app.
+- **Recommended priority:** P1 for CSV and calendar (Track A/C)
+
+### 9. Venue intelligence
+- **Class:** Future expansion
+- **Industry problem:** Every crew rediscovers dock, power and rigging details for each venue.
+- **Target accounts:** Production companies, labor providers, planners
+- **Existing implementation:** A "Venues" category on the landing page (no link).
+- **Missing requirements:** Venue records, shared notes, and site photos and documents.
+- **Technical dependencies:** New tables (reviewed migration); moderation.
+- **Security and privacy:** Venue-provided documents may be confidential; visibility rules per contributor.
+- **Estimated complexity:** Medium
+- **Acceptance criteria:** A production company can attach a venue to a show and see shared dock, power and rigging notes.
+- **Recommended priority:** P4 (Track D)
+
+### 10. Education and career development
+- **Class:** Built and verified (core)
+- **Industry problem:** Crew lack clear paths to grow skills and get better work.
+- **Target accounts:** Freelancers, in-house staff
+- **Existing implementation:** Classes, quizzes and badges, evaluations, jobs (flags on).
+- **Missing requirements:** Learning paths tied to positions; credentials that count toward eligibility for work.
+- **Technical dependencies:** #2 (identity); content authoring.
+- **Security and privacy:** Evaluation data is visible only to the person and the evaluating company.
+- **Estimated complexity:** Medium
+- **Acceptance criteria:** A learning path shows progress and unlocks a badge recognised on offers.
+- **Recommended priority:** P3 (Track C)
+
+### 11. Emergency crew replacement
+- **Class:** Built but incomplete
+- **Industry problem:** No-shows and last-minute dropouts leave shows short-staffed.
+- **Target accounts:** Production companies, labor departments, labor providers, freelancers
+- **Existing implementation:** "Send replacement offer" when a crew member is unavailable.
+- **Missing requirements:** An urgent broadcast to qualified, available crew; first-to-accept rules; on-call lists.
+- **Technical dependencies:** Availability and positions data; notifications (push or SMS).
+- **Security and privacy:** Broadcasts must not expose crew contact details; rate limits.
+- **Estimated complexity:** Medium
+- **Acceptance criteria:** A coordinator sends an urgent request to qualified, available crew; the first acceptance fills the slot and others are told it's filled.
+- **Recommended priority:** P1 (Track C)
+
+### 12. Business-to-business marketplace
+- **Class:** Built but incomplete
+- **Industry problem:** Companies can't easily find and trust partners outside their network.
+- **Target accounts:** Production companies, labor providers, rental partners, planners
+- **Existing implementation:** AV company directory (`find-av`), rentals between companies, gigs.
+- **Missing requirements:** Service and transport listings; cross-company requests; reviews.
+- **Technical dependencies:** #6 for any paid transactions; moderation.
+- **Security and privacy:** Reviews need fraud and abuse controls; no transactions until #6.
+- **Estimated complexity:** High
+- **Acceptance criteria:** A company can list a service and receive requests; reviews come only from completed work.
+- **Recommended priority:** P3 (Track D)
+
+### 13. Safety and compliance
+- **Class:** Missing
+- **Industry problem:** Safety briefings, incidents and certificate expiry are tracked on paper or not at all.
+- **Target accounts:** Production companies, labor providers, crew
+- **Existing implementation:** Certification uploads only.
+- **Missing requirements:** Safety briefings with acknowledgement; incident reports; certificate expiry alerts; insurance documents.
+- **Technical dependencies:** #2 (credentials); show and crew data.
+- **Security and privacy:** Incident data is sensitive: restricted access and retention rules.
+- **Estimated complexity:** Medium
+- **Acceptance criteria:** Crew acknowledge a show's safety briefing before check-in; expiring certificates alert the person and their company.
+- **Recommended priority:** P1 for expiry alerts, P2 for the rest (Track C)
+
+### 14. AI production assistance
+- **Class:** Future expansion
+- **Industry problem:** Turning a brief into gear, crew and schedule plans is slow and expert-dependent.
+- **Target accounts:** Planners, production companies
+- **Existing implementation:** None (no AI in the product).
+- **Missing requirements:** Brief → draft plan, always reviewed by a person.
+- **Technical dependencies:** AI provider choice; usage limits; cost controls.
+- **Security and privacy:** Client briefs may be confidential: a data-handling review, no training on customer data, opt-in only.
+- **Estimated complexity:** High
+- **Acceptance criteria:** A coordinator can generate a draft gear and crew list from a brief, edit it, and nothing is saved without confirmation.
+- **Recommended priority:** P4 (Track D, after review)
+
+### 15. Industry intelligence
+- **Class:** Future expansion
+- **Industry problem:** Companies price and plan without market data.
+- **Target accounts:** Production companies, labor providers, planners
+- **Existing implementation:** Admin reports only.
+- **Missing requirements:** Anonymised demand, rate and trend insight.
+- **Technical dependencies:** Enough data volume; aggregation jobs.
+- **Security and privacy:** Strict anonymisation and minimum group sizes; no company-identifiable data.
+- **Estimated complexity:** High
+- **Acceptance criteria:** Reports show only aggregates above a minimum group size; no individual rates are inferable.
+- **Recommended priority:** P4 (Track D)
+
+## Development tracks
+
+These four tracks organise planning. They don't replace the existing engineering phases. **Track A is the immediate priority.**
+
+| Track | Scope | Current items |
+|---|---|---|
+| **A: Core platform stabilization** | Release A, fixes, tests, performance, admin tooling | Release A chain #25 → #26 → #29 → #31 → #32 → #33; CSV import and calendar export (#8) |
+| **B: Brand and public experience** | Landing page, branding, typography, public profiles | #44 (landing vision), #45 (full landing editor, after review), #38 and #34 (branding and workspaces, ship off) |
+| **C: Competitive advantage** | Differentiators 1–5, 7, 10, 11, 13 | P1 first: rate on every offer, emergency replacement broadcast, certificate expiry alerts |
+| **D: Business and ecosystem expansion** | Differentiators 6, 9, 12, 14, 15 | Financial architecture decision first; research for the rest |
+
+## Payments and financial services (standing rule)
+
+- Payment processing stays **disabled**.
+- No provider (Stripe, Adyen or other) is integrated until a separate financial architecture and provider decision is approved.
+- There are no live transactions, financial commitments or payouts.
 ## Rules for keeping this register
 
 - An item moves to **Built and verified** only with a server action or database function, its flag on, and a test. A page existing is not enough.
