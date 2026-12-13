@@ -87,6 +87,7 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
       <section id="pillars" className="lp-sec lp-how-sec" aria-labelledby="lp-pillars">
         <div className="lp-wrap">
           <h2 id="lp-pillars" className="lp-h2">Six pillars, one platform</h2>
+          <p className="lp-sub">Everything the platform does falls under six pillars. Each one already works in the pilot, and each keeps growing.</p>
           <ul className="lp-pillars">{PILLARS.map((x) => <li key={x.key} className="lp-pillar" data-testid="lp-pillar">
             <span className="lp-cat-ico"><Icon name={x.icon} size={22} /></span><h3>{x.title}</h3><p>{x.body}</p>
             <p className="lp-today"><span className="lp-now">Available today</span>{x.today}</p></li>)}</ul>

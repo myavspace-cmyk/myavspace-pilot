@@ -146,7 +146,7 @@ export function platformOf(c: Partial<Record<keyof Platform, unknown>>): Platfor
 
 /** Suggested copy for the existing hero and Join sections (an admin loads it into the draft, previews and publishes). */
 export const SUGGESTED_COPY = {
-  hero: { title1: "ONE INDUSTRY. ONE CONNECTED ECOSYSTEM.", title2: "ENDLESS POSSIBILITIES.", tagline: "MyAVSpace: The Connected Live Events Industry.",
+  hero: { title1: "ONE INDUSTRY. ONE CONNECTED ECOSYSTEM.", title2: "ENDLESS POSSIBILITIES.", tagline: "Connect. Plan. Resource. Execute. Manage. Grow.",
     body: "Connecting the people, companies, resources and opportunities behind live events, from the first conversation to the final payment." },
   join: { title1: "JOIN THE CONNECTED", title2: "LIVE EVENTS INDUSTRY", subtitle: "A limited pilot while we build with our first companies and crew.",
     body: "Planners, production companies, labor providers and freelancers can sign up. Labor departments, warehouse teams and in-house staff join by invitation from their company. Billing is off during the pilot.",

@@ -5,7 +5,7 @@ export type Pillar = { key: string; title: string; icon: string; body: string; t
 export type Challenge = { problem: string; answer: string; today: string; building: string };
 export type FutureItem = { title: string; body: string };
 
-export const POSITIONING = "The Connected Live Events Industry";
+export const POSITIONING = "MyAVSpace — The Connected Live Events Industry";
 
 export const CONNECTED = {
   title: "An Entire Industry. Finally Connected.",

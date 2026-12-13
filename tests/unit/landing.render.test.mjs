@@ -61,7 +61,7 @@ test("Live content (no platform sections saved yet): eight account types, six-st
 test("Suggested copy: platform headline, truthful join section", { skip }, () => {
   const c = { ...LIVE, hero: { ...LIVE.hero, ...L.SUGGESTED_COPY.hero }, join: { ...LIVE.join, ...L.SUGGESTED_COPY.join }, ecosystem: { ...LIVE.ecosystem, ...L.SUGGESTED_COPY.ecosystem } };
   const t = text(page("suggested", c));
-  assert.match(t, /ONE INDUSTRY\. ONE CONNECTED ECOSYSTEM\. ENDLESS POSSIBILITIES\./); assert.match(t, /The Connected Live Events Industry/);
+  assert.match(t, /ONE INDUSTRY\. ONE CONNECTED ECOSYSTEM\. ENDLESS POSSIBILITIES\./); assert.match(t, /Connect\. Plan\. Resource\. Execute\. Manage\. Grow\./);
   assert.match(t, /from the first conversation to the final payment/);
   assert.doesNotMatch(t, /OPEN MARKETPLACE|THE AV INDUSTRY MARKETPLACE/);
   assert.match(t, /Labor departments, warehouse teams and in-house staff join by invitation/); assert.match(t, /Billing is off during the pilot/);
