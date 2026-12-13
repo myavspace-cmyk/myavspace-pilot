@@ -66,5 +66,6 @@ test("Planner home: exact counts and labelled partial totals when lists are cut"
   const t = text(h);
   assert.match(h, /data-testid="tile-decide"[^>]*>.*?<b>28<\/b>/s); assert.match(t, /Showing 2 of 28/);
   assert.match(h, /data-testid="tile-briefs"[^>]*>.*?<b>14<\/b>/s); assert.match(t, /And 13 more in Quote requests/);
+  assert.match(h, /<a class="linkbtn" href="\/requests">Quote requests<\/a>/, "inline link uses the app link style (not browser-default blue)");
   assert.match(h, /data-testid="tile-invoices"[^>]*>.*?<b>12<\/b>/s); assert.match(t, /Total of the 1 shown \(of 12\)/);
 });

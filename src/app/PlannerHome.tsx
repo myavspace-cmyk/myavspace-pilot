@@ -86,7 +86,7 @@ export default async function PlannerHome({ sb, orgId, orgName, todo, todoError,
               <div className="list">{briefs.map((b) => { const rs = b.quote_requests ?? []; const quoted = rs.filter((r) => r.status === "quoted").length;
                 return <Link key={b.id} href="/requests" className="hrow" data-testid="pl-brief"><span><b>{b.title}</b><div className="small mut">{b.start_date ? `Show ${fmtDate(b.start_date)}` : "Date not set"}{b.deadline ? ` · quotes due ${fmtDate(b.deadline)}` : ""}</div></span>
                   <span className="ph-acts"><span className="small">{quoted} of {rs.length} quoted</span>{quoted > 0 && <span className="chip blue">Compare quotes</span>}</span></Link>; })}
-                {briefTotal > briefs.length && <div className="small mut">And {briefTotal - briefs.length} more in <Link href="/requests">Quote requests</Link>.</div>}</div>)}
+                {briefTotal > briefs.length && <div className="small mut">And {briefTotal - briefs.length} more in <Link className="linkbtn" href="/requests">Quote requests</Link>.</div>}</div>)}
           </section>
         </div>
         <aside className="ph-side">
