@@ -33,8 +33,8 @@ test("notes save: sends the loaded version to save_show_note_checked; never the 
   r = await save("none"); assert.equal(r.call.p_was, null, "first note: expects no existing note"); assert.match(r.to, /Notes saved/);
 });
 test("notes save: database refuses a stale or simultaneous save -> user told nothing was overwritten (history and recap)", { skip }, async () => {
-  let r = await save(V, { rpcResult: { data: null, error: REFUSED } }); assert.match(r.to, /^\/history\?err=.*Nothing was overwritten/);
-  r = await save(V, { rpcResult: { data: null, error: REFUSED }, back: "recap" }); assert.match(r.to, new RegExp(`^/events/${E}/recap\\?err=.*Nothing was overwritten`));
+  let r = await save(V, { rpcResult: { data: null, error: REFUSED } }); assert.match(r.to, /redirect\(\/history\?err=.*Nothing was overwritten/);
+  r = await save(V, { rpcResult: { data: null, error: REFUSED }, back: "recap" }); assert.match(r.to, new RegExp(`redirect\\(/events/${E}/recap\\?err=.*Nothing was overwritten`));
 });
 test("notes save: missing or malformed version, bad show id, or signed out -> refused before the database", { skip }, async () => {
   for (const was of [undefined, "", "garbage"]) { const r = await save(was); assert.equal(r.call, undefined, `was=${was}`); assert.match(r.to, /Reload the page/); }
