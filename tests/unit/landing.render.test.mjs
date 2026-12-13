@@ -278,7 +278,7 @@ test("Vision sections: pillars and challenges show today vs next; future vision 
   const outside = text(h.replace(fut, ""));
   for (const f of V.FUTURE.items) for (const s of [f.topic, f.title]) assert.ok(!outside.includes(s), `"${s}" appears only in the future section`);
   const today = [...V.PILLARS.map((p) => p.today), ...V.DIFFERENT.challenges.map((c) => c.today), ...L.PLATFORM_DEFAULT.roles.cards.flatMap((c) => c.benefits)].join(" | ");
-  assert.doesNotMatch(today, /offline|verified credential|marketplace|\bAI\b|payments? (run|processed|connected)|analytics|venue intelligence|in sync automatically/i, "no future capability is claimed as available today");
+  assert.doesNotMatch(today, /offline|verified credential|marketplace|\bAI\b|(?<!no )payments? (run|processed|connected)|analytics|venue intelligence|in sync automatically/i, "no future capability is claimed as available today");
   assert.doesNotMatch(t, /offline mode (is|now) available|payments? (are|is) processed|verified credentials are available/i);
   assert.match(h, /href="#future"/);
   const ids = [...h.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]); assert.equal(new Set(ids).size, ids.length, "unique ids");
