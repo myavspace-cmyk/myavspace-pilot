@@ -16,7 +16,7 @@
 | #38 Branding B | `claude/branding-b` → #36 | `6631055` | CI 136/136; rendered-surface QA 2,502 checks, 0 failures |
 | #39 create_brief planner | `claude/brief-planner` → #38 | `0d272ca` | CI 137/137; flag-gated; exact old behavior when off; local DB 18/18 |
 | #40 Release candidate | `claude/release-candidate` → main | `57476b5` | CI 146/146; release package; flag recipe verified 9/9; DO NOT MERGE |
-| #27 Landing | `claude/landing-redesign` → `main` | `b00c9c7` | CI green; independent |
+| #27 Landing | `claude/landing-redesign` → `main` | `af53096` | CI green; independent |
 | #28 Proposals (docs) | `claude/proposals` → `main` | `3b678ca` | approved for draft implementation |
 | #24 Bridge | `claude/bridge-v1` | `2238bff` | inactive; awaiting security review |
 | #30 Token policy | `claude/token-conservation` → `design/ai-collaboration` | this PR | awaiting review |
