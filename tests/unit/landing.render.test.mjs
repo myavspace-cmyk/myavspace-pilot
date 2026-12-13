@@ -10,12 +10,13 @@ import { fakeSupabase } from "./support/fake-supabase.mjs";
 
 // Must run before any app module loads: the landing server actions create their own Supabase client (see landing-support).
 (await import("node:module")).register("./landing-support/hooks.mjs", import.meta.url);
-let render, Landing, Editor, L, loadError = null;
+let render, Landing, Editor, L, V, loadError = null;
 try {
   ({ renderToStaticMarkup: render } = await import("react-dom/server"));
   ({ default: Landing } = await import("../../src/app/landing/Landing.tsx"));
   ({ default: Editor } = await import("../../src/app/admin/content/landing/page.tsx"));
   L = await import("../../src/lib/landing.ts");
+  V = await import("../../src/lib/landing-vision.ts");
 } catch (e) { loadError = e; }
 const skip = loadError && !process.env.CI ? `React/TypeScript not installed here (${loadError.code ?? loadError.message})` : false;
 if (loadError && process.env.CI) throw loadError;
@@ -43,10 +44,10 @@ function page(name, c) {
 const text = (h) => h.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ");
 const count = (h, id) => (h.match(new RegExp(`data-testid="${id}"`, "g")) ?? []).length;
 
-test("Live content (no platform sections saved yet): six account types, show flow, pilot note, example show", { skip }, () => {
+test("Live content (no platform sections saved yet): eight account types, six-stage lifecycle, pilot note, example show", { skip }, () => {
   const h = page("live", LIVE); const t = text(h);
-  assert.equal(count(h, "lp-role"), 6); assert.equal(count(h, "lp-step"), 5);
-  for (const k of ["planner", "production", "labor_dept", "labor_provider", "freelancer", "internal"]) assert.match(h, new RegExp(`data-role="${k}"`));
+  assert.equal(count(h, "lp-role"), 8); assert.equal(count(h, "lp-step"), 6);
+  for (const k of ["planner", "production", "labor_dept", "labor_provider", "freelancer", "internal", "warehouse", "rental"]) assert.match(h, new RegExp(`data-role="${k}"`));
   assert.match(t, /limited pilot/); assert.match(t, /Billing is off/); assert.match(t, /doesn't guarantee work/);
   assert.match(t, /Example show with fictional data/); assert.match(t, /Crew 12 of 14 confirmed/);
   assert.doesNotMatch(h, /lp-phone-a|lp-phone-b|ph-search|Reviews coming soon|Marketplace<\/p>/, "old marketplace phone mockups are gone");
@@ -60,9 +61,10 @@ test("Live content (no platform sections saved yet): six account types, show flo
 test("Suggested copy: platform headline, truthful join section", { skip }, () => {
   const c = { ...LIVE, hero: { ...LIVE.hero, ...L.SUGGESTED_COPY.hero }, join: { ...LIVE.join, ...L.SUGGESTED_COPY.join }, ecosystem: { ...LIVE.ecosystem, ...L.SUGGESTED_COPY.ecosystem } };
   const t = text(page("suggested", c));
-  assert.match(t, /FROM THE FIRST QUOTE TO THE FINAL STRIKE/); assert.match(t, /One platform\. Every team\. Every event\./);
+  assert.match(t, /ONE INDUSTRY\. ONE CONNECTED ECOSYSTEM\. ENDLESS POSSIBILITIES\./); assert.match(t, /The Connected Live Events Industry/);
+  assert.match(t, /from the first conversation to the final payment/);
   assert.doesNotMatch(t, /OPEN MARKETPLACE|THE AV INDUSTRY MARKETPLACE/);
-  assert.match(t, /Labor departments and in-house staff join by invitation/);
+  assert.match(t, /Labor departments, warehouse teams and in-house staff join by invitation/); assert.match(t, /Billing is off during the pilot/);
   assert.doesNotMatch(t, /guaranteed|payments? (are|is) processed|get paid through/i);
   for (const s of [L.SUGGESTED_COPY.hero.title1, L.SUGGESTED_COPY.hero.title2, L.SUGGESTED_COPY.join.title2]) assert.ok(s.length <= 40, "fits the editor's 40-character headline limit");
 });
@@ -74,7 +76,7 @@ test("Admin edits: custom text, hidden card and sections, planned items, text ne
     { key: "bogus", title: "Injected", who: "", benefits: [], planned: [], show: true }] };
   const h = page("edited", { ...LIVE, roles, workflow: { show: false }, pilot: { show: false, text: "x" } });
   const t = text(h);
-  assert.equal(count(h, "lp-role"), 5, "hidden card removed, unknown key ignored, missing keys use defaults");
+  assert.equal(count(h, "lp-role"), 7, "hidden card removed, unknown key ignored, missing keys use defaults");
   assert.match(h, /Planners &lt;b&gt;now&lt;\/b&gt;/); assert.doesNotMatch(h, /<script>/); assert.match(h, /&lt;script&gt;/);
   assert.match(t, /Planned Venue search/); assert.doesNotMatch(h, /data-testid="(lp-step|lp-pilot)"/); assert.doesNotMatch(t, /Injected/);
   const none = page("no-sections", { ...LIVE, roles: { show: false }, workflow: { show: false }, pilot: { show: false }, explore: { ...LIVE.explore, show: false } });
@@ -150,6 +152,8 @@ const BACKED = {
   labor_provider: ["crew", "schedule", "gigs", "schedule", "events/[id]/bill"],
   freelancer: ["gigs", "schedule", "profile", "invoices", "quiz"],
   internal: ["schedule", "events/[id]/sheet", "notifications", "history"],
+  warehouse: ["warehouse", "events/[id]/gear", "warehouse", "events/[id]/wrap"],
+  rental: ["rentals", "rentals", "rentals", "rentals"],
 };
 test("Account-type benefits map to existing pages", { skip }, () => {
   for (const card of L.PLATFORM_DEFAULT.roles.cards) {
@@ -178,7 +182,7 @@ test("Editor: suggested copy warns and needs confirmation when the draft has unp
 test("Content Management editor: platform fields, suggested-copy button, phone fields kept", { skip }, async () => {
   const h = await editor();
   assert.match(h, /data-testid="landing-platform"/); assert.match(h, /data-testid="landing-suggested"/); assert.match(h, /data-testid="landing-publish"/);
-  for (const k of ["planner", "production", "labor_dept", "labor_provider", "freelancer", "internal"]) assert.match(h, new RegExp(`name="r_${k}_benefits"`));
+  for (const k of ["planner", "production", "labor_dept", "labor_provider", "freelancer", "internal", "warehouse", "rental"]) assert.match(h, new RegExp(`name="r_${k}_benefits"`));
   assert.match(h, /name="w_5_title"/); assert.match(h, /name="p_text"/); assert.match(h, /Screenshot 2/); assert.match(h, /name="h_title1"/);
 });
 
@@ -198,7 +202,7 @@ test("Actions: suggested copy refuses to overwrite unpublished work without conf
   assert.equal(refused.saves.length, 0, "nothing saved"); assert.match(refused.to, /err=Nothing changed/);
   const done = await act(actions.loadSuggestedCopy, { confirm: "1" }, dirty);
   assert.equal(done.saves.length, 1); const p = done.saves[0];
-  assert.equal(p.hero.title1, "FROM THE FIRST QUOTE"); assert.equal(p.previous_copy.hero.title1, "MY UNPUBLISHED HEADLINE");
+  assert.equal(p.hero.title1, "ONE INDUSTRY. ONE CONNECTED ECOSYSTEM."); assert.equal(p.previous_copy.hero.title1, "MY UNPUBLISHED HEADLINE");
   assert.equal(p.hero.image, LIVE.hero.image, "pictures kept"); assert.deepEqual(p.explore, LIVE.explore, "other sections kept");
   const clean = await act(actions.loadSuggestedCopy, {}, { draft: LIVE, unpublished_changes: false });
   assert.equal(clean.saves.length, 1, "no confirmation needed when the draft matches live");
@@ -232,7 +236,7 @@ test("Editor and save: Warehouse Management fields appear and are saved with the
   assert.deepEqual(keys, ["crew", "transport", "warehouse"]); assert.equal(r.saves[0].explore.categories[2].link, "/warehouse");
 });
 
-test("Editor keeps the approved account-type benefits editable, and saving keeps them (all six types)", { skip: skip || !actions }, async () => {
+test("Editor keeps the approved account-type benefits editable, and saving keeps them (all eight types)", { skip: skip || !actions }, async () => {
   const h = await editor();
   const unesc = (s) => s.replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/&quot;/g, '"');
   const form = {};
@@ -255,4 +259,20 @@ test("Editor keeps the approved account-type benefits editable, and saving keeps
   assert.ok(L.PLATFORM_DEFAULT.roles.cards.find((c) => c.key === "production").planned.includes("Client directory"), "unbuilt feature stays Planned");
   const page2 = text(page("saved-roles", { ...LIVE, roles: r.saves[0].roles }));
   for (const c of L.PLATFORM_DEFAULT.roles.cards) for (const b of c.benefits) assert.ok(page2.includes(b), `${c.key}: "${b}" shown after save`);
+});
+
+test("Vision sections: six pillars, eight challenges, future vision clearly labelled as not available", { skip }, () => {
+  const h = page("vision", LIVE); const t = text(h);
+  assert.match(t, /An Entire Industry\. Finally Connected\./); assert.match(t, /Why MyAVSpace is different/);
+  assert.match(t, /The Future We Are Building/); assert.match(t, /Our Commitment to the Industry/);
+  assert.match(h, /data-testid="lp-positioning"/); assert.match(t, /The Connected Live Events Industry/);
+  assert.equal(count(h, "lp-pillar"), 6);
+  for (const k of ["Connect", "Plan", "Resource", "Execute", "Manage", "Grow"]) assert.match(t, new RegExp(`${k} `));
+  assert.equal(count(h, "lp-challenge"), 8); assert.equal(count(h, "lp-future-item"), 10);
+  for (const m of h.matchAll(/<li data-testid="lp-future-item">(.*?)<\/li>/g)) assert.match(m[1], /lp-soon">Not available yet</, "every future item is labelled");
+  for (const m of h.matchAll(/<li data-testid="lp-challenge">(.*?)<\/li>/g)) { assert.match(m[1], />Today</); assert.match(m[1], />Building</); }
+  for (const f of V.FUTURE.items) assert.ok(!V.PILLARS.some((p) => p.today.includes(f.title)), "a future capability is never listed as available today");
+  assert.doesNotMatch(t, /offline mode (is|now) available|payments? (are|is) processed|verified credentials are available/i);
+  assert.match(h, /href="#future"/);
+  const ids = [...h.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]); assert.equal(new Set(ids).size, ids.length, "unique ids");
 });
