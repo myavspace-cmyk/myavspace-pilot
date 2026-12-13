@@ -46,7 +46,7 @@ const count = (h, id) => (h.match(new RegExp(`data-testid="${id}"`, "g")) ?? [])
 
 test("Live content (no platform sections saved yet): eight account types, six-stage lifecycle, pilot note, example show", { skip }, () => {
   const h = page("live", LIVE); const t = text(h);
-  assert.equal(count(h, "lp-role"), 8); assert.equal(count(h, "lp-step"), 6);
+  assert.equal(count(h, "lp-role"), 8); assert.equal(count(h, "lp-step"), 6); assert.equal(count(h, "lp-join-path"), 8);
   for (const k of ["planner", "production", "labor_dept", "labor_provider", "freelancer", "internal", "warehouse", "rental"]) assert.match(h, new RegExp(`data-role="${k}"`));
   assert.match(t, /limited pilot/); assert.match(t, /Billing is off/); assert.match(t, /doesn't guarantee work/);
   assert.match(t, /Example show with fictional data/); assert.match(t, /Crew 12 of 14 confirmed/);
@@ -64,7 +64,7 @@ test("Suggested copy: platform headline, truthful join section", { skip }, () =>
   assert.match(t, /ONE INDUSTRY\. ONE CONNECTED ECOSYSTEM\. ENDLESS POSSIBILITIES\./); assert.match(t, /Connect\. Plan\. Resource\. Execute\. Manage\. Grow\./);
   assert.match(t, /from the first conversation to the final payment/);
   assert.doesNotMatch(t, /OPEN MARKETPLACE|THE AV INDUSTRY MARKETPLACE/);
-  assert.match(t, /Labor departments, warehouse teams and in-house staff join by invitation/); assert.match(t, /Billing is off during the pilot/);
+  assert.match(t, /Labor departments, warehouse teams and in-house staff join their production company's account, and an admin confirms them/); assert.match(t, /Billing is off during the pilot/);
   assert.doesNotMatch(t, /guaranteed|payments? (are|is) processed|get paid through/i);
   for (const s of [L.SUGGESTED_COPY.hero.title1, L.SUGGESTED_COPY.hero.title2, L.SUGGESTED_COPY.join.title2]) assert.ok(s.length <= 40, "fits the editor's 40-character headline limit");
 });
@@ -261,18 +261,42 @@ test("Editor keeps the approved account-type benefits editable, and saving keeps
   for (const c of L.PLATFORM_DEFAULT.roles.cards) for (const b of c.benefits) assert.ok(page2.includes(b), `${c.key}: "${b}" shown after save`);
 });
 
-test("Vision sections: six pillars, eight challenges, future vision clearly labelled as not available", { skip }, () => {
+test("Vision sections: pillars and challenges show today vs next; future vision is one clearly introduced section", { skip }, () => {
   const h = page("vision", LIVE); const t = text(h);
-  assert.match(t, /An Entire Industry\. Finally Connected\./); assert.match(t, /Why MyAVSpace is different/);
-  assert.match(t, /The Future We Are Building/); assert.match(t, /Our Commitment to the Industry/);
+  assert.match(t, /An Entire Industry\. Finally Connected\./); assert.match(t, /Why MyAVSpace is different/); assert.match(t, /Our Commitment to the Industry/);
   assert.match(h, /data-testid="lp-positioning"/); assert.match(t, /The Connected Live Events Industry/);
   assert.equal(count(h, "lp-pillar"), 6);
   for (const k of ["Connect", "Plan", "Resource", "Execute", "Manage", "Grow"]) assert.match(t, new RegExp(`${k} `));
-  assert.equal(count(h, "lp-challenge"), 8); assert.equal(count(h, "lp-future-item"), 10);
-  for (const m of h.matchAll(/<li data-testid="lp-future-item">(.*?)<\/li>/g)) assert.match(m[1], /lp-soon">Not available yet</, "every future item is labelled");
-  for (const m of h.matchAll(/<li data-testid="lp-challenge">(.*?)<\/li>/g)) { assert.match(m[1], />Today</); assert.match(m[1], />Building</); }
-  for (const f of V.FUTURE.items) assert.ok(!V.PILLARS.some((p) => p.today.includes(f.title)), "a future capability is never listed as available today");
+  for (const m of h.matchAll(/<li class="lp-pillar" data-testid="lp-pillar">(.*?)<\/li>/g)) assert.match(m[1], /lp-now">Today</);
+  assert.equal(count(h, "lp-challenge"), 8);
+  for (const m of h.matchAll(/<li data-testid="lp-challenge">(.*?)<\/li>/g)) { assert.match(m[1], />Today</); assert.match(m[1], />Next</); }
+  // Future vision: one section, the approved introduction, no per-card labels, and nothing from it outside the section.
+  const fut = /<section id="future"[^>]*>(.*?)<\/section>/s.exec(h)?.[1] ?? ""; assert.ok(fut, "future section present");
+  assert.match(fut, /The Future We Are Building/);
+  assert.ok(text(fut).includes(V.FUTURE.intro), "approved introduction"); assert.match(V.FUTURE.intro, /new capabilities introduced as development and testing are completed/);
+  assert.equal(count(fut, "lp-future-item"), 10); assert.doesNotMatch(fut, /Not available yet/);
+  const outside = text(h.replace(fut, ""));
+  for (const f of V.FUTURE.items) for (const s of [f.topic, f.title]) assert.ok(!outside.includes(s), `"${s}" appears only in the future section`);
+  const today = [...V.PILLARS.map((p) => p.today), ...V.DIFFERENT.challenges.map((c) => c.today), ...L.PLATFORM_DEFAULT.roles.cards.flatMap((c) => c.benefits)].join(" | ");
+  assert.doesNotMatch(today, /offline|verified credential|marketplace|\bAI\b|payments? (run|processed|connected)|analytics|venue intelligence|in sync automatically/i, "no future capability is claimed as available today");
   assert.doesNotMatch(t, /offline mode (is|now) available|payments? (are|is) processed|verified credentials are available/i);
   assert.match(h, /href="#future"/);
   const ids = [...h.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]); assert.equal(new Set(ids).size, ids.length, "unique ids");
+});
+
+test("Account cards match sign-up and company roles", { skip }, () => {
+  const path = Object.fromEntries(L.PLATFORM_DEFAULT.roles.cards.map((c) => [c.key, V.JOIN_PATH[c.key]]));
+  assert.deepEqual(path, { planner: "Sign up as a company", production: "Sign up as a company", labor_dept: "Role in a production company", labor_provider: "Sign up as a company",
+    freelancer: "Sign up as a freelancer", internal: "Role in a production company", warehouse: "Role in a production company", rental: "Option for production companies" });
+  // Sign-up offers exactly: new company (planner / production / labor), joining a company, freelancer (src/app/signup/page.tsx).
+  const su = readFileSync("src/app/signup/page.tsx", "utf8");
+  assert.match(su, /\["planner", "Event planner"\], \["production", "AV production company"\], \["labor", "Labor \/ crew company"\]/);
+  assert.match(su, /\["join", "I'm joining my company"/); assert.match(su, /\["freelancer", "I'm a freelance technician"/);
+  // Departments are labor and warehouse inside production companies; renting gear is a production-company setting.
+  assert.match(readFileSync("src/app/team/page.tsx", "utf8"), /<option value="labor">Labor<\/option><option value="warehouse">Warehouse<\/option>/);
+  const t = text(page("roles-accuracy", LIVE));
+  assert.doesNotMatch(t, /sign up as a (warehouse|rental|labor department)|rental (company )?account/i, "no new registration paths are implied");
+  assert.match(t, /Not a separate account/);
+  const sub = L.PLATFORM_DEFAULT.roles.subtitle; assert.ok(sub.length <= 200, "roles subtitle fits the editor");
+  for (const c of L.PLATFORM_DEFAULT.roles.cards) assert.ok(c.who.length <= 160, `${c.key}: description fits the editor`);
 });

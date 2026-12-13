@@ -1,69 +1,78 @@
-// Long-term vision sections of the public landing page (no database change; built-in copy).
-// Rule: anything under "today" is something the pilot app does now (checked against its pages and actions on
-// 2026-12-13); everything else is labelled as being built or as future vision on the page.
+// Long-term vision sections of the public landing page (built-in copy; no database change).
+// Rule: every "today" line describes something the pilot app does now (checked against its pages and actions on
+// 2026-12-13). Anything not built yet appears only as "next" in DIFFERENT or in the FUTURE section, whose introduction
+// says it is vision; tests/unit/landing.render.test.mjs keeps future capabilities out of every "today" claim.
 export type Pillar = { key: string; title: string; icon: string; body: string; today: string };
-export type Challenge = { problem: string; answer: string; today: string; building: string };
-export type FutureItem = { title: string; body: string };
+export type Challenge = { problem: string; answer: string; today: string; next: string };
+export type FutureItem = { topic: string; title: string; body: string };
 
 export const POSITIONING = "MyAVSpace — The Connected Live Events Industry";
 
+// How each landing account card relates to sign-up (src/app/signup) and company roles (src/app/team, set_org_rentals).
+export const JOIN_PATH: Record<string, string> = {
+  planner: "Sign up as a company", production: "Sign up as a company", labor_provider: "Sign up as a company",
+  freelancer: "Sign up as a freelancer",
+  labor_dept: "Role in a production company", warehouse: "Role in a production company", internal: "Role in a production company",
+  rental: "Option for production companies",
+};
+
 export const CONNECTED = {
   title: "An Entire Industry. Finally Connected.",
-  body: "Live events depend on planners, production companies, labor teams, freelancers, warehouses and rental partners who rarely share the same tools. MyAVSpace brings them onto one connected platform, so every show runs on the same details.",
+  body: "Every show brings together planners, production companies, labor teams, freelancers, warehouses and rental partners. MyAVSpace gives them one place to meet, plan and deliver, so great work leads to the next opportunity.",
   pillars4: [
-    { title: "People", body: "Planners, producers, crew leads, technicians and office teams." },
-    { title: "Companies", body: "Agencies, production companies, labor providers and rental partners." },
-    { title: "Resources", body: "Crew, gear, kits, rentals, documents and schedules." },
-    { title: "Opportunities", body: "Quote requests, gigs, jobs and new working relationships." },
+    { title: "People", body: "Planners, producers, coordinators and the technicians who make the show happen." },
+    { title: "Companies", body: "Agencies, production companies, labor providers and rental partners working as one team." },
+    { title: "Resources", body: "Crew, gear, kits and documents, ready when the show needs them." },
+    { title: "Opportunities", body: "New clients, new gigs and new partners, found through the work you already do." },
   ],
 };
 
 export const PILLARS: Pillar[] = [
-  { key: "connect", title: "Connect", icon: "users", body: "Find the right companies and people, and work with them on the same show.", today: "Find AV companies and freelancers; public professional profiles" },
-  { key: "plan", title: "Plan", icon: "briefcase", body: "Turn a brief into an approved plan, with changes tracked as they happen.", today: "Briefs, quotes and approvals; change requests with proposals" },
-  { key: "resource", title: "Resource", icon: "warehouse", body: "Line up crew, gear and rentals without chasing spreadsheets.", today: "Staffing requests and offers; gear lists, kits and rentals between companies" },
-  { key: "execute", title: "Execute", icon: "rigging", body: "Keep every team on the same schedule from load-in to strike.", today: "Show schedules, call changes, day-of pages and sign-in sheets" },
-  { key: "manage", title: "Manage", icon: "check", body: "Close out the show with hours, invoices and records in one place.", today: "Worked hours, invoices, checklists and shared documents" },
-  { key: "grow", title: "Grow", icon: "star", body: "Build skills, reputation and relationships that carry to the next show.", today: "Jobs board, classes, skills quizzes, evaluations and show notes" },
+  { key: "connect", title: "Connect", icon: "users", body: "Meet the companies and crew you want to work with, and bring them onto the same show.", today: "Get found through your public profile, and search for AV companies and freelance crew." },
+  { key: "plan", title: "Plan", icon: "briefcase", body: "Turn a client's idea into an approved plan everyone can trust.", today: "Send a brief, compare quotes and approve changes with a clear record." },
+  { key: "resource", title: "Resource", icon: "warehouse", body: "Line up the right crew and gear without chasing spreadsheets.", today: "Request crew by position, build gear lists from your kits and rent gear from other companies." },
+  { key: "execute", title: "Execute", icon: "rigging", body: "Keep every team in step from load-in to strike.", today: "Everyone works from the same schedule, call times and day-of sheets." },
+  { key: "manage", title: "Manage", icon: "check", body: "Close out the show cleanly and spend less time on paperwork.", today: "Approve hours and keep invoices, checklists and documents with the show." },
+  { key: "grow", title: "Grow", icon: "star", body: "Build the skills, reputation and relationships that lead to bigger shows.", today: "Find jobs, take classes, earn skill badges and build your show history." },
 ];
 
 export const DIFFERENT = {
   title: "Why MyAVSpace is different",
-  subtitle: "We started from the problems people in live events deal with every week. Here is what we do about each one today, and what we are building next.",
+  subtitle: "We started from the problems people in live events deal with every week. Here is how MyAVSpace helps today, and where we are taking it next.",
   challenges: [
-    { problem: "Uncertain freelancer bookings and unclear rates", answer: "Clear offers and confirmations",
-      today: "Booking offers with position, date and call time; your rates on your profile", building: "Rate details on every offer" },
-    { problem: "Disconnected labor, equipment and production work", answer: "One show for every team",
-      today: "Staffing, gear lists and schedules on the same show page", building: "Labor and equipment kept in sync automatically" },
-    { problem: "Too much administrative work", answer: "Fewer handoffs",
-      today: "Requests, offers, hours and invoices that follow the show", building: "More of the paperwork filled in for you" },
-    { problem: "Poor connectivity at the show site", answer: "What the crew needs, ready to go",
-      today: "Day-of pages and printable sign-in sheets", building: "Offline show-site operations" },
-    { problem: "Undocumented last-minute scope changes", answer: "Changes on the record",
-      today: "Change requests with proposals, approvals and history", building: "Live change orders with client approval on site" },
-    { problem: "Scattered professional identities", answer: "One professional profile",
-      today: "Profile with skills, positions, availability and earned quiz badges", building: "Portable identity with verified credentials" },
-    { problem: "Limited collaboration between companies", answer: "Shared shows across companies",
-      today: "Planners, production companies, labor providers and crew on one show", building: "An industry-wide marketplace" },
-    { problem: "Disconnected invoicing and payments", answer: "Billing tied to the work",
-      today: "Approved hours and invoices recorded against the show (no payments run during the pilot)", building: "Connected payments and financial tools" },
+    { problem: "Uncertain bookings and unclear rates", answer: "Know where you stand",
+      today: "Clear booking offers with position, date and call time, and your rates on your profile.", next: "Rate details on every offer." },
+    { problem: "Labor, gear and production working apart", answer: "One show, every team",
+      today: "Staffing, gear lists and schedules live on the same show.", next: "Crew and gear plans that stay in sync automatically." },
+    { problem: "Too much administrative work", answer: "Less paperwork, more show",
+      today: "Requests, offers, hours and invoices follow the show instead of your inbox.", next: "More of the paperwork filled in for you." },
+    { problem: "Poor connectivity at the show site", answer: "Ready before doors open",
+      today: "Day-of pages and printable sign-in sheets.", next: "Show-site tools that work offline." },
+    { problem: "Last-minute changes nobody wrote down", answer: "Every change on the record",
+      today: "Change requests with proposals, approvals and history.", next: "Change orders approved by the client on site." },
+    { problem: "A professional identity scattered everywhere", answer: "One profile that works for you",
+      today: "Your skills, positions, availability and earned badges in one profile.", next: "Credentials that are verified and travel with you." },
+    { problem: "Companies that rarely work together", answer: "Built for collaboration",
+      today: "Planners, production companies, labor providers and crew on one shared show.", next: "An industry-wide marketplace." },
+    { problem: "Invoices and payments that don't connect", answer: "Billing that follows the work",
+      today: "Approved hours and invoices kept with the show (no payments run during the pilot).", next: "Connected payments and financial tools." },
   ] as Challenge[],
 };
 
 export const FUTURE = {
   title: "The Future We Are Building",
-  subtitle: "Our long-term vision for the platform. These capabilities are not available yet; we share them so you know where we are going and can help shape them.",
+  intro: "Our vision extends beyond today's platform. We're building toward a fully connected live events industry, with new capabilities introduced as development and testing are completed.",
   items: [
-    { title: "Offline show-site operations", body: "Schedules, sheets and check-ins that keep working when the venue Wi-Fi doesn't." },
-    { title: "Portable professional identity", body: "Verified credentials and work history that travel with you between companies." },
-    { title: "Live change orders and client approvals", body: "Scope changes priced, approved and recorded on site, as they happen." },
-    { title: "Intelligent labor and equipment sync", body: "Crew and gear plans that update together when the show changes." },
-    { title: "Financial connectivity", body: "Invoices and payments connected across planners, companies and crew." },
-    { title: "Venue intelligence", body: "Shared knowledge about venues: docks, power, rigging points and house rules." },
-    { title: "AI-powered production planning", body: "Help turning a brief into gear, crew and schedule plans." },
-    { title: "Education and career development", body: "Learning paths and credentials that grow with your career." },
-    { title: "Industry-wide marketplace", body: "One place to find crew, gear, services and work across the industry." },
-    { title: "Industry intelligence and analytics", body: "Insight into demand, rates and trends to plan with confidence." },
+    { topic: "Offline show-site operations", title: "Run the show when the Wi-Fi doesn't", body: "Schedules, sheets and check-ins that keep working in the loading dock and catch up when you're back online." },
+    { topic: "Portable professional identity", title: "Your career, verified and portable", body: "Credentials, skills and show history that travel with you from company to company." },
+    { topic: "Live change orders and client approvals", title: "Say yes to changes on the spot", body: "Price a scope change, get the client's approval and update every team before doors open." },
+    { topic: "Intelligent labor and equipment sync", title: "Crew and gear that move together", body: "When the show changes, crew calls and gear lists adjust with it." },
+    { topic: "Financial connectivity", title: "Get paid as smoothly as you work", body: "Invoices and payments connected across planners, companies and crew." },
+    { topic: "Venue intelligence", title: "Know the venue before load-in", body: "Shared knowledge of docks, power, rigging points and house rules." },
+    { topic: "AI-powered production planning", title: "From brief to plan, faster", body: "Help turning a client brief into gear, crew and schedule plans you can refine." },
+    { topic: "Education and career development", title: "Grow your skills, grow your career", body: "Learning paths and credentials that open the door to bigger shows." },
+    { topic: "Industry-wide marketplace", title: "The whole industry in one place", body: "Crew, gear, services and work, discoverable across the industry." },
+    { topic: "Industry intelligence and analytics", title: "Decisions backed by data", body: "Insight into demand, rates and trends to plan and price with confidence." },
   ] as FutureItem[],
 };
 

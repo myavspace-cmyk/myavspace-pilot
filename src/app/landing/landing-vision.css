@@ -11,10 +11,12 @@
 .lp-now{align-self:flex-start;flex:none;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#fff;background:var(--p);border:1px solid var(--p);border-radius:4px;padding:2px 7px}
 .lp-diff{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .lp-diff li{display:flex;flex-direction:column;gap:8px;padding:18px 20px;border:1px solid var(--line);border-radius:4px;background:rgba(15,8,24,.82);min-width:0}
-.lp-diff-p{color:var(--mut);font-size:14px;text-decoration:line-through;text-decoration-color:rgba(176,102,245,.6)}.lp-diff b{font-size:19px;color:#fff}
+.lp-diff-p{color:var(--mut);font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}.lp-diff b{font-size:19px;color:#fff}
 .lp-future{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
-.lp-future li{display:flex;flex-direction:column;gap:8px;padding:18px;border:1px dashed rgba(176,102,245,.55);border-radius:4px;background:rgba(130,8,201,.08);min-width:0}
-.lp-future b{color:#fff;font-size:16px}.lp-future li>span:last-child{color:var(--mut);font-size:14px}
+.lp-future li{display:flex;flex-direction:column;gap:8px;padding:18px;border:1px solid var(--line);border-top:3px solid var(--p);border-radius:4px;background:rgba(130,8,201,.08);min-width:0}
+.lp-future b{color:#fff;font-size:17px;line-height:1.3}.lp-future li>span:last-child{color:var(--mut);font-size:14px}
+.lp-future-topic{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#d29bff}
+.lp-join-path{align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#d8cfe6;border:1px solid var(--line);border-radius:4px;padding:2px 7px}
 .lp-commit{max-width:900px}
 @media (min-width:1101px){.lp-flow{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media (max-width:1100px){.lp-four{grid-template-columns:repeat(2,minmax(0,1fr))}.lp-pillars{grid-template-columns:repeat(2,minmax(0,1fr))}.lp-future{grid-template-columns:repeat(2,minmax(0,1fr))}}
