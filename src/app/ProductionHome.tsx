@@ -16,9 +16,11 @@ function LoadError({ what }: { what: string }) {
 }
 const STAGE = { not_routed: ["Not routed", "amber"], with_labor: ["With labor", "blue"] } as const;
 
-export default async function ProductionHome({ sb, orgId, orgName, todo, todoError, events, eventsError, today, todayFallback, unread, seesGear }: {
+export default async function ProductionHome({ sb, orgId, orgName, todo, todoError, events, eventsError, today, todayFallback, unread, seesGear, gearError = false }: {
   sb: SupabaseClient; orgId: string; orgName: string; todo: Act[]; todoError: boolean; events: ProdEvent[]; eventsError: boolean;
-  today: string; todayFallback: boolean; unread: number | null; seesGear: boolean }) {
+  today: string; todayFallback: boolean; unread: number | null; seesGear: boolean;
+  /** The gear-access check (sees_gear) itself failed: show that, instead of silently treating it as "no gear access". */
+  gearError?: boolean }) {
   const shows = upcomingShows(events, orgId, today);
   const wraps = recentWraps(events, orgId, today);
   const ownIds = events.filter((e) => e.production_org === orgId).map((e) => e.id);
@@ -55,6 +57,7 @@ export default async function ProductionHome({ sb, orgId, orgName, todo, todoErr
         {tile("Quotes out", quotesErr ? "—" : awaiting.length, "#ph-quotes", false, "tile-quotes")}
         {tile("New quote requests", qrQ.error ? "—" : asks.length, "/requests", !qrQ.error && asks.length > 0, "tile-requests")}
         {seesGear && tile("Gear shortages", shortQ.error ? "—" : shorts.length, "/warehouse", !shortQ.error && shorts.length > 0, "tile-gear")}
+        {!seesGear && gearError && <div className="ph-tile" data-testid="tile-gear"><span>Gear shortages</span><b>—</b></div>}
         {tile("Unread notices", unread ?? "—", "/notifications", false, "tile-unread")}
       </div>
 
@@ -74,7 +77,7 @@ export default async function ProductionHome({ sb, orgId, orgName, todo, todoErr
                       <div className="small mut">{fmtDate(e.start_date)}{e.end_date !== e.start_date ? ` to ${fmtDate(e.end_date)}` : ""}{e.venue ? ` · ${e.venue}` : ""}{e.city ? `, ${e.city}` : ""}</div>
                       <div className="small" data-testid="ph-crew">{staffErr ? "Crew status unavailable" : c.need === 0 ? "No crew requested yet" : `Crew ${c.have} of ${c.need} confirmed`}</div>
                       <nav className="ph-links" aria-label={`${e.name} workspace`}>
-                        <Link href={`/events/${e.id}`}>Show</Link><Link href={`/events/${e.id}/gear`}>Gear list</Link>
+                        <Link href={`/events/${e.id}`}>Show</Link>{seesGear && <Link href={`/events/${e.id}/gear`}>Gear list</Link>}
                         <Link href={`/events/${e.id}/sheet`}>Show sheet</Link><Link href={`/events/${e.id}/day`}>Day-of</Link>
                       </nav>
                     </div>
@@ -120,6 +123,10 @@ export default async function ProductionHome({ sb, orgId, orgName, todo, todoErr
               <div className="list">{todo.slice(0, 5).map((a, i) => (
                 <Link key={i} href={a.link} className="hrow" data-testid="home-action"><span><b>{a.title}</b><div className="small mut">{a.event_name}{a.due ? ` · ${a.due < today ? "overdue" : fmtDate(a.due)}` : ""}</div></span></Link>))}</div>)}
           </section>
+          {!seesGear && gearError && (
+            <section className="box sec" data-testid="ph-gear" aria-labelledby="ph-gear-h">
+              <div className="bh"><h2 id="ph-gear-h">Gear and rentals</h2></div><LoadError what="your gear access" />
+            </section>)}
           {seesGear && (
             <section className="box sec" data-testid="ph-gear" aria-labelledby="ph-gear-h">
               <div className="bh"><h2 id="ph-gear-h">Gear and rentals</h2><Link className="ph-more" href="/warehouse">Warehouse</Link></div>
