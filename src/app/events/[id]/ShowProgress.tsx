@@ -16,8 +16,10 @@ export default function ShowProgress({ p, eventStatus }: { p: Progress; eventSta
           <b>{p.next.href ? <Link href={p.next.href}>{p.next.action}</Link> : p.next.action}</b>{p.next.owner && <span className="small mut"> · {p.next.owner}</span>}</div>}
       </div>
       <div className="sp-ready" data-testid="sp-ready">
-        {p.staffing && <span className={`chip ${p.staffing.have >= p.staffing.need ? "green" : "amber"}`} data-testid="sp-crew">Crew {p.staffing.have}/{p.staffing.need}</span>}
-        {p.gearReady !== null && <span className={`chip ${p.gearReady ? "green" : "amber"}`} data-testid="sp-gear">{p.gearReady ? "Gear ready" : "Gear not ready"}</span>}
+        {p.staffing && <span className={`chip ${p.staffing.have >= p.staffing.need ? "green" : "amber"}`} data-testid="sp-crew">
+          {p.staffing.unit === "positions" ? "Crew filled" : "Crew confirmed"} {p.staffing.have}/{p.staffing.need}</span>}
+        {p.gearList && <span className={`chip ${p.gearList === "ready" ? "green" : p.gearList === "open" ? "amber" : ""}`} data-testid="sp-gear">
+          {p.gearList === "ready" ? "Gear ready" : p.gearList === "open" ? "Gear not ready" : "No gear list"}</span>}
         <span className="chip" data-testid="sp-client">Client approval: {p.clientApproval}</span>
       </div>
       <ol className="sp-steps">

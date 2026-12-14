@@ -109,7 +109,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const totals = role === "planner" || role === "production" ? await changeTotals(sb, id) : { approved: 0, count: 0 };
   const original = (quotes.data ?? []).filter((q) => q.status === "approved").reduce((a, q) => a + Number(q.amount), 0);
   // Gear list card for production office staff (warehouse manager and admins edit on the gear page).
-  const { data: seesGear } = role === "production" && !isTech ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false };
+  const { data: seesGear, error: seesGearErr } = role === "production" && !isTech ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false, error: null };
   const [gearSecs, gearLines, gearAvail] = seesGear ? await Promise.all([
     sb.from("gear_sections").select("id, flag").eq("event_id", id),
     sb.from("gear_lines").select("section_id, qty").eq("event_id", id),
@@ -132,13 +132,14 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const seesBilling = progressRole === "planner" || progressRole === "production";
   const [invQ, chgQ] = seesBilling ? await Promise.all([sb.from("invoices").select("status, kind").eq("event_id", id), sb.from("change_requests").select("status").eq("event_id", id)])
     : [null, null];
-  const progressError = !!(quotes.error || reqs.error || offers.error || invQ?.error || chgQ?.error || (progressRole !== "planner" && "error" in worked && !!worked.error));
+  const progressError = !!(quotes.error || reqs.error || offers.error || invQ?.error || chgQ?.error || (progressRole !== "planner" && "error" in worked && !!worked.error)
+    || !!seesGearErr || !!(gearSecs?.error || gearLines?.error || gearAvail?.error));
   const progress = progressRole && !progressError && todayStr ? showProgress({
     role: progressRole, eventId: id, today: String(todayStr), start: e.start_date, end: e.end_date, eventStatus: e.status,
-    productionName: e.production?.name ?? "Production", plannerName: e.planner?.name ?? "The planner", laborName: handledBy.length === 1 ? String(handledBy[0]) : handledBy.length ? "The labor teams" : null,
+    productionName: e.production?.name ?? "Production", plannerName: e.planner?.name ?? "The planner", laborNames: Object.fromEntries(reqList.filter((r) => r.labor_org && laborName.get(r.labor_org)).map((r) => [r.labor_org as string, String(laborName.get(r.labor_org as string))])),
     quotes: (quotes.data ?? []) as { status: string }[], changes: seesBilling ? (chgQ?.data ?? []) as { status: string }[] : null,
     reqs: reqList.map((r) => ({ id: r.id, status: r.status, headcount: r.headcount, labor_org: r.labor_org })),
-    offers: offerList.map((o) => ({ request_id: o.request_id, status: o.status })),
+    offers: progressRole === "planner" ? [] : offerList.map((o) => ({ request_id: o.request_id, status: o.status, change_pending: !!o.change_pending })),
     hours: progressRole === "planner" ? null : ((worked.data ?? []) as { status: string }[]),
     gear, invoices: seesBilling ? (invQ?.data ?? []) as { status: string; kind: string }[] : null,
   }) : null;
