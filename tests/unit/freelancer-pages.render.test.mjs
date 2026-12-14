@@ -99,3 +99,15 @@ test("Invoices (freelancer): stats and lists; failures show errors and '—', ne
   assert.match(e, /Couldn't load your approved hours/); assert.match(e, /Couldn't load your invoices/);
   assert.doesNotMatch(e, /\$0\.00|Nothing to bill|No invoices sent yet/);
 });
+
+test("My Schedule pay: rate per call by unit; a call without a rate is 'not set yet' and left out of Est. pay, never $0", { skip }, async () => {
+  const fx = schedFx({ tables: { offers: ok([
+    { ...offerRow("a", "confirmed", TODAY, { name: "Northwind Summit 2026" }), offer_pay: { pay_rate: 55, pay_unit: "hour" } },
+    { ...offerRow("d", "confirmed", TODAY, { name: "Bayside Conference" }), offer_pay: null },
+  ]), call_changes: ok([]) } });
+  const h = await page("schedule-pay", Schedule, fx, { v: "week", d: TODAY }); const t = text(h);
+  assert.match(t, /Est\. pay \$550 confirmed · 1 without a rate/);
+  const a = await page("schedule-pay-agenda", Schedule, fx, { v: "agenda" }); const ta = text(a);
+  assert.match(ta, /Your rate: \$55\/h/); assert.match(ta, /Your rate: not set yet, ask the company before accepting/);
+  assert.doesNotMatch(ta, /\$0\/h/);
+});

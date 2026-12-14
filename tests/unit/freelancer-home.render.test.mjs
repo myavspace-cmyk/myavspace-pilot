@@ -141,3 +141,16 @@ test("very long names render (layout checked in screenshots)", { skip }, async (
   const fx = fixture({ tables: { offers: ok([offer("long", "confirmed", TODAY, { name: long, position: "A1 — Audio Engineer, Front of House and Monitors (Lead)" })]) } });
   assert.ok((await html("long-text", fx)).includes(long));
 });
+
+test("pay transparency: offers and the next call show the rate and an estimate; a missing rate is stated, never $0", { skip }, async () => {
+  const h = await html("home-pay", fixture({ tables: { offers: ok([
+    offer("today", "confirmed", TODAY, { name: "Northwind Summit 2026", call: "06:00:00", extra: { offer_pay: { pay_rate: "55.00", pay_unit: "hour" } } }),
+    offer("paid-offer", "sent", "2026-12-19", { name: "Evergreen Awards Gala", extra: { offer_pay: { pay_rate: 400, pay_unit: "day" } } }),
+    offer("no-rate", "sent", "2026-12-20", { name: "Riverside Launch", extra: { offer_pay: null } }),
+  ]) } }));
+  const offers = section(h, "home-offers") || text(h);
+  assert.match(text(h), /\$55\/h · about \$550 for this call/, "next call: rate x 10 h");
+  assert.match(offers, /\$400\/day · about \$400 for this call/);
+  assert.match(offers, /Pay not set yet: ask the company before accepting/);
+  assert.doesNotMatch(text(h), /\$0\/h|\$0 for this call/);
+});
