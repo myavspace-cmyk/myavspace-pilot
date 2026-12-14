@@ -843,5 +843,28 @@
   "user_positions",
   "user_skills",
   "worked_hours"
- ]
+ ],
+ "aggregates": {
+  "indexes": {
+   "count": 321,
+   "md5": "a433544b4f500d59b5305f9d9f532706"
+  },
+  "constraints": {
+   "count": 620,
+   "md5": "73d21b250a38190cb7fd0959d0280f7f"
+  },
+  "triggers": {
+   "count": 88,
+   "md5": "93f91472c0268ca5960a2ca9debd93eb"
+  },
+  "table_grants": {
+   "count": 154,
+   "md5": "374d56833ff5a317d33dfe7f5f1b85d1"
+  },
+  "function_grants": {
+   "count": 476,
+   "md5": "31723a326652ba1ef2ac079321a9d23d"
+  }
+ },
+ "aggregates_note": "Captured read-only from the pilot on 2026-12-14. Per category: number of objects and md5 of 'key=value' lines joined by newline, keys in byte order (Postgres collate \"C\"). Method checked: Node reproduces production's trigger checksum exactly."
 }

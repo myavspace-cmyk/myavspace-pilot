@@ -12,7 +12,7 @@ It never touches the pilot or production, and needs **no stored credentials**. T
 | `lifecycle.e2e.mjs` | Planner → production → labor → technician: quote, approval, position, routing, offer, acceptance, call change and acknowledgement, hours, review, invoice. Crew pay is never visible to planners or rivals. |
 | `warehouse.e2e.mjs` | Inventory, kit, gear list, shortage, rental from another company, delivered, returned. Rivals can't see any of it. |
 | `browser.e2e.mjs` | Every role signs in through the real login form at desktop, tablet and phone, in light and dark. Checks: home has no errors and no sideways scroll; refused pages are refused; another company's show is never shown. |
-| `schema-parity.sql` / `.mjs` | Fails if the repo's migrations don't rebuild production's schema exactly: functions, columns, policies and RLS against `fixtures/prod-schema-fingerprint.json` (captured read-only from the pilot). |
+| `schema-parity.sql` / `.mjs` | Fails if the repo's migrations don't rebuild production's schema exactly: functions (comment-insensitive), columns, RLS policies, RLS on/off, indexes, constraints, triggers, table grants and function grants against `fixtures/prod-schema-fingerprint.json` (captured read-only from the pilot). |
 | `db-url.mjs` | Loopback-only Postgres URL for the parity check. |
 
 **Roles:**
@@ -27,3 +27,5 @@ It never touches the pilot or production, and needs **no stored credentials**. T
 A MAVS platform admin needs a separate admin invite flow and is a planned addition.
 
 **Not run locally or in CI yet:** these tests need the local Supabase stack (Docker) and the workflow. Every database call was checked statically against the production schema (names, parameters, columns, defaults). The first approved run will show the remaining issues.
+
+**Container pins (before the first isolated run):** `.github/workflow-drafts/supabase-images.lock` still lists 7 PENDING digests. They must be resolved from a machine that can reach `public.ecr.aws` (`docker buildx imagetools inspect public.ecr.aws/supabase/<name>:<tag>` prints the digest) and reviewed. `image-lock.mjs` refuses to start the stack while any digest is PENDING. Migration history is out of scope here: see #51.
