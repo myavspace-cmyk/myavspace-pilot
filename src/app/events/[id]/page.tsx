@@ -129,18 +129,18 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   // Show progress tracker (read-only): planners, production office staff and labor companies. Invoices and change
   // requests are read only by the roles row-level security already lets read them (planner, production).
   const progressRole = (role === "planner" || role === "labor" || (role === "production" && !isTech) ? role : null) as ProgressRole | null;
-  const money = progressRole === "planner" || progressRole === "production";
-  const [invQ, chgQ] = money ? await Promise.all([sb.from("invoices").select("status, kind").eq("event_id", id), sb.from("change_requests").select("status").eq("event_id", id)])
+  const seesBilling = progressRole === "planner" || progressRole === "production";
+  const [invQ, chgQ] = seesBilling ? await Promise.all([sb.from("invoices").select("status, kind").eq("event_id", id), sb.from("change_requests").select("status").eq("event_id", id)])
     : [null, null];
-  const progressError = !!(quotes.error || reqs.error || offers.error || invQ?.error || chgQ?.error || (progressRole !== "planner" && worked.error));
+  const progressError = !!(quotes.error || reqs.error || offers.error || invQ?.error || chgQ?.error || (progressRole !== "planner" && "error" in worked && !!worked.error));
   const progress = progressRole && !progressError && todayStr ? showProgress({
     role: progressRole, eventId: id, today: String(todayStr), start: e.start_date, end: e.end_date, eventStatus: e.status,
     productionName: e.production?.name ?? "Production", plannerName: e.planner?.name ?? "The planner", laborName: handledBy.length === 1 ? String(handledBy[0]) : handledBy.length ? "The labor teams" : null,
-    quotes: (quotes.data ?? []) as { status: string }[], changes: money ? (chgQ?.data ?? []) as { status: string }[] : null,
+    quotes: (quotes.data ?? []) as { status: string }[], changes: seesBilling ? (chgQ?.data ?? []) as { status: string }[] : null,
     reqs: reqList.map((r) => ({ id: r.id, status: r.status, headcount: r.headcount, labor_org: r.labor_org })),
     offers: offerList.map((o) => ({ request_id: o.request_id, status: o.status })),
     hours: progressRole === "planner" ? null : ((worked.data ?? []) as { status: string }[]),
-    gear, invoices: money ? (invQ?.data ?? []) as { status: string; kind: string }[] : null,
+    gear, invoices: seesBilling ? (invQ?.data ?? []) as { status: string; kind: string }[] : null,
   }) : null;
   const remember = ((remRaw ?? []) as Rem[]);
 
