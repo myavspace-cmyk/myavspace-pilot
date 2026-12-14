@@ -22,15 +22,16 @@ Status as of **2026-12-14**.
 | # | Item | Status |
 |---|---|---|
 | #25 | Freelancer Phase 3 | ✅ **Released** 2026-12-13 (`7f50a5f`) |
-| #26 | Production company dashboard | 🔍 Awaiting ChatGPT review and SondleyMAVS approval. Head `9f8b200`, CI ✅ 96/96, 456-view layout QA ✅ |
-| #29 | Labor department crew desk | ⏳ Queued behind #26. Head `f29426f`, synced, CI ✅ |
-| #31 | Event planner home | ⏳ Queued. Head `314fa67`, CI ✅ |
-| #32 | Internal staff dashboard | ⏳ Queued. Head `3348421`, CI ✅ |
-| #33 | Brand colour tokens | ⏳ Queued (approved for Release A). Head `3f7a397`, CI ✅, contrast AA ✅ |
+| #26 | Production company dashboard | 🔍 Engineering review answered 2026-12-14. Head `81c4e46`, CI ✅ 99/99 (run 49241091654), layout QA ✅ 462 views. **Evidence:** gear access enforced by RLS on every gear table, by `warehouse_shortages()` and by page guards. Fixes: no Gear-list shortcut without access; a gear-check error is shown. New tests: direct-URL blocking, company scoping. Awaiting director clearance and SondleyMAVS approval. |
+| #29 | Labor department crew desk | ⏳ Queued behind #26. Head `32f2abe`, CI ✅ 120/120 |
+| #31 | Event planner home | ⏳ Queued. Head `7c15402`, CI ✅ 125/125 |
+| #32 | Internal staff dashboard | ⏳ Queued. Head `e6b6b71`, CI ✅ 131/131 |
+| #33 | Brand colour tokens | ⏳ Queued (approved for Release A). Head `0ca20fb`, CI ✅ 136/136, contrast AA ✅ |
 | #47 / #48 | Atomic show-notes save (data integrity, High) | 📝 Draft PR #48 ready for review. **Needs owner approval for the migration.** Not in Release A. |
 | — | Pin Node version (`engines` → 22.x); every build currently runs Node 26 | 📌 To do (one-line PR) |
 | — | History page: notes lookup by ID list (URL length beyond roughly 200 past shows; fails safe) | 📌 Backlog |
-| — | E2E suite secrets (`PILOT_PW`); Riley's password now differs from the shared one | ❓ Decision: signed-in automation (security approval) or milestone-only runs |
+| — | Secure automated E2E (Option B, the director's preference) | 📝 Proposal: [`e2e-testing-proposal.md`](e2e-testing-proposal.md). Two tiers: a secretless throwaway stack in CI (builds on #37), and optional read-only production smoke behind a protected environment. **Needs owner approval** for workflow activation. Option A stays the interim gate. |
+| — | Multi-company staff: `memberships[0]` from an unordered query picks the "current" company (pre-existing across Shell, crew, find, bulletin, gigs and others) | 📌 Pre-existing. Pilot: no multi-company production members. The real fix is #34's workspace switching; meanwhile, order memberships deterministically (backlog). |
 
 ## Track B: brand and public experience
 | # | Item | Status |
@@ -61,16 +62,16 @@ Advanced stack already built (ships off): #35 room run of show, #36 floor plans,
 - **Financial connectivity:** invoices are recorded but nothing is paid (by design during the pilot).
 - **Offline show-site use, verified credentials, client sign-off on changes:** see register items 3, 2 and 4.
 
-## Housekeeping (needs a director or owner decision; nothing closed without approval)
-| PR | Note |
-|---|---|
-| #14 | Old freelancer dashboard draft, superseded by #23 and #25. **Candidate to close.** |
-| #17 | Research notes (competitor analysis). Fold into the register, then close? |
-| #24 | Coordination bridge v1. **Stays inactive** pending security approval. |
-| #28 | Technical proposals rev 2 (docs). Superseded by the built advanced stack? |
-| #30 | TOKEN_POLICY into `design/ai-collaboration`. Awaiting review. |
-| #37 | Local Supabase integration workflow. **Stays inactive.** |
-| #40 | Release candidate (integration check). **Do not merge**; refresh after Release A. |
+## Housekeeping (reconciled 2026-12-14; nothing closed without approval)
+| PR | Contents | Reconciliation | Recommendation |
+|---|---|---|---|
+| #14 | Early freelancer dashboard (`FreelancerHome.tsx`, `fhome.css`, `freelancer-home.ts`, home routing) | **Fully superseded:** all three files are on `main`, more developed (223, 94 and 64 lines against #14's 183, 41 and 39), via #23 and #25 | **Close** as superseded |
+| #17 | Competitor analysis and planner needs (Issue #13): competitors, pain points, pricing hypotheses, Stripe fee models, integrations, risks, research leads | **Not on `main` anywhere.** The register cites the differentiators, but this is the only copy of the research, pricing and Stripe-fee analysis | **Keep; merge as a docs reference** (`docs/research/`). Pricing and Stripe remain owner decisions. |
+| #28 | Design proposals: common safeguards, room run of show, floor plans, workspaces, branding overrides | **Not on `main`.** Implemented by #34–#36 and #38, but those PRs only add one activation doc. This is the only design and safeguard record | **Keep; merge as docs with the advanced stack**, noting any deviations from what was built |
+| #24 | Coordination bridge v1 | Inactive | **Stays inactive** pending security approval |
+| #30 | TOKEN_POLICY into `design/ai-collaboration` | Awaiting review | Review |
+| #37 | Local Supabase integration workflow | Inactive. **Foundation for the E2E proposal** | Review with the E2E proposal |
+| #40 | Release candidate (integration check) | Don't merge | Refresh after Release A |
 
 ## Infrastructure
 - **Supabase:** one project (pilot, Pro plan). The preview branch `phase-2-staging` was **deleted** 2026-12-14 (owner approved). Create preview branches only when needed, and delete them right after.
