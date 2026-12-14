@@ -51,3 +51,10 @@ test("Real Shell + production dashboard: production menu and dashboard", { skip 
   const h = await home({ memberships: [{ ...org("production", "P"), role: "admin" }] }, { dept: "labor" });
   assert.match(h, /data-testid="production-home"/); assert.ok(nav(h).includes("/team"), "admins get Team & invites");
 });
+test("Real Shell + planner home: planner menu, no crew or warehouse items", { skip }, async () => {
+  const h = await home({ memberships: [{ org_id: "A", role: "admin", orgs: { id: "A", name: "Acme Planning", kind: "planner" } }] }, { rpc: {} });
+  const items = nav(h);
+  assert.match(h, /data-testid="planner-home"/);
+  for (const r of ["/", "/find-av", "/requests", "/schedule", "/billing"]) assert.ok(items.includes(r), `menu has ${r}`);
+  for (const r of ["/crew", "/gigs", "/warehouse", "/rentals", "/find", "/invoices"]) assert.ok(!items.includes(r), `menu has no ${r}`);
+});
