@@ -241,6 +241,23 @@ Priority key:
 - **Acceptance criteria:** Reports show only aggregates above a minimum group size; no individual rates are inferable.
 - **Recommended priority:** P4 (Track D)
 
+## Requirements transferred from source documents (2026-12-14)
+#17 (research) and #28 (design proposals) are kept as **historical sources**. Their outstanding requirements now live here, and each one links back to its source.
+
+| Requirement | Source | Status today | Register link |
+|---|---|---|---|
+| Compare responses from several labor companies on one staffing request | #17 lead 1 | Routing to one company exists (phase 1c); bidding doesn't | New item, Track C, P2 |
+| Open positions shown on the crew schedule | #17 lead 2 | Planned | Track A backlog |
+| Planner cost view: quote vs billed vs change orders (never showing labor pay or labor invoices) | #17 lead 3 | Partial (quotes, invoices, changes exist separately) | #4 Live change orders, #6 |
+| Opt-in calendar feed (.ics), with a secret URL that can be revoked | #17 lead 4, integrations P1 | Missing | #8, P1 |
+| Hours signed off by every party | #17 lead 5 | Partial (`review_hours` by labor) | #1, P2 |
+| Accounting CSV export for companies | #17 lead 6, integrations P2 | Partial | #8 / #6 |
+| Two-way Google Calendar, Outlook, file pickers, Monday.com, SMS | #17 integrations P2–P3 | Missing | #8 / #7, only when pilot users ask |
+| Payments (Stripe Connect) | #17 §5.4 | Disabled | #6. **Owner decision; no provider until a financial architecture is approved** |
+| Worker classification, 1099 thresholds, SMS consent (TCPA), location data, background checks, Google data policy, no competitor data | #17 §7 | Legal and compliance notes | Constraints on #2, #3, #7, #8, #13. **Counsel review before building** |
+| Common safeguards for new features: ship disabled, approval gates, `security definer` standards, isolated migration dry-run, tests, non-destructive rollback | #28 `00-common-safeguards.md` | Applied to #34–#39 | **Standing engineering standard** for every new database feature |
+| Room run of show, floor plans, workspace switching, branding overrides | #28 proposals 1–4 | Built in #35, #36, #34 and #38 (ship off) | Track B and C (advanced stack) |
+
 ## Development tracks
 
 These four tracks organise planning. They don't replace the existing engineering phases. **Track A is the immediate priority.**

@@ -50,6 +50,18 @@ See the register for detail. **Next P1 items**, after Release A and once Track A
 
 Advanced stack already built (ships off): #35 room run of show, #36 floor plans, #39 explicit planning company on quote requests (draft migration).
 
+### Next development tasks (director priorities, 2026-12-14)
+Each one is a separate scoped draft PR. **DB** = needs a migration, so it gets an isolated database test and owner approval before it's applied.
+
+| Priority | First scoped slice | DB? | Builds on | Status |
+|---|---|---|---|---|
+| Connected Event Engine | **Show progress tracker:** one lifecycle view per show (quote, staffing, gear, show day, hours, invoices, wrap), computed from existing data, with "what's next and who owns it" | No | Event workspace, existing tables | Next up |
+| Intelligent booking and freelancer protection | Show the recorded pay (`offer_pay.pay_rate` / `pay_unit`) on every offer before acceptance; then cancellation and kill-fee terms | First part no; terms yes | `send_offer` already records pay | Slice 1 next; terms need DB |
+| Connected labor and equipment | **Consistency check** on the show: crew calls outside show dates, gear window vs show dates, positions with no gear and the reverse, call changes not reflected | No | Staffing, gear, call changes | Planned |
+| Structured room details and run of show | Built as #35 (ships off) | Yes (in the stack) | Advanced stack | Waits for the stack re-sync after Release A |
+| Live change orders | Mobile-first planner approval of existing priced proposals (`respond_change`) | No | change requests and proposals | Planned |
+| Offline show-site functionality | Read-only offline copy of today's day-of page and sign-in sheet (service worker; cleared on sign-out), with an "offline copy as of" banner | No | Day-of, sheet | Planned; needs a security review of on-device caching |
+
 ## Track D: business and ecosystem expansion
 - **Payments stay disabled.** No provider until a financial architecture and provider decision is approved.
 - Venue intelligence, B2B marketplace, AI assistance and industry intelligence: research only.
