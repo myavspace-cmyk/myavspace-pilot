@@ -70,6 +70,15 @@ test("Production dashboard: schedule, crew, staffing gaps, quotes, requests, gea
 test("Production dashboard: no gear access -> no gear tile, section or warehouse links", { skip }, async () => {
   const h = await home("no-gear", {}, { seesGear: false });
   assert.doesNotMatch(h, /data-testid="(tile-gear|ph-gear)"/); assert.doesNotMatch(h, /href="\/(warehouse|rentals)"/);
+  // No shortcut into gear data at all: the per-show Gear list link is hidden too (the page itself would 404).
+  assert.doesNotMatch(h, /href="\/events\/[^"]+\/gear"/); assert.equal(count(h, "ph-show"), 3, "shows still listed");
+  assert.match(h, /href="\/events\/e2\/sheet"/);
+});
+
+test("Production dashboard: the gear-access check failing is shown as an error, not as 'no gear access'", { skip }, async () => {
+  const h = await home("gear-check-error", {}, { seesGear: false, gearError: true }); const t = text(h);
+  assert.match(h, /data-testid="tile-gear"[^>]*>.*?<b>—<\/b>/s); assert.match(t, /Couldn't load your gear access/);
+  assert.doesNotMatch(t, /No shortages/); assert.doesNotMatch(h, /href="\/(warehouse|rentals)"/); assert.doesNotMatch(h, /href="\/events\/[^"]+\/gear"/);
 });
 
 test("Production dashboard: each failed query shows its own error, never an empty state", { skip }, async () => {
@@ -121,4 +130,18 @@ test("Home: in-house technician, failed technician check, and dual-role keep the
     assert.doesNotMatch(h, /data-testid="production-home"/, name); assert.match(h, /data-testid="home-stats"/, name);
     if (name === "dual-role") assert.ok(!calls.some((c) => c[1] === "is_inhouse_tech"), `${name}: no technician check`);
   }
+});
+
+// Company isolation (Issue #12 review of #26): a member of two companies only sees the dashboard's own company. Every query
+// is scoped to orgId (events of this company, its quote requests, its gear), on top of row-level security.
+test("Production dashboard: every query is scoped to the current company (multi-company members)", { skip }, async () => {
+  const sb = fakeSupabase(fixture());
+  const h = render(await ProductionHome({ sb, orgId: "p1", orgName: "Northwind Productions", todo: [], todoError: false, events: EVENTS, eventsError: false,
+    today: T, todayFallback: false, unread: 0, seesGear: true }));
+  const inIds = (table) => sb.calls.filter((c) => c[0] === table && c[1] === "in" && c[2] === "event_id").map((c) => c[3]);
+  for (const t of ["staffing_requests", "offers", "quotes"]) for (const ids of inIds(t)) assert.ok(!ids.includes("x1"), `${t} never asks for the other company's show`);
+  assert.ok(inIds("quotes")[0].includes("e5"), "quotes cover all of this company's shows, not only the next 14 days");
+  assert.deepEqual(sb.calls.find((c) => c[0] === "quote_requests" && c[1] === "eq" && c[2] === "production_org"), ["quote_requests", "eq", "production_org", "p1"]);
+  assert.deepEqual(sb.calls.find((c) => c[0] === "rpc" && c[1] === "warehouse_shortages")?.[2], { p_org: "p1" });
+  assert.doesNotMatch(text(h), /Someone else's show/);
 });
