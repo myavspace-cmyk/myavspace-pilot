@@ -30,7 +30,7 @@ Status as of **2026-12-14**.
 | #47 / #48 | Atomic show-notes save (data integrity, High) | 📝 Draft PR #48 ready for review. **Needs owner approval for the migration.** Not in Release A. |
 | — | Pin Node version (`engines` → 22.x); every build currently runs Node 26 | 📌 To do (one-line PR) |
 | — | History page: notes lookup by ID list (URL length beyond roughly 200 past shows; fails safe) | 📌 Backlog |
-| — | Secure automated E2E (Option B, the director's preference) | 📝 Proposal: [`e2e-testing-proposal.md`](e2e-testing-proposal.md). Two tiers: a secretless throwaway stack in CI (builds on #37), and optional read-only production smoke behind a protected environment. **Needs owner approval** for workflow activation. Option A stays the interim gate. |
+| — | Secure automated E2E (Option B, the director's preference) | 📝 **Draft PR #49** (temporary database, secretless; workflow inactive). Proposal: [`e2e-testing-proposal.md`](e2e-testing-proposal.md). Two tiers: a secretless throwaway stack in CI (builds on #37), and optional read-only production smoke behind a protected environment. **Needs owner approval** for workflow activation. Option A stays the interim gate. |
 | — | Multi-company staff: `memberships[0]` from an unordered query picks the "current" company (pre-existing across Shell, crew, find, bulletin, gigs and others) | 📌 Pre-existing. Pilot: no multi-company production members. The real fix is #34's workspace switching; meanwhile, order memberships deterministically (backlog). |
 
 ## Track B: brand and public experience
