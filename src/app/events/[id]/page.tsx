@@ -7,6 +7,8 @@ import { requireUser } from "@/lib/session";
 import CheckIn from "./CheckIn";
 import Changes, { changeTotals } from "./Changes";
 import PositionRequestForm from "./PositionRequestForm";
+import ShowProgress from "./ShowProgress";
+import { showProgress, type Role as ProgressRole } from "@/lib/show-progress";
 import { ASSIGNMENTS, LEVEL_LABEL } from "@/lib/positions";
 import { approveQuote, changeCall, editPosition, postGig, releaseStaffing, reviewHours, sendOffer, splitStaffing, uploadFile } from "./actions";
 
@@ -124,6 +126,22 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   // Notes from earlier shows at this venue or for this client ("remember for next time").
   const [{ data: todayStr }, { data: remRaw }] = await Promise.all([sb.rpc("pilot_today"), sb.rpc("remember_notes", { p_event: id })]);
   type Rem = { from_event: string; from_name: string; from_date: string; match: string; author_name: string | null; mine: boolean; remember: string | null; improve: string | null };
+  // Show progress tracker (read-only): planners, production office staff and labor companies. Invoices and change
+  // requests are read only by the roles row-level security already lets read them (planner, production).
+  const progressRole = (role === "planner" || role === "labor" || (role === "production" && !isTech) ? role : null) as ProgressRole | null;
+  const money = progressRole === "planner" || progressRole === "production";
+  const [invQ, chgQ] = money ? await Promise.all([sb.from("invoices").select("status, kind").eq("event_id", id), sb.from("change_requests").select("status").eq("event_id", id)])
+    : [null, null];
+  const progressError = !!(quotes.error || reqs.error || offers.error || invQ?.error || chgQ?.error || (progressRole !== "planner" && worked.error));
+  const progress = progressRole && !progressError && todayStr ? showProgress({
+    role: progressRole, eventId: id, today: String(todayStr), start: e.start_date, end: e.end_date, eventStatus: e.status,
+    productionName: e.production?.name ?? "Production", plannerName: e.planner?.name ?? "The planner", laborName: handledBy.length === 1 ? String(handledBy[0]) : handledBy.length ? "The labor teams" : null,
+    quotes: (quotes.data ?? []) as { status: string }[], changes: money ? (chgQ?.data ?? []) as { status: string }[] : null,
+    reqs: reqList.map((r) => ({ id: r.id, status: r.status, headcount: r.headcount, labor_org: r.labor_org })),
+    offers: offerList.map((o) => ({ request_id: o.request_id, status: o.status })),
+    hours: progressRole === "planner" ? null : ((worked.data ?? []) as { status: string }[]),
+    gear, invoices: money ? (invQ?.data ?? []) as { status: string; kind: string }[] : null,
+  }) : null;
   const remember = ((remRaw ?? []) as Rem[]);
 
   return (
@@ -138,6 +156,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           {role === "labor" && <Link href={`/events/${id}/bill`} className="btn sm" data-testid="open-bill">Bill for hours</Link>}
           {role && e.end_date < String(todayStr ?? "") && <Link href={`/events/${id}/recap`} className="btn sm" data-testid="open-recap">Recap</Link>}<Chip s={e.status} testid="event-status" /><span className="chip blue">You: {ROLE[role ?? ""] ?? role}</span></div>
       </div>
+      {progress && <ShowProgress p={progress} eventStatus={e.status} />}
+      {progressRole && !progress && <div className="flash err small" role="alert" data-testid="progress-error">Show progress couldn&apos;t load. Refresh the page to try again.</div>}
       <Flash msg={sp.msg} err={sp.err} />
       {remember.length > 0 && e.end_date >= String(todayStr ?? "") && (
         <section className="box sec" data-testid="remember-box">
