@@ -137,3 +137,22 @@ test("Show page: failed offers or positions never show an empty or crew-less sta
   const ok2 = text(await page(EVP, evFx()));
   assert.match(ok2, /No positions yet/); assert.doesNotMatch(ok2, /Couldn't load/);
 });
+
+// Direct URLs into gear data (Issue #12 review of #26): without sees_gear for the show's production company, the gear list
+// is Not Found, wrap goes back to the show, and Warehouse / Rentals go home. The database enforces the same rule: every
+// company gear table's select policy and warehouse_shortages() require sees_gear (checked on the pilot 2026-12-14).
+const blocked = async (Page, fx, o) => { try { await page(Page, fx, o); return "rendered"; } catch (e) { return String(e.message); } };
+test("Gear access: direct URLs to gear list, wrap, warehouse and rentals are blocked without sees_gear", { skip }, async () => {
+  const noGear = { ...gearRpc, sees_gear: ok(false) };
+  const g = await blocked(P.gear, { tables: { events: ev }, rpc: noGear });
+  assert.match(g, /notFound\(\)/, "gear list: Not Found");
+  const w = await blocked(P.wrap, { tables: { events: ev }, rpc: noGear });
+  assert.match(w, new RegExp(`redirect\\(/events/${EV}\\)`), "wrap: back to the show");
+  const wh = await blocked(P.warehouse, whFx({ rpc: { sees_gear: ok(false) } }));
+  assert.match(wh, /redirect\(\/\)/, "warehouse: home");
+  const r = await blocked(P.rentals, { tables: { orgs: ok({ rents_gear: false }) }, rpc: { ...gearRpc, sees_gear: ok(false) } });
+  assert.match(r, /redirect\(\/\)/, "rentals: home");
+  // A failing access check is treated as no access (fail closed), never as access.
+  const ge = await blocked(P.gear, { tables: { events: ev }, rpc: { ...gearRpc, sees_gear: bad } });
+  assert.match(ge, /notFound\(\)/, "gear list: check error -> Not Found");
+});
