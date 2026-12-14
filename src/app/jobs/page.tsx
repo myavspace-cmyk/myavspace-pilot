@@ -1,3 +1,4 @@
+import { companyStaff } from "@/lib/company-scope";
 import { showFreelancerHome } from "@/lib/freelancer-home";
 import ReportLink from "@/app/ReportLink";
 import AdSlot from "@/app/AdSlot";
@@ -33,7 +34,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
         s.supabase.from("av_positions").select("id, department_id, acronym, title").eq("active", true).order("display_order")])
     : [{ data: [] }, { data: [] }];
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} active="/jobs" title="Jobs">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/jobs" title="Jobs">
       <div className="head"><div><h1>Jobs</h1><p className="sub">Staff positions and longer-term contracts.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       <AdSlot placement="gigs_jobs" />

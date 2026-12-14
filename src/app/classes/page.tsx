@@ -1,3 +1,4 @@
+import { companyStaff } from "@/lib/company-scope";
 import { showFreelancerHome } from "@/lib/freelancer-home";
 import ReportLink from "@/app/ReportLink";
 import AdSlot from "@/app/AdSlot";
@@ -25,7 +26,7 @@ export default async function Classes({ searchParams }: { searchParams: Promise<
   const rosters = new Map<string, { full_name: string; role_title: string | null }[]>();
   await Promise.all(list.filter((c) => c.can_manage).map(async (c) => { rosters.set(c.id, ((await s.supabase.rpc("class_roster", { p_class: c.id })).data ?? []) as { full_name: string; role_title: string | null }[]); }));
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} active="/classes" title="Classes">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/classes" title="Classes">
       <div className="head"><div><h1>Classes</h1><p className="sub">AV training sessions from local and online providers. Payment is handled by the provider; MyAVSpace never charges during the pilot.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       <AdSlot placement="classes" />

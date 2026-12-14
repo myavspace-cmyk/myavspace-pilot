@@ -1,4 +1,4 @@
-import { isProductionMember } from "@/lib/production-home";
+import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import Shell, { fmtDate } from "@/app/Shell";
@@ -40,7 +40,7 @@ export default async function Wrap({ params, searchParams }: { params: Promise<{
   const rentals = ((rents ?? []) as unknown as Rental[]).map((r) => ({ ...r, b: r.rental_offers.find((o) => ["accepted", "delivered", "returned"].includes(o.status)) })).filter((r) => r.b);
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} active="/warehouse" title={`${ev.name}: wrap`}>
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/warehouse" title={`${ev.name}: wrap`}>
       <div className="head"><div>
         <Link href={`/events/${id}/day`} className="small mut">← Show day</Link>
         <h1 style={{ marginTop: 6 }}>Wrap check-in</h1>

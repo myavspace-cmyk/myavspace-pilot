@@ -1,3 +1,4 @@
+import { companyStaff } from "@/lib/company-scope";
 import { showFreelancerHome } from "@/lib/freelancer-home";
 import ReportLink from "@/app/ReportLink";
 import AdSlot from "@/app/AdSlot";
@@ -27,7 +28,7 @@ export default async function Bulletin({ searchParams }: { searchParams: Promise
   const { data: profs } = ids.length ? await s.supabase.rpc("people_names", { p_ids: ids }) : { data: [] };
   const names = new Map(((profs ?? []) as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name]));
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} active="/bulletin" title="Bulletin">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/bulletin" title="Bulletin">
       <div className="head"><div><h1>Bulletin</h1><p className="sub">Industry news, last-minute crew notices and company updates. You see posts meant for you.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       <AdSlot placement="bulletin" />

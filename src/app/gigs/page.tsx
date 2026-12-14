@@ -1,3 +1,4 @@
+import { companyStaff } from "@/lib/company-scope";
 import ReportLink from "@/app/ReportLink";
 import AdSlot from "@/app/AdSlot";
 import { loadPeoplePro, underName } from "@/lib/positions";
@@ -26,7 +27,7 @@ export default async function Gigs({ searchParams }: { searchParams: Promise<Rec
   const m = s.memberships[0];
   const isLabor = m?.orgs.kind === "labor";
   const shell = (body: React.ReactNode) => (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/gigs" title="Gigs">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/gigs" title="Gigs">
       <div className={showFreelancerHome(s) ? "fx" : undefined}>
       <div className="head"><div><h1>Gigs</h1><p className="sub">{isLabor ? `Open spots ${m.orgs.name} posted for freelancers` : "Open spots labor companies need filled"}</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
@@ -81,9 +82,10 @@ export default async function Gigs({ searchParams }: { searchParams: Promise<Rec
     </>);
   }
 
-  const { data } = await s.supabase.from("gigs")
+  const { data, error: laborGigsErr } = await s.supabase.from("gigs")
     .select("id, rate, notes, status, event_id, staffing_requests(position, work_date, call_time, hours), events(name), gig_applications(user_id, note, status, created_at)")
     .eq("labor_org", m.org_id).order("created_at", { ascending: false });
+  if (laborGigsErr) return shell(<div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load your gigs. Refresh the page to try again.</div>);
   const gigs = (data ?? []) as unknown as LaborGig[];
   const reqMap = await gigReqs(s.supabase, gigs.map((g) => g.id));
   const ids = [...new Set(gigs.flatMap((g) => g.gig_applications.map((a) => a.user_id)))];

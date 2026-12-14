@@ -1,4 +1,4 @@
-import { isProductionMember } from "@/lib/production-home";
+import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
 import Shell, { Chip, fmtDate, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -21,7 +21,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
   const m = s.memberships[0];
   const kind = m?.orgs.kind;
   const shell = (body: React.ReactNode) => (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} active="/requests" title="Quote requests">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/requests" title="Quote requests">
       <div className="head"><div><h1>Quote requests</h1><p className="sub">{kind === "planner" ? "Requests you sent through Find AV Services" : "Planners asking your company for a quote"}</p></div>
         {kind === "planner" && <div className="acts"><Link className="btn pri" href="/find-av">Find AV Services</Link></div>}</div>
       <Flash msg={sp.msg} err={sp.err} />

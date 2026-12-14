@@ -1,4 +1,4 @@
-import { isProductionMember } from "@/lib/production-home";
+import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
 import EvalBadge from "@/app/EvalBadge";
 import Shell, { Avatar, money } from "@/app/Shell";
@@ -33,7 +33,7 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
   const s = await requireUser();
   const m = s.memberships[0];
   if (!m) return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} active="/crew" title="Crew">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/crew" title="Crew">
       <div className="empty">Crew lists belong to companies. Your own details are on your <Link href="/profile">profile</Link>.</div>
     </Shell>
   );
@@ -85,7 +85,7 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
   const staffShown = staffList.filter((p) => keep(p.id, [p.full_name ?? "", "", p.role_title ?? ""]));
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} active="/crew" title={title}>
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/crew" title={title}>
       <div className="head">
         <div><h1>{title}</h1><p className="sub">{isLab ? `${crew.length} freelancer${crew.length === 1 ? "" : "s"} on the ${m.orgs.name} crew list · ${(staffProfiles ?? []).length} office staff` : `${(staffProfiles ?? []).length} people at ${m.orgs.name}`}</p></div>
         {isAdmin && <div className="acts"><Link className="btn pri" href="/team">Invite {isLab ? "crew" : "staff"}</Link></div>}

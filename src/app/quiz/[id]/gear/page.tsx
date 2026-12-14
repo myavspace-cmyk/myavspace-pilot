@@ -1,3 +1,4 @@
+import { companyStaff } from "@/lib/company-scope";
 import { showFreelancerHome } from "@/lib/freelancer-home";
 import Link from "next/link";
 import Shell from "@/app/Shell";
@@ -24,7 +25,7 @@ export default async function GearList({ params, searchParams }: { params: Promi
   const photo = (p: string) => s.supabase.storage.from("gear-photos").getPublicUrl(p).data.publicUrl;
   const cats = [...new Set(gear.map((g) => g.category))];
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} active="/quiz" title="Gear list">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/quiz" title="Gear list">
       <div className="head"><div><h1>{pos ? `${pos.acronym} gear` : "Gear"}</h1>
         <p className="sub"><Link href="/quiz">← All quizzes</Link>{pos ? ` · ${pos.title}` : ""}</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />

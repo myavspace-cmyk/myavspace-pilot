@@ -13,6 +13,8 @@ const IN = resolve(process.argv[2] ?? "shots/render");
 const OUT = resolve(process.argv[3] ?? join(ROOT, "shots/freelancer-render"));
 mkdirSync(OUT, { recursive: true });
 const css = ["src/app/demo.css", "src/app/globals.css", "src/app/fhome.css", "src/app/fx.css", "src/app/phome.css", "src/app/pd.css"].map((f) => readFileSync(join(ROOT, f), "utf8")).join("\n");
+// Renders from the real Shell (name "shell-…") already contain the whole app frame: don't wrap them in the mock frame.
+const full = (body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body>${body}</body></html>`;
 const page = (body, isPage) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>${css}</style></head><body><div class="app">
 <aside class="side"><div class="logo"><i></i>MyAVSpace <small>Pilot</small></div><nav class="nav"><a href="#">Notifications</a><a class="on" href="#">Home</a><a href="#">Messages</a><a href="#">My Schedule</a><a href="#">Invoices</a><a href="#">Profile</a></nav></aside>
@@ -29,8 +31,8 @@ let n = 0;
 for (const f of readdirSync(IN).filter((x) => x.endsWith(".html")).sort()) {
   const name = basename(f, ".html");
   const file = join(OUT, `${name}.page.html`);
-  const isPage = /^(page|prod|homepage|prodpage|rolepage)-/.test(name);
-  writeFileSync(file, page(readFileSync(join(IN, f), "utf8"), isPage));
+  const isPage = /^(page|prod|homepage|prodpage|rolepage|shell)-/.test(name);
+  writeFileSync(file, name.startsWith("shell-") ? full(readFileSync(join(IN, f), "utf8")) : page(readFileSync(join(IN, f), "utf8"), isPage));
   for (const [vw, width] of [["phone", 390], ["tablet", 820], ["desktop", 1366]]) for (const theme of ["light", "dark"]) {
     const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: theme });
     const p = await ctx.newPage();

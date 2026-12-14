@@ -1,4 +1,4 @@
-import { isProductionMember } from "@/lib/production-home";
+import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import Shell, { Chip, fmtDate, money } from "@/app/Shell";
@@ -110,7 +110,7 @@ export default async function Rentals({ searchParams }: { searchParams: Promise<
   }
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} active="/rentals" title="Rentals">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/rentals" title="Rentals">
       <div className="head"><div><h1>Rentals</h1>
         <p className="sub">{org.orgs.name} · gear you rent from other AV companies, and rental requests sent to you.{can ? "" : " View only: the warehouse manager or a company admin makes changes."}</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />

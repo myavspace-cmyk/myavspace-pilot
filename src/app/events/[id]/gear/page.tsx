@@ -1,4 +1,4 @@
-import { isProductionMember } from "@/lib/production-home";
+import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Shell, { fmtDate, money } from "@/app/Shell";
@@ -65,7 +65,7 @@ export default async function GearPage({ params, searchParams }: { params: Promi
   const H = (sec?: string) => <><input type="hidden" name="event" value={id} />{sec && <input type="hidden" name="section" value={sec} />}</>;
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} active="/warehouse" title="Gear list">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/warehouse" title="Gear list">
       <div className="head"><div>
         <Link href={`/events/${id}`} className="small mut">← {ev.name}</Link>
         <h1 style={{ marginTop: 6 }}>Gear list</h1>

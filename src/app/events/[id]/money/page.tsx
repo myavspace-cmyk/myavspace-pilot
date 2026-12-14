@@ -1,4 +1,4 @@
-import { isProductionMember } from "@/lib/production-home";
+import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Shell, { Chip, fmtDate, money } from "@/app/Shell";
@@ -57,7 +57,7 @@ export default async function MoneyPage({ params, searchParams }: { params: Prom
   ] : [];
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} active="/" title="Quote & invoices">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/" title="Quote & invoices">
       <div className="head"><div><Link href={`/events/${id}`} className="small mut">← {ev.name}</Link><h1 style={{ marginTop: 6 }}>Quote &amp; invoices</h1><p className="sub">{fmtDate(ev.start_date)}{ev.end_date !== ev.start_date ? ` – ${fmtDate(ev.end_date)}` : ""}</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       <div className="sim-note" style={{ marginBottom: 14 }}>Live billing is off. No cards are charged and no money moves through the app. &quot;Paid&quot; only records a payment made outside the app.</div>
