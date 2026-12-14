@@ -1,0 +1,127 @@
+# DRAFT, NOT ACTIVE. GitHub runs only .github/workflows/. This stays in workflow-drafts/ until separately reviewed and
+# approved by the owner. Full end-to-end tests on a THROWAWAY local Supabase stack plus the app served on localhost,
+# inside the runner. Never the pilot or production; no repository, environment or production secrets of any kind.
+# Hardening follows #37: pinned and re-verified actions, checksum-verified Supabase CLI, images pulled by digest then
+# every registry blocked, uniquely named stack destroyed at the end.
+#
+# Proposed triggers once approved (not active now): pull_request to main and design/ai-collaboration, plus nightly on main.
+# Fork pull requests are safe: the job holds no secrets and the token is read-only.
+name: E2E (local, secretless)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  SUPABASE_CLI_VERSION: "2.122.1"
+  SUPABASE_CLI_SHA256: "3e54b98e5ead7be0a3b0753526833d4cc9a55304e4d57da0d72f1efc342738ea"
+  SUPABASE_TELEMETRY_DISABLED: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+  CHECKOUT_SHA: "3d3c42e5aac5ba805825da76410c181273ba90b1"   # actions/checkout v7.0.1
+  SETUP_NODE_SHA: "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce" # actions/setup-node v7.2.0
+  # actions/upload-artifact: the reviewer pins the verified commit of the chosen release tag here AND in the `uses:` line.
+  UPLOAD_ARTIFACT_TAG: "PENDING"
+  UPLOAD_ARTIFACT_SHA: "PENDING"
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Re-verify pinned action commits against the official tags (fails while anything is PENDING)
+        run: |
+          set -euo pipefail
+          peeled() { git ls-remote "https://github.com/$1" "refs/tags/$2^{}" | awk '{print $1}'; }
+          plain() { git ls-remote "https://github.com/$1" "refs/tags/$2" | awk '{print $1}'; }
+          for spec in "actions/checkout v7.0.1 $CHECKOUT_SHA" "actions/setup-node v7.2.0 $SETUP_NODE_SHA" "actions/upload-artifact $UPLOAD_ARTIFACT_TAG $UPLOAD_ARTIFACT_SHA"; do
+            set -- $spec; [ "$2" != PENDING ] && [ "$3" != PENDING ] || { echo "$1 is not pinned yet"; exit 1; }
+            got=$(peeled "$1" "$2"); [ -n "$got" ] || got=$(plain "$1" "$2")
+            [ "$got" = "$3" ] || { echo "$1@$2 is $got, pinned $3"; exit 1; }
+          done
+      - name: Cross-check the pinned CLI checksum with the official release checksums
+        run: |
+          set -euo pipefail
+          curl -fsSL --proto '=https' -o checksums.txt "https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/checksums.txt"
+          grep -qx "${SUPABASE_CLI_SHA256}  supabase_${SUPABASE_CLI_VERSION}_linux_amd64.tar.gz" checksums.txt
+  e2e:
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 40          # hard cap per run (cost limit); typical run 15-20 min on a free public-repo runner
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1 (re-verified in preflight)
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (re-verified in preflight)
+        with:
+          node-version: 22
+      - name: Install Supabase CLI (exact version, SHA-256 verified)
+        run: |
+          set -euo pipefail
+          f="supabase_${SUPABASE_CLI_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL --proto '=https' -o "$RUNNER_TEMP/$f" "https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/$f"
+          echo "${SUPABASE_CLI_SHA256}  $RUNNER_TEMP/$f" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP" supabase
+          "$RUNNER_TEMP/supabase" --version | grep -qx "${SUPABASE_CLI_VERSION}"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - run: npm ci
+      - name: Playwright Chromium (desktop, tablet and phone emulation)
+        run: npx playwright install --with-deps chromium
+      - name: Pull every Supabase image BY DIGEST and verify (fails while the lock is PENDING)
+        run: node tests/integration/image-lock.mjs pull .github/workflow-drafts/supabase-images.lock
+      - name: Cut off every container registry (nothing unverified can be pulled from here on)
+        run: |
+          set -euo pipefail
+          for h in registry-1.docker.io auth.docker.io index.docker.io production.cloudflare.docker.com public.ecr.aws ghcr.io pkg-containers.githubusercontent.com; do
+            echo "0.0.0.0 $h" | sudo tee -a /etc/hosts >/dev/null; done
+          if docker pull --quiet public.ecr.aws/supabase/postgres:latest >/dev/null 2>&1; then echo "Registry still reachable; refusing to start"; exit 1; fi
+      - name: Local project config (not committed), uniquely named so cleanup touches only this stack
+        run: |
+          set -euo pipefail
+          supabase init --force
+          sed -i "s/^project_id = .*/project_id = \"myav-e2e-${GITHUB_RUN_ID}\"/" supabase/config.toml
+          grep -qx "project_id = \"myav-e2e-${GITHUB_RUN_ID}\"" supabase/config.toml
+      - name: Start the throwaway stack (applies every repo migration)
+        run: supabase start -x studio,imgproxy,mailpit,vector,logflare,supavisor,postgres-meta,edge-runtime
+      - name: Exactly the expected containers, this run's label, verified images
+        run: node tests/integration/image-lock.mjs verify .github/workflow-drafts/supabase-images.lock "myav-e2e-${GITHUB_RUN_ID}"
+      - name: Export local stack settings (allow-listed, loopback only, masked)
+        run: |
+          set -euo pipefail
+          supabase status -o env > "$RUNNER_TEMP/status.env"
+          node tests/integration/parse-status.mjs < "$RUNNER_TEMP/status.env" | while IFS='=' read -r k v; do echo "::add-mask::$v"; echo "$k=$v" >> "$GITHUB_ENV"; done
+          node tests/e2e/db-url.mjs < "$RUNNER_TEMP/status.env" >> "$GITHUB_ENV"
+          rm -f "$RUNNER_TEMP/status.env"
+      - name: Schema parity with production (repo migrations must rebuild production exactly)
+        run: psql "$INT_DB_URL" -At -f tests/e2e/schema-parity.sql | node tests/e2e/schema-parity.mjs
+      - name: Build and serve the app against the throwaway stack only
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ env.INT_API_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ env.INT_ANON_KEY }}
+          NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
+          NEXT_PUBLIC_BILLING_ENABLED: "false"
+        run: |
+          set -euo pipefail
+          npm run build
+          nohup npx next start -H 127.0.0.1 -p 3000 > "$RUNNER_TEMP/app.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf -o /dev/null --max-redirs 0 http://127.0.0.1:3000/login && exit 0; sleep 2; done
+          echo "App not ready"; tail -n 50 "$RUNNER_TEMP/app.log"; exit 1
+      - name: End-to-end tests (seeded fictional world, ephemeral password; fails on any skip or zero passes)
+        env:
+          E2E_APP_URL: http://127.0.0.1:3000
+          E2E_ARTIFACTS: ${{ runner.temp }}/e2e-artifacts
+        run: node tests/e2e/run.mjs
+      - if: failure()
+        name: App log (redacted)
+        run: node -e 'import("./tests/e2e/lib.mjs").then(({redact})=>{const fs=require("fs");process.stdout.write(redact(fs.readFileSync(process.env.RUNNER_TEMP+"/app.log","utf8")).split("\n").slice(-200).join("\n"))})' || true
+      - if: failure()
+        # Failure screenshots only: fictional seeded data, no credentials. Kept 7 days.
+        uses: actions/upload-artifact@PENDING   # reviewer: replace with the verified commit SHA (see UPLOAD_ARTIFACT_SHA)
+        with:
+          name: e2e-failure-screenshots
+          path: ${{ runner.temp }}/e2e-artifacts
+          retention-days: 7
+          if-no-files-found: ignore
+      - if: always()
+        name: Stop and delete ONLY this run's stack
+        run: supabase stop --no-backup --project-id "myav-e2e-${GITHUB_RUN_ID}" || true
