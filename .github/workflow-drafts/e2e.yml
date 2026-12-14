@@ -21,15 +21,14 @@ env:
   NEXT_TELEMETRY_DISABLED: "1"
   CHECKOUT_SHA: "3d3c42e5aac5ba805825da76410c181273ba90b1"   # actions/checkout v7.0.1
   SETUP_NODE_SHA: "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce" # actions/setup-node v7.2.0
-  # actions/upload-artifact: the reviewer pins the verified commit of the chosen release tag here AND in the `uses:` line.
-  UPLOAD_ARTIFACT_TAG: "PENDING"
-  UPLOAD_ARTIFACT_SHA: "PENDING"
+  UPLOAD_ARTIFACT_TAG: "v7.0.2"
+  UPLOAD_ARTIFACT_SHA: "cf430e030ddbb5b0abf93d22962f4752f3646cd9" # actions/upload-artifact v7.0.2 (verified against the tag 2026-12-14)
 jobs:
   preflight:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Re-verify pinned action commits against the official tags (fails while anything is PENDING)
+      - name: Re-verify pinned action commits against the official tags
         run: |
           set -euo pipefail
           peeled() { git ls-remote "https://github.com/$1" "refs/tags/$2^{}" | awk '{print $1}'; }
@@ -47,7 +46,8 @@ jobs:
   e2e:
     needs: preflight
     runs-on: ubuntu-latest
-    timeout-minutes: 40          # hard cap per run (cost limit); typical run 15-20 min on a free public-repo runner
+    timeout-minutes: 40          # hard cap per run. Cost: $0 (standard GitHub-hosted runner, public repository). Never
+                                 # switch to a larger runner: those are billed even for public repositories.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1 (re-verified in preflight)
         with:
@@ -116,7 +116,7 @@ jobs:
         run: node -e 'import("./tests/e2e/lib.mjs").then(({redact})=>{const fs=require("fs");process.stdout.write(redact(fs.readFileSync(process.env.RUNNER_TEMP+"/app.log","utf8")).split("\n").slice(-200).join("\n"))})' || true
       - if: failure()
         # Failure screenshots only: fictional seeded data, no credentials. Kept 7 days.
-        uses: actions/upload-artifact@PENDING   # reviewer: replace with the verified commit SHA (see UPLOAD_ARTIFACT_SHA)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (re-verified in preflight)
         with:
           name: e2e-failure-screenshots
           path: ${{ runner.temp }}/e2e-artifacts
