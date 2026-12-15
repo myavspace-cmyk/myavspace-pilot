@@ -166,8 +166,8 @@ test("page core and app agree on every display decision (parity)", () => {
 test("service worker: scope /offline/ only, caches only the static shell, never API or data", () => {
   const sw = readFileSync("public/offline/sw.js", "utf8");
   assert.match(sw, /const SHELL = \["\/offline\/index\.html", "\/offline\/app\.mjs", "\/offline\/core\.mjs", "\/offline\/styles\.css"\];/);
-  assert.match(sw, /!SHELL\.includes\(u\.pathname\)\) return;/); assert.doesNotMatch(sw, /\/api\//);
-  assert.match(readFileSync("src/app/events/[id]/day/SaveOffline.tsx", "utf8"), /register\("\/offline\/sw\.js", \{ scope: "\/offline\/" \}\)/);
+  assert.match(sw, /u\.search \|\| !SHELL\.includes\(u\.pathname\)\) return;/); assert.doesNotMatch(sw, /\/api\//);
+  assert.match(readFileSync("src/app/SaveOffline.tsx", "utf8"), /register\("\/offline\/sw\.js", \{ scope: "\/offline\/" \}\)/);
 });
 test("offline page: strict own policy, outside the nonce middleware, no HTML injection, wipes on sign-out/switch/off", () => {
   const cfg = readFileSync("next.config.ts", "utf8");
@@ -180,9 +180,9 @@ test("offline page: strict own policy, outside the nonce middleware, no HTML inj
 });
 test("disabled by default end to end: layout purges devices when off; Save control only when on; status reports the account", () => {
   assert.match(readFileSync("src/app/layout.tsx", "utf8"), /<OfflineCleanup enabled=\{offlineEnabled\(\)\} \/>/);
-  const c = readFileSync("src/app/OfflineCleanup.tsx", "utf8"); assert.match(c, /if \(!enabled\) \{ void purgeOfflineDevice\(\); return; \}/);
-  assert.match(c, /if \(b\.userId && b\.userId !== owner\) \{ await purgeOfflineDevice\(\); return; \}/);
-  assert.match(readFileSync("src/lib/offline-idb.ts", "utf8"), /indexedDB\.deleteDatabase\(OFFLINE_DB\)/);
+  const c = readFileSync("src/app/OfflineCleanup.tsx", "utf8"); assert.match(c, /if \(pending \|\| !enabled\) \{ await purgeOfflineDevice\(\); return; \}/);
+  assert.match(c, /if \(b\.userId && b\.userId !== owner\) \{ announce/);
+  assert.match(readFileSync("src/lib/offline-idb.ts", "utf8"), /idb\.deleteDatabase\(OFFLINE_DB\)/);
   assert.match(readFileSync("src/app/events/[id]/day/page.tsx", "utf8"), /\{offlineEnabled\(\) && <SaveOffline eventId=\{id\} \/>\}/);
 });
 test("status tells the device which account is signed in (account-switch wipe)", async () => {

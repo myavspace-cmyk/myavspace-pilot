@@ -44,13 +44,33 @@ function render(list) {
   }
 }
 
+// One connection at a time; closed whenever anything asks to delete the database (purge, another tab).
+let conn = null;
+async function kvNow() {
+  if (!conn) { conn = await openDB(); conn.onversionchange = () => { conn.close(); conn = null; render([]); }; }
+  return idbKV(conn);
+}
+function clearView() { render([]); if (conn) { conn.close(); conn = null; } }
+
 async function main() {
-  const started = performance.now(), openedAt = Date.now();
-  const kv = idbKV(await openDB());
-  await reconnectCheck(kv);
-  const show = async () => render(await readAll(kv, crypto.subtle, { deviceNow: Date.now(), elapsedMs: performance.now() - started + (Date.now() - openedAt < 0 ? Infinity : 0) }));
-  await show();
-  setInterval(show, 60_000);                          // re-check expiry while the page stays open
-  addEventListener("online", async () => { await reconnectCheck(kv); await show(); });
+  const started = performance.now();
+  const show = async () => {
+    const kv = await kvNow();
+    render(await readAll(kv, crypto.subtle, { deviceNow: Date.now(), elapsedMs: performance.now() - started }));
+  };
+  const recheck = async () => { try { await reconnectCheck(await kvNow()); } catch { /* offline */ } await show(); };
+  // Other tabs: a purge (sign-out, feature off) or a different account clears this page at once.
+  try {
+    const bc = new BroadcastChannel("mavs-offline");
+    bc.onmessage = async (e) => {
+      if (e.data?.type === "purge") { clearView(); return; }
+      if (e.data?.type === "account") { const kv = await kvNow(); if (e.data.userId !== (await kv.get("owner"))) { await wipeAll(kv); clearView(); } }
+    };
+  } catch { /* no BroadcastChannel: focus and reconnect checks still apply */ }
+  await recheck();
+  setInterval(show, 60_000);                                   // expiry while the page stays open
+  addEventListener("online", recheck);                          // revocation and account switch on reconnect
+  addEventListener("focus", recheck);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void recheck(); });
 }
 main().catch(() => { $("#empty").hidden = false; });

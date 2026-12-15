@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import Shell, { Chip, fmtDate, fmtTime } from "@/app/Shell";
 import { requireUser } from "@/lib/session";
 import { offlineEnabled } from "@/lib/offline-gate";
-import SaveOffline from "./SaveOffline";
+import SaveOffline from "@/app/SaveOffline";
 
 // Show Day: crew, check-in, open spots, gear and rentals for one day of a show, on one page.
 // For production office staff and labor coordinators (outside labor companies see only their own crew).

@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { offlineEnabled } from "@/lib/offline-gate";
+import { offlineShowsForCrew } from "@/lib/offline-entry";
+import SaveOffline from "@/app/SaveOffline";
 import Shell, { Chip, fmtDate, fmtTime, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
@@ -9,7 +12,7 @@ import { respondCallChange, respondOffer, submitHours } from "@/app/calendar/act
 type View = "year" | "month" | "week" | "agenda";
 type Entry = {
   key: string; date: string; time?: string; hours?: number; title: string; sub: string; status: string;
-  href: string; offerId?: string; pay?: number; venue?: string; position?: string; location?: string | null;
+  href: string; offerId?: string; eventId?: string; pay?: number; venue?: string; position?: string; location?: string | null;
   change?: { prev_call: string | null; prev_hours: number | null; prev_location: string | null; new_call: string; new_hours: number; new_location: string | null; reason: string | null } | null;
   worked?: { time_in: string; time_out: string; break_min: number; hours: number; status: string; review_note: string | null } | null;
   att?: { time_in: string | null; time_out: string | null; in_source: string | null; out_source: string | null } | null;
@@ -60,7 +63,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
       att: Array.isArray(r.attendance) ? r.attendance[0] ?? null : r.attendance ?? null,
       title: r.events?.name ?? "Show no longer shared", sub: r.staffing_requests!.position, position: r.staffing_requests!.position,
       venue: r.events ? [r.events.venue, r.events.city].filter(Boolean).join(", ") : "", status: r.change_pending && r.status === "confirmed" ? "change" : r.status,
-      href: r.events ? `/events/${r.event_id}` : "#", offerId: r.id, pay: Number(r.offer_pay?.pay_rate ?? 0),
+      href: r.events ? `/events/${r.event_id}` : "#", offerId: r.id, eventId: r.event_id, pay: Number(r.offer_pay?.pay_rate ?? 0),
     }));
   } else {
     const { data: evs, error: evsErr, count: evCount } = await sb.from("events").select("id, name, venue, city, start_date, end_date, status", { count: "exact" }).order("start_date");
@@ -269,6 +272,10 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
         </div>
       )}
       {mode !== "me" && loadErr.shows && <div className="flash err sec" role="alert" data-testid="load-error">Some shows or crew couldn&apos;t load, so this calendar may be incomplete. Refresh the page to try again.</div>}
+      {mode === "me" && offlineEnabled() && (() => {
+        const shows = offlineShowsForCrew(entries.filter((e) => e.eventId).map((e) => ({ event_id: e.eventId!, status: e.status, date: e.date, title: e.title })), today);
+        return shows.length ? <div className="box sec" data-testid="offline-saves">{shows.map((x) => <div key={x.eventId}><b>{x.name}</b> <SaveOffline eventId={x.eventId} label={x.name} /></div>)}</div> : null;
+      })()}
       {mode === "me" && (() => {
         const n = entries.find((e) => (e.status === "confirmed" || e.status === "change") && e.date >= today);
         return n ? (

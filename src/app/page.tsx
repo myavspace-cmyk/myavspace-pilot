@@ -1,3 +1,6 @@
+import { offlineEnabled } from "@/lib/offline-gate";
+import { offlineShowsForStaff } from "@/lib/offline-entry";
+import SaveOffline from "@/app/SaveOffline";
 import Landing from "./landing/Landing";
 import type { LandingContent } from "@/lib/landing";
 import { createClient } from "@/lib/supabase/server";
@@ -66,6 +69,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       </Shell>
     );
   }
+  // Platform date for offline saves (only read when offline access is on).
+  const staffToday = offlineEnabled() ? platformToday(await s.supabase.rpc("pilot_today")).today : null;
   return (
     <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
       <div className="home-hero">
@@ -73,6 +78,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       </div>
       <div className="sim-note pilot-note">Pilot. Every company, person and show here is fictional.</div>
       <Flash msg={sp.msg} err={sp.err} />
+      {offlineEnabled() && staffToday && offlineShowsForStaff(list, staffToday).length > 0 && (
+        <section className="box sec" data-testid="offline-saves"><div className="bh"><h2>Offline copies</h2></div>
+          {offlineShowsForStaff(list, staffToday).map((x) => <div key={x.eventId}><b>{x.name}</b> <SaveOffline eventId={x.eventId} label={x.name} /></div>)}</section>)}
       {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Get started"}</a>}</section>)}
       <AdSlot placement="dashboard" />
       {s.isFreelancer && (pending ?? 0) > 0 && (
