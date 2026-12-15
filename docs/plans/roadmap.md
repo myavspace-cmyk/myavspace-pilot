@@ -151,3 +151,16 @@ The package will contain:
 | Financial reconciliation | #46 `finance-integrity.draft.sql` | Labor double-billing race reproduced and fixed; client cap and single final verified under concurrency; adjustment history. |
 | Gear drafting defects | #46 `gear-drafting-fix.draft.sql`, #49 `gear-drafting.e2e.mjs`, #61 | A (discount/credit lines) is real and fixed. B is unreachable through the app; guard B1 recommended. Regression tests written. |
 | Migration review, existing data, cross-company tests | #46 `db-migration-review.md`, #49 `cross-company.e2e.mjs` | Six migrations documented; pilot counts; 10-role permission matrix on today's schema. |
+
+## Approved decisions: engineering review order (owner, #12 7722109781)
+Nothing is applied or installed. Per-migration preflight, tests and rollback: [db-migration-review.md](db-migration-review.md).
+
+| Order | Item | Where | Status |
+|---|---|---|---|
+| 0 | Financial privacy correction | **Draft PR #62** + `financial-privacy.draft.sql` | App gates built (fail closed, direct URLs, server actions); DB draft verified locally; E2E `FIN_FIX=1` |
+| 1 | Time foundation and TBD calls | #60 `time-foundation.draft.sql`, `time-zone-mapping.md` | Verified mapping (1 Denver show); atomic preflight; TBD agreement |
+| 2 | Booking protection and enforcement | #60 | Verified with concurrent sessions; needs `btree_gist` installation approval |
+| 3 | Change orders and financial integrity | #46 `finance-integrity.draft.sql`, #61 | 20 billing scenarios verified locally; E2E written |
+| 4 | Gear drafting fixes and planner readiness | #46, #50, #61 | Verified locally; regression E2E |
+| 5 | Rooms and collaborative run of show | #56 | Approved permissions verified locally; E2E written |
+| 6 | Confidential events and professional profiles | #46 | Per-company restrictions verified locally; E2E written; profile tests still to write with A4 |

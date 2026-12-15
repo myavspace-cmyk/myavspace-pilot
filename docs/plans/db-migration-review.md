@@ -9,6 +9,30 @@
 
 The project database was never written.
 
+## Approved for engineering review (owner, #12 7722109781, 2026-12-15)
+All seven product and architecture decisions are approved. **This is not authorization to run anything:** no extension installation, migration, production change, spending or activation. Cancellation fees remain pending legal review.
+
+**Review order:** 0 → 1 → 2 → 3 → 4 → 5 → 6.
+
+| # | Migration | Draft | Preflight (read-only, before applying) | Isolated tests (#49) | Rollback |
+|---|---|---|---|---|---|
+| **0** | **Financial privacy correction** (separate security fix; app part in draft PR #62) | `financial-privacy.draft.sql` (#62) | Count in-house techs (`labor_roster.staff`); confirm the five policy names exist as expected; confirm no non-tech production member is on the roster without a coordinator role | `financial-privacy.e2e.mjs` (`FIN_FIX=1`); `cross-company.e2e.mjs` corrected matrix | Restore 5 policies and 6 RPCs; drop new objects (re-opens the gap, owner approval only) |
+| 1 | Time foundation and TBD calls | `time-foundation.draft.sql` (#60) | Re-run the event lookup; every event in [time-zone-mapping.md](https://github.com/myavspace-cmyk/myavspace-pilot/blob/claude/booking-protection/docs/plans/time-zone-mapping.md), **Denver venue confirmed**; the built-in preflight stops if any event is unmapped (verified atomic) | `booking-protection.e2e.mjs` (time zone, TBD agreement) | Drop columns, triggers and functions; `call_time NOT NULL` only if no TBD rows |
+| 2 | Booking protection and enforcement | `booking-protection.draft.sql`, `booking-enforcement.draft.sql` (#60) | **`btree_gist` installation needs its own approval** (available 1.7, not installed); 0 overlapping confirmed bookings (span query); `pg_cron` already installed (3 jobs, so this adds a 4th); list every `offers.status` reader | `booking-protection.e2e.mjs` (concurrency, expiry, overlaps, DST) | Map `expired`/`cancelled` → `declined`; drop spans and triggers; restore RPCs |
+| 3 | Change orders and financial integrity | `finance-integrity.draft.sql`, `change-orders-proposal.md` (#61) | 0 shifts billed twice; 0 events over the cap; ≤ 1 live final per event; ≤ 1 booked rental offer per request; current `invoices.kind` values | `finance-integrity.e2e.mjs` (deposits, installments, change cap, credits, corrections, labor race, history) | Void any credit notes first; drop the new objects; restore 6 functions |
+| 4 | Gear drafting fixes and planner readiness | `gear-drafting-fix.draft.sql`, `db-review-additions.draft.sql` A1 | Count negative-price lines on approved quotes and changes; confirm no approved quote was edited outside the app | `gear-drafting.e2e.mjs` (2 run now, 3 with `GEAR_FIX=1`) | Restore `draft_gear_sections`; drop the guard and the functions |
+| 5 | Rooms and collaborative run of show | `rooms-run-of-show.draft.sql` (#56) | Normalized vs raw room names per show (duplicates); positions with a text room (0 on the pilot today) | `rooms-ros.e2e.mjs` (ownership, advance access, room/department cues, history) | Drop tables and `room_id` columns; text `room` untouched |
+| 6 | Confidential events and professional profiles | `confidential-events.draft.sql`, A4 | Open gigs per event; email templates that include the event name; offline endpoints present (#59) | `confidential-events.e2e.mjs`; profile tests (to write with A4) | Drop the new objects; restore `open_gigs`, `pro_profile` and the templates |
+
+**Resolved decisions (no longer open):**
+- **TBD calls:** allowed, with explicit agreement and whole-day protection.
+- **Venue time zones:** a verified mapping, no default.
+- **Extensions:** approved as architecture only. `pg_cron` is already installed, so the cleanup is a 4th job. `btree_gist` still needs installation approval.
+- **In-house tech financial access:** fixed (migration 0).
+- **Rooms:** the approved collaborative permissions.
+- **Confidential events:** per-company restrictions; offline copies off by default.
+- **Review order:** as above.
+
 ## Summary
 
 | # | Migration | Drafts | Depends on | Pilot rows affected (2026-12-15) |
@@ -25,8 +49,8 @@ The project database was never written.
 - **Functions (new):** `local_instants`, `assert_local_time`, `call_span(date, time, numeric, text, text)`.
 - **Triggers:** `events_time_zone_valid` (before insert/update; checks `pg_timezone_names`, since CHECK can't subquery).
 - **RLS:** none new. New columns follow the existing table policies.
-- **Existing data:** all 7 events get America/Chicago. **Check each pilot show's venue zone before approval.** A show elsewhere would have its call times reinterpreted.
-- **Finding:** `staffing_requests.call_time` is `NOT NULL` today, so "unknown call time" can't happen yet. The unknown-time rule (whole local day) applies only if the owner chooses to allow TBD calls (`alter column call_time drop not null`). The E2E test for it should stay skipped until then. **Decision needed.**
+- **Existing data:** a per-event verified mapping, no default. 6 events are Central (5 in Chicago, 1 in Austin); **1 is Denver (Mountain)**, which a Chicago default would have put 1 h off. See [time-zone-mapping.md](https://github.com/myavspace-cmyk/myavspace-pilot/blob/claude/booking-protection/docs/plans/time-zone-mapping.md).
+- **TBD calls (approved):** `call_time` becomes nullable. Accepting a TBD offer needs explicit agreement (`tbd_agreed_at`). The booking blocks the whole local day, and setting the time later needs the technician's confirmation.
 - **Rollback:** drop the three functions, the trigger, and both columns. Nothing reads them until migration 2.
 
 ## 2. Booking protection and enforcement
@@ -89,10 +113,9 @@ The project database was never written.
 - **Rollback:** drop the tables and `room_id` columns. Text `room` is untouched.
 
 ## 6. Confidential events and profiles
-- **Columns:** `events` + `confidential`, `confidential_set_by_org`, `offline_allowed`.
-- **Tables (new):** `event_confidentiality_log` (append-only), `profile_verified_work`, `profile_references`, `profile_share_links`.
+- **Tables (new):** `event_confidentiality` (one restriction per enabling company, `allow_offline` default false), `event_confidentiality_log` (append-only, with removal reasons), `profile_verified_work`, `profile_references`, `profile_share_links`.
 - **Functions:**
-  - new: `set_event_confidential`, `set_event_offline`, `event_public_label`;
+  - new: `set_event_confidential` (own restriction only, with a reason to lift), `set_event_offline`, `event_is_confidential`, `event_offline_allowed`, `event_public_label`;
   - changed: `open_gigs` (redaction), `pro_profile` (token, scope, disclosure rules), the email templates for confidential shows.
 - **App (separate, disabled):** offline endpoints honour `offline_allowed`, and confidential snapshots drop planner and client names (#59).
 - **RLS:**
@@ -114,7 +137,7 @@ Each migration then adds its rows to the matrix:
 - 5: rooms, run of show and cues per the #56 table.
 - 6: the confidentiality log, and each profile table owner-only.
 
-**Pre-existing gap found while deriving the matrix:** in-house techs are production members, so `invoices_select` (any production member) lets them read client invoices, and the money page doesn't exclude them. The test pins it as today's behaviour. The desired rule ("in-house techs can't read client invoices") is a skipped test. **Fixing it changes access, so it needs owner approval.** The proposed fix is to exclude `is_inhouse_tech` in `invoices_select` and `quotes_select`, plus the money page.
+**Gap found while deriving the matrix, now migration 0:** in-house techs could read *and write* client financials. That covered quotes including drafts, invoices, change prices and quote requests, plus creating and sending invoices, marking them paid, and pricing changes. Fixed in draft PR #62 (app gates) and `financial-privacy.draft.sql`. Verified locally with 8 accounts, including dual-role. With `FIN_FIX=1` the cross-company test switches to the corrected matrix.
 
 ## Financial reconciliation: no duplicate charges, by relationship
 
@@ -131,12 +154,5 @@ Each migration then adds its rows to the matrix:
 
 The same shift on a crew invoice (technician → labor company) and on a labor invoice (labor company → production) is **correct**: two different relationships, so two ledgers. The #61 panels compare them; they never merge them.
 
-## Decisions needed
-1. Allow TBD call times (`call_time` nullable)? This decides whether the unknown-time rule applies.
-2. Confirm each pilot show's time zone before migration 1.
-3. Enable `btree_gist` and `pg_cron`, and the expiry sweep schedule.
-4. The in-house tech client-invoice access fix: approve the change in who can read client invoices?
-5. Rooms questions 1–3 (#56; recommendations given).
-6. Confidential events: turning it **off** stays with the company that turned it on, as drafted? Should offline copies of confidential shows be allowed by default?
-7. The approval order of migrations 1–6.
-8. Cancellation fee values: still pending legal review. Nothing is seeded or charged.
+## Decisions
+All resolved by owner approval 7722109781 (see the top of this document). Cancellation fee values remain pending legal review.

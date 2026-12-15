@@ -67,7 +67,10 @@ Priority key:
 - **Target accounts:** Freelancers, labor providers, production companies
 - **Existing implementation:** Booking offers with position, date and call time; replacement offers; day and hourly rates on profiles (`pro/actions.ts`); offers on gigs (`gigs/actions.ts`).
 - **Missing requirements:** Rate on every offer; cancellation terms and kill fee shown before acceptance; a record of on-time payment per company.
-- **Finding:** `call_time` is NOT NULL today, so TBD calls can't exist yet. Allowing them is an owner decision.
+- **Approved (2026-12-15, #12 7722109781):**
+  - TBD calls with explicit agreement;
+  - venue time zones from a verified mapping (Denver show found; no default);
+  - `btree_gist` and the `pg_cron` cleanup approved as architecture only (`pg_cron` is already installed on the pilot; `btree_gist` needs installation approval).
 - **Status (2026-12-15):** #60 built (freelancer clash warnings, DST-safe, disabled). **Product design approved** (expiry defaults, conflicts block, no override, platform and company cancellation policies, accepted terms preserved). DB design: `booking-protection-proposal.md`.
   - Time handling is defined: gap times refused at entry; ambiguous times conservative; unknown time = whole local day.
   - Isolated DB tests are written (#49 `booking-protection.e2e.mjs`, skipped until the schema exists).
@@ -89,7 +92,7 @@ Priority key:
   - opt-in verified work history, consented references, and expiring, revocable share links;
   - link-scoped QR codes and PDFs, and a generated résumé (QR, public PDF and uploaded résumé already exist);
   - non-disclosure rules for confidential events, clients, rates and internal records, plus a proposed `events.confidential` flag;
-  - confidential-event owner controls and audit log (draft). Finding: `open_gigs()` shows event names and venues to all signed-in freelancers, so it must redact confidential shows.
+  - **Confidential events (approved):** per-company restrictions, each lifted only by its own company with a reason; offline copies off by default; disclosure paths audited (draft verified locally). Finding: `open_gigs()` shows event names and venues to all signed-in freelancers, so it must redact confidential shows.
 - **Technical dependencies:** Verifier roles; credential expiry jobs; possibly a third-party verification provider.
 - **Security and privacy:** Certificates are personal data: owner-controlled visibility, no public download, audit of verifier actions.
 - **Estimated complexity:** Medium–High
@@ -154,6 +157,7 @@ Priority key:
 - **Security and privacy:** Each department sees only its own data (existing RLS).
 - **Estimated complexity:** High
 - **Acceptance criteria:** Moving a session's time produces suggested crew-call and gear changes that a coordinator accepts or rejects.
+- **Rooms/ROS (approved collaborative permissions, decisions 7718965236 and 7722109781 #5):** planner-owned agenda; production technical items and cues; crew and labor by room and department; configurable advance access. Verified locally. My earlier contrary recommendation is withdrawn.
 - **Status (2026-12-15, later):** the 7 app-side items from the connected-operations audit are built, all disabled.
   - **#61 `gear_reconciliation`:** gear list vs approved scope.
   - **#61 `change_reconciliation`:** production costs, labor-invoice comparison and crew pay vs billed.
@@ -177,7 +181,8 @@ Priority key:
   - Client invoices have no cap and no single-final rule; fix F2.
   - Rentals are safe in the RPC; index F3.
   - Append-only adjustment history: F4.
-  - Pre-existing access gap: in-house techs can read client invoices (pinned in #49; the fix needs approval).
+  - **Financial privacy (approved, migration 0):** in-house techs could read and write client financials. Fixed in draft PR #62 (app gates, fail closed) plus `financial-privacy.draft.sql`; verified with 8 accounts, including dual-role.
+  - **Deposits, installments, credits and corrections:** `check_client_invoice` verified locally across 20 scenarios; isolated tests in #49.
 - **Status (2026-12-15):** #61 reconciliation design: four ledgers (client revenue, production costs, labor invoices, technician compensation), each visible only to its owner. It separates technician-approved worked hours from client-approved billable hours, and handles partial coverage without double billing. Read-only; no payments.
 - **Recommended priority:** Decision only (Track D)
 

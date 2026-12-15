@@ -32,13 +32,47 @@ language sql stable security definer set search_path = '' as $$
                    join lateral (select subtotal from public.change_revisions r where r.change_id = c.id order by rev_no desc limit 1) r on true
                    where c.event_id = p_event and c.status = 'approved'), 0) $$;
 revoke execute on function public.client_approved_total(uuid) from public, anon, authenticated;
---   save_invoice, before sending (p_send) and inside one per-show lock:
---       perform pg_advisory_xact_lock(hashtextextended('invoice:' || p_event::text, 0));
---       if (select coalesce(sum(subtotal), 0) from public.invoices where event_id = p_event and status in ('sent','paid') and id <> coalesce(p_invoice, gen_random_uuid()))
---          + v_subtotal > public.client_approved_total(p_event) + 0.005
---       then raise exception 'This would invoice more than the client approved (quote plus approved change orders). Add a change order first.'; end if;
---   Each change order total counts once (latest approved revision); deposits and progress invoices count toward the cap,
---   so a final invoice can't re-bill them. Credit notes (F4) reduce the invoiced total.
+alter table public.invoices add column credit_for uuid references public.invoices(id);
+alter table public.invoices drop constraint if exists invoices_kind_check;
+alter table public.invoices add constraint invoices_kind_check check (kind in ('deposit', 'progress', 'final', 'credit'));
+
+-- Called by save_invoice when an invoice is SENT (drafts are free). Rules, all under one per-show lock:
+--   deposits and installments (progress) are ordinary invoices: each positive, all counted toward the cap;
+--   cap: everything sent or paid (credits negative) + this <= quote + latest approved change revisions;
+--   one live final invoice per show (index above);
+--   credit note: kind 'credit', negative, for a SENT or PAID invoice of the same show, and all credits for that invoice
+--     together never exceed it; credits lower the invoiced total, so the amount can be re-invoiced correctly;
+--   correction: a SENT invoice is voided and reissued (set_invoice_status already allows void only from 'sent');
+--     a PAID invoice is never voided: it gets a credit note, then a corrected invoice.
+create or replace function public.check_client_invoice(p_event uuid, p_invoice uuid, p_kind text, p_subtotal numeric, p_credit_for uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare orig public.invoices; credited numeric; billed numeric;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('invoice:' || p_event::text, 0));
+  if p_kind = 'credit' then
+    if p_credit_for is null then raise exception 'A credit note must name the invoice it credits'; end if;
+    select * into orig from public.invoices where id = p_credit_for for update;
+    if orig.id is null or orig.event_id <> p_event then raise exception 'That invoice isn''t on this show'; end if;
+    if orig.status not in ('sent', 'paid') or orig.kind = 'credit' then raise exception 'Only a sent or paid invoice can be credited'; end if;
+    if p_subtotal >= 0 then raise exception 'A credit note must be a negative amount'; end if;
+    select coalesce(sum(-subtotal), 0) into credited from public.invoices
+     where credit_for = p_credit_for and status in ('sent', 'paid') and id is distinct from p_invoice;
+    if credited - p_subtotal > orig.subtotal + 0.005 then
+      raise exception 'This would credit more than invoice % (% already credited)', orig.number, credited; end if;
+  else
+    if p_credit_for is not null then raise exception 'Only a credit note can point to another invoice'; end if;
+    if p_subtotal <= 0 then raise exception 'An invoice must be a positive amount. Use a credit note to reduce one.'; end if;
+  end if;
+  select coalesce(sum(subtotal), 0) into billed from public.invoices
+   where event_id = p_event and status in ('sent', 'paid') and id is distinct from p_invoice;
+  if billed + p_subtotal > public.client_approved_total(p_event) + 0.005 then
+    raise exception 'This would invoice more than the client approved (quote plus approved change orders). Add a change order first.';
+  end if;
+end $$;
+revoke execute on function public.check_client_invoice(uuid, uuid, text, numeric, uuid) from public, anon, authenticated;
+--   save_invoice gains p_credit_for (default null) and, when p_send, calls
+--       perform public.check_client_invoice(p_event, p_invoice, p_kind, v_subtotal, p_credit_for);
+--   before setting status 'sent'. Credit notes notify the planner like invoices.
 
 -- F3. Rentals: at most one booked offer per rental request (accept_rental_offer already serializes; this makes it a rule).
 create unique index rental_offers_one_booked on public.rental_offers (request_id) where status in ('accepted', 'delivered', 'returned');
@@ -101,11 +135,8 @@ create trigger invoices_history after update on public.invoices for each row exe
 create trigger labor_invoices_history after update on public.labor_invoices for each row execute function public.trg_invoice_status_history();
 -- crew_invoices: same trigger in the real migration (its event comes from its items; ref by invoice id).
 
--- Corrections to a SENT client invoice: never edited in place (save_invoice already refuses). The correction is a void plus a
--- new invoice, or a credit note: a new invoices.kind 'credit' with negative lines and credit_for -> the original. Both are
--- recorded above and both count toward F2's cap.
---   alter table public.invoices add column credit_for uuid references public.invoices(id);   kind check gains 'credit'.
+-- Corrections: see check_client_invoice (F2). Voids and credit notes are recorded above.
 
 -- ROLLBACK: drop triggers *_history; drop table financial_adjustments, labor_invoice_items; drop indexes
--- invoices_one_live_final, rental_offers_one_booked; drop function client_approved_total; restore create_labor_invoice,
+-- invoices_one_live_final, rental_offers_one_booked; drop functions client_approved_total, check_client_invoice; restore create_labor_invoice,
 -- set_labor_invoice, labor_billable and save_invoice from their migrations; drop invoices.credit_for.
