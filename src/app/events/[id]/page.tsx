@@ -8,6 +8,8 @@ import CheckIn from "./CheckIn";
 import Changes, { changeTotals } from "./Changes";
 import PositionRequestForm from "./PositionRequestForm";
 import ShowProgress from "./ShowProgress";
+import ConsistencyChecks from "./ConsistencyChecks";
+import { consistencyChecks } from "@/lib/consistency";
 import { showProgress, type Role as ProgressRole } from "@/lib/show-progress";
 import { ASSIGNMENTS, LEVEL_LABEL } from "@/lib/positions";
 import { approveQuote, changeCall, editPosition, postGig, releaseStaffing, reviewHours, sendOffer, splitStaffing, uploadFile } from "./actions";
@@ -48,7 +50,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
 
   const [quotes, reqs, offers, worked, roster, contacts, files, labor, crew, activity, tech] = await Promise.all([
     sb.from("quotes").select("id, title, amount, status, approved_at, number, rev").eq("event_id", id).order("created_at"),
-    sb.from("staffing_requests").select("id, position, work_date, call_time, hours, headcount, status, labor_org, change_id, returned_by_org, returned_note, position_id, min_level, req_skills, req_certs, assignment_type, room, extra_responsibilities, av_positions(overview, qualification_required, qualification_note)").eq("event_id", id).order("work_date").order("call_time"),
+    sb.from("staffing_requests").select("id, position, work_date, call_time, hours, headcount, status, labor_org, change_id, returned_by_org, returned_note, position_id, min_level, req_skills, req_certs, assignment_type, room, extra_responsibilities, av_positions(overview, qualification_required, qualification_note, av_departments(name))").eq("event_id", id).order("work_date").order("call_time"),
     sb.from("offers").select("id, request_id, freelancer_id, status, call_time, hours, location, change_pending, replaces, offer_pay(pay_rate)").eq("event_id", id),
     role === "production" || role === "labor" ? sb.from("worked_hours").select("offer_id, time_in, time_out, break_min, hours, note, status, review_note").eq("event_id", id) : Promise.resolve({ data: [] as Hours[] }),
     sb.rpc("event_roster", { p_event: id }),
@@ -112,7 +114,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const { data: seesGear, error: seesGearErr } = role === "production" && !isTech ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false, error: null };
   const [gearSecs, gearLines, gearAvail] = seesGear ? await Promise.all([
     sb.from("gear_sections").select("id, flag").eq("event_id", id),
-    sb.from("gear_lines").select("section_id, qty").eq("event_id", id),
+    sb.from("gear_lines").select("section_id, qty, inventory_items(av_departments(name))").eq("event_id", id),
     sb.rpc("gear_availability", { p_event: id }),
   ]) : [null, null, null];
   const gear = seesGear ? {
@@ -143,6 +145,18 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     hours: progressRole === "planner" ? null : ((worked.data ?? []) as { status: string }[]),
     gear, invoices: seesBilling ? (invQ?.data ?? []) as { status: string; kind: string }[] : null,
   }) : null;
+  // Labor and gear checks (read-only): same audiences as the tracker; gear only with gear access; minimum calls only for
+  // the labor company itself (its rates are private to it).
+  const minQ = progressRole === "labor" ? await sb.from("labor_bill_rates").select("labor_org, position, min_hours").is("removed_at", null) : null;
+  type DeptRow = { av_departments?: { name: string } | { name: string }[] | null } | null;
+  const deptOf = (x: DeptRow | DeptRow[] | undefined) => { const one = Array.isArray(x) ? x[0] : x; const d = one?.av_departments; return (Array.isArray(d) ? d[0]?.name : d?.name) ?? null; };
+  const checksError = progressError || !!minQ?.error;
+  const issues = progressRole && !checksError ? consistencyChecks({ eventId: id, start: e.start_date, end: e.end_date,
+    reqs: reqList.map((r) => ({ id: r.id, position: r.position, work_date: r.work_date, hours: Number(r.hours), headcount: r.headcount, status: r.status, labor_org: r.labor_org,
+      department: deptOf((r as unknown as { av_positions?: DeptRow }).av_positions) })),
+    gear: seesGear ? ((gearLines?.data ?? []) as unknown as { qty: number; inventory_items: { av_departments: unknown } | null }[]).map((l) => ({ qty: l.qty, department: deptOf(l.inventory_items as DeptRow) })) : null,
+    minCalls: minQ ? (minQ.data ?? []) as { labor_org: string; position: string; min_hours: number }[] : null,
+  }) : [];
   const remember = ((remRaw ?? []) as Rem[]);
 
   return (
@@ -158,6 +172,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           {role && e.end_date < String(todayStr ?? "") && <Link href={`/events/${id}/recap`} className="btn sm" data-testid="open-recap">Recap</Link>}<Chip s={e.status} testid="event-status" /><span className="chip blue">You: {ROLE[role ?? ""] ?? role}</span></div>
       </div>
       {progress && <ShowProgress p={progress} eventStatus={e.status} />}
+      {progressRole && <ConsistencyChecks issues={issues} error={checksError} />}
       {progressRole && !progress && <div className="flash err small" role="alert" data-testid="progress-error">Show progress couldn&apos;t load. Refresh the page to try again.</div>}
       <Flash msg={sp.msg} err={sp.err} />
       {remember.length > 0 && e.end_date >= String(todayStr ?? "") && (
