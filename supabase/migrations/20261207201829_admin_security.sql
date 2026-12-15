@@ -1,6 +1,6 @@
 -- MAVS Admin security: roles and permissions, invite-only admins, admin sessions (15 min idle lock, 8 h limit),
 -- MFA (AAL2) enforcement, fresh sign-in for sensitive actions, login lockouts, security alerts and an append-only audit log.
--- Rollback: supabase/rollback/20261207200000_admin_security_rollback.sql.
+-- Rollback: supabase/rollback/20261207201829_admin_security_rollback.sql.
 
 -- 0. Keep the current definitions of every function this migration changes, for the rollback script.
 create table public.rollback_admin_security (name text primary key, def text not null, saved_at timestamptz not null default now());

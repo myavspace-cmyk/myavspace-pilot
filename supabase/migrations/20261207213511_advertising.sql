@@ -3,7 +3,7 @@
 -- MyAVSpace staff never see one, and members can turn off ad targeting. Every ad is labelled "Sponsored".
 -- Targeting uses only account type, plan, AV department, position, city/state and company service categories.
 -- Nothing charges advertisers automatically; invoices are records, and "paid" needs a payment reference and is audited.
--- Rollback: supabase/rollback/20261207260000_advertising_rollback.sql
+-- Rollback: supabase/rollback/20261207213511_advertising_rollback.sql
 
 -- 1. Advertisers, contacts, packages, agreements, invoices.
 create table public.advertisers (

@@ -5,7 +5,7 @@
 --          individual membership tools, membership history, bulk membership changes with preview, confirmation,
 --          second-admin approval over 25 accounts (or all members), run-once guard and completion report.
 -- Billing stays off: every money change is a record only. Nothing is ever marked paid.
--- Rollback: supabase/rollback/20261207220000_platform_accounts_memberships_rollback.sql
+-- Rollback: supabase/rollback/20261207205758_platform_accounts_memberships_rollback.sql
 
 -- 0. Save functions this migration changes.
 create table public.rollback_platform_p3 (name text primary key, def text not null, saved_at timestamptz not null default now());

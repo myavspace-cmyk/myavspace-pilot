@@ -1,4 +1,4 @@
--- Rollback for 20261208140000_support_moderation (Supabase SQL editor, project owner). Restores open_gigs, list_classes, av_directory.
+-- Rollback for 20261208105405_support_moderation (Supabase SQL editor, project owner). Restores open_gigs, list_classes, av_directory.
 begin;
 do $$ declare r record; begin for r in select def from public.rollback_platform_p9 loop execute r.def; end loop; end $$;
 drop policy if exists gigs_moderation on public.gigs;

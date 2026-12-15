@@ -1,4 +1,4 @@
--- Rollback for 20261207220000_platform_accounts_memberships (run in the Supabase SQL editor as project owner).
+-- Rollback for 20261207205758_platform_accounts_memberships (run in the Supabase SQL editor as project owner).
 -- Restores the original functions and removes the plan catalog, batches and membership tools. Existing plan records keep
 -- plan, status and dates; the added columns are dropped. Membership history and batches are kept, renamed to *_archive.
 begin;
