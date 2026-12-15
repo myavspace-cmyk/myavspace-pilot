@@ -164,3 +164,11 @@ Nothing is applied or installed. Per-migration preflight, tests and rollback: [d
 | 4 | Gear drafting fixes and planner readiness | #46, #50, #61 | Verified locally; regression E2E |
 | 5 | Rooms and collaborative run of show | #56 | Approved permissions verified locally; E2E written |
 | 6 | Confidential events and professional profiles | #46 | Per-company restrictions verified locally; E2E written; profile tests still to write with A4 |
+
+## Database architecture and connected operations validation (2026-12-15, latest)
+| Item | Status |
+|---|---|
+| Financial privacy (0) | #62: executable SQL plus app gates. Full-schema before/after verification (10 accounts; direct API calls; self-grant paths; dual-role; notifications, email, activity log, tasks). Release plan: app first, then the database in one transaction. Integration with #61 previewed in #63 (do not merge). |
+| Stages 1–6 | Executable SQL in `migration-drafts/`, applied in order on the full schema and tested. Open: Cedar Point venue confirmation (1); `btree_gist` installation approval (2); independent review per stage. |
+| Connected operations | The 7 app-side items are complete and disabled. Planner readiness (#50) matches the stage-4 `event_readiness()` output on the full schema. Gear-drafting defect A and guard B1 are in stage 4. |
+| Testing | `tests/fullschema/` harness (#49); #49 unblock steps (7 image digests + activation approval); consolidated [verification-checklist.md](verification-checklist.md). |

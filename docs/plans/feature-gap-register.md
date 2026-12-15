@@ -181,6 +181,7 @@ Priority key:
   - Client invoices have no cap and no single-final rule; fix F2.
   - Rentals are safe in the RPC; index F3.
   - Append-only adjustment history: F4.
+  - **Full-schema verification (2026-12-15):** all seven migration stages are executable SQL, applied in order on the complete application schema (68 repo migrations, fingerprint-matched to the pilot) and tested as each role; see `migration-drafts/README.md`. Today's database lets in-house techs send client quotes and invoices, mark invoices paid, price changes and answer quote requests by calling it directly; migration 0 refuses all of it.
   - **Financial privacy (approved, migration 0):** in-house techs could read and write client financials. Fixed in draft PR #62 (app gates, fail closed) plus `financial-privacy.draft.sql`; verified with 8 accounts, including dual-role.
   - **Deposits, installments, credits and corrections:** `check_client_invoice` verified locally across 20 scenarios; isolated tests in #49.
 - **Status (2026-12-15):** #61 reconciliation design: four ledgers (client revenue, production costs, labor invoices, technician compensation), each visible only to its owner. It separates technician-approved worked hours from client-approved billable hours, and handles partial coverage without double billing. Read-only; no payments.
