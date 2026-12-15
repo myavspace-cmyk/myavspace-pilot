@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { Chip, fmtDate, fmtTime, money } from "./Shell";
 import { COMPLETION, type Pro } from "@/lib/pro";
+import { offlineEnabled } from "@/lib/offline-gate";
+import { offlineShowsForCrew } from "@/lib/offline-entry";
+import SaveOffline from "@/app/SaveOffline";
 import { effectiveCall, quizActions, upcomingCalls, waitingOffers, type CallChange, type QuizRow } from "@/lib/freelancer-home";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import "./fhome.css";
@@ -137,6 +140,8 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
                 <div className="fh-next-t"><b>{next.title}</b><span className="small mut">{next.position}</span></div>
                 <div className="fh-next-when" data-testid="next-call-when">{next.date === today && <span className="chip fh-count fh-count-on" style={{ marginRight: 8 }}>Today</span>}{callLine(next)}</div>
                 {next.place && <div className="small mut">{next.place}</div>}
+                {offlineEnabled() && offlineShowsForCrew(rows.map((r) => ({ event_id: r.event_id, status: r.status, date: r.date, title: r.title })), today).map((x) => (
+                  <SaveOffline key={x.eventId} eventId={x.eventId} label={x.name} />))}
               </div>
             </div>
             {next.change_pending && <div className="fh-change" data-testid="call-change" role="status"><b>Call change waiting for your answer:</b>{" "}

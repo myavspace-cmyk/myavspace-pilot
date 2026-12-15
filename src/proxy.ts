@@ -73,5 +73,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|brand/).*)"],  // /brand: public logo files (landing page)
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|brand/|offline/).*)"],  // /brand: public logo files (landing page); /offline: static offline shell with its own policy (next.config)
 };
