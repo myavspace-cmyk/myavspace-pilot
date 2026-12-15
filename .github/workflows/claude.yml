@@ -285,6 +285,11 @@ jobs:
           # Workflow token (contents: read) instead of the Claude App token, so nothing in this job can push.
           github_token: ${{ github.token }}
           trigger_phrase: "@claude"
+          # The action creates its working branch from a SOURCE branch it fetches and checks out itself (default: the
+          # repository's default branch). It must be the validated base (main, or the correction branch whose head the
+          # checkout above is pinned to); otherwise the action moves the tree back to main and export_patch.sh refuses
+          # with "HEAD moved" (run 49523499124). If that branch moves after it was pinned, the export still refuses.
+          base_branch: ${{ steps.wanted.outputs.base_ref }}
           settings: |
             {
               "permissions": {

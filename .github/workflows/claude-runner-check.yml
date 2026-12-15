@@ -120,6 +120,8 @@ jobs:
           python3 .github/claude-tests/workflow-policy-tests.py .
       - name: Coordination bridge (trigger gate, dedup, daily cap, machine-readable report)
         run: python3 .github/claude-tests/bridge-tests.py .
+      - name: Claude branch setup regression tests (run 49523499124)
+        run: python3 .github/claude-tests/branch-setup-tests.py .
       - name: End-to-end pipeline with the real step scripts (local origin, stubbed gh, no credentials)
         run: python3 .github/claude-tests/pipeline-tests.py .
       - name: Execution trace of the publisher (no agent-written code runs)
