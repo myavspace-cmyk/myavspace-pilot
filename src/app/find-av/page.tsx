@@ -1,4 +1,6 @@
 import ReportLink from "@/app/ReportLink";
+import { featureOn } from "@/lib/flags";
+import ZonePicker from "@/app/ZonePicker";
 import AdSlot from "@/app/AdSlot";
 import Shell from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -58,6 +60,7 @@ export default async function FindAV({ searchParams }: { searchParams: Promise<R
               <label className="f">Event name<input name="title" required maxLength={120} data-testid="brief-title" /></label>
               <label className="f">Venue<input name="venue" data-testid="brief-venue" /></label>
               <label className="f">City<input name="city" defaultValue={city} required /></label>
+              {featureOn("venue_time_zones") && <ZonePicker />}
               <label className="f short">Attendees<input name="headcount" type="number" min="1" /></label>
               <label className="f">Starts<input name="start" type="date" required data-testid="brief-start" /></label>
               <label className="f">Ends<input name="end" type="date" data-testid="brief-end" /></label>

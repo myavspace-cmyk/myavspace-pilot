@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { featureOn } from "@/lib/flags";
+import ZonePicker from "@/app/ZonePicker";
 import Shell, { Chip, fmtDate, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
@@ -7,7 +9,7 @@ import { answerRequest, closeBrief, saveListing, selectQuote, withdrawRequest } 
 
 type QR = { id: string; brief_id: string; production_org: string; note: string | null; status: string; quote_total: number | null; quote_scope: string | null;
   decline_reason: string | null; responded_at: string | null; orgs?: { name: string } | null };
-type Brief = { id: string; title: string; venue: string | null; city: string | null; start_date: string; end_date: string; headcount: number | null; needs: string[];
+type Brief = { time_zone?: string | null; id: string; title: string; venue: string | null; city: string | null; start_date: string; end_date: string; headcount: number | null; needs: string[];
   deadline: string | null; status: string; awarded_event: string | null; planner_org: string; orgs?: { name: string } | null; quote_requests?: QR[] };
 
 const LABEL: Record<string, string> = { requested: "Quote requested", quoted: "Quote received", declined: "Declined", selected: "Selected", not_selected: "Not selected", withdrawn: "Withdrawn" };
@@ -30,8 +32,10 @@ export default async function Requests({ searchParams }: { searchParams: Promise
   if (kind !== "planner" && kind !== "production") return shell(<div className="empty">Quote requests are between event planners and production companies.</div>);
 
   if (kind === "planner") {
+    // time_zone exists only after database stage 1, so it is read only when venue_time_zones is on.
+    const zoneOn = featureOn("venue_time_zones");
     const { data } = await s.supabase.from("briefs")
-      .select("id, title, venue, city, start_date, end_date, headcount, needs, deadline, status, awarded_event, planner_org, quote_requests(id, brief_id, production_org, note, status, quote_total, quote_scope, decline_reason, responded_at, orgs(name))")
+      .select((zoneOn ? "time_zone, " : "") + "id, title, venue, city, start_date, end_date, headcount, needs, deadline, status, awarded_event, planner_org, quote_requests(id, brief_id, production_org, note, status, quote_total, quote_scope, decline_reason, responded_at, orgs(name))")
       .eq("planner_org", m.org_id).order("created_at", { ascending: false });
     const briefs = (data ?? []) as unknown as Brief[];
     return shell(<>
@@ -48,7 +52,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
                 {r.status === "declined" && r.decline_reason && <div className="small mut">{r.decline_reason}</div>}</span>
               <span className="row">
                 <span data-testid="request-status"><Chip s={CHIPS[r.status] ?? ""} label={LABEL[r.status]} /></span>
-                {b.status === "open" && r.status === "quoted" && <form action={selectQuote}><input type="hidden" name="req" value={r.id} /><button className="btn sm pri" data-testid="select-quote">Select this company</button></form>}
+                {b.status === "open" && r.status === "quoted" && <form action={selectQuote} className="row" style={{ gap: 6 }}><input type="hidden" name="req" value={r.id} /><input type="hidden" name="brief" value={b.id} />{zoneOn && !b.time_zone && <ZonePicker testid="award-zone" label="Venue time zone (needed to set up the show)" />}<button className="btn sm pri" data-testid="select-quote">Select this company</button></form>}
                 {b.status === "open" && (r.status === "requested" || r.status === "quoted") && <form action={withdrawRequest}><input type="hidden" name="req" value={r.id} /><button className="btn sm" data-testid="withdraw-request">Withdraw</button></form>}
               </span>
             </div>
