@@ -30,6 +30,8 @@ The data comes from a read-only lookup of the pilot (`events`: name, venue, city
 
 
 ## Cedar Point Gala (`07b25c70`): venue check (2026-12-15)
+**Decided (owner, #12 7723731707):** this is a fictional pilot event, so `America/Denver` follows the recorded city. Pilot records stay unchanged until a migration is authorized. Authoritative mapping: `docs/plans/migration-drafts/1-time-foundation.pilot-mapping.sql` (#46).
+
 - **Recorded:** venue "The Granary Ballroom", city "Denver, CO". The pilot record has **no street address field**, only the venue name and city.
 - **Public sources:** web searches found **no venue named "The Granary Ballroom" in Denver**.
   - The best-known "Granary" event venues are in **Salt Lake City, Utah** (Granary Live, 742 S 500 W; Granary Row, 330 S 700 W) and Edinburgh. Salt Lake City is also Mountain Time (`America/Denver`), the same zone.
