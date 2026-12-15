@@ -12,7 +12,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const IN = resolve(process.argv[2] ?? "shots/render");
 const OUT = resolve(process.argv[3] ?? join(ROOT, "shots/freelancer-render"));
 mkdirSync(OUT, { recursive: true });
-const css = ["src/app/demo.css", "src/app/globals.css", "src/app/fhome.css", "src/app/fx.css", "src/app/phome.css", "src/app/pd.css"].map((f) => readFileSync(join(ROOT, f), "utf8")).join("\n");
+const css = ["src/app/demo.css", "src/app/globals.css", "src/app/fhome.css", "src/app/fx.css", "src/app/phome.css", "src/app/pd.css", "src/app/tokens.css"].map((f) => readFileSync(join(ROOT, f), "utf8")).join("\n");
 // Renders from the real Shell (name "shell-…") already contain the whole app frame: don't wrap them in the mock frame.
 const full = (body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body>${body}</body></html>`;
 const page = (body, isPage) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
