@@ -14,6 +14,7 @@ import { isProductionMember, type ProdEvent } from "@/lib/production-home";
 import CrewDeskHome from "./CrewDeskHome";
 import PlannerHome from "./PlannerHome";
 import { crewDeskOrg } from "@/lib/labor-home";
+import { featureOn } from "@/lib/flags";
 
 export async function generateMetadata() {
   const title = "MyAVSpace | Live event planning, production and staffing in one platform";
@@ -71,10 +72,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       </Shell>
     );
   }
+  // Each role dashboard below ships disabled (staff_home, planner_home, crew_desk_home, production_home); off = the shared page.
   // In-house staff: on their company's own staff roster (isFreelancer is true for them), identified by is_inhouse_tech.
   // They get the freelancer-style dashboard for their own bookings, without invoices and gigs. A failed check keeps the shared home.
   const sm = s.memberships[0];
-  if (s.isFreelancer && !s.membershipsError && sm && (sm.orgs?.kind === "production" || sm.orgs?.kind === "labor")) {
+  if (featureOn("staff_home") && s.isFreelancer && !s.membershipsError && sm && (sm.orgs?.kind === "production" || sm.orgs?.kind === "labor")) {
     const [tech, todayRpc] = await Promise.all([s.supabase.rpc("is_inhouse_tech", { p_org: sm.org_id }), s.supabase.rpc("pilot_today")]);
     if (!tech.error && tech.data === true) {
       const clock = platformToday(todayRpc);
@@ -93,7 +95,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   }
   // Event planners (company office, not dual-role, membership lookup ok) get the planner home.
   const pm = s.memberships[0];
-  if (!s.isFreelancer && !s.membershipsError && pm?.orgs?.kind === "planner") {
+  if (featureOn("planner_home") && !s.isFreelancer && !s.membershipsError && pm?.orgs?.kind === "planner") {
     const clock = platformToday(await s.supabase.rpc("pilot_today"));
     return (
       <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
@@ -111,10 +113,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   // Crew desk: labor-provider office staff, and a production company's Labor department (non-admins). For a production
   // member the department comes from their membership row; if that lookup fails they get the production dashboard below.
   const m0 = s.memberships[0];
-  const deptQ = !s.isFreelancer && !s.membershipsError && m0?.orgs?.kind === "production"
+  const deskOn = featureOn("crew_desk_home");
+  const deptQ = deskOn && !s.isFreelancer && !s.membershipsError && m0?.orgs?.kind === "production"
     ? await s.supabase.from("memberships").select("department").eq("org_id", m0.org_id).eq("user_id", s.user.id).maybeSingle()
     : { data: null };
-  const deskOrg = crewDeskOrg(s, (deptQ.data as { department: string | null } | null)?.department ?? null);
+  const deskOrg = !deskOn ? null : crewDeskOrg(s, (deptQ.data as { department: string | null } | null)?.department ?? null);
   if (deskOrg && m0) {
     const [tech, todayRpc] = await Promise.all([
       // Technicians on the company's own staff roster (production or labor provider) aren't office staff: no crew desk.
@@ -140,7 +143,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   }
   // Production office staff get the production dashboard. In-house technicians (they see only their own bookings) and
   // dual-role accounts keep this shared page; if the technician check fails, the shared page is used (fail closed).
-  const prodOrg = isProductionMember(s);
+  const prodOrg = featureOn("production_home") ? isProductionMember(s) : null;
   if (prodOrg) {
     const [tech, gear, todayRpc] = await Promise.all([s.supabase.rpc("is_inhouse_tech", { p_org: prodOrg }), s.supabase.rpc("sees_gear", { p_org: prodOrg }), s.supabase.rpc("pilot_today")]);
     if (!tech.error && tech.data === false) {

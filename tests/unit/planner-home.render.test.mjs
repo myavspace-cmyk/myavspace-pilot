@@ -3,6 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fakeSupabase } from "./support/fake-supabase.mjs";
+// The role dashboards ship disabled; these tests cover them switched on (experience-switches.render.test.mjs covers off).
+process.env.MAVS_FEATURES = "production_home,crew_desk_home,planner_home,staff_home";
 
 let render, prerender, PH, Home, loadError = null;
 try {

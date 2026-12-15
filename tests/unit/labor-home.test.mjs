@@ -2,6 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { crewDeskOrg, deskRows, deskTotals, hoursToReview } from "../../src/lib/labor-home.ts";
+// The role dashboards ship disabled; these tests cover them switched on (experience-switches.render.test.mjs covers off).
+process.env.MAVS_FEATURES = "production_home,crew_desk_home,planner_home,staff_home";
 
 const mem = (kind, role = "member") => [{ org_id: "o1", role, orgs: { kind } }];
 test("who gets the crew desk", () => {

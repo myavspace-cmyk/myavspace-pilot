@@ -2,6 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { addDays, crewCount, isProductionMember, quotePipeline, recentWraps, staffingGaps, upcomingShows } from "../../src/lib/production-home.ts";
+// The role dashboards ship disabled; these tests cover them switched on (experience-switches.render.test.mjs covers off).
+process.env.MAVS_FEATURES = "production_home,crew_desk_home,planner_home,staff_home";
 
 const T = "2026-12-12";
 const ev = (id, start, end, org = "p1") => ({ id, name: `Show ${id}`, venue: null, city: null, start_date: start, end_date: end, status: "approved", production_org: org });
