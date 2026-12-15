@@ -33,3 +33,10 @@ Compare `tests/e2e/schema-parity.sql` against `fixtures/prod-schema-fingerprint.
 
 ## What this does NOT replace
 The #49 pipeline: a real Supabase stack (GoTrue sign-in, PostgREST, Storage), the app in a browser, and direct URLs. Use this for database logic and permissions; use #49 for the end-to-end paths.
+
+## Migration chain (stages 0–6)
+```sh
+FIX0=<pr62>/docs/plans/financial-privacy.migration-draft.sql STAGES=<pr46>/docs/plans/migration-drafts ./mkchain.sh chain 6
+./stage2tests.sh chain   # each stageN test expects a fresh chain built to stage N
+```
+`local-mapping.sql` holds the time zones for the three local test shows. The pilot mapping file is used only on the pilot.

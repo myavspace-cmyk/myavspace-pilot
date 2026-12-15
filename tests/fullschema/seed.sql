@@ -36,3 +36,8 @@ insert into public.staffing_requests (id, event_id, position, work_date, call_ti
  ('5e000000-0000-4000-8000-000000000001','e0000000-0000-4000-8000-000000000001','A1', current_date + 20, '08:00', 8, 1, 'a0000000-0000-4000-8000-00000000000b', 'filled');
 insert into public.offers (request_id, event_id, freelancer_id, status, sent_by) values
  ('5e000000-0000-4000-8000-000000000001','e0000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000010','confirmed','00000000-0000-4000-8000-000000000009');
+-- Position directory rows (the pilot imports a directory; the local schema starts empty).
+insert into public.av_departments (id, key, name) values ('d0000000-0000-4000-8000-00000000000a','audio','Audio'), ('d0000000-0000-4000-8000-00000000000b','video','Video');
+insert into public.av_positions (id, department_id, import_key, title, acronym, overview) values
+ ('d1000000-0000-4000-8000-00000000000a','d0000000-0000-4000-8000-00000000000a','a1','Audio Engineer','A1','Runs audio'),
+ ('d1000000-0000-4000-8000-00000000000b','d0000000-0000-4000-8000-00000000000b','v1','Video Engineer','V1','Runs video');
