@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
+import { guardPersonal, guardRecord, guardWorkspaceOrg } from "@/lib/workspace-guard";
 
 const v = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const safeBack = (b: string, d: string) => (/^\/[a-z0-9/_-]*$/i.test(b) ? b : d);
@@ -22,12 +23,14 @@ function etToIso(local: string): string | null {
 
 // Tech side
 export async function requestEvaluation(f: FormData) {
+  await guardPersonal();
   const sb = await createClient();
   const back = safeBack(v(f, "back"), "/quiz");
   done(back, await sb.rpc("request_evaluation", { p_org: v(f, "org"), p_position: v(f, "position"), p_note: v(f, "note") }),
     "Request sent. The company will schedule it and tell you here.");
 }
 export async function cancelEvaluation(f: FormData) {
+  await guardPersonal();
   const sb = await createClient();
   const back = safeBack(v(f, "back"), "/quiz");
   done(back, await sb.rpc("cancel_evaluation", { p_id: v(f, "id") }), "Evaluation cancelled.");
@@ -35,12 +38,14 @@ export async function cancelEvaluation(f: FormData) {
 
 // Company side
 export async function saveOffer(f: FormData) {
+  await guardWorkspaceOrg(String(f.get("org") ?? ""));
   const sb = await createClient();
   const fee = Number(v(f, "fee"));
   done("/evaluations", await sb.rpc("set_evaluation_offer", { p_org: v(f, "org"), p_position: v(f, "position"), p_fee: Number.isFinite(fee) ? fee : -1,
     p_location: v(f, "location"), p_note: v(f, "note"), p_active: v(f, "active") === "1" }), v(f, "active") === "1" ? "Evaluation offer saved." : "Evaluation offer turned off.");
 }
 export async function updateEvaluation(f: FormData) {
+  await guardRecord("evaluation", v(f, "id"));
   const sb = await createClient();
   const action = v(f, "action");
   const msgs: Record<string, string> = { schedule: "Scheduled. The tech was notified.", decline: "Request declined.", paid: "Marked paid.", unpaid: "Marked unpaid.",
@@ -51,6 +56,7 @@ export async function updateEvaluation(f: FormData) {
 
 // Company admin: tick or untick a hands-on requirement during a scheduled evaluation.
 export async function toggleCheck(f: FormData) {
+  await guardRecord("evaluation", v(f, "request"));
   const sb = await createClient();
   done("/evaluations", await sb.rpc("set_evaluation_check", { p_request: v(f, "request"), p_requirement: v(f, "requirement"), p_checked: v(f, "on") === "1" }), "Checklist updated.");
 }
