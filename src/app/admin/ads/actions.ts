@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
 import { adminRedirectFor } from "@/lib/admin";
+import { cspMode, mediaUrlAllowed, parseMediaHosts } from "@/lib/csp";
 
 // Advertising admin. Every function is checked in the database (Advertising permission) and audited.
 const v = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -69,6 +70,13 @@ export async function saveCampaign(f: FormData) {
     target_markets: v(f, "t_markets").split(",").map((x) => x.trim()).filter(Boolean), target_industries: v(f, "t_industries").split(",").map((x) => x.trim()).filter(Boolean),
   };
   const id = v(f, "id");
+  // With the content security policy on, creatives must come from storage (upload) or an approved host
+  // (MAVS_CSP_MEDIA_HOSTS); anything else would be blocked in members' browsers. No check while the policy is off.
+  if (cspMode() !== "off") {
+    const opts = { supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, mediaHosts: parseMediaHosts() };
+    const bad = [p.logo_url, p.image_url, p.mobile_image_url, p.video_url].find((u) => !mediaUrlAllowed(u, opts));
+    if (bad) done("/admin/ads#campaigns", { message: "Upload the creative, or use a link from an approved media host. Links from other sites are blocked by the site's security policy." }, "");
+  }
   const { data, error } = await sb.rpc("admin_campaign_save", { p_id: id || null, p });
   done(error ? `/admin/ads/campaigns/${id || "new"}` : `/admin/ads/campaigns/${data}`, error, "Campaign saved.");
 }
