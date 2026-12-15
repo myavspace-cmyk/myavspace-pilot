@@ -25,7 +25,7 @@ export type SnapshotInput = {
   viewer: Viewer; eventId: string; dates: string[];                 // today and tomorrow (platform time zone)
   serverNow: number;                                                // server clock, ms
   lastShowDayEnd: number;                                           // end of the last date in `dates`, ms, platform time zone
-  myCalls: MyCall[]; roster: RosterRow[]; openPositions: { position: string; work_date: string; open: number }[];
+  myCalls: MyCall[]; roster: RosterRow[]; openPositions: { position: string; work_date: string; open: number; labor_org: string | null }[];
   gear: GearRow[] | null;
   phones: { offer_id: string; phone: string | null }[];             // from event_crew_contacts (already permission-checked)
 };
@@ -68,7 +68,9 @@ export function buildSnapshot(i: SnapshotInput): Snapshot {
     phonesExpireAt: phones.length ? Math.min(expiresAt, i.serverNow + LIMITS.phonesMaxAgeMs) : null,
     myCalls: i.myCalls.filter((c) => i.dates.includes(c.work_date)).map((c) => pick(c, CALL_KEYS)),
     roster: rosterFor(v, i.roster, i.dates).map((r) => pick(r, ROSTER_KEYS)),
-    openPositions: v.kind === "crew" ? [] : i.openPositions.filter((p) => i.dates.includes(p.work_date)).map((p) => pick(p, ["position", "work_date", "open"] as const)),
+    // Open positions: production office sees the show's; a labor coordinator only positions routed to their companies.
+    openPositions: v.kind === "crew" ? [] : i.openPositions.filter((p) => i.dates.includes(p.work_date)
+      && (v.kind === "production_office" || (p.labor_org !== null && v.coordinatorOf.includes(p.labor_org)))).map((p) => pick(p, ["position", "work_date", "open"] as const)),
     gear: v.kind === "production_office" && v.seesGear && i.gear ? i.gear.map((g) => pick(g, ["section", "qty", "status"] as const)) : null,
     phones,
   };

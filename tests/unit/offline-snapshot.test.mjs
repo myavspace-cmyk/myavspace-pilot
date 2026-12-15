@@ -15,7 +15,7 @@ const row = (id, team, o = {}) => ({ offer_id: id, crew_name: `Crew ${id}`, posi
 const ROSTER = [row("a", "L1"), row("b", "L1"), row("c", "L2"), row("d", "P"), row("e", "L1", { work_date: "2026-12-25" })];
 const PHONES = ROSTER.map((r) => ({ offer_id: r.offer_id, phone: `+1 555 000 ${r.offer_id}` }));
 const input = (viewer, o = {}) => ({ viewer, eventId: "E", dates: D, serverNow: NOW, lastShowDayEnd: DAY_END, myCalls: [call(), call({ offer_id: "o9", work_date: "2027-01-01" })],
-  roster: ROSTER, openPositions: [{ position: "V1", work_date: D[1], open: 2, budget: 900 }], gear: [{ section: "Audio", qty: 4, status: "packed", cost: 1 }], phones: PHONES, ...o });
+  roster: ROSTER, openPositions: [{ position: "V1", work_date: D[1], open: 2, labor_org: "L1", budget: 900 }, { position: "S", work_date: D[0], open: 1, labor_org: "L2" }, { position: "A2", work_date: D[0], open: 1, labor_org: null }], gear: [{ section: "Audio", qty: 4, status: "packed", cost: 1 }], phones: PHONES, ...o });
 
 test("ships disabled: offline_showday is off unless MAVS_FEATURES lists it", () => {
   delete process.env.MAVS_FEATURES; assert.equal(featureOn("offline_showday"), false);
@@ -73,4 +73,10 @@ test("phone numbers: blank ones dropped, trimmed, length-capped", () => {
 });
 test("rules are pure: no fetches, storage or database calls", () => {
   assert.doesNotMatch(readFileSync("src/lib/offline-snapshot.ts", "utf8"), /fetch\(|indexedDB|localStorage|\.rpc\(|\.from\(|supabase/);
+});
+
+test("cross-company isolation: a coordinator sees only open positions routed to their companies; office sees all", () => {
+  assert.deepEqual(buildSnapshot(input(V("labor_coordinator", { coordinatorOf: ["L1"] }))).openPositions.map((p) => p.position), ["V1"]);
+  assert.deepEqual(buildSnapshot(input(V("production_office"))).openPositions.map((p) => p.position), ["V1", "S", "A2"]);
+  assert.doesNotMatch(JSON.stringify(buildSnapshot(input(V("labor_coordinator", { coordinatorOf: ["L2"] })))), /Crew a|Crew b|"V1"/);
 });
