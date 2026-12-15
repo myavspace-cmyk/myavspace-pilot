@@ -66,7 +66,8 @@ Run on the throwaway stack (#49) with fictional seed accounts, then repeated by 
 | **Labor-department coordinator** | Crew booking, labor invoices, crew rates, private roster notes | Client quotes/invoices unless also office |
 | **Event planner** | Create a quote request (with venue time zone after stage 1); award; approve quotes; their own agenda in the run of show; readiness counts | Production costs, crew pay, labor invoices |
 | **Tech who is also a planner** | Planner rights in the planner company | Production finance |
-| **Labor company admin** | Their assigned rooms and departments; their labor invoices; their crew roster and rates | Client finance; **finance activity on shows they staff** |
+| **Labor company admin** | Their assigned rooms and departments; their labor invoices; their crew roster, rates and notes; moving staff in or out of the labor department | Client finance; **finance activity on shows they staff** |
+| **Labor company staff outside the labor department** | Booking crew | Crew pay, roster notes, bill rates, recording payment (unless given payroll access: pay only) |
 | **Booked freelancer** | Offers (TBD agreement after stage 2), their call times in the venue's zone, their pay, their profile and share links | Client finance; finance activity; other crew's pay |
 | **Outsider** | Public profiles and open gigs (confidential titles redacted) | Every event page and API (404 / empty) |
 | **Platform admin** | Admin console, reports, audit | — (admin actions audited) |

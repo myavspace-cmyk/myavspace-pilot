@@ -196,3 +196,12 @@ Nothing is applied or installed. Per-migration preflight, tests and rollback: [d
 | Access screens | **Draft #64** (off): finance and pay grant/revoke, reasons, change history, company isolation, no self-grant, fails closed without the database update |
 | Release package | #62 `financial-security-release.md`: migrations 0 + 0b, access matrix, preflight, steps, forward-fix, checks, disclosure, reviewer checklist |
 | Image digests | Still blocked: `public.ecr.aws` not allowed in this session |
+
+## Continuing plan (owner, 2026-12-15): progress
+| Item | Status |
+|---|---|
+| Consistent crew-pay privacy | Migration 0b: one rule for production **and** labor companies (admin or labor department, plus payroll grant). Labor companies get the department setting; backfill and a join default keep today's access. Booking permissions unchanged. Stage 3 pay history follows the same rule. |
+| Concurrency | No double crew-invoice payment, grant/revoke races, immediate revocation (`payconcurrency.sh`) |
+| Access screens #64 | Crew-pay grants for labor companies too |
+| Next (no new approvals needed; ship disabled) | Stage 1 UI: venue time-zone picker and the "set the zone before awarding" prompt, behind a switch that goes on only after stage 1. Stage 2 UI: labels for `expired`/`cancelled` and the TBD agreement. |
+| Waiting on environment | #49 image digests (`public.ecr.aws`); CSP browser verification (#58) and offline security tests (#57/#59) need the #49 stack |
