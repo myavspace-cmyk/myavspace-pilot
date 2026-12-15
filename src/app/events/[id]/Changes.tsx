@@ -20,7 +20,8 @@ export async function changeTotals(sb: SupabaseClient, id: string) {
 }
 
 export default async function Changes({ id, sb, role, approved, startDate, endDate, positions }: { id: string; sb: SupabaseClient; role: string; approved: boolean; startDate: string; endDate: string; positions: Pos[] }) {
-  if (role !== "planner" && role !== "production") return null;
+  if (role !== "planner" && role !== "production" && role !== "production-readonly") return null;
+  if (role === "production-readonly") role = "viewer";   // an authorized in-house tech: sees prices, no forms, no internal notes
   const { data: crData, error: crErr } = await sb.from("change_requests").select("id, title, details, status, created_at, decision_note").eq("event_id", id).order("created_at", { ascending: false });
   const crs = (crData ?? []) as CR[];
   const { data: revData, error: revErr } = crs.length ? await sb.from("change_revisions").select("id, change_id, rev_no, lines, subtotal, tax_rate, total, crew_need, impact, created_at").eq("event_id", id).order("rev_no", { ascending: false }) : { data: [], error: null };
