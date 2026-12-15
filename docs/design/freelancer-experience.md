@@ -78,11 +78,42 @@ New in Phase 2, using the same tokens and scoped to the freelancer view (`.fx`, 
 
 **RLS (read-only check, no changes):** RLS is enabled on offers, call_changes, crew_invoices, gig_applications, memberships, labor_roster, worked_hours, staffing_requests and events. Freelancer access is limited to their own rows (`freelancer_id`/`user_id = auth.uid()`) or to `manages_offer`/`is_member`.
 
-## Phase 3 (proposed, not started)
+## Phase 3 (PR #25, stacked on #23)
 
-Notifications, Messages, History, Bulletin, Tasks, Classes and Jobs, using the same tokens.
-- If the founder approves, also align the app-wide `--pri` to `#8208C9` for every role, and fix the default-blue links on shared pages.
-- Still open for product: dual-role accounts (roster plus company) don't get the freelancer dashboard. This is intentional per PR #14.
+The freelancer styling now reaches every page a freelancer uses. `Shell` takes an optional `fx` prop, and the pages pass `fx={showFreelancerHome(s)}`, so `<main>` gets the scoped `fx.css`. This is visual only and is never set in the admin area. Company and dual-role accounts are unchanged (tested).
+
+Pages:
+- Notifications, Messages (list and detail), History, Bulletin, Tasks, Classes, Jobs;
+- Help, Support, Settings, Profile, Plans, Suggest, Skills quiz (all screens);
+- the event page opened from Schedule and History.
+
+**Error states instead of misleading empties:** action items, messages (a failed detail lookup is an error, not a 404), past shows, posts, tasks, classes, jobs, help articles and support requests.
+
+**Data-safety holds (all roles):**
+- **History:** if your saved notes can't load, editing is paused. Blank forms would overwrite the notes on save.
+- **Jobs:** if your applications can't load, Apply and Withdraw are paused, so you can't apply twice.
+
+**Platform date (all roles):** Tasks and Notifications decide "overdue" from `pilot_today()`, falling back to the Chicago date. Before, Tasks used server UTC, and Notifications dropped the overdue label whenever the RPC failed.
+
+**Unchanged:**
+- queries and RLS;
+- who can post, pin, assign, list classes or post jobs (company admins only, tested);
+- ads (slots kept; the database decides);
+- billing, subscription limits, navigation and permissions.
+
+Still open: app-wide `--pri` alignment for company accounts, and the dual-role dashboard; both need a product decision.
+
+| Notifications (phone) | Messages (desktop dark) | History | History, notes error (phone) |
+|---|---|---|---|
+| ![](freelancer-phase3/page-notifications-phone-light.jpg) | ![](freelancer-phase3/page-messages-desktop-dark.jpg) | ![](freelancer-phase3/page-history-desktop-light.jpg) | ![](freelancer-phase3/page-history-notes-error-phone-light.jpg) |
+
+| Bulletin (phone dark) | Tasks (phone) | Classes | Jobs (tablet dark) |
+|---|---|---|---|
+| ![](freelancer-phase3/page-bulletin-phone-dark.jpg) | ![](freelancer-phase3/page-tasks-phone-light.jpg) | ![](freelancer-phase3/page-classes-desktop-light.jpg) | ![](freelancer-phase3/page-jobs-tablet-dark.jpg) |
+
+| Jobs, applications error (phone) | Help (dark) | Bulletin, company admin (unchanged) |
+|---|---|---|
+| ![](freelancer-phase3/page-jobs-apps-error-phone-light.jpg) | ![](freelancer-phase3/page-help-desktop-dark.jpg) | ![](freelancer-phase3/page-bulletin-company-desktop-light.jpg) |
 
 ## Engineering QA (no accounts, no network, no deployment)
 

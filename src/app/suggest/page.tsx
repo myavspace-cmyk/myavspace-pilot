@@ -1,3 +1,4 @@
+import { showFreelancerHome } from "@/lib/freelancer-home";
 import Link from "next/link";
 import Shell, { Chip, fmtDate } from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -25,7 +26,7 @@ export default async function Suggest({ searchParams }: { searchParams: Promise<
   const list = tab === "workspace" ? all.filter((x) => x.scope === "workspace") : tab === "app" ? all.filter((x) => x.scope === "app") : tab === "mine" ? all.filter((x) => x.mine) : tab === "review" ? reviewable : all;
   const H = ({ n, val }: { n: string; val: string }) => <input type="hidden" name={n} value={val} />;
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/suggest" title="Suggest a Change">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} active="/suggest" title="Suggest a Change">
       <div className="head"><div><h1>Suggest a Change</h1><p className="sub">Propose an improvement, vote on ideas, and follow what happens to them.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       <details className="box sec" data-testid="new-suggestion">

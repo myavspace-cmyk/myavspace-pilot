@@ -7,6 +7,7 @@ import Bell from "@/app/Bell";
 import MobileMenu from "@/app/MobileMenu";
 import { createClient } from "@/lib/supabase/server";
 import SiteBanner from "./SiteBanner";
+import "./fx.css";
 
 // Icons copied from the demo's ICON set.
 const ICON: Record<string, string> = {
@@ -41,8 +42,10 @@ export function Avatar({ name }: { name: string }) {
 
 const KIND: Record<string, string> = { planner: "Event Planner", production: "Production Company", labor: "Labor Provider" };
 
-export default async function Shell({ name, memberships, isFreelancer, active, title, children }: {
-  name: string; memberships: Membership[]; isFreelancer: boolean; active: string; title?: string; children: ReactNode;
+// fx: the page is shown to a freelancer-only account (showFreelancerHome), so <main> gets the scoped brand styles in fx.css.
+// Purely visual: nothing about data, navigation or permissions depends on it.
+export default async function Shell({ name, memberships, isFreelancer, active, title, children, fx }: {
+  name: string; memberships: Membership[]; isFreelancer: boolean; active: string; title?: string; children: ReactNode; fx?: boolean;
 }) {
   const isAdmin = memberships.some((m) => m.role === "admin");
   const org = memberships[0]?.orgs;
@@ -143,7 +146,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
         </header>
         {active === "/" && <div className="wm-anchor"><span className="wm" aria-hidden="true" data-testid="watermark" /></div>}
         {!inAdmin && <SiteBanner items={(notices ?? []) as { id: string; kind: string; title: string; body: string | null; link_url: string | null; link_label: string | null }[]} />}
-        <main>{inAdmin ? <div className="adm-layout"><AdminNav active={active} perms={adm!.permissions} isSuper={adm!.role === "super_admin"} /><div className="adm-main">{children}</div></div> : children}</main>
+        <main className={fx && !inAdmin ? "fx" : undefined}>{inAdmin ? <div className="adm-layout"><AdminNav active={active} perms={adm!.permissions} isSuper={adm!.role === "super_admin"} /><div className="adm-main">{children}</div></div> : children}</main>
         {inAdmin && <AdminIdle />}
       </div>
     </div>

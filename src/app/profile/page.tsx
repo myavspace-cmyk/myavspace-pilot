@@ -1,3 +1,4 @@
+import { showFreelancerHome } from "@/lib/freelancer-home";
 import { headers } from "next/headers";
 import Shell from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -85,7 +86,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   );
 
   return (
-    <Shell name={p?.name ?? s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/profile" title="My Profile">
+    <Shell name={p?.name ?? s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} active="/profile" title="My Profile">
       <Flash msg={sp.msg} err={sp.err} />
       {org?.kind === "planner" && <p className="small mut">Event planner accounts show the same profile to the companies you work with; professional positions are optional.</p>}
       {p ? <ProfileView p={p} today={t} initialTab={sp.tab ?? "overview"} edit={{ skillsEditor, quiz, shareUrl: `${origin}/pro/${p.slug}`, discoverable: !!me?.discoverable }} />
