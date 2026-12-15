@@ -88,34 +88,38 @@ export type Platform = {
   roles: { show: boolean; title: string; subtitle: string; cards: RoleCard[] };
   workflow: { show: boolean; title: string; subtitle: string; steps: FlowStep[]; note: string };
 };
-export const ROLE_ICONS: Record<string, string> = { planner: "briefcase", production: "video", labor_dept: "building", labor_provider: "users", freelancer: "speaker", internal: "rigging" };
+export const ROLE_ICONS: Record<string, string> = { planner: "briefcase", production: "video", labor_dept: "building", labor_provider: "users", freelancer: "speaker", internal: "rigging", warehouse: "warehouse", rental: "truck" };
 export const LIMITS = { roleBenefits: 6, rolePlanned: 3, steps: 6, text: 240 };
 
 // Every benefit below is something the pilot app does today (checked against its pages and actions); anything not built
 // yet goes under "planned" and is labelled as such on the page.
 export const PLATFORM_DEFAULT: Platform = {
   pilot: { show: true, text: "MyAVSpace is in a limited pilot. Billing is off: nobody is charged and no payments run through MyAVSpace. Joining doesn't guarantee work, and every company, person and show in the pilot is fictional." },
-  roles: { show: true, title: "Built for every team on the show", subtitle: "Six kinds of accounts, one shared show. Each team sees what it needs and nothing it shouldn't.", cards: [
+  roles: { show: true, title: "Built for every team on the show", subtitle: "Planners, production companies, labor providers and freelancers sign up directly. Departments and in-house staff are roles inside a production company; renting out gear is a company option.", cards: [
     { key: "planner", title: "Event planners", who: "Agencies and in-house teams who plan meetings, conferences and live events.", show: true,
       benefits: ["Send briefs and compare quotes from production companies", "Approve quotes and track changes", "See the show schedule as it's staffed", "Share documents and files on one show page", "Work with your production partner in one place"], planned: [] },
     { key: "production", title: "AV production companies", who: "Companies that design, staff and run the show.", show: true,
       benefits: ["Answer planner requests and send quotes", "Run show schedules and day-of sheets", "Build gear lists and spot warehouse shortages", "Request crew by position, room and call time", "Assign checklists to your project managers"], planned: ["Client directory"] },
-    { key: "labor_dept", title: "Labor departments", who: "The crew desk inside a production company. Joins by invitation from the company.", show: true,
+    { key: "labor_dept", title: "Labor departments", who: "The labor desk inside a production company. Join your company's account and an admin puts you in the Labor department.", show: true,
       benefits: ["Receive staffing requests from your producers", "Coordinate in-house and freelance crew", "Send offers and track confirmations", "Review and approve worked hours"], planned: [] },
     { key: "labor_provider", title: "Labor providers", who: "Companies that supply crew to production companies.", show: true,
       benefits: ["Keep your crew roster in one place", "Receive work routed by production companies", "Post open shifts as gigs", "Send offers and run the crew schedule", "Track hours for billing"], planned: [] },
     { key: "freelancer", title: "Freelance technicians", who: "Independent AV crew who work for labor providers.", show: true,
       benefits: ["Find open gigs and apply", "Answer booking offers and call changes", "Keep your profile and availability current", "Log hours and send invoices", "Prove your skills with quizzes and evaluations"], planned: [] },
-    { key: "internal", title: "In-house staff", who: "Employees and technicians of a production company. Join by invitation from the company.", show: true,
+    { key: "internal", title: "In-house staff", who: "Employees and technicians of a production company. Join your company's account and an admin confirms you.", show: true,
       benefits: ["See your assignments and schedule", "Open show sheets and documents", "Get updates when calls change", "Record hours and look back at past shows"], planned: [] },
+    { key: "warehouse", title: "Warehouse teams", who: "The warehouse inside a production company. Join your company's account and an admin puts you in the Warehouse department.", show: true,
+      benefits: ["Keep AV inventory, kits and road cases in one place", "Build and update gear lists for each show", "See shortages flagged before each show", "Track what's out and check gear back in after wrap"], planned: [] },
+    { key: "rental", title: "Rental companies", who: "Not a separate account: any production company can turn on \"We rent gear\" and rent to other companies.", show: true,
+      benefits: ["Receive rental requests from other production companies", "Send offers and agree the details", "Mark gear delivered and returned", "Request gear yourself when a show runs short"], planned: [] },
   ] },
-  workflow: { show: true, title: "From the first quote to the final strike", subtitle: "One show moves through every team, and everyone works from the same details.", note: "Every path is flexible: a production company can staff a show with its own crew, use its labor department, or route it to a labor provider.", steps: [
-    { title: "Planner", body: "Sends a brief, compares quotes and approves one." },
-    { title: "Production company", body: "Builds the gear list, schedule and staffing plan." },
-    { title: "Labor department, provider or internal team", body: "Finds crew and sends booking offers." },
-    { title: "Crew", body: "Confirms the call, works the show and logs hours." },
-    { title: "Completion", body: "Hours approved, invoices recorded, notes kept for next time." },
-  ] },
+  workflow: { show: true, title: "The connected event lifecycle", subtitle: "Every show moves through the same six stages, and every team works from the same details.", note: "Every path is flexible: a production company can staff a show with its own crew, use its labor department, or route it to a labor provider.", steps: [
+    { title: "Discover", body: "Planners find production companies; companies find crew and rental partners." },
+    { title: "Plan", body: "A brief becomes quotes, an approved plan and tracked changes." },
+    { title: "Prepare", body: "Gear lists, kits, rentals and crew requests come together." },
+    { title: "Execute", body: "Crew confirm calls and work the show from the same schedule." },
+    { title: "Complete", body: "Hours are approved and invoices recorded against the show." },
+    { title: "Grow", body: "Notes, skills and relationships carry over to the next show." },  ] },
 };
 
 const str = (v: unknown, max: number, d = "") => (typeof v === "string" ? v.slice(0, max) : d);
@@ -142,10 +146,10 @@ export function platformOf(c: Partial<Record<keyof Platform, unknown>>): Platfor
 
 /** Suggested copy for the existing hero and Join sections (an admin loads it into the draft, previews and publishes). */
 export const SUGGESTED_COPY = {
-  hero: { title1: "FROM THE FIRST QUOTE", title2: "TO THE FINAL STRIKE", tagline: "One platform. Every team. Every event.",
-    body: "MyAVSpace connects live event planning, production, staffing, scheduling and execution, so planners, production companies, labor teams and crew all work from the same show." },
-  join: { title1: "JOIN THE", title2: "MYAVSPACE PILOT", subtitle: "A limited pilot while we build with our first companies and crew.",
-    body: "Planners, production companies, labor providers and freelancers can sign up. Labor departments and in-house staff join by invitation from their company. Billing is off during the pilot.",
-    benefits: ["One show page shared by every team", "Quotes, schedules and gear lists in one place", "Staffing from request to confirmed crew", "Hours and invoices tracked to the show", "Notes that carry over to the next show"] },
+  hero: { title1: "ONE INDUSTRY. ONE CONNECTED ECOSYSTEM.", title2: "ENDLESS POSSIBILITIES.", tagline: "Connect. Plan. Resource. Execute. Manage. Grow.",
+    body: "Connecting the people, companies, resources and opportunities behind live events, from the first conversation to the final payment." },
+  join: { title1: "JOIN THE CONNECTED", title2: "LIVE EVENTS INDUSTRY", subtitle: "A limited pilot while we build with our first companies and crew.",
+    body: "Event planners, production companies, labor providers and freelancers can sign up. Labor departments, warehouse teams and in-house staff join their production company's account, and an admin confirms them. Billing is off during the pilot.",
+    benefits: ["One show page shared by every team", "Quotes, schedules, gear and rentals in one place", "Staffing from request to confirmed crew", "Hours and invoices tracked to the show", "Help shape what the industry builds next"] },
   ecosystem: { nodes: ["Planners", "Production", "Labor departments", "Labor providers", "Freelancers", "In-house staff", "Gear & rentals", "Venues"] }, // + Warehouse Management and Transportation & Logistics (ecosystemOf)
 };
