@@ -1,0 +1,11 @@
+planner creates brief WITHOUT zone (today's 10-arg call): t
+  stored zone: [none]
+award without zone: ERROR Set the venue time zone on this request first
+production admin sets planner's zone: ERROR Only the planner can change this request
+planner sets invalid zone: ERROR Unknown time zone Mars/Base
+planner sets blank zone: ERROR Pick the venue time zone
+planner sets America/Denver: ok
+award with zone: awarded
+  event zone: America/Denver
+event without zone blocked by constraint: ERROR:  null value in column "time_zone" of relation "events" violates not-null constraint
+planner creates brief WITH zone (#65 call): t

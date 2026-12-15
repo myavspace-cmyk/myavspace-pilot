@@ -1,6 +1,17 @@
-# Consolidated pilot release 1: release package (v3, 2026-12-15)
+# Consolidated V1 release: release package (v4, 2026-12-15)
 
 **For ChatGPT's independent review, then the founder's approval.** Nothing here has been merged, applied, switched on or deployed. Pilot = production (Supabase `vfegzpurhlsdansctrpl`, Vercel). main = `dd6f769`.
+
+**v4 (founder decisions 2026-12-15 17:05):**
+- **Added to V1:** #33 (`7d9dd74`, test fixed), #48 (`fedadd2`, migration first), and #44 through **#77** (`c03d465`, ships off behind `landing_vision`, which also keeps today's default copy).
+- **Strict ordering:** 0 → 0b (#62 `b3ecd32`; fresh review requested).
+- **Node:** pinned to 22.x (**#78** `6570848`).
+- **Time zones:** stage 1 and the Denver mapping verified on the full V1 chain.
+- **Deploy check:** `release/verify-deploy.sh` confirms that production runs exactly the tested tree.
+- **E2E:** the digest job is prepared, inactive, for approval (#49 `778f308`).
+- **Rebuilt candidate:** **#75 `7b5b37e`**, CI **287/287** and build ✓. `rebuild-rc.sh` from the 17 approved heads reproduces it exactly.
+
+Sections 1–10 below are v3. Where v4 differs, the lines above and the [activation register](v1-activation-register.md) (rev 2) take precedence.
 
 **v3 changes,** answering the director's 12 items from 2026-12-15 16:49 (section 9 maps each one):
 - single release candidate, rebuilt by script;
@@ -149,3 +160,22 @@ Checked against `roadmap.md`, "Definition of done for founder acceptance" and Tr
   - **(b) Founder allows `public.ecr.aws`** for this session's network (Claude settings → Capabilities). The digests are then resolved here, and CI verifies them.
   - **(c) Founder or ChatGPT runs** the one-line resolution in #49's `REVIEW.md` on any machine with Docker.
 - **After that:** the founder approves activating `e2e.yml` (workflow_dispatch first) to get the clean run the V1 definition of done needs.
+
+## 11. v4 release sequence (supersedes section 6)
+1. **Prepare:**
+   - the founder confirms the restore point;
+   - the founder confirms Supabase "Deploy to production" is off;
+   - re-read preflight hashes (read-only);
+   - re-check the event and open-brief lists against the stage 1 mapping (read-only).
+2. **#48 migration** (approval): additive. The old app is unaffected.
+3. **Code:** run `rebuild-rc.sh` on the approved heads, then merge with a merge commit after code-owner review. Vercel deploys. Then run `verify-deploy.sh <#75 head> <merge> <deployed sha>`. All switches stay off.
+4. **Migration 0, then 0b** (approval; the order is enforced by 0b's preflight). Then #62's post-release checks.
+5. **Branding migration** (approval).
+6. **Stage 1 with the reviewed pilot mapping** (approval). Then `venue_time_zones`.
+7. **Switches,** one at a time: Preview → acceptance → Production. Record each in the register.
+8. **V1 acceptance:** the founder runs the per-account walkthrough. The E2E clean run happens once the digest job and E2E activation are approved.
+
+**Rollback (section 7) also covers:**
+- **#48:** revert the code; the function stays and is harmless.
+- **Stage 1:** forward-fix (its rollback risk is in the migration-drafts README).
+- **`landing_vision`:** switch off.

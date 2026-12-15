@@ -88,3 +88,11 @@ Exposure is measured at the database: what each account can read through the API
   - **No GitHub signal:** no Supabase check runs or bot comments appear on any PR or commit, including PRs that touch `supabase/`.
   - **Nothing in the repository applies migrations:** no workflow runs migrations; Vercel builds with `next build`; `vercel.json` has no database step.
 - **One residual check for the founder (one click):** Supabase shows a default branch record (created Dec 4), so branching was enabled once. Supabase dashboard → Project Settings → Integrations → GitHub: confirm the repository is not connected, or that "Deploy to production" is off. This setting can't be read with the tools here.
+
+## 8. Addendum (2026-12-15, rev 2): fresh review requested
+| Change | Evidence |
+|---|---|
+| **0b strict order** (#62 head `b3ecd32`): the preflight refuses unless migration 0 is applied exactly as reviewed (both tables, plus hashes of `sees_client_finance`, `writes_client_finance` and `set_finance_access`) | 0b alone is refused with nothing applied. A changed `sees_client_finance` is refused. 0 then 0b applies cleanly. Pay suite identical to the approved results (`pay-strict.txt`). |
+| **#48 show-notes guard** (additive: one SECURITY DEFINER function, `search_path=""`, no anon execute) | Its own concurrency suite: 22/22 (Postgres 16). Applied before 0, 0b and branding in the V1 chain. Finance reads unchanged. |
+| **Stage 1 time zones** (with #48, 0, 0b and branding already applied) | Every event and open brief has a zone. The pilot's 7 events and 1 open brief equal the reviewed mapping (read-only, re-checked today); Cedar Point Gala is America/Denver. Planner checks are in `stage1-zone.txt`: a brief without a zone can't be awarded; only the planner can set the zone; invalid and blank zones are refused; an event can't lose its zone. The write and finance read suites are unchanged with stage 1. |
+| **Whole V1 chain** (#48 → 0 → 0b → branding → stage 1) | Every SECURITY DEFINER function in the schema has `search_path=""` (0 exceptions). Branding 52/52 on the chain (`branding-v1.txt`). The release tree's RPC calls all resolve except main's 13 known checker false positives and the switch-gated `event_readiness` (`rpccompat-v1-full-chain.txt`). |

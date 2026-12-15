@@ -1,4 +1,4 @@
-# V1 feature activation register (2026-12-15)
+# V1 feature activation register (2026-12-15, rev 2)
 
 Each feature moves left to right through five gates. Each gate is a separate approval; nothing is ticked on someone's word without evidence.
 
@@ -30,7 +30,7 @@ Legend: ☐ not yet · — not needed · ⛔ blocked.
 | Mobile change approvals | #54 | `change_approvals` | — | ☐ | — | ☐ | ☐ | ☐ |
 | Booking protection (warnings) | #60 | `booking_protection` | — | ☐ | — | ☐ | ☐ | ☐ |
 | Content security policy | #58 | `MAVS_CSP` | — | ☐ | — | ☐ (report-only first) | ⛔ browser test | ☐ |
-| Venue time zones | #65 | `venue_time_zones` | Stage 1 | ☐ | ☐ | ☐ | ☐ | ☐ |
+| Venue time zones (UI) | #65 | `venue_time_zones` | Stage 1 (required before V1 acceptance) | ☐ | ☐ | ☐ | ☐ | ☐ |
 | **Dynamic company branding** | #74 | `company_branding` | Branding migration | ☐ | ☐ | ☐ | ☐ | ☐ |
 | Production dashboard (+ production page styling) | #26 + #76 | `production_home` | — | ☐ | — | ☐ | ☐ | ☐ |
 | Crew desk (labor provider and labor department) | #29 + #76 | `crew_desk_home` | — | ☐ | — | ☐ | ☐ | ☐ |
@@ -38,11 +38,17 @@ Legend: ☐ not yet · — not needed · ⛔ blocked.
 | In-house staff home | #32 + #76 | `staff_home` | — | ☐ | — | ☐ | ☐ | ☐ |
 | Office-page guard for in-house technicians (always on, protective) | #32 | — | — | ☐ | — | — | ☐ | ☐ |
 | Show notes lost-update guard | #48 | — (code and migration together) | #48 migration, applied **before** the code | ☐ | ☐ | — | ☐ | ☐ |
+| Brand colour tokens (`--pri` = #8208C9; visual refinement, not a feature) | #33 | — | — | ☐ | — | — (always on) | ☐ | ☐ |
+| Landing page vision sections + new default copy | #44 + #77 | `landing_vision` | — | ☐ | — | ☐ | ☐ | ☐ |
+| Node 22.x pin | #78 | — | — | ☐ | — | — | — | — |
+| **Venue time zones: database** (stage 1 + reviewed pilot mapping, Denver for Cedar Point Gala) | migration-drafts/1 | — | Stage 1 | — | ☐ | — | ☐ | ☐ |
 
 **Stays off:** billing and Stripe. Not configured; needs separate setup, review and testing (founder direction, item 11).
 
 ## Order constraints (enforced in the release steps)
-- **Migrations 0 and 0b** each close exposure on their own and work in either order. Neither intermediate state exposes more than today (see `pilot-release-package.md` §5).
+- **#48's migration** (additive) is applied before the code deploy, because the code calls it.
+- **Migration 0, then 0b, strictly:** 0b's preflight refuses unless 0 is applied exactly as reviewed. No intermediate state exposes more than today (security packet, section 6).
+- **Stage 1** (time zones and the Denver mapping) is required before final V1 acceptance. `venue_time_zones` goes on after it.
 - **#64's switch** comes after both are applied. Before that, the screen shows no controls and refuses all changes.
 - **`venue_time_zones`** comes after stage 1; **`planner_readiness`** after `event_readiness()`.
 - **`company_branding`** works without its migration: company name with MyAVSpace colours, and settings say "available once the database update is applied".
