@@ -44,6 +44,15 @@ The snapshot is built server-side by the same RPCs and RLS as the pages. It is J
 - **Approved by the owner:** a snapshot expires at the earlier of end of the show day + 12 hours, or 48 hours after download. Phone numbers expire sooner, at most 24 hours after download. Expired data is deleted, not shown.
 - The device clock is not trusted alone. The expiry is also checked against the server time recorded at download plus elapsed monotonic time where available. If the two disagree, the earlier expiry wins.
 
+## Known limitations of on-device expiry
+- **Expiry is enforced by the app on the device, not by the server.** Once a snapshot is on a phone, the server can't take it back until the phone reconnects. Someone who controls the device can read the data in the browser's developer tools, or with modified code, until the encryption key and records are wiped. That's why:
+  - the data is minimized;
+  - phone numbers expire after 24 hours and are **permanently deleted** from storage (not just hidden);
+  - expired snapshots are deleted, not hidden;
+  - deletion runs at every app start, every offline-page open, and every reconnect.
+- **The device clock can be wrong or changed.** The app takes the stricter of three times: the device clock since download, elapsed monotonic time while the app is open, and the server time recorded at download. A clock moved backwards counts as expired. Monotonic time doesn't survive a device restart, so after a restart a clock set back can only be caught against the stored download time. That's why there's an absolute 48-hour cap from the server's download time.
+- **Revocation needs connectivity.** Removing someone's access takes effect at their next reconnect (status check), or at expiry at the latest.
+
 ## Build outline (after approval)
 1. `/api/offline/snapshot` and `/api/offline/status` (read-only, RLS, rate limit, audit). Each is behind the `offline_showday` switch.
 2. A `/offline` page: a static shell reading the encrypted IndexedDB store. It works with no network.
