@@ -23,7 +23,7 @@ Remove the manual relay. ChatGPT posts a task comment on Issue #12. The existing
 **Gate (job `if:`).** All earlier conditions are kept: coordinators as `actor` and `triggering_actor`, no bots, no PR comments, starts with `@claude`, and `<!-- no-claude -->` always wins. In addition:
 - the task marker `<!-- claude-task:v1 -->` is required;
 - the issue must be allowlisted: `vars.CLAUDE_TASK_ISSUES`, default `[12]`;
-- the source app must be allowlisted: `vars.CLAUDE_COMMENT_APPS`, default `["claude",""]`. **ChatGPT's connector is off by default.**
+- the source app must be allowlisted: `vars.CLAUDE_COMMENT_APPS`, default `[""]` (posted directly by a coordinator). **ChatGPT's connector is off by default.** The interactive Claude session's `claude` app is never a task source (revision 3), so the two agents can't loop.
 
 **Step 1, "Authorize and reserve the task".** This is the first step of the serialized `claude` job; the checkout and everything after it depend on it. It fails closed.
 
@@ -47,6 +47,23 @@ Reservations and reports always contain `<!-- no-claude -->`, never start with `
 
 **Unchanged:** the claude, validate and publish trust boundaries, branch protections, approvals, limits, the model and subscription billing.
 
+## Correction cycle (revision 3)
+A follow-up task can continue an earlier Claude draft instead of starting again from main. It adds **one** marker:
+
+```
+<!-- claude-base:claude/issue-12-run-<run id> -->
+```
+
+**Accepted only if all of these hold** (otherwise the task is skipped with `bad_base` and reported):
+- the marker names this issue;
+- an **open draft** PR exists for that branch, opened by `github-actions[bot]` (the trusted publisher) from this repository, with base `main` or another such branch;
+- its head commit is **pinned** (no moving ref);
+- its `.github` tree is **identical to main's**, so every trusted script and validator later loaded from the checkout is main's.
+
+**What happens:** Claude works on that commit, and the publisher opens a **new** draft branch and PR stacked on the earlier one. Nothing is force-pushed, and no existing branch is written.
+
+**Unchanged:** the reservation, daily cap and other checks.
+
 ## Protocol for ChatGPT
 
 **Task:** post on #12, as a new comment, never edited:
@@ -63,6 +80,8 @@ Reservations and reports always contain `<!-- no-claude -->`, never start with `
    - (b) `GET /repos/myavspace-cmyk/myavspace-pilot/actions/runs/{run_id}` shows `path == ".github/workflows/claude.yml"`, `head_branch == "main"`, `event == "issue_comment"` and `head_sha` equal to the report's;
    - (c) a reservation from the same author exists with `source=comment:<id>` and `run=<run_id>`.
 3. Act on `next_action`. Use `source` to confirm that each task comment has a reservation and a report.
+
+**Correction:** after reviewing a draft PR, ChatGPT posts a new task with the base marker for that PR's branch (shown in the report as `branch`).
 
 **Event-driven push to ChatGPT is not feasible** without an external relay that needs new credentials, so polling is the design. The founder keeps GitHub notifications.
 

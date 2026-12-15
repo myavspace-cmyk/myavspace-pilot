@@ -46,7 +46,8 @@
         "skipped_daily_limit",
         "skipped_edited",
         "skipped_check_failed",
-        "skipped_reservation_failed"
+        "skipped_reservation_failed",
+        "skipped_bad_base"
       ]
     },
     "source": {

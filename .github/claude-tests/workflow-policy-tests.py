@@ -115,7 +115,8 @@ check('gh api "repos/$REPO/branches/$BRANCH" --silent' in push, "publisher refus
 commit = next(s for s in J["publish"]["steps"] if s.get("id") == "commit")
 check(commit["env"]["BRANCH"] == "claude/issue-" + E + " github.event.issue.number }}-run-" + E + " github.run_id }}",
       "branch name comes only from trusted context (issue number and run ID)")
-check("-f base=main -F draft=true" in pub_run, "PRs target main and are always drafts")
+check('-f base="$BASE_REF" -F draft=true' in pub_run and '[[ "$BASE_REF" == main || "$BASE_REF" =~ ^claude/issue-[0-9]+-run-[0-9]+$ ]]' in pub_run,
+      "PRs are always drafts and target main or a validated correction base (claude/issue-<n>-run-<id>) only")
 check(not re.search(r"/merge\b|pr merge|auto_merge|automerge|ready_for_review|/reviews", text), "no job merges, enables auto-merge, marks ready or approves")
 check(sum(1 for j in J.values() for s in j["steps"] if '-X POST "repos/$REPO/pulls"' in s.get("run", "")) == 1, "only one step creates a PR (publish)")
 apply_sh = open(os.path.join(ROOT, ".github/claude-publish/apply_patch.sh")).read()

@@ -7,7 +7,8 @@
 # GitHub logins; defaults to ["myavspace-cmyk"]):
 #   - a comment on an allowlisted issue (CLAUDE_TASK_ISSUES, default [12]; not a pull request) that STARTS with
 #     "@claude" and contains the marker <!-- claude-task:v1 -->, posted directly or through an allowlisted app
-#     (CLAUDE_COMMENT_APPS, default ["claude",""]; ChatGPT's connector is not included until the owner adds it).
+#     (CLAUDE_COMMENT_APPS, default [""] = posted directly by a coordinator; ChatGPT's connector is not included until the
+#     owner adds it. The interactive Claude session's "claude" app is never a task source, so the agents can't loop).
 #     The comment must not be edited. Each task is reserved once (durable bot comment) and runs at most once.
 #
 # Jobs and what each one can reach:
@@ -74,7 +75,7 @@ jobs:
           contains(github.event.comment.body, '<!-- claude-task:v1 -->') &&
           !contains(github.event.comment.body, '<!-- no-claude -->') &&
           contains(fromJSON(vars.CLAUDE_TASK_ISSUES || '[12]'), github.event.issue.number) &&
-          contains(fromJSON(vars.CLAUDE_COMMENT_APPS || '["claude",""]'), github.event.comment.performed_via_github_app.slug || ''))
+          contains(fromJSON(vars.CLAUDE_COMMENT_APPS || '[""]'), github.event.comment.performed_via_github_app.slug || ''))
       )
     # Job-level, so runs for unrelated comments (whose job is skipped) never displace a waiting task.
     concurrency:
@@ -102,6 +103,7 @@ jobs:
       sandbox: ${{ steps.sandbox.outcome }}
       claude: ${{ steps.claude.outcome }}
       base_sha: ${{ steps.base.outputs.sha }}
+      base_ref: ${{ steps.wanted.outputs.base_ref }}
       changed: ${{ steps.export.outputs.changed }}
       export_note: ${{ steps.export.outputs.note }}
       export_status: ${{ steps.export.outputs.status }}
@@ -131,7 +133,8 @@ jobs:
           EVENT_BODY: ${{ github.event.comment.body }}
           EVENT_LOGIN: ${{ github.event.comment.user.login }}
           COORDINATORS: ${{ vars.CLAUDE_COORDINATORS || '["myavspace-cmyk"]' }}
-          APPS: ${{ vars.CLAUDE_COMMENT_APPS || '["claude",""]' }}
+          APPS: ${{ vars.CLAUDE_COMMENT_APPS || '[""]' }}
+          MAIN_SHA: ${{ github.sha }}
           ISSUES: ${{ vars.CLAUDE_TASK_ISSUES || '[12]' }}
           DAILY_LIMIT: ${{ vars.CLAUDE_DAILY_TASK_LIMIT || '6' }}
         run: |
@@ -159,6 +162,25 @@ jobs:
               if [ "$(jq -r '.created_at == .updated_at' <<<"$c")" != true ] || [ "$live_hash" != "$event_hash" ]; then go=false; skip=edited; fi
             fi
           fi
+          # 1b. Optional correction base: <!-- claude-base:claude/issue-<this issue>-run-<id> --> continues an OPEN draft PR
+          #     that the trusted publisher opened. Pinned to that PR's head commit, and only if its .github tree is
+          #     byte-identical to main's (so every trusted script and validator later loaded from the checkout is main's).
+          base_ref=main; base_pin=""
+          if [ "$go" = true ] && grep -qF '<!-- claude-base:' <<<"$EVENT_BODY"; then
+            want=$(grep -oE "<!-- claude-base:claude/issue-${ISSUE}-run-[0-9]{1,20} -->" <<<"$EVENT_BODY" | sed -E 's/^<!-- claude-base:(.*) -->$/\1/' | sort -u)
+            if [ "$(grep -c . <<<"$want")" != 1 ] || [ "$(grep -oF '<!-- claude-base:' <<<"$EVENT_BODY" | wc -l)" != 1 ]; then go=false; skip=bad_base
+            elif ! pr=$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$want" --jq '[.[] | select(.draft == true
+                  and .user.login == "github-actions[bot]" and .head.repo.full_name == "'"$REPO"'" and .head.ref == "'"$want"'"
+                  and (.base.ref == "main" or (.base.ref | test("^claude/issue-[0-9]+-run-[0-9]+$"))))]'); then go=false; skip=check_failed
+            elif [ "$(jq 'length' <<<"$pr")" != 1 ]; then go=false; skip=bad_base
+            else
+              base_pin=$(jq -r '.[0].head.sha' <<<"$pr")
+              gh_tree() { gh api "repos/$REPO/git/trees/$1" --jq '.tree[] | select(.path == ".github" and .type == "tree") | .sha'; }
+              if [[ ! "$base_pin" =~ ^[0-9a-f]{40}$ ]] || ! t1=$(gh_tree "$base_pin") || ! t2=$(gh_tree "$MAIN_SHA") || [ -z "$t1" ] || [ "$t1" != "$t2" ]; then
+                go=false; skip=bad_base
+              else base_ref=$want; fi
+            fi
+          fi
           # 2. Reservations are durable bot comments posted before Claude starts; they decide duplicates and the daily cap
           #    (completion reports are not trusted for this: a run can be cancelled or fail before reporting).
           reservations() { gh api --paginate "$1" --jq '.[] | select(.user.login == "github-actions[bot]" and .user.type == "Bot"
@@ -183,7 +205,7 @@ jobs:
             body="Claude task accepted: run $RUN_ID (attempt $RUN_ATTEMPT). A report follows when it finishes. <!-- no-claude --> <!-- claude-reservation:v1 source=$source run=$RUN_ID -->"
             gh api -X POST "repos/$REPO/issues/$ISSUE/comments" -f body="$body" --silent || { go=false; skip=reservation_failed; }
           fi
-          { echo "go=$go"; echo "skip=$skip"; echo "source=$source"; echo "app=$app"; } >> "$GITHUB_OUTPUT"
+          { echo "go=$go"; echo "skip=$skip"; echo "source=$source"; echo "app=$app"; echo "base_ref=$base_ref"; echo "base_pin=$base_pin"; } >> "$GITHUB_OUTPUT"
           [ "$go" = true ] || echo "::notice::Task not started: ${skip}."
 
       - if: steps.wanted.outputs.go == 'true'
@@ -191,6 +213,8 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: false
+          # main, or the pinned head of the correction base PR (its .github tree was checked equal to main's).
+          ref: ${{ steps.wanted.outputs.base_pin || github.sha }}
 
       - name: Collaboration rules (fail closed)
         id: rules
@@ -491,9 +515,12 @@ jobs:
           BRANCH: ${{ steps.commit.outputs.branch }}
           NUMBER: ${{ github.event.issue.number }}
           TITLE: ${{ github.event.issue.title }}
+          # main, or the correction base branch (validated in the claude job): the PR then stacks on the earlier draft.
+          BASE_REF: ${{ needs.claude.outputs.base_ref || 'main' }}
         run: |
           set -uo pipefail
-          if URL=$(gh api -X POST "repos/$REPO/pulls" -f title="Claude: ${TITLE:-task #$NUMBER}" -f head="$BRANCH" -f base=main -F draft=true \
+          [[ "$BASE_REF" == main || "$BASE_REF" =~ ^claude/issue-[0-9]+-run-[0-9]+$ ]] || { echo "::error::bad base ref"; exit 1; }
+          if URL=$(gh api -X POST "repos/$REPO/pulls" -f title="Claude: ${TITLE:-task #$NUMBER}" -f head="$BRANCH" -f base="$BASE_REF" -F draft=true \
             -f body="Draft from Claude for #$NUMBER, published by the trusted publisher after patch validation. Build results: see the results comment on #$NUMBER. Owner review required before marking ready. <!-- no-claude -->" \
             --jq '.html_url' 2> pr_err.txt); then
             echo "url=$URL" >> "$GITHUB_OUTPUT"
@@ -508,7 +535,7 @@ jobs:
     needs: [claude, validate, publish]
     if: >-
       always() && (needs.claude.outputs.wanted == 'true' ||
-        contains(fromJSON('["duplicate","daily_limit","edited","check_failed","reservation_failed"]'), needs.claude.outputs.skip))
+        contains(fromJSON('["duplicate","daily_limit","edited","check_failed","reservation_failed","bad_base"]'), needs.claude.outputs.skip))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

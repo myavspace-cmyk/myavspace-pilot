@@ -40,8 +40,8 @@ check("contains(github.event.comment.body, '<!-- claude-task:v1 -->')" in gate, 
 check("startsWith(github.event.comment.body, '@claude')" in gate, "gate: comment must start with @claude")
 check("!contains(github.event.comment.body, '<!-- no-claude -->')" in gate, "gate: no-claude marker always wins")
 check("contains(fromJSON(vars.CLAUDE_TASK_ISSUES || '[12]'), github.event.issue.number)" in gate, "gate: allowlisted issue (default #12)")
-check("contains(fromJSON(vars.CLAUDE_COMMENT_APPS || '[\"claude\",\"\"]'), github.event.comment.performed_via_github_app.slug || '')" in gate,
-      "gate: allowlisted source app; default excludes chatgpt-codex-connector (bridge off until the owner sets the variable)")
+check("contains(fromJSON(vars.CLAUDE_COMMENT_APPS || '[\"\"]'), github.event.comment.performed_via_github_app.slug || '')" in gate,
+      "gate: allowlisted source app; default = posted directly only (no ChatGPT connector, no claude app)")
 check("github.event.comment.user.type != 'Bot'" in gate and "!github.event.issue.pull_request" in gate, "gate: no bots, no PR comments")
 check(gate.count("vars.CLAUDE_COORDINATORS") == 2, "gate: actor and triggering actor are coordinators")
 check(J["claude"]["concurrency"] == {"group": "claude-engineering", "cancel-in-progress": False}, "authorization and reservation run inside the serialized claude job")
@@ -84,6 +84,10 @@ elif path.endswith("/comments?per_page=100") and "/issues/" in path:
     n = int(path.split("/")[4]); data = [c for c in st["comments"] if c.get("issue") == n]
 elif "issues/comments?since=" in path:
     data = st["comments"]
+elif "/pulls?state=open&head=" in path:
+    data = [p for p in st.get("pulls", []) if p["head"]["ref"] == path.split(":", 1)[1]]
+elif "/git/trees/" in path:
+    data = {"tree": [{"path": ".github", "type": "tree", "sha": st.get("trees", {}).get(path.rsplit("/", 1)[1], "t-main")}]}
 else:
     sys.stderr.write("HTTP 404\n"); sys.exit(1)
 if "--jq" in a:
@@ -125,8 +129,8 @@ wanted = J["claude"]["steps"][0]
 TASK = "@claude Do the thing.\n<!-- claude-task:v1 -->"
 BASE_ENV = {"GH_TOKEN": "x", "REPO": "o/r", "COMMENT_ID": "111", "ISSUE": "12", "RUN_ID": "900", "RUN_ATTEMPT": "1",
             "EVENT_BODY": TASK, "EVENT_LOGIN": "myavspace-cmyk",
-            "COORDINATORS": '["myavspace-cmyk"]', "APPS": '["claude",""]', "ISSUES": "[12]", "DAILY_LIMIT": "6"}
-ON = {"APPS": '["claude","","chatgpt-codex-connector"]'}
+            "COORDINATORS": '["myavspace-cmyk"]', "APPS": '[""]', "ISSUES": "[12]", "DAILY_LIMIT": "6", "MAIN_SHA": "m" * 40}
+ON = {"APPS": '["","chatgpt-codex-connector"]'}
 MISSING = object()
 
 
@@ -143,8 +147,13 @@ def reservation(source, issue=12, by="github-actions[bot]", utype="Bot", app="gi
             "body": f"Claude task accepted ... <!-- no-claude --> <!-- claude-reservation:v1 source={source} run=1 -->"}
 
 
-def state(c, comments=(), fail=()):
-    json.dump({"comment": c, "comments": list(comments), "fail": list(fail)}, open(STATE, "w"))
+def state(c, comments=(), fail=(), pulls=(), trees=None):
+    json.dump({"comment": c, "comments": list(comments), "fail": list(fail), "pulls": list(pulls), "trees": trees or {}}, open(STATE, "w"))
+
+
+PIN = "a" * 40
+def pull(ref="claude/issue-12-run-5", draft=True, by="github-actions[bot]", repo="o/r", base="main", sha=PIN):
+    return {"draft": draft, "user": {"login": by}, "head": {"ref": ref, "sha": sha, "repo": {"full_name": repo}}, "base": {"ref": base}}
 
 
 def case(name, env, go, skip="", extra=None, reserve=None):
@@ -164,7 +173,7 @@ state(comment()); case("ChatGPT task while the bridge is off (default apps)", {}
 state(comment()); case("ChatGPT task with the bridge enabled: reserved before Claude starts", ON, "true", "", {"source": "comment:111", "app": "chatgpt-codex-connector"}, reserve=True)
 state(comment(app=None)); case("founder posting directly (provenance key present, null)", {}, "true", "", {"app": ""}, reserve=True)
 state(comment(app=MISSING)); case("provenance key missing (unknown, not treated as the founder)", ON, "false", "not_authorized", reserve=False)
-state(comment(app="claude")); case("Claude maintainer session (claude app)", {}, "true", reserve=True)
+state(comment(app="claude")); case("interactive Claude session (claude app) is never a task source", ON, "false", "not_authorized", reserve=False)
 state(comment(app="some-other-app")); case("another app acting for the owner", ON, "false", "not_authorized")
 state(comment(login="someone-else")); case("non-coordinator", {**ON, "EVENT_LOGIN": "someone-else"}, "false", "not_authorized")
 state(comment()); case("payload author differs from the live comment author", {**ON, "EVENT_LOGIN": "someone-else"}, "false", "not_authorized")
@@ -177,6 +186,30 @@ state(comment(body="Please @claude do it <!-- claude-task:v1 -->")); case("does 
 state(None); case("comment deleted before the run started", ON, "false", "gone", reserve=False)
 state(comment(edited=True)); case("comment edited after posting", ON, "false", "edited", reserve=False)
 state(comment(body=TASK + " extra")); case("live text differs from the event payload (replay of changed text)", ON, "false", "edited", reserve=False)
+
+# Correction base: continue an open draft PR that the trusted publisher opened, pinned, with main's .github tree
+FIX = "@claude Fix the review findings.\n<!-- claude-base:claude/issue-12-run-5 -->\n<!-- claude-task:v1 -->"
+def base_case(name, go, skip="", extra=None, body=FIX, **st):
+    state(comment(body=body), **st); case(name, {**ON, "EVENT_BODY": body}, go, skip, extra, reserve=(go == "true"))
+base_case("correction on the publisher's open draft PR: pinned, stacked", "true", "", {"base_ref": "claude/issue-12-run-5", "base_pin": PIN}, pulls=[pull()])
+base_case("correction stacked on an earlier correction", "true", "", {"base_ref": "claude/issue-12-run-5"}, pulls=[pull(base="claude/issue-12-run-4")])
+base_case("no base marker: main", "true", "", {"base_ref": "main", "base_pin": ""}, body=TASK)
+base_case("base PR not opened by the publisher", "false", "bad_base", pulls=[pull(by="myavspace-cmyk")])
+base_case("base PR is not a draft", "false", "bad_base", pulls=[pull(draft=False)])
+base_case("base PR from a fork", "false", "bad_base", pulls=[pull(repo="evil/r")])
+base_case("no open PR for that branch", "false", "bad_base")
+base_case("base branch's .github differs from main's", "false", "bad_base", pulls=[pull()], trees={PIN: "t-old"})
+base_case("base marker for another issue", "false", "bad_base", body=FIX.replace("issue-12-", "issue-13-"), pulls=[pull(ref="claude/issue-13-run-5")])
+base_case("non-Claude branch name", "false", "bad_base", body=FIX.replace("claude/issue-12-run-5", "main"))
+base_case("injection in the branch name", "false", "bad_base", body=FIX.replace("run-5 -->", "run-5;touch x -->"))
+base_case("two base markers", "false", "bad_base", body=FIX + "\n<!-- claude-base:claude/issue-12-run-6 -->", pulls=[pull()])
+base_case("PR lookup fails: fail closed", "false", "check_failed", pulls=[pull()], fail=["/pulls?state=open"])
+pub = J["publish"]["steps"]
+pr_step = next(st for st in pub if st.get("id") == "pr")
+check('-f base="$BASE_REF"' in pr_step["run"] and "^claude/issue-[0-9]+-run-[0-9]+$" in pr_step["run"] and pr_step["env"]["BASE_REF"] == "${{ needs.claude.outputs.base_ref || 'main' }}",
+      "publish: the draft PR targets main or the validated correction base only")
+co = next(st for st in J["claude"]["steps"] if str(st.get("uses", "")).startswith("actions/checkout"))
+check(co["with"]["ref"] == "${{ steps.wanted.outputs.base_pin || github.sha }}", "claude job checks out main or the pinned base commit (never a moving ref)")
 
 # Reservation: deduplication, serialization, cap, fail closed
 state(comment())
@@ -292,13 +325,13 @@ report("daily limit skipped", {"WANTED": "false", "SKIP": "daily_limit", "RULES"
 report("non-numeric usage is dropped, not injected", {"TURNS": "9; rm -rf /", "COST": "$(x)", "DURATION": "1e9"}, "draft_pr_opened", "true",
        [lambda d: d["usage"]["turns"] is None and d["usage"]["reported_cost_usd"] is None and d["usage"]["duration_ms"] is None])
 
-for sk in ("edited", "check_failed", "reservation_failed"):
+for sk in ("edited", "check_failed", "reservation_failed", "bad_base"):
     report(f"{sk} skipped", {"WANTED": "false", "SKIP": sk, "RULES": "", "SANDBOX": "", "CLAUDE": "", "EXPORT_STATUS": "", "PATCH": "not run",
                              "BRANCH": "", "SHA": "", "PR_URL": "", "FILES": "", "TURNS": "", "COST": "", "DURATION": ""}, f"skipped_{sk}", "false")
 
 # Report job condition: posts for started tasks and for authorized-but-skipped tasks; never for unauthorized comments.
 cond = J["report"]["if"]
-check('["duplicate","daily_limit","edited","check_failed","reservation_failed"]' in cond and "not_authorized" not in cond and "gone" not in cond,
+check('["duplicate","daily_limit","edited","check_failed","reservation_failed","bad_base"]' in cond and "not_authorized" not in cond and "gone" not in cond,
       "report posts for started tasks and authorized skips; never replies to unauthorized or deleted comments")
 
 # Usage step: numbers only.
