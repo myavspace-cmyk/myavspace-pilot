@@ -1,38 +1,81 @@
 # Proposal: booking protection (database part)
 
-**Status:** proposal for review. **Nothing is applied.** The draft SQL is in [`booking-protection.draft.sql`](booking-protection.draft.sql), outside `supabase/migrations`, so no tool can pick it up. It needs independent database security and concurrency review, plus owner approval.
+**Status:** product design **approved by the owner** (#12 comment 7720697234, 2026-12-15). The database design here is for independent security and concurrency review; **nothing is applied**. The draft SQL is in [`booking-protection.draft.sql`](booking-protection.draft.sql), outside `supabase/migrations`. **Cancellation fee percentages are not approved.** They need separate approval and legal review, and no values are proposed or seeded here.
 
 ## What already exists (audit, 2026-12-15)
 | Need | Today |
 |---|---|
-| Conflict detection | `staffing_matches` flags a crew member already offered or booked **on the same date**, shown only to the labor company in crew suggestions. No check at `send_offer` or `respond_offer`. Date-level, not time-level. |
-| Replacement | When crew can't make a changed call, the offer becomes `unavailable` and the position reopens. The next `send_offer` links the new offer to the old one (`replaces`), and the page shows "needs replacement". |
-| Availability | `profile_availability` (per date: available / limited / unavailable). Crew suggestions don't use it. |
-| Rate transparency | `offer_pay` (rate and unit). Freelancer display, estimates and caveats are in PR #52. |
-| Offer vs booking | Offer statuses are `sent`, `confirmed`, `declined` and `unavailable`. There's no "availability check" or "hold" stage, and no expiry. |
+| Conflict detection | `staffing_matches` flags same-**date** bookings, only to the labor company, in crew suggestions. Not enforced at `send_offer` or `respond_offer`. |
+| Replacement | An `unavailable` offer reopens the position, and the next offer links back to it (`replaces`). |
+| Availability | `profile_availability` (per date). |
+| Offer vs booking | `sent` / `confirmed` / `declined` / `unavailable`. No expiry, no availability-check stage. |
 
-**Built without database changes (PR, disabled, `booking_protection`):** freelancer-side, time-level clash warnings before answering an offer (booked calls, other open offers, tight turnarounds under 60 minutes, unavailable or limited dates, overnight calls), "not booked until you confirm", and the offer's age.
+**Built without database changes in this PR (disabled, `booking_protection`):** freelancer-side clash warnings, computed in absolute time in each show's time zone (DST-safe). These are warnings only.
 
-## Proposed schema
-1. **Offer expiry:** `offers.expires_at timestamptz null`, set by `send_offer` (an optional `p_expires_in` with a default from company settings). `respond_offer` refuses an expired offer ("This offer expired; ask the company to resend"). A scheduled job (or lazy evaluation in reads) marks expired offers `expired` and reopens the position. The freelancer sees the deadline; the labor company sees expired offers as reopen prompts.
-2. **Availability checks (holds), distinct from offers:** a new kind `availability_check` (in `offers.kind`, default `offer`). It isn't a booking and doesn't fill positions. The freelancer answers "available / not available", and the company can then send a real offer in one step. That keeps "are you free?" separate from "you're booked".
-3. **Server-side conflict check at booking:**
-   - `respond_offer(accept)` refuses a time-level overlap with the freelancer's own confirmed calls (same overlap rule as the app, including overnight) unless `p_override_conflict` is passed with a reason. The reason is logged and visible to the company.
-   - `send_offer` returns a warning row instead of silently allowing it.
-   - Time overlap replaces the date-only check in `staffing_matches`.
-4. **Backup crew (standby):** `staffing_standby (request_id, freelancer_id, rank, created_by, created_at)`. The company lists ranked backups for a position. When a booking becomes `unavailable` or is cancelled, the next backup gets a replacement offer prepared, which the coordinator sends with one tap. Backups see only that they're on standby, never other people's ranks.
-5. **Cancellation protection:** `cancellation_terms` per labor company (hours-before thresholds and the pay due, for example "inside 48 h: 50% of scheduled hours; inside 24 h: 100%"). A snapshot is copied onto each offer at send time (`offers.cancellation_terms jsonb`) so the terms the freelancer accepted can't change afterward. A `cancel_booking(p_offer, p_reason)` RPC records who cancelled, when and why, and computes the protected amount from the snapshot. Hours-based billing (`billable_hours`) includes it as a line. **Payments stay off:** this records amounts only, in line with the payments rule.
+## Approved requirements and design
+
+### 1. Offer expiry: company-configurable, with suggested defaults
+| Urgency (decided at send) | Suggested default | When it applies |
+|---|---|---|
+| Emergency replacement | **30 min** | A replacement offer (`replaces` set) whose call starts within 24 h |
+| Urgent | **4 h** | Call starts within 48 h |
+| Upcoming | **24 h** | Call starts within 7 days |
+| Standard | **48 h** | Everything else |
+
+- **Storage:** `offer_expiry_settings` per labor company overrides each value, within platform bounds (at least 15 min, at most 7 days). Platform defaults sit in one row of `platform_offer_expiry` (admin-managed).
+- **At send:** `send_offer` computes `offers.expires_at = least(now() + window, call_start)`, so an offer never stays open past the call. It stores `offers.urgency` so the freelancer and the company see why the window is short.
+- **At answer:** `respond_offer` refuses an expired offer ("This offer expired; ask the company to resend").
+- **Expired offers:** become `expired` lazily on read and through a periodic sweep (an existing scheduled job pattern, or `pg_cron` if approved), and the position reopens. Expiry never deletes anything.
+
+### 2. Confirmed-booking conflicts: hard block, resolved by the company
+- `respond_offer(accept)` **refuses** any time overlap with the freelancer's other **confirmed** bookings. **There is no freelancer override.** The offer stays `sent`, and the refusal names the conflicting booking's date and time (not its client).
+- **Authorized resolution** happens on the company side, by a labor coordinator of the sending company (`is_labor_coordinator`), using existing tools:
+  - (a) change this offer's call so it no longer overlaps (`change_call` / resend);
+  - (b) withdraw this offer and book someone else (standby list below);
+  - (c) the other booking is released by **its** company (cancellation, item 4).
+- The freelancer can't resolve it alone. Each resolution step is logged (`log_activity`: `conflict_blocked`, `conflict_resolved`).
+- **Sending:** `send_offer` refuses to send to someone already confirmed in an overlapping call. The coordinator sees the conflict before sending. Crew suggestions switch from the date-level check to the same time-level rule.
+
+### 3. Server enforcement details (owner requirement)
+- **Simultaneous acceptance:** `respond_offer` takes `pg_advisory_xact_lock(hashtextextended(freelancer_id::text, 0))` **before** checking overlaps. Two accepts by the same person (two tabs, two devices) are therefore serialized, and the second sees the first booking and is refused. The existing row lock on the position still prevents over-filling.
+  - Lock order: freelancer lock, then the offer row, then the position row. That order is the same everywhere, so there are no deadlocks.
+  - `send_offer` and `change_call` take the same freelancer lock before their overlap checks.
+- **Event time zones:** new `events.time_zone` (IANA name, default `America/Chicago`, validated against `pg_timezone_names`). Calls are local wall-clock times at the venue.
+- **Overlap rule:** `call_span(date, call, hours, tz)` returns a `tstzrange` in **absolute time**: `start = (date + call) at time zone tz`, `end = start + hours` (elapsed). Overlap means the ranges overlap (`&&`, half-open `[ )`), so back-to-back calls don't conflict.
+- **DST:**
+  - A call across a DST change keeps its elapsed duration.
+  - A local start time in the spring-forward gap (02:00–02:59) is normalized forward (PostgreSQL behavior; the app's `zonedToUtc` matches).
+  - An ambiguous fall-back time takes the first occurrence. The app shows the offset in the offer when a call starts inside an ambiguous hour.
+- **Overnight calls:** handled naturally, since the end is start plus elapsed hours.
+- **Unknown times:** a call with no time occupies the whole local day `[date 00:00, date+1 00:00)` in the venue's zone (23 or 25 h on DST days). This is conservative and blocks any confirmed call that day.
+- **Cross-time-zone shows:** compared in absolute time.
+- **Tests (isolated stack):**
+  - two accepts racing (exactly one wins);
+  - accept racing expiry, and accept racing cancellation;
+  - spring-forward and fall-back calls; overnight; unknown time;
+  - shows in two time zones.
+
+### 4. Cancellation policies: platform defaults, company customization, accepted terms preserved
+- **`cancellation_policies`** (platform default plus per-company versions): `id`, `owner` (`platform` or `labor_org`), `version`, `name`, `tiers jsonb`, `effective_at`, `created_by`.
+  - **Tiers describe structure only:** `[{ "notice_hours": <n>, "pay": "pending-approval" }]`. Fee percentages stay **unset** until separately approved and legally reviewed; the app shows "Cancellation pay terms pending" until then.
+  - Versions are immutable. A change creates a new version.
+- **Company customization:** a company selects the platform default or its own version. Its versions must cover at least the platform's notice tiers (no weaker protection than the default), and validation happens in the save RPC.
+- **Disclosed and accepted terms are preserved:**
+  - `send_offer` copies the policy version in force onto the offer (`offers.cancellation_terms jsonb`: policy id, version, tiers, wording).
+  - The freelancer sees these exact terms before accepting.
+  - `respond_offer(accept)` records `offers.terms_accepted_at`.
+  - Later policy changes never alter an accepted booking: amounts are always computed from the offer's own snapshot.
+- **`cancel_booking(p_offer, p_reason)`:** company side (sending coordinator) or freelancer side, each with its own reason codes. It records who, when and why, and the notice given (in hours, absolute time). It computes the protected amount from the snapshot **only once fee values are approved**; until then it records the notice and tier only. Billing (`billable_hours`) gains a line when an amount exists. **Payments stay off.**
+
+### 5. Availability checks and standby crew (from the original proposal; unchanged)
+- `offers.kind = 'availability_check'`: "are you free?", not a booking. It never fills a position, and answers are `available` / `not_available`.
+- `staffing_standby`: ranked backups per position, visible to the company and to each backup about themselves only. When a booking becomes unavailable or is cancelled, the next backup gets an emergency-replacement offer (30-min default expiry) prepared for the coordinator to send.
 
 ## Permissions
-- Same audiences as offers today. Freelancers see their own offers, expiry, terms and standby status. Labor companies see what they sent. Production sees its shows (`manages_offer`).
-- All writes go through `security definer` RPCs with role checks, `for update` locks on the offer row, and an audit trail via `log_activity`.
+- Same audiences as offers today. Settings and policies can be written only by labor-company coordinators and admins (`is_labor_coordinator` / org admin), through RPCs. Platform defaults are admin-only (`admin_require`).
+- No table write grants: everything goes through `security definer` RPCs with an audit trail.
 
 ## Verification before approval
-- Isolated rebuild (#49) with RLS tests per role.
-- Concurrency tests: two accepts racing (exactly one wins); expiry racing accept; cancel racing accept.
-- Schema parity fingerprint updated.
-
-## Open questions for the owner
-1. Default offer expiry (24 h? 48 h?), and should companies set their own?
-2. May freelancers override a time conflict with a reason, or should it be a hard block?
-3. Cancellation terms: platform defaults, or set by each labor company only?
+- Isolated rebuild (#49): RLS tests per role, plus every concurrency and time test listed in 3.
+- Schema-parity fingerprint updated after approval.
+- Legal review of cancellation wording and fee values (separate approval).

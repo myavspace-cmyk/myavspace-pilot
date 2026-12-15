@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { clashesFor, clashText, span, waitingFor } from "../../src/lib/booking-protection.ts";
+import { clashesFor, clashText, span, waitingFor, zonedToUtc } from "../../src/lib/booking-protection.ts";
 
 const C = (key, date, time, hours, status = "confirmed", title = `Show ${key}`) => ({ key, title, date, time, hours, status });
 const offer = (o = {}) => ({ key: "o", title: "Offer", date: "2026-12-20", time: "13:00:00", hours: 6, status: "sent", ...o });
@@ -20,7 +20,7 @@ test("tight turnaround (< 60 min) is flagged with the gap; exactly back-to-back 
 });
 test("overnight calls cross midnight correctly", () => {
   assert.deepEqual(kinds(clashesFor(offer({ date: "2026-12-21", time: "02:00:00", hours: 4 }), [C("a", "2026-12-20", "20:00:00", 8)], none)), ["overlap"]);  // 20:00-04:00
-  const s = span({ date: "2026-12-20", time: "22:00:00", hours: 4 }); assert.equal(s.end - s.start, 240);
+  const s = span({ date: "2026-12-20", time: "22:00:00", hours: 4 }); assert.equal(s.end - s.start, 240 * 60_000);
 });
 test("another unanswered offer that overlaps is flagged separately; declined, unavailable and the offer itself are ignored", () => {
   assert.deepEqual(kinds(clashesFor(offer(), [C("b", "2026-12-20", "12:00:00", 3, "sent"), C("c", "2026-12-20", "12:00:00", 3, "declined"),
@@ -55,4 +55,23 @@ test("ships disabled; only the person's own data; a failed availability read is 
   assert.match(sched, /\{availErr && <div className="mut" data-testid="avail-error">/);
   assert.match(home, /const protect = featureOn\("booking_protection"\);/); assert.match(home, /\{protect && offerNote\(r\)\}/);
   assert.doesNotMatch(readFileSync("src/lib/booking-protection.ts", "utf8"), /\.(insert|update|upsert|delete|rpc)\(/);
+});
+
+test("DST spring forward (Chicago, 14 Mar 2027): a 3 h call from 01:00 ends 05:00 local, so 04:30 overlaps (wall-clock math would miss it)", () => {
+  const a = C("a", "2027-03-14", "01:00:00", 3);
+  assert.deepEqual(kinds(clashesFor(offer({ date: "2027-03-14", time: "04:30:00", hours: 1 }), [a], none)), ["overlap"]);
+  assert.equal(zonedToUtc("2027-03-14", "02:30", "America/Chicago"), Date.UTC(2027, 2, 14, 8, 30), "skipped 02:30 resolves forward to 03:30 CDT");
+});
+test("DST fall back (Chicago, 1 Nov 2026): a 3 h call from 00:00 ends 02:00 local, so 02:30 is a 30 min gap, not an overlap", () => {
+  const x = clashesFor(offer({ date: "2026-11-01", time: "02:30:00", hours: 2 }), [C("a", "2026-11-01", "00:00:00", 3)], none);
+  assert.deepEqual(x.map((c) => [c.kind, c.gapMin]), [["tight", 30]]);
+  assert.equal(zonedToUtc("2026-11-01", "01:30", "America/Chicago"), Date.UTC(2026, 10, 1, 6, 30), "ambiguous 01:30 resolves to the first (CDT) occurrence");
+});
+test("shows in different time zones compare in absolute time", () => {
+  const ny = { ...C("ny", "2026-12-20", "09:00:00", 4), tz: "America/New_York" };          // 14:00-18:00 UTC
+  assert.deepEqual(clashesFor(offer({ time: "12:30:00", hours: 1 }), [ny], none).map((c) => [c.kind, c.gapMin]), [["tight", 30]], "12:30 Chicago = 18:30 UTC");
+  assert.deepEqual(kinds(clashesFor(offer({ time: "11:00:00", hours: 1 }), [ny], none)), ["overlap"]);
+});
+test("unknown call time covers the whole local day, which is 23 h on a spring-forward day", () => {
+  const s = span({ date: "2027-03-14", time: null, hours: null }); assert.equal(s.end - s.start, 23 * 3_600_000);
 });

@@ -1,20 +1,44 @@
 // Freelancer booking protection (read-only, ships disabled: booking_protection). Pure rules: before a freelancer answers
 // an offer, show what it would clash with among their OWN calls and availability. The server still decides nothing
 // differently; these are warnings. (The labor company's crew suggestions already flag same-day bookings.)
-export type Call = { key: string; title: string; date: string; time: string | null; hours: number | null; status: string };
+export type Call = { key: string; title: string; date: string; time: string | null; hours: number | null; status: string; tz?: string };
 export type Clash = { kind: "overlap" | "tight" | "unavailable" | "limited" | "also-offered"; with?: { title: string; date: string; time: string | null; hours: number | null }; gapMin?: number };
 
-const DAY = 1440;
-const dayNo = (d: string) => Math.round(Date.parse(`${d}T00:00:00Z`) / 86_400_000);
-/** A call as minutes on a continuous clock (so overnight calls cross midnight correctly). Unknown time: whole day. */
-export function span(c: { date: string; time: string | null; hours: number | null }): { start: number; end: number; known: boolean } {
-  const base = dayNo(c.date) * DAY;
-  if (!c.time) return { start: base, end: base + DAY, known: false };
-  const [h, m] = c.time.split(":").map(Number);
-  const start = base + (h || 0) * 60 + (m || 0);
-  return { start, end: start + Math.max(0, Math.round((Number(c.hours) || 0) * 60)), known: true };
+export const PLATFORM_TZ = "America/Chicago";
+const MIN = 60_000;
+const addDay = (d: string, n: number) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+function offsetMs(utc: number, tz: string): number {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(utc)).map((x) => [x.type, x.value]));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - utc;
+}
+/** A local wall-clock time in a time zone as an absolute instant (ms). DST: a time skipped by the spring-forward
+ *  gap resolves forward (02:30 -> 03:30); an ambiguous fall-back time resolves to its first occurrence. */
+export function zonedToUtc(date: string, time: string, tz = PLATFORM_TZ): number {
+  const [h, m] = time.split(":").map(Number);
+  const wall = Date.parse(`${date}T00:00:00Z`) + ((h || 0) * 60 + (m || 0)) * MIN;
+  const first = wall - offsetMs(wall, tz);
+  const second = wall - offsetMs(first, tz);
+  if (second === first) return first;
+  // Offsets disagree across the transition: pick the instant that maps back to the wall time, else the later one (gap).
+  const back = (u: number) => u + offsetMs(u, tz) === wall;
+  return back(Math.min(first, second)) ? Math.min(first, second) : back(Math.max(first, second)) ? Math.max(first, second) : Math.max(first, second);
+}
+/** A call as an absolute interval [start, end) in ms, in its event's time zone. Duration is elapsed time, so a call
+ *  across a DST change still lasts its hours. Unknown call time: the whole local day (23 or 25 h on DST days). */
+export function span(c: { date: string; time: string | null; hours: number | null; tz?: string }): { start: number; end: number; known: boolean } {
+  const tz = c.tz || PLATFORM_TZ;
+  if (!c.time) return { start: zonedToUtc(c.date, "00:00", tz), end: zonedToUtc(addDay(c.date, 1), "00:00", tz), known: false };
+  const start = zonedToUtc(c.date, c.time, tz);
+  return { start, end: start + Math.max(0, Math.round((Number(c.hours) || 0) * 60)) * MIN, known: true };
 }
 export const TIGHT_MIN = 60;   // less than an hour between calls is flagged as tight (travel, meals)
+
+/** Local calendar dates an interval touches in a time zone (for availability marks). */
+function localDates(start: number, end: number, tz: string): string[] {
+  const fmt = (u: number) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(u));
+  const out: string[] = []; for (let d = fmt(start); d <= fmt(Math.max(start, end - 1)); d = addDay(d, 1)) out.push(d); return out;
+}
 
 /** Clashes for one offer waiting for an answer, against the person's confirmed calls, other open offers and the
  *  availability they set (unavailable / limited dates). Soonest clash first. */
@@ -26,13 +50,13 @@ export function clashesFor(offer: Call, mine: Call[], availability: Map<string, 
     const booked = c.status === "confirmed" || c.status === "change";
     if (o.start < s.end && s.start < o.end) out.push({ kind: booked ? "overlap" : "also-offered", with: w });
     else if (booked && o.known && s.known) {
-      const gap = o.start >= s.end ? o.start - s.end : s.start - o.end;
+      const gap = Math.round((o.start >= s.end ? o.start - s.end : s.start - o.end) / MIN);
       if (gap < TIGHT_MIN) out.push({ kind: "tight", with: w, gapMin: gap });
     }
   }
-  // Every calendar day the offer touches (an overnight call touches two).
-  for (let d = Math.floor(o.start / DAY); d <= Math.floor((o.end - 1) / DAY); d++) {
-    const iso = new Date(d * 86_400_000).toISOString().slice(0, 10); const k = availability.get(iso);
+  // Every local calendar day the offer touches (an overnight call touches two), in the offer's time zone.
+  for (const iso of localDates(o.start, o.end, offer.tz || PLATFORM_TZ)) {
+    const k = availability.get(iso);
     if (k === "unavailable" || k === "limited") out.push({ kind: k, with: { title: "", date: iso, time: null, hours: null } });
   }
   const rank = { overlap: 0, unavailable: 1, tight: 2, "also-offered": 3, limited: 4 } as const;
