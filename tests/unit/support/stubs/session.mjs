@@ -3,4 +3,5 @@ export async function requireUser() {
   if (!globalThis.__TEST_SESSION__) throw new Error("set globalThis.__TEST_SESSION__");
   return globalThis.__TEST_SESSION__;
 }
-export function errMsg(e) { return e instanceof Error ? e.message : String(e); }
+// Same as src/lib/session.ts: the message of any error-like object (Supabase errors are plain objects), "ERROR:" prefix removed.
+export function errMsg(e) { const m = e?.message ?? String(e); return String(m).replace(/^.*?ERROR:\s*/, ""); }
