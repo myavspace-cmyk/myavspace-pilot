@@ -67,6 +67,10 @@ Priority key:
 - **Target accounts:** Freelancers, labor providers, production companies
 - **Existing implementation:** Booking offers with position, date and call time; replacement offers; day and hourly rates on profiles (`pro/actions.ts`); offers on gigs (`gigs/actions.ts`).
 - **Missing requirements:** Rate on every offer; cancellation terms and kill fee shown before acceptance; a record of on-time payment per company.
+- **Status (2026-12-15):** #60 built (freelancer clash warnings, DST-safe, disabled). **Product design approved** (expiry defaults, conflicts block, no override, platform and company cancellation policies, accepted terms preserved). DB design: `booking-protection-proposal.md`.
+  - Time handling is defined: gap times refused at entry; ambiguous times conservative; unknown time = whole local day.
+  - Isolated DB tests are written (#49 `booking-protection.e2e.mjs`, skipped until the schema exists).
+  - **Fee percentages: pending legal review and separate approval.**
 - **Technical dependencies:** Offers table (rate and terms columns would need a reviewed migration); notifications.
 - **Security and privacy:** Rates are visible only to the parties to the offer; payment-record data must not identify individuals publicly.
 - **Estimated complexity:** Medium
@@ -79,6 +83,10 @@ Priority key:
 - **Target accounts:** Freelancers, in-house staff, labor providers
 - **Existing implementation:** `/pro` public profiles, skills and positions, quiz badges, evaluations, certification uploads (`cert-docs`).
 - **Missing requirements:** Verification of credentials (who verified, when, expiry); a history that follows the person across companies.
+- **Status (2026-12-15):** Proposal ([profiles-proposal.md](profiles-proposal.md)), not applied:
+  - opt-in verified work history, consented references, and expiring, revocable share links;
+  - link-scoped QR codes and PDFs, and a generated résumé (QR, public PDF and uploaded résumé already exist);
+  - non-disclosure rules for confidential events, clients, rates and internal records, plus a proposed `events.confidential` flag.
 - **Technical dependencies:** Verifier roles; credential expiry jobs; possibly a third-party verification provider.
 - **Security and privacy:** Certificates are personal data: owner-controlled visibility, no public download, audit of verifier actions.
 - **Estimated complexity:** Medium–High
@@ -143,6 +151,7 @@ Priority key:
 - **Security and privacy:** Each department sees only its own data (existing RLS).
 - **Estimated complexity:** High
 - **Acceptance criteria:** Moving a session's time produces suggested crew-call and gear changes that a coordinator accepts or rejects.
+- **Status (2026-12-15):** Connected-operations audit ([audit-2026-12-15.md](audit-2026-12-15.md)): 9 gaps. 7 can use existing structures (change → gear check, rental costs, labor-invoice comparison, planner readiness counts, check → task, rental returns at wrap, labor compensation ledger); 2 need DB (call-change link, rooms).
 - **Recommended priority:** P3 (Track C)
 
 ### 6. Financial connectivity
@@ -155,6 +164,7 @@ Priority key:
 - **Security and privacy:** Highest sensitivity: no card or bank data in our database; provider-hosted flows only; separate security review.
 - **Estimated complexity:** High
 - **Acceptance criteria:** Deferred until a financial architecture is approved. No live transactions, commitments or payouts before then.
+- **Status (2026-12-15):** #61 reconciliation design: four ledgers (client revenue, production costs, labor invoices, technician compensation), each visible only to its owner. It separates technician-approved worked hours from client-approved billable hours, and handles partial coverage without double billing. Read-only; no payments.
 - **Recommended priority:** Decision only (Track D)
 
 ### 7. Industry-wide communication

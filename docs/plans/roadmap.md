@@ -116,7 +116,16 @@ The package will contain:
 | #57 | Offline security design | Product decisions approved | Security review |
 | #58 | Content security policy | Draft, off (`MAVS_CSP`) | Report-only preview browser test (authorized; blocked on browser access); then the enforcement decision |
 | #59 | Offline phase 1 | Draft, disabled (`offline_showday` plus CSP enforce). Engineering-review guide: `docs/plans/offline-engineering-review.md` | See the offline row above |
-| #60 | Booking protection (freelancer clash warnings, time-zone and DST aware) + booking DB proposal | Draft, disabled (`booking_protection`). **Product design approved** (2026-12-15); database design not applied | Independent DB security and concurrency review; migration approval; legal review and separate approval of cancellation fee values |
-| #61 | Change-order revision diff + crew-hours reconciliation + change-order DB proposal (base #54) | Draft, disabled (`change_reconciliation`); proposal not applied | Review; DB review for categories, approver limits and call-change linkage |
+| #60 | Booking protection (freelancer clash warnings, time-zone and DST aware) + booking DB proposal | Draft, disabled (`booking_protection`). **Product design approved** (2026-12-15); database design not applied | Independent DB security and concurrency review; migration approval; then run the isolated DB tests (#49 `booking-protection.e2e.mjs`); legal review and separate approval of cancellation fee values |
+| #61 | Change-order revision diff + crew-hours reconciliation + change-order DB proposal (base #54) | Draft, disabled (`change_reconciliation`); proposal not applied | Review; DB review for categories, approver limits, call-change linkage and the four-ledger reconciliation design |
 | — | Profiles: verified work list, references, share links | DB proposal (`profiles-proposal.md`) | Review; migration approval |
-| #49 | E2E pipeline | Draft, inactive | 7 image digests; workflow approval |
+| #49 | E2E pipeline (now incl. booking-protection DB tests, skipped until schema exists) | Draft, inactive | 7 image digests; workflow approval |
+
+## Next app-only slices (from the connected-operations audit; each disabled by default)
+1. Planner readiness counts (#50 `show_progress`).
+2. "Add as task" from consistency checks (#53).
+3. Change → gear-plan check (after #61 categories).
+4. Rental returns at wrap.
+5. Rental and labor-invoice ledgers in #61.
+
+Profiles DB work waits on proposal review.
