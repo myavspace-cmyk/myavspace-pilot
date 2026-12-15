@@ -2,6 +2,7 @@ import { showFreelancerHome } from "@/lib/freelancer-home";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Shell, { Chip, fmtDate, fmtTime, money } from "@/app/Shell";
+import { payLabel, payMissing } from "@/lib/pay";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { clientFinanceAccess } from "@/lib/finance-access";
@@ -51,7 +52,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     fin.read ? sb.from("quotes").select("id, title, amount, status, approved_at, number, rev").eq("event_id", id).order("created_at")
       : Promise.resolve({ data: [] as { id: string; title: string; amount: number; status: string; approved_at: string | null; number: string | null; rev: number }[], error: null }),
     sb.from("staffing_requests").select("id, position, work_date, call_time, hours, headcount, status, labor_org, change_id, returned_by_org, returned_note, position_id, min_level, req_skills, req_certs, assignment_type, room, extra_responsibilities, av_positions(overview, qualification_required, qualification_note)").eq("event_id", id).order("work_date").order("call_time"),
-    sb.from("offers").select("id, request_id, freelancer_id, status, call_time, hours, location, change_pending, replaces, offer_pay(pay_rate)").eq("event_id", id),
+    sb.from("offers").select("id, request_id, freelancer_id, status, call_time, hours, location, change_pending, replaces, offer_pay(pay_rate, pay_unit)").eq("event_id", id),
     role === "production" || role === "labor" ? sb.from("worked_hours").select("offer_id, time_in, time_out, break_min, hours, note, status, review_note").eq("event_id", id) : Promise.resolve({ data: [] as Hours[] }),
     sb.rpc("event_roster", { p_event: id }),
     role === "production" || role === "labor" ? sb.rpc("event_crew_contacts", { p_event: id }) : Promise.resolve({ data: [] as { offer_id: string; phone: string | null }[] }),
@@ -277,7 +278,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   <div className="list" style={{ marginTop: 6 }}>{ro.map((o) => (
     <div key={o.id} data-testid="offer-row">
       <div className="hrow"><span>{names.get(o.freelancer_id) ?? "Crew member"}{o.replaces ? " (replacement)" : ""}{o.call_time ? <span className="small mut"> · call {fmtTime(o.call_time)}, {o.hours} h{o.location ? `, ${o.location}` : ""}</span> : null}</span>
-        <span className="row"><b>{money(o.offer_pay?.pay_rate ?? 0)}/h</b><Chip s={o.change_pending ? "sent" : o.status} label={o.change_pending ? "change pending" : o.status} /></span></div>
+        <span className="row">{payLabel(o.offer_pay) ? <b data-testid="crew-pay">{payLabel(o.offer_pay)}</b> : <span className="mut" data-testid="crew-pay-hidden" data-reason={payMissing({ kind: "company", inHouse: r.labor_org === prodOrg || role === "labor", coordinator: role === "labor" || isCoord, sentBy: r.labor_org ? laborName.get(r.labor_org) : null }).reason}>{payMissing({ kind: "company", inHouse: r.labor_org === prodOrg || role === "labor", coordinator: role === "labor" || isCoord, sentBy: r.labor_org ? laborName.get(r.labor_org) : null }).text}</span>}<Chip s={o.change_pending ? "sent" : o.status} label={o.change_pending ? "change pending" : o.status} /></span></div>
       {o.status === "confirmed" && (
         <details className="small" style={{ margin: "2px 0 8px" }}>
           <summary style={{ cursor: "pointer", color: "var(--blue)" }} data-testid="change-call-toggle">Change call</summary>
