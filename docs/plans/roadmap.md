@@ -60,7 +60,7 @@ Each one is a separate scoped draft PR. **DB** = needs a migration, so it gets a
 | Connected labor and equipment | **Consistency check** on the show: crew calls outside show dates, gear window vs show dates, positions with no gear and the reverse, call changes not reflected | No | Staffing, gear, call changes | Planned |
 | Structured room details and run of show | Built as #35 (ships off) | Yes (in the stack) | Advanced stack | Waits for the stack re-sync after Release A |
 | Live change orders | Mobile-first planner approval of existing priced proposals (`respond_change`) | No | change requests and proposals | Planned |
-| Offline show-site functionality | Phase 1: read-only encrypted snapshot (today and tomorrow) per role; coordinator and lead phones for assigned crew (24 h); 12 h after show day / 48 h max; "as of" banner; wiped on sign-out | No | Day-of, sheet, paper sign-in | Design #57 approved for product (2026-12-15); next: CSP report-only, then enforcement and security review; phase 2 (offline check-in) later, separate review |
+| Offline show-site functionality | Phase 1 read-only copies built and disabled (#59: endpoints, encrypted store, offline page, service worker, cleanup, Save buttons). E2E suite in #49 | No | Day-of, sheet, paper sign-in | Remaining: CSP report-only browser test (#58, needs browser access), then enforcement; #49 pipeline run (on and shutdown phases); real-device check; security review; owner activation. Phase 2 (offline check-in) later, separate review |
 
 ## Track D: business and ecosystem expansion
 - **Payments stay disabled.** No provider until a financial architecture and provider decision is approved.
@@ -101,3 +101,19 @@ The package will contain:
 - expected results for each step;
 - known limitations;
 - a sign-off checklist.
+
+
+## Implementation status of open work (2026-12-15)
+| PR | What | State | Remaining verification |
+|---|---|---|---|
+| #26 | Production dashboard (Release A) | Engineering cleared | Code-owner approval; owner release |
+| #50 | Show progress tracker | Draft, disabled (`show_progress`) | Layout QA; review |
+| #52 | Pay transparency and "$0" fixes | Draft; display disabled (`pay_transparency`) | Review |
+| #53 | Labor and equipment checks | Draft, disabled (`consistency_checks`) | Review |
+| #54 | Phone change-order approvals | Draft, disabled (`change_approvals`) | #49 change-approval E2E run; review |
+| #55 | Migration history reconciliation (repo only) | Draft | #49 isolated rebuild plus `migration list` comparison; review |
+| #56 | Rooms panel + rooms/run-of-show DB proposal | Draft, disabled (`room_details`) | Owner answers to 3 questions; DB review |
+| #57 | Offline security design | Product decisions approved | Security review |
+| #58 | Content security policy | Draft, off (`MAVS_CSP`) | Report-only preview browser test (authorized; blocked on browser access); then the enforcement decision |
+| #59 | Offline phase 1 | Draft, disabled (`offline_showday` plus CSP enforce) | See the offline row above |
+| #49 | E2E pipeline | Draft, inactive | 7 image digests; workflow approval |

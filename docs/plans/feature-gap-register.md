@@ -107,6 +107,17 @@ Priority key:
 - **Acceptance criteria:**
   - **Phase 1:** with the network off, a crew member opens today's calls and a coordinator or lead opens their crew list with phone numbers, each with the "as of" time; expired data never shows; nothing stays after sign-out.
   - **Phase 2:** an offline check-in syncs exactly once, and conflicts are resolved visibly.
+- **Implementation status (2026-12-15):** **built, disabled, not activated.**
+  - **#57:** security design with the owner's decisions.
+  - **#59:** server endpoints, the encrypted device store, the static offline page, the service worker, cleanup, and "Save for offline" on Show Day, the freelancer home, the schedule and the staff home.
+  - **#49:** browser E2E suite (`offline.browser.e2e.mjs`).
+  - Unit and integration tests: 56, passing in CI.
+- **Remaining verification before activation:**
+  1. CSP report-only browser test (#58, blocked on browser access), then enforcement.
+  2. #49 isolated pipeline approved and run, both phases (on and shutdown), with Chromium/Android and WebKit/iOS emulation.
+  3. Real-device check: Android Chrome and iPhone Safari (add to home screen, offline open, iOS 7-day storage eviction).
+  4. Security review of #57/#59.
+  5. Owner activation decision.
 - **Activation gates:** CSP enforced; security review passed; build reviewed; separate owner authorization.
 - **Recommended priority:** P2 for phase 1 (after CSP); P3 for phase 2.
 
