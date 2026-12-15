@@ -40,7 +40,7 @@ Summary:
 |---|---|---|---|
 | 1 | Freelancer-first booking protections | Built but incomplete | P1 (Track C) |
 | 2 | Portable professional identity | Built but incomplete | P2 (Track C) |
-| 3 | Offline show-site operations | Built but incomplete → Future | P3 (Track C, after a design spike) |
+| 3 | Offline show-site operations | Built but incomplete → Future (design approved; security review pending) | P2 phase 1 after CSP; P3 phase 2 |
 | 4 | Live change orders | Built but incomplete | P2 (Track C) |
 | 5 | Connected labor and equipment | Built but incomplete | P3 (Track C) |
 | 6 | Financial connectivity | Missing → Future (payments disabled) | Decision only (Track D) |
@@ -86,16 +86,29 @@ Priority key:
 - **Recommended priority:** P2 (Track C)
 
 ### 3. Offline show-site operations
-- **Class:** Built but incomplete → Future
+- **Class:** Built but incomplete → Future (design approved for product; security review pending)
 - **Industry problem:** Venues have poor connectivity, and crews lose access to schedules and sign-in at the worst moment.
 - **Target accounts:** Crew, in-house staff, production companies, labor departments
-- **Existing implementation:** Day-of page and printable sign-in sheets.
-- **Missing requirements:** An offline-capable app (local cache, queued check-ins, conflict-safe sync).
-- **Technical dependencies:** Service worker and PWA; a sync design for check-ins and hours.
-- **Security and privacy:** Cached data on devices must be scoped to the user's own shows and cleared on sign-out.
-- **Estimated complexity:** High
-- **Acceptance criteria:** With the network off, a crew member can open today's schedule and record a check-in, which syncs once without duplicates.
-- **Recommended priority:** P3 (Track C, after a design spike)
+- **Existing implementation:** Day-of page, printable sign-in sheets, and the audited paper sign-in path (`correct_attendance` with `p_paper`).
+- **Design:** PR #57, [`offline-show-day-security.md`](offline-show-day-security.md).
+- **Owner decisions (2026-12-15, #12 comment 7718997804):**
+  - crew phone numbers offline only for authorized coordinators and production leads, scoped to their assigned crew, 24 hours maximum;
+  - snapshots expire 12 hours after the show day, 48 hours maximum after download;
+  - offline check-in and check-out to be developed later, keeping the paper backup.
+- **Phase 1 (read-only):** encrypted per-user snapshot of today and tomorrow, built server-side with the same RPCs and RLS; no pay; wiped on sign-out, account switch or revocation; "as of" banner; switch `offline_showday` (off).
+- **Phase 2 (later, separate security review):** offline check-in and check-out queue with conflict-safe sync; paper backup retained.
+- **Technical dependencies:** content security policy, report-only first, then enforced (prerequisite for activation); service worker scoped to `/offline/`; `no-store` on authenticated routes; the #49 E2E suite for the field and expiry tests.
+- **Security and privacy:**
+  - data minimized by role;
+  - non-extractable encryption key;
+  - snapshot endpoint rate-limited and audited, including whether phone numbers were included;
+  - residual risks stated (an unlocked device until expiry; no revocation while a device stays offline).
+- **Estimated complexity:** High (phase 2 especially)
+- **Acceptance criteria:**
+  - **Phase 1:** with the network off, a crew member opens today's calls and a coordinator or lead opens their crew list with phone numbers, each with the "as of" time; expired data never shows; nothing stays after sign-out.
+  - **Phase 2:** an offline check-in syncs exactly once, and conflicts are resolved visibly.
+- **Activation gates:** CSP enforced; security review passed; build reviewed; separate owner authorization.
+- **Recommended priority:** P2 for phase 1 (after CSP); P3 for phase 2.
 
 ### 4. Live change orders
 - **Class:** Built but incomplete

@@ -60,7 +60,7 @@ Each one is a separate scoped draft PR. **DB** = needs a migration, so it gets a
 | Connected labor and equipment | **Consistency check** on the show: crew calls outside show dates, gear window vs show dates, positions with no gear and the reverse, call changes not reflected | No | Staffing, gear, call changes | Planned |
 | Structured room details and run of show | Built as #35 (ships off) | Yes (in the stack) | Advanced stack | Waits for the stack re-sync after Release A |
 | Live change orders | Mobile-first planner approval of existing priced proposals (`respond_change`) | No | change requests and proposals | Planned |
-| Offline show-site functionality | Read-only offline copy of today's day-of page and sign-in sheet (service worker; cleared on sign-out), with an "offline copy as of" banner | No | Day-of, sheet | Planned; needs a security review of on-device caching |
+| Offline show-site functionality | Phase 1: read-only encrypted snapshot (today and tomorrow) per role; coordinator and lead phones for assigned crew (24 h); 12 h after show day / 48 h max; "as of" banner; wiped on sign-out | No | Day-of, sheet, paper sign-in | Design #57 approved for product (2026-12-15); next: CSP report-only, then enforcement and security review; phase 2 (offline check-in) later, separate review |
 
 ## Track D: business and ecosystem expansion
 - **Payments stay disabled.** No provider until a financial architecture and provider decision is approved.
