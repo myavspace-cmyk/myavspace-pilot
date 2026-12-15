@@ -19,9 +19,9 @@ export const ACCESS: Record<AccessKind, { label: string; rpc: string; grants: st
     rpc: "set_payroll_access",
     grants: "payroll_access_grants",
     log: "payroll_access_log",
-    // Labor companies: every member already handles crew pay (handles_crew), so a grant would change nothing there.
-    orgKinds: ["production"],
-    explains: "Lets someone read in-house crew pay rates, booking pay and crew invoices. It doesn't open private roster notes or let them record payments.",
+    // Same rule in production and labor companies (migration 0b): admins and the labor department already see pay.
+    orgKinds: ["production", "labor"],
+    explains: "Lets someone read crew pay rates, booking pay and crew invoices. It doesn't open private roster notes or let them record payments.",
   },
 };
 

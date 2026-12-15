@@ -14,11 +14,12 @@ const KINDS: AccessKind[] = ["finance", "payroll"];
 const when = (t: string) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 
 // Finance and payroll access (ships disabled: access_admin). Company admins only, for their own companies only.
+// Client finance: production companies. Crew pay: production and labor companies (one rule, migration 0b).
 export default async function AccessAdmin({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   if (!featureOn("access_admin")) notFound();
   const sp = await searchParams;
   const s = await requireUser();
-  const admin = s.memberships.filter((m) => m.role === "admin" && m.orgs?.kind === "production");
+  const admin = s.memberships.filter((m) => m.role === "admin" && KINDS.some((k) => ACCESS[k].orgKinds.includes(m.orgs?.kind ?? "")));
   if (admin.length === 0) redirect("/team");
   const orgIds = admin.map((m) => m.org_id);
   const [mem, ...rest] = await Promise.all([
@@ -50,7 +51,7 @@ export default async function AccessAdmin({ searchParams }: { searchParams: Prom
       {!failed && admin.map((m) => (
         <section className="box sec" key={m.org_id} data-testid="access-org" data-org={m.org_id}>
           <div className="bh"><h2>{m.orgs.name}</h2></div>
-          {KINDS.map((k) => grants[k] === null
+          {KINDS.filter((k) => ACCESS[k].orgKinds.includes(m.orgs.kind)).map((k) => grants[k] === null
             ? <p key={k} className="small mut" data-testid={`access-unavailable-${k}`}>{ACCESS[k].label}: available once the database update is applied.</p>
             : <div key={k} style={{ marginBottom: 16 }} data-testid={`access-kind-${k}`}>
               <h3 style={{ margin: "0 0 4px" }}>{ACCESS[k].label}</h3>

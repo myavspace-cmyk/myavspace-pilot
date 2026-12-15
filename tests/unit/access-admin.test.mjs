@@ -22,7 +22,7 @@ test("self-grant, other companies, missing reasons and bad input are refused", (
   assert.match(validateChange(ok({ kind: "admin" }), ME, admins), /Unknown/);
   assert.match(validateChange(ok({ user: "x' or 1=1" }), ME, admins), /Pick a person/);
   assert.match(validateChange(ok({ org: B }), ME, admins), /doesn't apply/);              // labor company: no finance
-  assert.match(validateChange(ok({ org: B, kind: "payroll" }), ME, admins), /doesn't apply/); // labor members already see pay
+  assert.equal(validateChange(ok({ org: B, kind: "payroll" }), ME, admins), null);          // same pay rule in labor companies
 });
 test("grants are offered only where they change something", () => {
   assert.equal(grantable("finance", { role: "admin", department: null }), false);
@@ -48,7 +48,8 @@ test("wiring: switched off by default; page and action check the switch; writes 
   assert.ok(act.indexOf("validateChange(") < act.indexOf(".rpc("), "validate before calling the database");
   assert.doesNotMatch(act + page, /\.(insert|update|delete|upsert)\(/, "no direct table writes");
   assert.match(page, /x\.user_id !== s\.user\.id/, "own row never offered");
-  assert.match(page, /m\.role === "admin" && m\.orgs\?\.kind === "production"/, "only companies you administer");
+  assert.match(page, /m\.role === "admin" && KINDS\.some/, "only companies you administer");
+  assert.match(page, /KINDS\.filter\(\(k\) => ACCESS\[k\]\.orgKinds\.includes\(m\.orgs\.kind\)\)/, "only kinds that apply to each company");
   delete process.env.MAVS_FEATURES;
   return import("../../src/lib/flags.ts").then(({ featureOn }) => assert.equal(featureOn("access_admin"), false));
 });

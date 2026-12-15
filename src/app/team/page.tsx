@@ -28,7 +28,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/team" title="Team & invites">
       <div className="head"><div><h1>Team &amp; invites</h1><p className="sub">Invite people, or approve people who asked to join from the sign-up page.</p></div>
-        {featureOn("access_admin") && admin.some((m) => m.orgs?.kind === "production") && <Link className="btn ghost" href="/team/access" data-testid="access-link">Finance and pay access</Link>}</div>
+        {featureOn("access_admin") && admin.some((m) => m.orgs?.kind === "production" || m.orgs?.kind === "labor") && <Link className="btn ghost" href="/team/access" data-testid="access-link">Finance and pay access</Link>}</div>
       <Flash msg={sp.msg} err={sp.err} />
       {joinList.length > 0 && (
         <section className="box sec" data-testid="join-requests">

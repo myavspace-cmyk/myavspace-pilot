@@ -2,10 +2,10 @@
 
 **Stacked on #62:** it uses the grant functions from migrations 0 and 0b.
 
-**Where:** `/team/access`. When the switch is on, the Team page links to it for admins of production companies. When the switch is off, the page returns 404 and the action refuses before reading anything.
+**Where:** `/team/access`. When the switch is on, the Team page links to it for admins of production and labor companies. When the switch is off, the page returns 404 and the action refuses before reading anything.
 
 ## What it does
-For each production company you administer, the page has two read-only grants, each with its own function, table and log:
+For each company you administer, the page has two read-only grants, each with its own function, table and log. Client finance applies to production companies; crew pay applies to production and labor companies, which follow one rule since migration 0b.
 
 | Grant | Database function | Opens | Never opens |
 |---|---|---|---|
@@ -21,7 +21,7 @@ Every change lands in **Change history**: when, who, granted or removed, the rea
 
 **Who appears:**
 - **Not shown:** your own row; admins (they already have both); labor-department members for crew pay (they already see it).
-- **Why labor companies have no screen:** every member of a labor company already handles crew pay, so a grant would change nothing.
+- **Labor companies:** the crew-pay grant appears for members outside the labor department (Team page: "No crew pay or notes"). Department members already see pay.
 
 ## Enforced twice
 1. **In the app:** the shared rules in `src/lib/access-admin.ts` give a clear message. They refuse:
@@ -66,6 +66,12 @@ Every change lands in **Change history**: when, who, granted or removed, the rea
 - Change-history names are visible to the admin.
 
 **Not run here:** typecheck and build need the full app dependencies, so they run in this PR's CI.
+
+**Labor company B (full schema):**
+- the admin takes a staff member out of the labor department: 0 pay rows, 0 notes;
+- the admin grants crew pay: rates, booking pay and invoices are visible, notes are not;
+- the staff member puts them back in the department: notes return;
+- crew booking is unchanged throughout.
 
 ## Turning it on
 **Owner approval required.** Turning it on is a configuration change: add `access_admin` to `MAVS_FEATURES`. Only do this after migrations 0 and 0b are applied.
