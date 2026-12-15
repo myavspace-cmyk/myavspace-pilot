@@ -10,6 +10,7 @@ import PositionRequestForm from "./PositionRequestForm";
 import ShowProgress from "./ShowProgress";
 import ConsistencyChecks from "./ConsistencyChecks";
 import { consistencyChecks } from "@/lib/consistency";
+import { featureOn } from "@/lib/flags";
 import { showProgress, type Role as ProgressRole } from "@/lib/show-progress";
 import { ASSIGNMENTS, LEVEL_LABEL } from "@/lib/positions";
 import { approveQuote, changeCall, editPosition, postGig, releaseStaffing, reviewHours, sendOffer, splitStaffing, uploadFile } from "./actions";
@@ -130,7 +131,9 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   type Rem = { from_event: string; from_name: string; from_date: string; match: string; author_name: string | null; mine: boolean; remember: string | null; improve: string | null };
   // Show progress tracker (read-only): planners, production office staff and labor companies. Invoices and change
   // requests are read only by the roles row-level security already lets read them (planner, production).
-  const progressRole = (role === "planner" || role === "labor" || (role === "production" && !isTech) ? role : null) as ProgressRole | null;
+  // Audiences for the Connected Event Engine panels; each panel ships disabled behind its own switch (src/lib/flags.ts).
+  const engineRole = (role === "planner" || role === "labor" || (role === "production" && !isTech) ? role : null) as ProgressRole | null;
+  const progressRole = featureOn("show_progress") ? engineRole : null;
   const seesBilling = progressRole === "planner" || progressRole === "production";
   const [invQ, chgQ] = seesBilling ? await Promise.all([sb.from("invoices").select("status, kind").eq("event_id", id), sb.from("change_requests").select("status").eq("event_id", id)])
     : [null, null];
