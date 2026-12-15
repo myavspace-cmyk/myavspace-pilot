@@ -10,6 +10,7 @@ It never touches the pilot or production, and needs **no stored credentials**. T
 | `lib.mjs` | Loopback checks, clients, the per-run password, log redaction. |
 | `access.e2e.mjs` | Cross-company and cross-role restrictions through the API: shows, gear, quotes, admin, direct table writes. |
 | `lifecycle.e2e.mjs` | Planner → production → labor → technician: quote, approval, position, routing, offer, acceptance, call change and acknowledgement, hours, review, invoice. Crew pay is never visible to planners or rivals. |
+| `change-approvals.e2e.mjs` | Change-order answers through `respond_change`: duplicate submission, stale and revised amounts, unauthorized users, and two devices answering at once (exactly one wins). Backs #54. |
 | `warehouse.e2e.mjs` | Inventory, kit, gear list, shortage, rental from another company, delivered, returned. Rivals can't see any of it. |
 | `browser.e2e.mjs` | Every role signs in through the real login form at desktop, tablet and phone, in light and dark. Checks: home has no errors and no sideways scroll; refused pages are refused; another company's show is never shown. |
 | `schema-parity.sql` / `.mjs` | Fails if the repo's migrations don't rebuild production's schema exactly: functions (comment-insensitive), columns, RLS policies, RLS on/off, indexes, constraints, triggers, table grants and function grants against `fixtures/prod-schema-fingerprint.json` (captured read-only from the pilot). |
