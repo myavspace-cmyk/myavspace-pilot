@@ -82,3 +82,8 @@ With `FIN_FIX=1`, `cross-company.e2e.mjs` also switches to the corrected matrix.
 ## Financial integrity (`finance-integrity.e2e.mjs`, `FIN_INTEGRITY=1`)
 - **Covered:** deposits, installments and the final up to the approved total; approved change orders raise the cap by their latest revision; credit notes (negative, never above the credited invoice); corrections (void and reissue while sent, credit note once paid); two simultaneous labor-invoice sends for one shift; append-only history.
 - **Status:** runs after migration 3.
+
+## Rooms and run of show (`rooms-ros.e2e.mjs`, `ROOMS_SCHEMA=1`) and confidential events (`confidential-events.e2e.mjs`, `CONF_SCHEMA=1`)
+These run after migrations 5 and 6. They follow the approved permissions:
+- **Rooms:** planner-owned agenda; production technical items and cues; crew and labor companies by room and department once advance access opens; append-only history.
+- **Confidential events:** per-company restrictions with reasons; offline copies off by default; redaction in the open-gigs marketplace; audit log.
