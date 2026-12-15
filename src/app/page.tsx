@@ -1,3 +1,4 @@
+import { featureOn } from "@/lib/flags";
 import Landing from "./landing/Landing";
 import type { LandingContent } from "@/lib/landing";
 import { createClient } from "@/lib/supabase/server";
@@ -37,6 +38,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   ]);
   type Act = { kind: string; title: string; event_name: string; link: string; due: string | null };
   const todo = (acts ?? []) as Act[];
+  // Change approvals page ships disabled; when on, "Review change" items open it (phone-first) instead of the show.
+  const approvalsOn = featureOn("change_approvals");
   type Ev = { id: string; name: string; venue: string; city: string; start_date: string; end_date: string; status: string; production_org: string;
     planner: { name: string } | null; production: { name: string } | null; labor: { name: string } | null };
   const list = (events ?? []) as unknown as Ev[];
@@ -87,7 +90,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <div className="bh"><h2>Action required</h2>{todo.length > 5 && <Link href="/notifications" className="small" style={{ marginLeft: "auto" }}>See all {todo.length}</Link>}</div>
         {todo.length === 0 ? <div className="empty">Nothing waiting on you.</div> : (
           <div className="list">{todo.slice(0, 5).map((a, i) => (
-            <Link key={i} href={a.link} className="hrow" data-testid="home-action"><span><b>{a.title}</b><div className="small mut">{a.event_name}{a.due ? ` · ${fmtDate(a.due)}` : ""}</div></span><span className="small" style={{ color: "var(--blue)" }}>Open →</span></Link>
+            <Link key={i} href={a.kind === "change" && approvalsOn ? "/approvals" : a.link} className="hrow" data-testid="home-action"><span><b>{a.title}</b><div className="small mut">{a.event_name}{a.due ? ` · ${fmtDate(a.due)}` : ""}</div></span><span className="small" style={{ color: "var(--blue)" }}>Open →</span></Link>
           ))}</div>
         )}
       </section>
