@@ -3,6 +3,43 @@
 -- verification"). Owner decision 1 (#12 7722109781). Generated from the current function bodies with only the access
 -- checks changed. Apply as ONE transaction, together with the app gates in PR #62 (release plan: financial-privacy-fix.md).
 
+-- Apply with: psql -v ON_ERROR_STOP=1 -f <this file>. Everything below runs in ONE transaction; the preflight aborts it
+-- before any change if production differs from what this draft was generated against.
+begin;
+
+-- 0. PREFLIGHT. Expected hashes = local full schema AND pilot/production, both read 2026-12-14 (they match).
+do $pre$
+declare
+  v_bad text;
+begin
+  select string_agg(x.sig, ', ') into v_bad from (values
+    ('action_items()', '1163f9f4ae122726888d014dd785e4b9'),
+    ('add_change_position(uuid,text,date,time without time zone,numeric,integer)', 'faf1ffe95dc7dc1db3c5ae1dfd744d28'),
+    ('event_money(uuid)', 'd106fbae6279f35703adef1fae461dec'),
+    ('notify_org(uuid,uuid,text,text,text)', 'c786ab34813745a4ebf86e651de82bce'),
+    ('propose_change(uuid,jsonb,numeric,text,text,text)', 'ab01dfa439d2cc18018666ca41c5c016'),
+    ('respond_quote_request(uuid,numeric,text,boolean,text)', '0df2e559e9bdb9bd85b5fde81ae3e999'),
+    ('save_invoice(uuid,uuid,text,jsonb,numeric,date,text,boolean)', '4885441d744425360e3764dd68511594'),
+    ('save_quote(uuid,uuid,text,jsonb,numeric,date,text,boolean)', 'bdea0af8264e82169bde5699fd0cc8a4'),
+    ('set_invoice_status(uuid,text,text)', '4a815b17d845b53763763b4d5150caf8')) x(sig, h)
+  where to_regprocedure('public.' || x.sig) is null
+     or md5(pg_get_functiondef(to_regprocedure('public.' || x.sig))) <> x.h;
+  if v_bad is not null then raise exception 'PREFLIGHT: functions changed since this draft: %', v_bad; end if;
+
+  select string_agg(x.n, ', ') into v_bad from (values
+    ('activity_select', '9e76810a408a37560fd0f358dee77b98'), ('change_revisions_select', '56d28e9fc106992527bbea98e712ffee'),
+    ('invoices_select', 'e6b51f6cf8631d6bce64db46c401071e'), ('quote_requests_select', '3ebab13aab1edc8a2700d5d808a20c78'),
+    ('quote_revisions_select', '56d28e9fc106992527bbea98e712ffee'), ('quotes_select', 'e6b51f6cf8631d6bce64db46c401071e')) x(n, h)
+  where not exists (select 1 from pg_policy p where p.polname = x.n
+     and md5(coalesce(pg_get_expr(p.polqual, p.polrelid), '') || coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '')) = x.h);
+  if v_bad is not null then raise exception 'PREFLIGHT: policies changed since this draft: %', v_bad; end if;
+
+  if to_regclass('public.finance_access_grants') is not null or to_regclass('public.finance_access_log') is not null
+     or to_regprocedure('public.sees_client_finance(uuid)') is not null then
+    raise exception 'PREFLIGHT: already applied (finance_access_* or sees_client_finance exists)';
+  end if;
+end $pre$;
+
 -- 1. Separate, read-only authorization, in its own table: readable only by the person and their company's admins,
 --    writable by no user (memberships has a table-wide SELECT grant, so a column there would be visible to colleagues).
 create table public.finance_access_grants (
@@ -444,9 +481,11 @@ AS $function$
 $function$;
 
 
--- ROLLBACK (one transaction): re-run the original definitions of event_money, save_quote, save_invoice, set_invoice_status,
--- propose_change, add_change_position, respond_quote_request, action_items and notify_org from their migrations; restore
--- the six policies (quotes_select, invoices_select, quote_revisions_select, change_revisions_select, quote_requests_select,
--- activity_select) from their migrations; drop functions sees_client_finance, writes_client_finance, set_finance_access,
--- is_inhouse_tech_user; drop tables finance_access_log, finance_access_grants.
--- Rolling back re-opens the gap: only with owner approval.
+commit;
+
+-- NO ROUTINE ROLLBACK. Restoring the old definitions re-opens the disclosure, so it is not a recovery option
+-- (owner instruction, #12). Recovery is forward-fix only, in a new reviewed transaction:
+--   * an office user wrongly refused: correct the grant with set_finance_access, or fix the access helper;
+--   * a function error: replace that one function with a corrected version that keeps the access checks;
+--   * the app misbehaves: revert the app alone; the database stays protective and the app fails closed.
+-- If the transaction fails part-way nothing is applied (single transaction), so there is nothing to undo.

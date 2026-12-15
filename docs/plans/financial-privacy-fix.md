@@ -57,10 +57,10 @@ Until the database part exists, an in-house tech has **no** client-finance acces
   - `financial-privacy.e2e.mjs`: RLS, RPCs, authorization, dual-role and direct URLs in a real browser;
   - `cross-company.e2e.mjs`: switches to the corrected matrix (`FIN_FIX=1`).
 
-## Rollback
-- **Database:** restore the five policies and six RPCs from their migrations, then drop the new functions, table and column. This re-opens the gap, so only with owner approval.
-- **App:** revert this branch.
-
+## Recovery (forward-fix only)
+Restoring the old permissions would re-open the disclosure, so it is **not** a recovery step.
+- **Database:** the SQL is one transaction behind a preflight, so a failure part-way leaves nothing applied. After it commits, problems are fixed forward in a new reviewed transaction (correct a grant with `set_finance_access`, or replace one function keeping its access check).
+- **App:** reverting the app alone is safe; the database stays protective.
 
 ## Full-schema verification (2026-12-15)
 **Two kinds of test, kept separate:**
@@ -223,23 +223,45 @@ colleague reads grants: 0 (after revoke: none to see anyway)
 | Exports | No finance export outside admin | — |
 | Historical notifications and emails already sent to techs | — | **Pilot: 0 in-house techs today, so 0 such records** (read-only lookup). Nothing to clean up. |
 
+## Historical exposure review (pilot, read-only, 2026-12-14)
+"No in-house technicians" does not settle it, because the activity log was readable by everyone on a show.
+| Path | Who could read it | Pilot records | Finding |
+|---|---|---|---|
+| Activity log finance entries | Everyone on the show, incl. booked crew and labor companies (RLS), and the show page's activity panel renders for every role since `d2eb70c` (Dec 6) | 13 entries, Dec 1-5: quote_sent 4, quote_approved 5, invoice_sent 2, invoice_paid 1, change_proposed 1. Titles carry no amounts. | **Possible disclosure of the fact and timing of quotes/invoices** to 1 labor-company account and 2 crew accounts (all test accounts on `example.com`; last sign-ins Dec 2, 6, 13). Whether they opened it can't be established: there are no page-view logs. Amounts were never in these rows. |
+| Notifications (`quote_*`, `qr_*`, `invoice_*`, `change_*`) | Recipients only | 16 rows, all to office or planner members | No disclosure |
+| Email outbox (finance types) | Recipients only | 0 rows | No disclosure |
+| Quotes, invoices, revisions, quote requests | Techs (RLS) | 0 in-house techs | No disclosure |
+| `event_money()` totals, dashboard tasks | Techs | 0 in-house techs | No disclosure |
+After release, the same RLS change hides the 13 old entries from everyone without client-finance access. No data is deleted. Recommendation: since all three accounts are test accounts, no notice is needed; if the owner treats them as real, the notice would say quote/invoice status entries (no amounts) were visible on shows they worked.
+
+## Related finding, not covered by decision 1: crew pay rates
+The same scan found crew **pay** data visible to colleagues. It is company compensation, not client finance, so it needs its own owner decision. Draft only: `crew-compensation-privacy.draft.sql`.
+- **Today:** any member of a company (in-house techs included) can read colleagues' `labor_roster.default_rate` and `rate_unit` directly. `labor_crew()` also returns the rates **and the private roster notes** to every member.
+- **Pilot:** 2 roster rows carry a rate and 1 a private note. None of the companies involved has a non-admin member, so no colleague could have read them.
+- **Proposed rule:** admins and labor-department coordinators see rates and notes; other members get the roster without them. The app reads rates only through `labor_crew()`, so no app change is needed.
+- **Tested on the full schema:** the tech's direct read is now refused; through the RPC they get 5 rows, 0 rates and 0 notes. The admin, the labor coordinator and the labor-company admin are unchanged.
+- **Not changed:** `profiles.day_rate` and `hourly_rate`. Technicians publish those themselves on their public profile.
+
 ## Coordinated release plan
-1. **Review:** independent review of this PR and the SQL; reviewers can reproduce the full-schema run with `tests/fullschema/`.
-2. **Preflight (read-only, on production):**
-   - count in-house techs (pilot today: 0);
-   - confirm the policy names `quotes_select`, `invoices_select`, `quote_revisions_select`, `change_revisions_select`, `quote_requests_select` and `activity_select`;
-   - confirm none of the touched functions changed since this draft was generated (compare `md5(pg_get_functiondef)` with the draft's source);
-   - check that a backup or point-in-time restore point exists.
+1. **Review:** independent review of this PR and the SQL. Reviewers can reproduce the full-schema run with `tests/fullschema/`.
+2. **Preflight (built into the SQL, runs first in the same transaction):** the SQL aborts with nothing applied if any of the following holds:
+   - any of the 9 functions differs from what the draft was generated against (md5 of `pg_get_functiondef`);
+   - any of the 6 policies differs;
+   - the fix is already present.
+
+   Expected hashes were read from production on 2026-12-14 and match the local full schema exactly.
+   **Tested:** a clean apply passes; a re-run aborts; a changed function aborts with nothing created; a changed policy aborts.
+   **Also before the window:** confirm a point-in-time restore point exists, and count in-house techs.
 3. **App first (this PR).** It is safe on today's database: it fails closed, and in-house techs get no client financials, since the new database helper doesn't exist yet.
-4. **Database second,** in the same window, **as one transaction**. With the app already deployed, techs never hit a half-state.
+4. **Database second,** in the same window: `psql -v ON_ERROR_STOP=1 -f financial-privacy.migration-draft.sql`.
 5. **Post-release checks** (as each role through the real app, plus read-only SQL):
    - a tech gets a 404 on `/events/<id>/money` and no prices on the show page;
    - `select count(*) from quotes` as a tech returns 0;
+   - crew and labor accounts see no finance activity entries;
    - the admin and the labor-department coordinator are unchanged;
    - quote notices skip techs.
-6. **Rollback, independently:**
-   - **App:** revert this PR. The database stays protective.
-   - **Database:** the rollback block in the SQL, owner approval only, because it re-opens the gap.
+6. **If something goes wrong:** forward-fix only (see Recovery). Never restore the old permissions.
+7. **#63 stays unmerged** as integration evidence. #61 is rebased onto #62 after #62 ships.
 
 ## Integrating with #61
 #61 changes the same money page (reconciliation panels). Integration branch `claude/integrate-61-62` merges both with #62's access check kept first and #61's panels after it. The panels already exclude techs (costs need a labor coordinator; crew pay needs a labor-company admin).
