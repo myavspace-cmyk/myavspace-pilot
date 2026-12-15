@@ -180,3 +180,11 @@ Nothing is applied or installed. Per-migration preflight, tests and rollback: [d
 | P2 | Database integration | Local vs pilot differences documented (comments only, plus `admin_overview`); #55 history = production (72 records); stage files enter after #55; old/new app matrix: today's app works on all stages (431 calls checked); `create_brief` made transition-safe; `btree_gist` in the `extensions` schema |
 | P3 | #49 activation | 7 digest commands; file `.github/workflow-drafts/supabase-images.lock`; workflow review in `.github/workflow-drafts/REVIEW.md`. Stays inactive |
 | P4 | Stabilization | [stabilization-audit.md](stabilization-audit.md): dependency map, duplicates for owner decision, 0 broken links, account-by-account acceptance plan |
+
+## Owner approvals 7723731707 (2026-12-15): progress
+| Item | Status |
+|---|---|
+| Crew pay and roster-note privacy | Migration 0b in #62: separate payroll authorization; own pay; notes for coordinators only. Full-schema matrix, grant/revoke/leave, dual-role, cross-company. Disclosure audit clean. |
+| Cedar Point = America/Denver | Mapping updated (pilot records unchanged). The open brief "Spring Sales Kickoff" is also mapped (Chicago), so it stays awardable. |
+| `btree_gist` | Isolated testing only (`extensions` schema) |
+| Image digests | **Blocked here:** this session's network policy doesn't allow `public.ecr.aws` (not bypassed). The two-person, two-method procedure and `verify-digests.sh` are ready in #49 |

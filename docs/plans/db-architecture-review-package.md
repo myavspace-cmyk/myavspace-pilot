@@ -1,5 +1,40 @@
 # Consolidated database architecture review package
 
+## Current state (2026-12-15): this section supersedes the earlier status, scope, rollback and decisions sections below
+**Authoritative SQL:** executable, one transaction each, with a built-in preflight. Nothing has been applied to the pilot or production.
+
+| Order | Migration | File | Approvals | Recovery |
+|---|---|---|---|---|
+| 0 | Client financial privacy | #62 `financial-privacy.migration-draft.sql` | Decision 1 (7722109781) | Forward-fix only |
+| 0b | Crew pay and private roster notes | #62 `crew-compensation-privacy.migration-draft.sql` | Items 1–2 (7723731707) | Forward-fix only |
+| 1 | Time foundation and TBD calls | `migration-drafts/1-time-foundation.sql` + `.pilot-mapping.sql` | Decisions 2–3; Cedar Point = `America/Denver` (7723731707, item 3) | Drop the new columns and functions; call times can't become NOT NULL again once TBD rows exist |
+| 2 | Booking protection | `migration-drafts/2-booking.sql` | Decision 4; `btree_gist` approved for **isolated testing only**; production install needs separate authorization | Map `expired`/`cancelled` back to `declined` |
+| 3 | Financial integrity | `migration-drafts/3-finance.sql` | Decision 7 order; fees pending legal | Void credit notes first |
+| 4 | Gear drafting and readiness | `migration-drafts/4-gear-readiness.sql` | Decision 7 order | Low |
+| 5 | Rooms and run of show | `migration-drafts/5-rooms.sql` | Decision 5 | Low (text `room` untouched) |
+| 6 | Confidential events and profiles | `migration-drafts/6-confidential-profiles.sql` | Decision 6 | Forward-fix only (security) |
+
+**Superseded:** the earlier drafts listed below (`booking-protection.draft.sql`, `rooms-run-of-show.draft.sql`, `finance-integrity.draft.sql`, `gear-drafting-fix.draft.sql`, `confidential-events.draft.sql`, `db-review-additions.draft.sql`) are history. The table above is what would ship.
+
+**Verification (local full schema, Postgres 16, every repo migration applied; see `migration-drafts/compatibility.md`):**
+- 0 + 0b + 1–6 apply in order.
+- Each stage's tests are identical across rebuilds, including the concurrent cases (overlapping accepts, simultaneous invoice sends).
+- Every one of the app's 431 database calls resolves on both the old and the new schema.
+- Each preflight stops the transaction, with nothing created, on a re-run or on drift.
+
+**Release order:**
+- 0 and 0b: the app first, then the database, in the same window.
+- 1–6: the database first, then any app that uses the new parameters.
+- Each approved stage becomes one migration file after #55 merges.
+
+**Open decisions:**
+- Cancellation fee values (pending legal review).
+- Production `btree_gist` installation.
+- Production `pg_cron` expiry job.
+- Admin screens for granting finance and payroll access (to be built disabled).
+
+---
+
 **Status:** for independent database security and concurrency review, then owner approval. **Nothing in this package is applied.** No migration files, no production or pilot changes. All dependent app features ship disabled.
 
 **Scope:** four proposals, plus the additions this cycle needed.

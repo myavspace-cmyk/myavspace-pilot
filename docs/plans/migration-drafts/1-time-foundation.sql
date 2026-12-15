@@ -1,6 +1,7 @@
 -- Stage 1: time foundation and TBD calls. EXECUTABLE DRAFT (not applied anywhere but a throwaway local full schema).
 -- Owner decisions 2 and 3 (#12 7722109781). Depends on: nothing (after migration 0). Apply as ONE transaction, preceded in the
--- same transaction by the reviewed mapping file, which must create and fill: _tz_mapping(event_id uuid, time_zone text).
+-- same transaction by the reviewed mapping file, which must create and fill: _tz_mapping(event_id uuid, time_zone text) and
+-- _tz_brief_mapping(brief_id uuid, time_zone text) for briefs still open (so they stay awardable).
 -- Preflight inside: stops if any event lacks a reviewed zone or a zone is invalid. No defaults.
 
 alter table public.events add column time_zone text;
@@ -55,6 +56,7 @@ grant execute on function public.call_span(date, time, numeric, text, text) to a
 
 -- Backfill from the reviewed mapping (_tz_mapping, loaded in the same transaction), then the preflight.
 update public.events e set time_zone = m.time_zone from _tz_mapping m where m.event_id = e.id;
+update public.briefs b set time_zone = m.time_zone from _tz_brief_mapping m where m.brief_id = b.id;
 do $$ declare n int; begin
   select count(*) into n from public.events where time_zone is null;
   if n > 0 then raise exception 'Time-zone preflight failed: % event(s) without a reviewed time zone', n; end if;
