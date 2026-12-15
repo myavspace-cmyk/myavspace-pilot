@@ -64,7 +64,42 @@ Readiness is computed in the app from records the viewer can read, like the trac
 - Isolated rebuild (#49): apply, then run RLS tests for every row in the permissions table (each role, including "anyone else"). Concurrency tests: two saves with the same version, so exactly one wins; delete racing an edit.
 - Schema parity fingerprint updated after approval.
 
-## Open questions for the owner
-1. Should planners be able to propose run-of-show changes (as a change request), or only read them?
-2. Should freelancers see the whole room run of show, or only items in their call window?
-3. Do labor companies need cue visibility for their departments?
+## Decisions requested (one at a time, with recommendations)
+
+### Question 1: Can planners propose run-of-show changes, or only read them?
+**Recommendation: planners propose through the existing change-request flow; production edits.**
+
+The run of show drives crew calls, gear and cost, so only production writes it. A planner's change becomes a change request tagged with the room (`change_requests.room_id`). Production prices it if needed, and on approval production updates the run of show. One audit trail, one approval path, nothing new to secure.
+
+- *Example:* the keynote moves from 9:00 to 8:30 in Ballroom A. The planner opens "Request a change" from the run-of-show item, prefilled with the item and the room. Production sees that the 30 minutes earlier means 2 crew calls move earlier and 1 extra hour of A1 overtime. It sends a priced change, the planner approves, and production updates the item. Crew are notified through the existing call-change flow.
+- *Alternative, not recommended:* planners edit items directly. That's faster, but crew calls and costs could change without production knowing.
+
+### Question 2: Do freelancers see the whole room run of show, or only their call window?
+**Recommendation: the whole room run of show for rooms where they are booked, `all` items only, with their call window highlighted.**
+
+Crew need context: who is on stage before them, when doors open, when strike starts. Items marked `production` (internal notes, VIP movements) stay hidden.
+
+- *Example:* a V1 booked 12:00–20:00 in Ballroom A sees the full Ballroom A schedule (doors 7:30, keynote 9:00, lunch 12:00, panels 13:00, strike 18:00) with 12:00–20:00 highlighted. They don't see Ballroom B or production-only items such as "Client CEO arrives 8:45, side door".
+- *Option:* if a client requires it, a show-level setting "crew see their call window only". Off by default.
+
+### Question 3: Do labor companies get cue visibility for their departments?
+**Recommendation: yes, read-only, for their own departments in rooms where they have positions, and only from 48 hours before the room's first call.**
+
+Labor coordinators staff and brief crew. Seeing the cues their people will run (for example audio cues for an A1 they supply) lets them send the right person and brief them. Cues for other departments stay hidden, and so do production-only cues.
+
+- *Example:* Lakeside Labor supplies the A1 and A2 in Ballroom A. Two days before the show, its coordinator sees the 14 audio cues (walk-in music, mic 1 live, video playback audio) but not the lighting or video cues. It briefs its A2 on the panel mic changes.
+- *Why 48 h:* cues change late and some are client-confidential (product reveals). A short window limits exposure. Production can share earlier per room if it wants.
+
+## Ownership, editing, viewing and change history
+
+| Record | Owner | Who edits | Who views | Change history |
+|---|---|---|---|---|
+| Room | The show's production company | Production admins and production staff with a coordinator role (new `rooms` permission; default: admins plus the labor and warehouse departments) | Production; the planner; labor companies and booked crew for rooms where they have positions | `log_activity` per save/delete, plus `rooms.version`; deletes blocked while linked unless forced (links set to null, logged) |
+| Run-of-show item | Production | Same as rooms | `all` items: planner and anyone with a position in the room; `production` items: production only | Every save stores the previous values in `ros_history` (item id, version, before, after, actor, time). Shown as "changed 3 times · last by Dana, 14:02" |
+| Cue | Production | Same as rooms | Production; booked crew and labor companies for their own departments (labor: from 48 h before) | Same `ros_history`, so a cue number or action change is traceable |
+| Floor plan or stage plot | Production uploads; the planner may upload `floor_plan` drafts for production to accept | Uploader (and production admins) | Same audience as the room | `event_files` row history plus `log_activity`; replaced files are kept, marked superseded |
+| Room on a position, gear section or change request | Whoever owns that record today | Unchanged | Unchanged | Existing logs |
+
+- **Who decides:** production is the single owner of rooms and run of show. The planner influences them through change requests (Q1). Labor companies and crew only read.
+- **History is append-only:** `ros_history` has no update or delete grants. It is written by trigger, so no RPC can skip it.
+- **Notifications:** a change to an `all` item inside a booked person's call window notifies that person, through the existing call-change channel when their call time changes.
