@@ -92,3 +92,43 @@
 - fall-back 00:00 + 3 h doesn't overlap 02:30; an unpinned 01:30 overlaps 02:15.
 
 These match `tests/e2e/booking-protection.e2e.mjs`. Plain `timestamp at time zone` would have shifted 02:30 silently and chosen one 01:30. The draft no longer relies on that.
+
+## Enforcement for engineering review (draft: [`booking-enforcement.draft.sql`](booking-enforcement.draft.sql))
+### Overlapping confirmed bookings: two independent layers
+1. **Serialization:** `respond_offer` takes a per-person advisory lock, then the offer row, then the position row. That order is fixed everywhere these locks are taken. Two accepts by the same person, from two devices or tabs, run one after the other.
+2. **Hard guarantee:** `booking_spans` holds one row per confirmed booking with its absolute span. It has an exclusion constraint `(freelancer_id with =, span with &&)` (needs `btree_gist`).
+   - A single trigger on `offers` keeps it in step: confirmed means span written; anything else means span removed. So no RPC can forget it.
+   - Position edits and event time-zone changes re-sync the affected spans.
+   - Even a future code path that skips the lock **cannot** create an overlap.
+
+**Verified in a throwaway local Postgres 16, never the project database, with real concurrent sessions:**
+- 3 rounds of two overlapping accepts (09:00 Chicago + 8 h vs 13:00 New York + 4 h): the first commits, the second waits and is refused. Exactly 1 confirmed each round.
+- With the lock **bypassed** (racing direct status updates), the constraint alone refused the second.
+- Back-to-back calls (16:00 after 08:00 + 8 h) are allowed.
+- Refused:
+  - accepting an expired offer;
+  - accepting someone else's offer;
+  - a call change (`confirmed_hours`) that overlaps another booking;
+  - moving an unknown-time booking's position onto another booking;
+  - an event time-zone change that creates an overlap.
+- A cancelled booking frees its span.
+
+**Messages and logging:** a refused accept rolls back completely, so no log line survives it (the earlier draft claimed one would). The company sees conflicts where it sends offers: `send_offer` refuses overlapping sends.
+
+### Expired offers
+- **Correctness never depends on cleanup.** `offer_expired(o)` (unanswered and past `expires_at`) is the single rule. `respond_offer` refuses expired offers, and reads treat them as expired before any sweep runs.
+- **Cleanup:** `expire_offers(limit)` makes expiry durable. It runs in batches with `for update skip locked`, so it's safe to run concurrently and never blocks an accept. It's idempotent (verified: 1, then 0). It isn't callable by users.
+
+| Cleanup option | Reliability | Cost | Needs | Recommendation |
+|---|---|---|---|---|
+| **`pg_cron` every 5 min** in the database | Runs inside Postgres; no network hop; survives app outages | None (Supabase extension) | Approval to enable the extension | **Recommended** |
+| Vercel Cron calling a protected route | Depends on deploys and the route; Hobby plan limits frequency | Possibly plan limits | Route, secret, Vercel change | No |
+| GitHub Actions schedule | Best-effort timing; can be delayed or disabled | Actions minutes | Workflow activation (blocked) | No |
+| Lazy only (no sweep) | Correct, but statuses only change when read | None | Nothing | Acceptable interim |
+
+### Cancellation fees
+Still disabled. Nothing here computes or charges a fee, and fee values are not seeded, pending legal review.
+
+### Existing data (read-only pilot lookup, 2026-12-15)
+- 5 offers, all confirmed; 0 people with two confirmed calls on the same day. The backfill would create 5 spans with no conflicts.
+- If a conflict is ever found, the backfill stops for a person to resolve it. Nothing is silently dropped.
