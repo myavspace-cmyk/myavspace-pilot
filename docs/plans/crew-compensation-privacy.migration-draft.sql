@@ -75,6 +75,7 @@ begin
       on conflict (org_id, user_id) do update set reason = excluded.reason, granted_by = auth.uid(), granted_at = now();
   else
     delete from public.payroll_access_grants where org_id = p_org and user_id = p_user;
+    if not found then raise exception 'This person has no payroll access to remove'; end if;
   end if;
   insert into public.payroll_access_log (org_id, user_id, granted, reason) values (p_org, p_user, p_on, left(trim(p_reason), 500));
 end $$;
