@@ -42,7 +42,7 @@ export default function PositionRequestForm({ event, start, end, depts, position
         <label className="f short">Need<input name="headcount" type="number" min="1" max="50" defaultValue="1" data-testid="pr-need" /></label>
         <label className="f">Assignment<select name="assignment_type" defaultValue="show" data-testid="pr-assignment">{ASSIGNMENTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         <label className="f">Minimum level<select name="min_level" defaultValue="" data-testid="pr-level"><option value="">Any</option>{LEVELS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        <label className="f">Room or area<input name="room" maxLength={120} placeholder="e.g. Ballroom B" data-testid="pr-room" /></label>
+        <label className="f">Room or area<input name="room" maxLength={120} placeholder="e.g. Ballroom B" list="show-rooms" data-testid="pr-room" /></label>
       </div>
       <div className="posreq-grid">
         <details className="f"><summary data-testid="pr-skills-toggle">Required specializations</summary>

@@ -9,6 +9,8 @@ import Changes, { changeTotals } from "./Changes";
 import PositionRequestForm from "./PositionRequestForm";
 import ShowProgress from "./ShowProgress";
 import ConsistencyChecks from "./ConsistencyChecks";
+import Rooms from "./Rooms";
+import { roomSummary, roomNames } from "@/lib/rooms";
 import { consistencyChecks } from "@/lib/consistency";
 import { wrapVerification } from "@/lib/wrap-check";
 import { featureOn } from "@/lib/flags";
@@ -168,6 +170,12 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     : role === "labor" ? (reqList.map((r) => r.labor_org).find((o): o is string => !!o && crewOrgs.includes(o)) ?? null) : prodOrg;
   const openTasksQ = taskOrg ? await sb.from("tasks").select("title").eq("event_id", id).eq("org_id", taskOrg).eq("done", false).is("removed_at", null) : null;
   const checksError = progressError || !!minQ?.error || !!rentQ?.error || !!openTasksQ?.error;
+  // Rooms (read-only, ships disabled): same audiences; planners see positions filled (they can't read bookings).
+  const roomsRole = featureOn("room_details") ? engineRole : null;
+  const roomsError = !!(reqs.error || (roomsRole !== "planner" && offers.error));
+  const rooms = roomsRole && !roomsError ? roomSummary({ role: roomsRole,
+    reqs: reqList.map((r) => ({ id: r.id, position: r.position, work_date: r.work_date, call_time: r.call_time, hours: Number(r.hours), headcount: r.headcount, status: r.status, room: r.room })),
+    offers: roomsRole === "planner" ? [] : offerList.map((o) => ({ request_id: o.request_id, status: o.status, location: o.location })) }) : null;
   const issues = checksRole && !checksError ? consistencyChecks({ eventId: id, start: e.start_date, end: e.end_date,
     reqs: reqList.map((r) => ({ id: r.id, position: r.position, work_date: r.work_date, hours: Number(r.hours), headcount: r.headcount, status: r.status, labor_org: r.labor_org,
       department: deptOf((r as unknown as { av_positions?: DeptRow }).av_positions) })),
@@ -191,6 +199,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
       </div>
       {progress && <ShowProgress p={progress} eventStatus={e.status} />}
       {checksRole && <ConsistencyChecks issues={issues} error={checksError} eventId={id} taskOrg={taskOrg} openTasks={((openTasksQ?.data ?? []) as { title: string }[]).map((t) => t.title)} />}
+      {roomsRole && <Rooms s={rooms} error={roomsError} />}
+      {featureOn("room_details") && <datalist id="show-rooms" data-testid="show-rooms">{roomNames(reqList).map((n) => <option key={n} value={n} />)}</datalist>}
       {progressRole && !progress && <div className="flash err small" role="alert" data-testid="progress-error">Show progress couldn&apos;t load. Refresh the page to try again.</div>}
       <Flash msg={sp.msg} err={sp.err} />
       {remember.length > 0 && e.end_date >= String(todayStr ?? "") && (
@@ -295,7 +305,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                               <option value="">Not set</option>
                               {ASSIGNMENTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                             </select></label>
-                          <label className="f">Room<input name="room" maxLength={120} defaultValue={r.room ?? ""} data-testid="ep-room" /></label>
+                          <label className="f">Room<input name="room" maxLength={120} defaultValue={r.room ?? ""} list="show-rooms" data-testid="ep-room" /></label>
                           {r.position_id && <label className="f full">For this assignment<textarea name="extra" rows={2} maxLength={1000} defaultValue={r.extra_responsibilities ?? ""} data-testid="ep-extra" /></label>}
                           <button className="btn pri sm" data-testid="ep-save">Save changes</button>
                         </form>
