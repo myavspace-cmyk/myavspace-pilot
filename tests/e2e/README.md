@@ -30,3 +30,15 @@ A MAVS platform admin needs a separate admin invite flow and is a planned additi
 **Not run locally or in CI yet:** these tests need the local Supabase stack (Docker) and the workflow. Every database call was checked statically against the production schema (names, parameters, columns, defaults). The first approved run will show the remaining issues.
 
 **Container pins (before the first isolated run):** `.github/workflow-drafts/supabase-images.lock` still lists 7 PENDING digests. They must be resolved from a machine that can reach `public.ecr.aws` (`docker buildx imagetools inspect public.ecr.aws/supabase/<name>:<tag>` prints the digest) and reviewed. `image-lock.mjs` refuses to start the stack while any digest is PENDING. Migration history is out of scope here: see #51.
+
+## Offline show-day access (`offline.browser.e2e.mjs`, PR #59)
+Real browser engines through Playwright: **Chromium with Android emulation (Pixel 7)** and **WebKit with iOS emulation (iPhone 14)**. It runs in two phases of the isolated pipeline:
+
+| Phase | App started with | Env | Covers |
+|---|---|---|---|
+| on | `MAVS_FEATURES=offline_showday MAVS_CSP=enforce` | `OFFLINE_E2E=1` | Two overlapping shows saved; airplane mode (`setOffline`) and reconnect; no pay offline; interrupted downloads (cut body, reset connection) store nothing; coordinator phones removed after 24 h and the copy deleted after expiry (Playwright clock); sign-out in one tab clears an open offline page in another; account switch leaves no previous copies; revoked booking wiped on reconnect; service worker scoped to `/offline/` caching only the four shell files |
+| shutdown | both off | `OFFLINE_E2E=1 OFFLINE_E2E_PHASE=shutdown` | Any page visit purges the device (database, shell caches, worker); endpoints return 404 |
+
+**Pipeline needs:** `npx playwright install --with-deps chromium webkit` (pinned Playwright version from the lockfile), and an app restart between phases. Data is fictional and created through the same RPCs the app uses.
+
+**Still manual, on real devices** (emulation is engine-level): add to home screen and open offline on an Android phone (Chrome) and an iPhone (Safari); iOS storage eviction after 7 days of no use; low-storage behavior.
