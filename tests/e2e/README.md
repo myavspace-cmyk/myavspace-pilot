@@ -68,3 +68,13 @@ These tests run against **today's** schema. They set up one show (production, pl
 ## Gear drafting (`gear-drafting.e2e.mjs`)
 - **Runs now:** an approved quote can't be edited through the app, and defect A is recorded (it flips when the fix is in).
 - **With `GEAR_FIX=1`:** discount and credit lines get no sections, line numbers are kept, and the database refuses changes to an approved quote.
+
+## Financial privacy (`financial-privacy.e2e.mjs`, `FIN_FIX=1`)
+These need the owner-approved fix, separate from the six migrations, in the isolated stack.
+- **RLS:** in-house techs read no quotes, quote revisions, invoices or change prices. Admins, labor coordinators, warehouse staff and the planner are unchanged.
+- **RPCs:** totals, quotes, invoices, payments and change pricing are refused for techs.
+- **Authorization:** an admin grants with a reason, and only read access follows. Revoking removes it, and both are logged.
+- **Dual-role accounts** get no access to this show.
+- **Direct URLs:** the money page returns 404; no prices appear on the show, billing or quote-request pages.
+
+With `FIN_FIX=1`, `cross-company.e2e.mjs` also switches to the corrected matrix.

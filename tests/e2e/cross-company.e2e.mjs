@@ -49,7 +49,7 @@ const MATRIX = [
   ["offer_pay", ["laborProvider", "freelancer"]],               // technician pay: never production, planner or other companies
   ["worked_hours", ["productionAdmin", "warehouse", "inhouseTech", "laborProvider", "freelancer"]],
   ["labor_invoices", ["productionAdmin", "laborProvider"]],     // production: admins and labor department only
-  ["invoices", ["planner", "productionAdmin", "warehouse", "inhouseTech"]],   // KNOWN GAP: inhouseTech
+  ["invoices", process.env.FIN_FIX === "1" ? ["planner", "productionAdmin", "warehouse"] : ["planner", "productionAdmin", "warehouse", "inhouseTech"]],   // KNOWN GAP until the fix
   ["rental_offers", ["productionAdmin", "warehouse", "vendorAdmin"]],
   ["gear_sections", ["productionAdmin", "warehouse"]],
 ];
@@ -77,6 +77,6 @@ test("cross-company RPC misuse: another production company can't send offers, ap
   assert.ok((await OUT.rpc("create_labor_invoice", { p_event: ids.event, p_labor: W.org.production2, p_lines: [{ offer_id: ids.offer, rate: 1 }], p_extra: [], p_notes: "", p_due: null })).error);
   assert.ok((await OUT.rpc("change_call", { p_offer: ids.offer, p_call: "06:00", p_hours: 8, p_location: "", p_reason: "x" })).error);
 });
-test("desired: in-house techs can't read client invoices (pre-existing gap; fix proposed, needs approval)", { skip: skip || "pending owner approval of the access change" }, async () => {
+test("desired: in-house techs can't read client invoices (owner-approved fix; see financial-privacy.e2e.mjs)", { skip: skip || (process.env.FIN_FIX !== "1" ? "fix not in this stack (FIN_FIX=1)" : false) }, async () => {
   assert.equal(await sees("inhouseTech", "invoices"), false);
 });
