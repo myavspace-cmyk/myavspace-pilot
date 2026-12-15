@@ -353,6 +353,26 @@ B staff back in labor      denied  -       -       1r/1n   1    1    none
 - Stages 1–6: applied on top and re-tested, with identical results.
 - App: all 431 calls still resolve.
 
+### Concurrency (`payconcurrency.sh`)
+```
+two coordinators pay one crew invoice:
+  second: Only open invoices can be marked paid
+  first: ok
+  paid notices to the crew member: 1
+two admins grant the same payroll access:
+  first: ok
+  second: ok
+  grant rows: 1, log rows: 2
+two admins revoke it:
+  second: This person has no payroll access to remove
+  first: ok
+  grant rows: 0, log rows: 3
+revocation reaches an open session at its next statement:
+  crew invoices before: 2
+  after revoke, same transaction: 1
+```
+There is no double payment and no duplicate grant. Every completed change is logged, and a concurrent revoke of a grant that is already gone is refused. A revocation is seen at the session's very next statement; nothing is cached.
+
 ### Disclosure audit (pilot, read-only, 2026-12-15)
 | Path | Pilot records | Finding |
 |---|---|---|
