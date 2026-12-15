@@ -1,5 +1,5 @@
 -- Phase 3 check: rental requests, run against LIVE safely because it rolls everything back.
--- Apply 20261206060000_phase3_rental_requests.sql first. Uses the fictional pilot accounts: Riley (Brightline, renter),
+-- Apply 20261206053451_phase3_rental_requests.sql first. Uses the fictional pilot accounts: Riley (Brightline, renter),
 -- Casey (made a Northlight admin only inside this transaction, as the rental company) and Taylor (labor, should see nothing).
 -- Ends with RAISE 'TESTRESULT ...' so the whole transaction rolls back; read the values in the error message.
 -- Expected (Dec 6, 2026): vendors_has_northlight=1, offers=1, taylor_sees=0, casey_sees_req=1, casey_cant_accept=true,

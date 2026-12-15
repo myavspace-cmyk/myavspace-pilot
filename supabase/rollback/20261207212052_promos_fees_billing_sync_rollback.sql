@@ -1,4 +1,4 @@
--- Rollback for 20261207240000_promos_fees_billing_sync (Supabase SQL editor, project owner).
+-- Rollback for 20261207212052_promos_fees_billing_sync (Supabase SQL editor, project owner).
 begin;
 drop trigger if exists billing_outbox_record on public.sandbox_plans;
 drop trigger if exists audit_admin_change on public.promo_codes;

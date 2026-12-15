@@ -98,7 +98,7 @@ test("Clamping: oversized admin input is trimmed to safe sizes", { skip }, () =>
 });
 
 // Industry photography, Warehouse Management, the network diagram and the one-line Join headline.
-const SEED = JSON.parse(readFileSync("supabase/migrations/20261209100000_landing_page.sql", "utf8").split("$j$")[1]);
+const SEED = JSON.parse(readFileSync("supabase/migrations/20261209032444_landing_page.sql", "utf8").split("$j$")[1]);
 test("Explore the Industry: a photo on every category card, Warehouse Management added, Transportation & Logistics kept", { skip }, () => {
   const c = { ...LIVE, explore: SEED.explore, strip: SEED.strip, ecosystem: SEED.ecosystem };
   const h = page("photos", c); const t = text(h);

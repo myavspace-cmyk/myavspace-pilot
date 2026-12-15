@@ -1,4 +1,4 @@
--- Rollback for 20261207260000_advertising (Supabase SQL editor, project owner). Keeps the data as *_archive tables.
+-- Rollback for 20261207213511_advertising (Supabase SQL editor, project owner). Keeps the data as *_archive tables.
 begin;
 do $$ declare t text; begin
   foreach t in array array['advertisers','advertiser_contacts','ad_packages','ad_agreements','ad_invoices','ad_placements','ad_campaigns'] loop

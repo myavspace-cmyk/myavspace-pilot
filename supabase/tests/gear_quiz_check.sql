@@ -1,4 +1,4 @@
--- Gear quiz check. Safe on LIVE: everything rolls back. Apply 20261207130000_gear_quiz.sql first.
+-- Gear quiz check. Safe on LIVE: everything rolls back. Apply 20261207173454_gear_quiz.sql first.
 -- Expected (Dec 7, 2026): positions_with_gear=7 a1_items=8 gav_questions=6 gav=6/6/true resubmit_blocked=true again_blocked=true
 --   answers_hidden=true tech_not_admin=true riley_sees_canrun=1 riley_sees_badge=1 riley_cant_edit=true admin_bank=27 bad_url_blocked=true
 begin;
