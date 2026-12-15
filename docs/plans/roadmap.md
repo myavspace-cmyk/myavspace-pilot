@@ -112,8 +112,8 @@ The package will contain:
 | #53 | Labor and equipment checks | Draft, disabled (`consistency_checks`) | Review |
 | #54 | Phone change-order approvals | Draft, disabled (`change_approvals`) | #49 change-approval E2E run; review |
 | #55 | Migration history reconciliation (repo only) | Draft | #49 isolated rebuild plus `migration list` comparison; review |
-| #56 | Rooms panel + rooms/run-of-show DB proposal | Draft, disabled (`room_details`) | Owner answers to 3 questions; DB review |
+| #56 | Rooms panel (crew per room, crew window per day, duplicate-name warning), room suggestions, room on crew calls + rooms/run-of-show DB proposal | Draft, disabled (`room_details`) | Owner answers to 3 questions; DB review; structured run of show needs the reviewed migration |
 | #57 | Offline security design | Product decisions approved | Security review |
 | #58 | Content security policy | Draft, off (`MAVS_CSP`) | Report-only preview browser test (authorized; blocked on browser access); then the enforcement decision |
-| #59 | Offline phase 1 | Draft, disabled (`offline_showday` plus CSP enforce) | See the offline row above |
+| #59 | Offline phase 1 | Draft, disabled (`offline_showday` plus CSP enforce). Engineering-review guide: `docs/plans/offline-engineering-review.md` | See the offline row above |
 | #49 | E2E pipeline | Draft, inactive | 7 image digests; workflow approval |

@@ -116,7 +116,7 @@ Priority key:
   1. CSP report-only browser test (#58, blocked on browser access), then enforcement.
   2. #49 isolated pipeline approved and run, both phases (on and shutdown), with Chromium/Android and WebKit/iOS emulation.
   3. Real-device check: Android Chrome and iPhone Safari (add to home screen, offline open, iOS 7-day storage eviction).
-  4. Security review of #57/#59.
+  4. Security review of #57/#59, using `docs/plans/offline-engineering-review.md` (#59): six areas, with controls, test evidence and residual risk.
   5. Owner activation decision.
 - **Activation gates:** CSP enforced; security review passed; build reviewed; separate owner authorization.
 - **Recommended priority:** P2 for phase 1 (after CSP); P3 for phase 2.
