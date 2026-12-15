@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { purgeOfflineDevice, PURGE_PENDING, OFFLINE_DB } from "../../src/lib/offline-idb.ts";
+import { purgeOfflineDevice, PURGE_PENDING, PURGED_AT, OFFLINE_DB } from "../../src/lib/offline-idb.ts";
 import { offlineShowsForCrew, offlineShowsForStaff } from "../../src/lib/offline-entry.ts";
 
 // ---- fake IndexedDB: deleteDatabase can succeed, be blocked (then maybe succeed later) or fail ----
@@ -16,10 +16,11 @@ function fakeIDB(mode, { lateSuccessMs = null } = {}) {
       get: (k) => { const r = req(); r.result = data.get(k); return r; }, put: (v, k) => { data.set(k, v); return req(); },
       delete: (k) => { data.delete(k); return req(); }, getAllKeys: () => { const r = req(); r.result = [...data.keys()]; return r; } }) };
     setTimeout(() => t.oncomplete?.(), 0); return t; } };
-  return { data, log, deleteDatabase: (name) => { log.push(`delete:${name}`); const r = req();
+  let pendingDelete = false;
+  return { data, log, deleteDatabase: (name) => { log.push(`delete:${name}`); const r = req(); if (mode === "blocked") pendingDelete = true;
       setTimeout(() => { if (mode === "ok") { data.clear(); r.onsuccess?.(); } else if (mode === "error") r.onerror?.(); else { r.onblocked?.();
         if (lateSuccessMs !== null) setTimeout(() => { data.clear(); r.onsuccess?.(); }, lateSuccessMs); } }, 0); return r; },
-    open: () => { const r = req(); setTimeout(() => { r.result = db; r.onsuccess?.(); }, 0); return r; } };
+    open: () => { const r = req(); if (pendingDelete) { log.push("open-waits-behind-delete"); return r; } setTimeout(() => { r.result = db; r.onsuccess?.(); }, 0); return r; } };
 }
 const fakeCaches = (keys) => { const k = new Set(keys); return { k, keys: async () => [...k], delete: async (x) => k.delete(x) }; };
 const fakeSW = (scopes) => { const s = new Set(scopes); return { s, getRegistrations: async () => [...s].map((scope) => ({ scope, unregister: async () => s.delete(scope) })) }; };
@@ -35,11 +36,13 @@ test("purge: database, shell caches and the /offline/ worker removed; other tabs
   assert.equal(storage.getItem(PURGE_PENDING), null); assert.deepEqual(sent, [["mavs-offline", { type: "purge" }]]);
   assert.ok(idb.log.includes(`delete:${OFFLINE_DB}`));
 });
-test("blocked deletion is NOT success: records are cleared so nothing stays readable, and a retry is scheduled", async () => {
+test("blocked deletion is NOT success: records (encryption key included) are cleared BEFORE the delete request, so nothing stays readable; retry scheduled", async () => {
   const idb = fakeIDB("blocked"), storage = memStore();
   const r = await purgeOfflineDevice({ idb, caches: fakeCaches([]), sw: fakeSW([]), storage, BC: undefined, waitMs: 20 });
   assert.equal(r.complete, false); assert.equal(r.database, "blocked-cleared");
   assert.equal(idb.data.size, 0, "every record cleared (owner, key, copies)"); assert.equal(storage.getItem(PURGE_PENDING), "1");
+  assert.ok(!idb.log.includes("open-waits-behind-delete"), "records cleared before deletion was requested (real IndexedDB queues opens behind a pending delete)");
+  assert.ok(Number(storage.getItem(PURGED_AT)) > 0, "purge marker for suspended tabs");
 });
 test("blocked, then released within the wait: counts as deleted", async () => {
   const r = await purgeOfflineDevice({ idb: fakeIDB("blocked", { lateSuccessMs: 5 }), caches: fakeCaches([]), sw: fakeSW([]), storage: memStore(), waitMs: 50 });
@@ -124,4 +127,13 @@ test("Save: stores only a complete, matching copy (interrupted or wrong download
   const order = ["const snap = await r.json();", 'if (!snap || snap.eventId !== eventId || typeof snap.userId !== "string") throw', "await store.bindUser(snap.userId);", "await store.save(snap, Date.now());"];
   let at = -1; for (const o of order) { const i = s.indexOf(o); assert.ok(i > at, o); at = i; }
   assert.match(s, /announce\(\{ type: "account", userId: snap\.userId \}\)/); assert.match(s, /finally \{ db\.close\(\); \}/);
+});
+
+test("suspended or offline tab: a purge it missed is seen on resume (shared marker); nothing shown while a purge is pending", () => {
+  const a = readFileSync("public/offline/app.mjs", "utf8");
+  assert.match(a, /localStorage\.getItem\("mavs-offline-purge-pending"\) === "1" \|\| Number\(localStorage\.getItem\("mavs-offline-purged-at"\) \?\? 0\) >= LOADED_AT/);
+  assert.match(a, /const show = async \(\) => \{\n    if \(purgedSinceLoad\(\)\) \{ clearView\(\); return; \}/);
+  assert.match(a, /addEventListener\("storage"/); assert.match(a, /addEventListener\("pageshow"/);
+  const idb = readFileSync("src/lib/offline-idb.ts", "utf8");
+  assert.ok(idb.indexOf("store?.setItem(PURGED_AT") < idb.indexOf("announce({ type: \"purge\" }"), "marker set before anything else");
 });

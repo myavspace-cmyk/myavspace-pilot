@@ -51,10 +51,18 @@ async function kvNow() {
   return idbKV(conn);
 }
 function clearView() { render([]); if (conn) { conn.close(); conn = null; } }
+// A purge in another tab while this one was suspended (or the broadcast was missed): localStorage is shared and
+// readable offline. Never show anything while a purge is pending or if one happened since this page loaded.
+const LOADED_AT = Date.now();
+function purgedSinceLoad() {
+  try { return localStorage.getItem("mavs-offline-purge-pending") === "1" || Number(localStorage.getItem("mavs-offline-purged-at") ?? 0) >= LOADED_AT; }
+  catch { return false; }
+}
 
 async function main() {
   const started = performance.now();
   const show = async () => {
+    if (purgedSinceLoad()) { clearView(); return; }
     const kv = await kvNow();
     render(await readAll(kv, crypto.subtle, { deviceNow: Date.now(), elapsedMs: performance.now() - started }));
   };
@@ -67,6 +75,8 @@ async function main() {
       if (e.data?.type === "account") { const kv = await kvNow(); if (e.data.userId !== (await kv.get("owner"))) { await wipeAll(kv); clearView(); } }
     };
   } catch { /* no BroadcastChannel: focus and reconnect checks still apply */ }
+  addEventListener("storage", (e) => { if (e.key === "mavs-offline-purged-at" || e.key === "mavs-offline-purge-pending") { if (purgedSinceLoad()) clearView(); } });
+  addEventListener("pageshow", (e) => { if (purgedSinceLoad()) clearView(); else if (e.persisted) void recheck(); });   // back/forward cache resume
   await recheck();
   setInterval(show, 60_000);                                   // expiry while the page stays open
   addEventListener("online", recheck);                          // revocation and account switch on reconnect

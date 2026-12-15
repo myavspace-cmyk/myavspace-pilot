@@ -5,6 +5,8 @@ export const OFFLINE_DB = "mavs-offline";
 export const OFFLINE_CHANNEL = "mavs-offline";
 export const PURGE_PENDING = "mavs-offline-purge-pending";
 export const SHELL_CACHE_PREFIX = "offline-shell";
+/** Set (to a timestamp) at the start of every purge. Tabs that were suspended or missed the broadcast see it on resume. */
+export const PURGED_AT = "mavs-offline-purged-at";
 const STORE = "kv";
 
 export type OfflineMessage = { type: "purge" } | { type: "account"; userId: string | null };
@@ -56,15 +58,16 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | "timeout"> {
 export async function purgeOfflineDevice(env: PurgeEnv = {}): Promise<PurgeResult> {
   const idb = env.idb ?? (globalThis.indexedDB as IDBFactory | undefined), waitMs = env.waitMs ?? 3000;
   const store = env.storage ?? (globalThis.localStorage as Storage | undefined);
+  try { store?.setItem(PURGE_PENDING, "1"); store?.setItem(PURGED_AT, String(Date.now())); } catch { /* storage unavailable */ }
   announce({ type: "purge" }, env.BC ?? globalThis.BroadcastChannel);
   let database: PurgeResult["database"] = "absent";
   if (idb) {
+    // 1. Clear every record first (owner, encryption key, copies). This works while other tabs hold connections,
+    //    and must happen BEFORE deleteDatabase: once a deletion is pending, a new open waits behind it.
+    const cleared = await withTimeout(openOfflineDB(idb).then(async (db) => { const kv = idbKV(db); for (const k of await kv.keys()) await kv.del(k); db.close(); return true; }).catch(() => false), waitMs);
+    // 2. Then delete the database itself. Blocked (another tab, e.g. suspended, still holds it) is not success.
     const d = await deleteDb(idb, waitMs);
-    database = d;
-    if (d !== "deleted") {
-      const opened = await withTimeout(openOfflineDB(idb).then(async (db) => { const kv = idbKV(db); for (const k of await kv.keys()) await kv.del(k); db.close(); return true; }).catch(() => false), waitMs);
-      if (opened === true) database = "blocked-cleared";
-    }
+    database = d === "deleted" ? "deleted" : cleared === true ? "blocked-cleared" : d;
   }
   let cachesOk = true;
   try { const c = env.caches ?? (globalThis.caches as CacheStorage | undefined); if (c) for (const k of await c.keys()) if (k.startsWith(SHELL_CACHE_PREFIX)) cachesOk = (await c.delete(k)) && cachesOk; }
