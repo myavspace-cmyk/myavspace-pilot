@@ -237,7 +237,7 @@ check(not os.path.exists(marker), "hostile comment body was not executed")
 rep = J["report"]["steps"][0]
 REP_ENV = {"GH_TOKEN": "x", "REPO": "o/r", "NUMBER": "12", "RUN_URL": "https://github.com/o/r/actions/runs/900", "RULES": "success",
            "SANDBOX": "success", "CLAUDE": "success", "CHANGED": "true", "EXPORT_NOTE": "", "EXPORT_STATUS": "exported",
-           "PATCH": "success", "REASON": "", "INSTALL": "success", "TYPECHECK": "success", "BUILD": "success",
+           "PATCH": "success", "REASON": "", "INSTALL": "success", "TYPECHECK": "success", "UNIT": "success", "BUILD": "success",
            "BRANCH": "claude/issue-12-run-900", "SHA": "a" * 40, "PR_URL": "https://github.com/o/r/pull/30", "PR_NOTE": "",
            "FILES": "README.md,src/app/page.tsx", "WANTED": "true", "SKIP": "", "SOURCE": "comment:111",
            "SOURCE_APP": "chatgpt-codex-connector", "TURNS": "9", "COST": "0.2763", "DURATION": "13012", "RUN_ID": "900", "RUN_ATTEMPT": "1",

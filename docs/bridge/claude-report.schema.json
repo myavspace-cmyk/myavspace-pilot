@@ -85,6 +85,7 @@
       "required": [
         "npm_ci",
         "typecheck",
+        "unit",
         "build"
       ],
       "properties": {
@@ -92,6 +93,9 @@
           "type": "string"
         },
         "typecheck": {
+          "type": "string"
+        },
+        "unit": {
           "type": "string"
         },
         "build": {

@@ -156,5 +156,9 @@ check(set(st["on"]) == {"workflow_dispatch"} and gate in st["jobs"]["selftest"][
       "self-test is manual, coordinator-only, 30 min (unchanged)")
 check(st["jobs"]["selftest"]["concurrency"] == J["claude"]["concurrency"], "self-test shares the one-task concurrency group")
 
+vsteps = {x.get("id"): x for x in J["validate"]["steps"]}
+check(vsteps.get("unit", {}).get("run") == "npm run test:unit" and vsteps["unit"].get("if") == "steps.install.outcome == 'success'"
+      and J["validate"]["outputs"].get("unit") == "${{ steps.unit.outcome }}", "validate runs the unit tests (no secrets) and reports the outcome")
+
 print(f"--- {F} failure(s)")
 sys.exit(1 if F else 0)

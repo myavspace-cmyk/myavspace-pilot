@@ -374,6 +374,7 @@ jobs:
       reason: ${{ steps.apply.outputs.reason }}
       install: ${{ steps.install.outcome }}
       typecheck: ${{ steps.typecheck.outcome }}
+      unit: ${{ steps.unit.outcome }}
       build: ${{ steps.build.outcome }}
     env:
       # Placeholder public values so typecheck/build run without any real credentials (same as ci.yml).
@@ -432,6 +433,10 @@ jobs:
         if: steps.install.outcome == 'success'
         continue-on-error: true
         run: npm run typecheck
+      - id: unit
+        if: steps.install.outcome == 'success'
+        continue-on-error: true
+        run: npm run test:unit
       - id: build
         if: steps.install.outcome == 'success'
         continue-on-error: true
@@ -557,6 +562,7 @@ jobs:
           REASON: ${{ needs.validate.outputs.reason }}
           INSTALL: ${{ needs.validate.outputs.install || 'not run' }}
           TYPECHECK: ${{ needs.validate.outputs.typecheck || 'not run' }}
+          UNIT: ${{ needs.validate.outputs.unit || 'not run' }}
           BUILD: ${{ needs.validate.outputs.build || 'not run' }}
           BRANCH: ${{ needs.publish.outputs.branch }}
           SHA: ${{ needs.publish.outputs.sha }}
@@ -600,7 +606,7 @@ jobs:
           - Patch validation: **$PATCH**${REASON:+ ($REASON)}
           - Branch: ${BRANCH:-none pushed}${SHA:+ at \`${SHA:0:7}\`}
           - Draft PR: ${PR_URL:-none}${PR_NOTE:+ ($PR_NOTE)}
-          - Verification in a job without secrets: npm ci **$INSTALL**, typecheck **$TYPECHECK**, build **$BUILD**"
+          - Verification in a job without secrets: npm ci **$INSTALL**, typecheck **$TYPECHECK**, unit tests **$UNIT**, build **$BUILD**"
           fi
           # Machine-readable report for automated review (schema docs/bridge/claude-report.schema.json). Built with jq,
           # so values are JSON-escaped; free text comes only from fixed workflow strings and sanitized outputs.
@@ -617,13 +623,13 @@ jobs:
           JSON=$(jq -n --arg status "$STATUS" --arg source "$SOURCE" --arg app "$SOURCE_APP" --argjson issue "$NUMBER" \
             --argjson run_id "$RUN_ID" --argjson attempt "$RUN_ATTEMPT" --arg run_url "$RUN_URL" --arg claude "$CLAUDE" \
             --arg export "${EXPORT_STATUS:-}" --arg patch "$PATCH" --arg reason "${REASON:-}" --arg install "$INSTALL" \
-            --arg typecheck "$TYPECHECK" --arg build "$BUILD" --arg branch "${BRANCH:-}" --arg sha "${SHA:-}" \
+            --arg typecheck "$TYPECHECK" --arg unit "$UNIT" --arg build "$BUILD" --arg branch "${BRANCH:-}" --arg sha "${SHA:-}" \
             --arg pr "${PR_URL:-}" --arg pr_note "${PR_NOTE:-}" --arg files "${FILES:-}" --arg export_note "${EXPORT_NOTE:-}" \
             --arg head_sha "$HEAD_SHA" --argjson turns "$(num "$TURNS")" --argjson cost "$(num "$COST")" --argjson dur "$(num "$DURATION")" '
             { schema: "myavspace.claude-report/v1", status: $status, workflow: ".github/workflows/claude.yml", head_sha: $head_sha, source: $source, source_app: $app, issue: $issue,
               run_id: $run_id, run_attempt: $attempt, run_url: $run_url,
               claude_step: $claude, export: $export, patch_validation: $patch,
-              tests: { npm_ci: $install, typecheck: $typecheck, build: $build },
+              tests: { npm_ci: $install, typecheck: $typecheck, unit: $unit, build: $build },
               changed_files: ($files | split(",") | map(select(length > 0))),
               branch: (if $branch == "" then null else $branch end), commit: (if $sha == "" then null else $sha end),
               draft_pr: (if $pr == "" then null else $pr end),
