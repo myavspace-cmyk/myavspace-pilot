@@ -49,3 +49,8 @@ test("show page: a labor company looking at its own crew is never told 'set by' 
   const s = readFileSync("src/app/events/[id]/page.tsx", "utf8");
   assert.match(s, /inHouse: r\.labor_org === prodOrg \|\| role === "labor"/);
 });
+test("home pay display is behind the pay_transparency switch; the $0 fixes are not", () => {
+  const h = readFileSync("src/app/FreelancerHome.tsx", "utf8");
+  assert.match(h, /const payOn = featureOn\("pay_transparency"\);/); assert.match(h, /\{payOn && <div className="small">\{payLine\(r\)\}<\/div>\}/);
+  assert.doesNotMatch(readFileSync("src/app/schedule/page.tsx", "utf8") + readFileSync("src/app/events/[id]/page.tsx", "utf8"), /featureOn\("pay_transparency"\)/);
+});

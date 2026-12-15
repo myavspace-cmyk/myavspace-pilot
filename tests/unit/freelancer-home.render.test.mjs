@@ -143,6 +143,7 @@ test("very long names render (layout checked in screenshots)", { skip }, async (
 });
 
 test("pay transparency: offers and the next call show the rate and an estimate; a missing rate is stated, never $0", { skip }, async () => {
+  process.env.MAVS_FEATURES = "pay_transparency";
   const h = await html("home-pay", fixture({ tables: { offers: ok([
     offer("today", "confirmed", TODAY, { name: "Northwind Summit 2026", call: "06:00:00", extra: { offer_pay: { pay_rate: "55.00", pay_unit: "hour" } } }),
     offer("paid-offer", "sent", "2026-12-19", { name: "Evergreen Awards Gala", extra: { offer_pay: { pay_rate: 400, pay_unit: "day" } } }),
@@ -159,4 +160,10 @@ test("pay transparency: offers and the next call show the rate and an estimate; 
 test("pay: a failed offers lookup shows the load error, never a missing-rate message", { skip }, async () => {
   const t = text(await html("home-pay-error", fixture({ tables: { offers: bad } })));
   assert.match(t, /Couldn't load your booking offers/); assert.doesNotMatch(t, /Pay not on record|\$0/);
+});
+
+test("pay display ships disabled: without the switch the home shows no pay lines", { skip }, async () => {
+  delete process.env.MAVS_FEATURES;
+  const h = await html("home-pay-off", fixture({ tables: { offers: ok([offer("paid-offer", "sent", "2026-12-19", { extra: { offer_pay: { pay_rate: 55, pay_unit: "hour" } } })]) } }));
+  assert.doesNotMatch(h, /data-testid="(pay-line|pay-missing|estimate-note)"/);
 });
