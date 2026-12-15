@@ -117,4 +117,6 @@ The package will contain:
 | #58 | Content security policy | Draft, off (`MAVS_CSP`) | Report-only preview browser test (authorized; blocked on browser access); then the enforcement decision |
 | #59 | Offline phase 1 | Draft, disabled (`offline_showday` plus CSP enforce). Engineering-review guide: `docs/plans/offline-engineering-review.md` | See the offline row above |
 | #60 | Booking protection (freelancer clash warnings, time-zone and DST aware) + booking DB proposal | Draft, disabled (`booking_protection`). **Product design approved** (2026-12-15); database design not applied | Independent DB security and concurrency review; migration approval; legal review and separate approval of cancellation fee values |
+| #61 | Change-order revision diff + crew-hours reconciliation + change-order DB proposal (base #54) | Draft, disabled (`change_reconciliation`); proposal not applied | Review; DB review for categories, approver limits and call-change linkage |
+| — | Profiles: verified work list, references, share links | DB proposal (`profiles-proposal.md`) | Review; migration approval |
 | #49 | E2E pipeline | Draft, inactive | 7 image digests; workflow approval |
