@@ -4,7 +4,7 @@
 
 **Status:** draft PR.
 - **App gates are in this branch.** They are a security fix, not a feature, so there's no switch. They fail closed.
-- **The database part is a draft only:** [`financial-privacy.draft.sql`](financial-privacy.draft.sql). **Not applied.**
+- **The database part is now executable SQL:** [`financial-privacy.migration-draft.sql`](financial-privacy.migration-draft.sql). It contains the real function definitions, policies, grants and revokes, generated from the current function bodies with only the access checks changed. **Not applied** to the pilot or production. It lives outside `supabase/migrations`.
 
 ## The gap (found 2026-12-15)
 An in-house tech is a member of the production company, so `event_role()` returns `production`. Today they can:
@@ -60,3 +60,186 @@ Until the database part exists, an in-house tech has **no** client-finance acces
 ## Rollback
 - **Database:** restore the five policies and six RPCs from their migrations, then drop the new functions, table and column. This re-opens the gap, so only with owner approval.
 - **App:** revert this branch.
+
+
+## Full-schema verification (2026-12-15)
+**Two kinds of test, kept separate:**
+- **Stub tables** (earlier rounds): small stand-ins for the helpers and policies. Useful for the logic, but not proof against the real app.
+- **Full application schema** (this round): a throwaway local Postgres 16 with **all 68 repository migrations applied in order**, plus a minimal Supabase stand-in (auth, storage and cron schemas; Supabase's default grants of **all** table privileges to `anon` and `authenticated`, so RLS is the only guard, as in production). Users act through JWT claims as the `authenticated` role, which is exactly what a direct API call does. Harness: `tests/fullschema/` in #49.
+  - **Fidelity:** compared with the pilot's schema fingerprint, the following **match exactly**: 136 tables' columns, 87 policies, 135 RLS flags, 321 indexes, 620 constraints, 88 triggers and the grants on all 476 functions.
+  - Table grants differ only by the Postgres 17 `MAINTAIN` privilege (the pilot runs 17; this is local 16).
+  - One function differs: the repo's `admin_overview()` declares an unused variable that the pilot's doesn't. Cosmetic drift, noted for #51/#55.
+
+**Data:** fictional companies and 10 accounts, created through the real invite-gated sign-up, with quotes, a draft, an approval, a deposit invoice, a priced change and a quote request, all through the real RPCs.
+
+### Reads, as each account (show 1). `money` = `event_money()`; `tasks` = client-finance dashboard tasks; `notif` = quote notices
+**Today:**
+```
+account                quotes inv    qrev  crev  qreq  activity money  tasks  notif 
+prod admin             2      3      1     3     1     9        1000.00 1      3     
+house tech             2      3      1     3     1     9        1000.00 1      3     
+house tech 2           2      3      1     3     1     9        1000.00 1      3     
+planner                1      2      1     3     1     9        1000.00 0      1     
+rival admin            0      0      0     0     0     0        refused 0      0     
+tech+rival admin       2      3      1     3     1     9        1000.00 1      3     
+tech+planner           1      2      1     3     1     9        1000.00 1      4     
+labor dept staff       2      3      1     3     1     9        1000.00 1      3     
+labor provider         0      0      0     0     0     9        refused 0      0     
+freelancer             0      0      0     0     0     9        refused 0      0
+```
+**After migration 0:**
+```
+account                quotes inv    qrev  crev  qreq  activity money  tasks  notif 
+prod admin             2      1      1     1     1     6        1000.00 2      3     
+house tech             0      0      0     0     0     0        refused 0      2     
+house tech 2           0      0      0     0     0     0        refused 0      2     
+planner                1      1      1     1     1     6        1000.00 0      0     
+rival admin            0      0      0     0     0     0        refused 0      0     
+tech+rival admin       0      0      0     0     0     0        refused 0      2     
+tech+planner           1      1      1     1     1     6        1000.00 0      2     
+labor dept staff       2      1      1     1     1     6        1000.00 2      3     
+labor provider         0      0      0     0     0     0        refused 0      0     
+freelancer             0      0      0     0     0     0        refused 0      0
+```
+- The "tech + planner" account keeps the planner's view: it's a member of the show's planner company.
+- The 3 dashboard tasks it keeps come from that role too.
+
+### Writes, self-granting, grants, notifications and activity (today vs after)
+```
+=================== base_app
+--- office staff keep working (run first)
+labor-dept staff sends a quote (show 3):  ALLOWED
+planner asks for changes (notifies production): ALLOWED
+   notified -> admin: 1, labor-dept: 1, tech: 1, emails queued for tech: 4
+admin marks deposit paid:                 ALLOWED
+--- tech on a show with no approved quote (no business rule in the way)
+tech save_quote (show 3):  ALLOWED
+--- activity log entries about quotes/invoices/change pricing on show 1
+booked freelancer: 6, labor provider: 6, tech: 6, planner: 6
+   ...staffing activity still visible to them: freelancer 7, provider 7
+--- grants table
+tech inserts own grant row:   REFUSED: relation "public.finance_access_grants" does not exist
+--- tech, direct RPC calls (bypassing the app)
+save_quote:            REFUSED: This show already has an approved quote. Use a change request.
+save_invoice (send):   ALLOWED
+set_invoice_status:    REFUSED: Only sent invoices can be marked paid
+propose_change:        ALLOWED
+add_change_position:   REFUSED: The planner has not approved this change
+respond_quote_request: ALLOWED
+--- tech, direct table writes
+insert quotes:         REFUSED: permission denied for table quotes
+update invoices:       REFUSED: permission denied for table invoices
+--- self-granting finance access
+set_finance_access(self):          REFUSED: function public.set_finance_access(unknown, unknown, boolean, unknown) does not exist
+update own memberships row (role):  REFUSED: permission denied for table memberships
+read grants table as tech:          ERROR relation "public.finance_access_grants" does not exist
+insert finance_access_log:          REFUSED: relation "public.finance_access_log" does not exist
+labor-dept staff grants tech:       REFUSED: function public.set_finance_access(unknown, unknown, boolean, unknown) does not exist
+rival-company admin (dual) grants:  REFUSED: function public.set_finance_access(unknown, unknown, boolean, unknown) does not exist
+admin grants without reason:        REFUSED: function public.set_finance_access(unknown, unknown, boolean, unknown) does not exist
+admin grants own access:            REFUSED: function public.set_finance_access(unknown, unknown, boolean, unknown) does not exist
+--- authorized tech (admin grants tech 2 with a reason)
+grant:                 REFUSED: function public.set_finance_access(unknown, unknown, boolean, unknown) does not exist
+reads quotes:          2 (drafts incl.), event_money: 1000.00
+save_invoice:          ALLOWED
+set_invoice_status:    REFUSED: Only sent invoices can be marked paid
+propose_change:        ALLOWED
+quote requests:        1 (company-wide lists stay office-only)
+revoke:                REFUSED: function public.set_finance_access(unknown, unknown, boolean, unknown) does not exist
+after revoke reads:    2
+log (admin view):      ERROR relation "public.finance_access_log" does not exist
+log (tech view):       ERROR relation "public.finance_access_log" does not exist
+colleague reads grants: ERROR relation "public.finance_access_grants" does not exist (after revoke: none to see anyway)
+=================== full_app
+--- office staff keep working (run first)
+labor-dept staff sends a quote (show 3):  ALLOWED
+planner asks for changes (notifies production): ALLOWED
+   notified -> admin: 1, labor-dept: 1, tech: 0, emails queued for tech: 3
+admin marks deposit paid:                 ALLOWED
+--- tech on a show with no approved quote (no business rule in the way)
+tech save_quote (show 3):  REFUSED: Only the production company's office staff can write quotes
+--- activity log entries about quotes/invoices/change pricing on show 1
+booked freelancer: 0, labor provider: 0, tech: 0, planner: 6
+   ...staffing activity still visible to them: freelancer 1, provider 1
+--- grants table
+tech inserts own grant row:   REFUSED: permission denied for table finance_access_grants
+--- tech, direct RPC calls (bypassing the app)
+save_quote:            REFUSED: Only the production company's office staff can write quotes
+save_invoice (send):   REFUSED: Only the production company's office staff can write invoices
+set_invoice_status:    REFUSED: Only the production company's office staff can update invoices
+propose_change:        REFUSED: Only the production company's office staff can prepare a change
+add_change_position:   REFUSED: Only the production company's office staff can add positions
+respond_quote_request: REFUSED: Only the company asked can answer this request
+--- tech, direct table writes
+insert quotes:         REFUSED: permission denied for table quotes
+update invoices:       REFUSED: permission denied for table invoices
+--- self-granting finance access
+set_finance_access(self):          REFUSED: Only a company admin can change this
+update own memberships row (role):  REFUSED: permission denied for table memberships
+read grants table as tech:          0
+insert finance_access_log:          REFUSED: permission denied for table finance_access_log
+labor-dept staff grants tech:       REFUSED: Only a company admin can change this
+rival-company admin (dual) grants:  REFUSED: Only a company admin can change this
+admin grants without reason:        REFUSED: Give a reason for this change
+admin grants own access:            REFUSED: You can't change your own access
+--- authorized tech (admin grants tech 2 with a reason)
+grant:                 ALLOWED
+reads quotes:          2 (drafts incl.), event_money: 1000.00
+save_invoice:          REFUSED: Only the production company's office staff can write invoices
+set_invoice_status:    REFUSED: Only the production company's office staff can update invoices
+propose_change:        REFUSED: Only the production company's office staff can prepare a change
+quote requests:        0 (company-wide lists stay office-only)
+revoke:                ALLOWED
+after revoke reads:    0
+log (admin view):      grant:Prepares bids | revoke:No longer bidding
+log (tech view):       0
+colleague reads grants: 0 (after revoke: none to see anyway)
+```
+
+**Reading the results:**
+- **Today, a tech can bypass the app by calling the database directly** to send a quote to the client, send a client invoice, price a change order and answer a quote request. Booked freelancers and the outside labor company can read 6 finance entries in the activity log.
+- After the fix, all of these are refused or hidden, while staffing activity stays visible.
+- Office staff (admin, labor department) keep working, and the access check now runs before any business rule.
+
+**Self-granting is closed at every path:**
+- calling `set_finance_access` for oneself;
+- a colleague in the labor department, or an admin of another company, granting it;
+- an admin granting their own access;
+- writing the grants or log tables directly;
+- editing one's own membership row.
+
+**Authorized tech (granted by an admin with a reason):** reads this show's client financials, but every write is refused and company-wide quote requests stay office-only. Revoking removes the access immediately. Both changes are logged, and only admins see the log.
+
+### Disclosure audit
+| Path | Today | After |
+|---|---|---|
+| Tables (quotes incl. drafts, revisions, change prices, invoices, quote requests) | Techs read all | RLS: no (unless authorized, read-only) |
+| `event_money()` totals | Techs read | Refused |
+| Activity log (quote, invoice and change-pricing entries) | **Everyone on the show, including labor companies and crew** | Only people who see client financials. Old rows are hidden by the same policy. |
+| Dashboard tasks (revise quote, price change, answer quote request) | Techs got them | Not for techs |
+| Notifications and emails (`quote_*`, `qr_*`) | Techs notified (titles, no amounts); emails are generated from notifications | Skipped for techs at the source (`notify_org`) |
+| Show recap totals | Already refused for techs (`show_recap` needs warehouse access or a labor company) | Unchanged |
+| Admin reports and revenue | Platform admins only (`admin_require`) | Unchanged |
+| Exports | No finance export outside admin | — |
+| Historical notifications and emails already sent to techs | — | **Pilot: 0 in-house techs today, so 0 such records** (read-only lookup). Nothing to clean up. |
+
+## Coordinated release plan
+1. **Review:** independent review of this PR and the SQL; reviewers can reproduce the full-schema run with `tests/fullschema/`.
+2. **Preflight (read-only, on production):**
+   - count in-house techs (pilot today: 0);
+   - confirm the policy names `quotes_select`, `invoices_select`, `quote_revisions_select`, `change_revisions_select`, `quote_requests_select` and `activity_select`;
+   - confirm none of the touched functions changed since this draft was generated (compare `md5(pg_get_functiondef)` with the draft's source);
+   - check that a backup or point-in-time restore point exists.
+3. **App first (this PR).** It is safe on today's database: it fails closed, and in-house techs get no client financials, since the new database helper doesn't exist yet.
+4. **Database second,** in the same window, **as one transaction**. With the app already deployed, techs never hit a half-state.
+5. **Post-release checks** (as each role through the real app, plus read-only SQL):
+   - a tech gets a 404 on `/events/<id>/money` and no prices on the show page;
+   - `select count(*) from quotes` as a tech returns 0;
+   - the admin and the labor-department coordinator are unchanged;
+   - quote notices skip techs.
+6. **Rollback, independently:**
+   - **App:** revert this PR. The database stays protective.
+   - **Database:** the rollback block in the SQL, owner approval only, because it re-opens the gap.
+
+## Integrating with #61
+#61 changes the same money page (reconciliation panels). Integration branch `claude/integrate-61-62` merges both with #62's access check kept first and #61's panels after it. The panels already exclude techs (costs need a labor coordinator; crew pay needs a labor-company admin).
