@@ -46,3 +46,8 @@ test("gear page: check is gated by its own switch and is read-only", () => {
   const lib = readFileSync("src/lib/gear-scope.ts", "utf8");
   assert.doesNotMatch(lib, /from\(|rpc\(/, "pure: no reads or writes");
 });
+test("a quote discount line drafted as gear is flagged (defect A, quotes)", () => {
+  const r = gearScopeCheck({ sections: [S("d", { line_no: 2, label: "Early-booking discount", quote_qty: 1, hasGear: false })],
+    approvedQuote: { id: "q2", lines: [{ label: "Projector", qty: 1, rate: 900 }, { label: "Early-booking discount", qty: 1, rate: -200 }] }, approvedChanges: [], positionNames: [] });
+  assert.deepEqual(r, [{ kind: "credit_drafted", section: "d", label: "Early-booking discount", alsoPlanned: [] }]);
+});

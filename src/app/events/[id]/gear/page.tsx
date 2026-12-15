@@ -79,7 +79,7 @@ export default async function GearPage({ params, searchParams }: { params: Promi
     x.kind === "qty_changed" ? `${x.label}: the approved quote now says ${x.now} (gear was drafted for ${x.was}).`
     : x.kind === "line_changed" ? `${x.label}: this quote line is now "${x.now}". Check the gear still fits.`
     : x.kind === "not_in_scope" ? `${x.label}: gear is planned but ${x.why === "quote_line_removed" ? "the line is no longer in the approved quote" : x.why === "quote_not_approved" ? "its quote is no longer the approved one" : "its change is no longer approved"}.`
-    : x.kind === "credit_drafted" ? `${x.label}: this is a credit or removal in an approved change, so it needs no gear.${x.alsoPlanned.length ? ` Check whether gear under ${x.alsoPlanned.join(", ")} should come off.` : ""}`
+    : x.kind === "credit_drafted" ? `${x.label}: this is a credit, discount or removal, so it needs no gear.${x.alsoPlanned.length ? ` Check whether gear under ${x.alsoPlanned.join(", ")} should come off.` : ""}`
     : x.kind === "crew_line" ? `${x.label}: looks like crew, not gear. Nothing to pull.`
     : `Approved change "${x.title}" has ${x.lines} gear line${x.lines === 1 ? "" : "s"} but no sections on this list.`;
   const units = lines.reduce((a, l) => a + l.qty, 0);

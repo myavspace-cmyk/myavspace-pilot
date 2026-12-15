@@ -1,6 +1,6 @@
 // Gear plan vs approved scope (read-only, ships disabled: gear_reconciliation). Approved quotes and changes already draft
 // gear sections (trg_quote_gear / trg_change_gear); this finds where the plan and the approved scope have drifted apart:
-// a quote re-approved with different quantities or fewer lines, gear still planned for scope that is no longer approved,
+// a quote changed after approval (not possible through the app; only by a direct database edit), discount lines drafted as gear, gear still planned for scope that is no longer approved,
 // credit or removal lines that were drafted as gear, crew lines drafted as gear, and approved changes with no sections.
 // Nothing is changed automatically; the warehouse decides.
 export const gearNorm = (p: string | null | undefined) => (p ?? "").trim().toLowerCase().replace(/\s+/g, " ");
@@ -29,6 +29,7 @@ export function gearScopeCheck(i: { sections: ScopeSection[]; approvedQuote: { i
       if (!i.approvedQuote || s.quote_id !== i.approvedQuote.id) { if (s.hasGear) out.push({ kind: "not_in_scope", section: s.id, label: s.label, why: "quote_not_approved" }); continue; }
       const l = s.line_no != null ? i.approvedQuote.lines[s.line_no - 1] : undefined;
       if (!l) { if (s.hasGear) out.push({ kind: "not_in_scope", section: s.id, label: s.label, why: "quote_line_removed" }); continue; }
+      if (Number(l.rate) < 0) { out.push({ kind: "credit_drafted", section: s.id, label: s.label, alsoPlanned: [] }); continue; }   // a discount line drafted as gear (defect A)
       if (gearNorm(l.label) !== gearNorm(s.label)) { out.push({ kind: "line_changed", section: s.id, label: s.label, now: l.label }); continue; }
       if (s.quote_qty != null && Number(l.qty) !== Number(s.quote_qty)) out.push({ kind: "qty_changed", section: s.id, label: s.label, was: Number(s.quote_qty), now: Number(l.qty) });
       if (!s.hasGear && crewish(s.label)) out.push({ kind: "crew_line", section: s.id, label: s.label });
