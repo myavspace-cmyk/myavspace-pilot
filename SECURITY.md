@@ -72,6 +72,14 @@ Platform administrators ("MAVS Admins") are separate from company admins inside 
 - Each distinct violation is logged once per 10 minutes, as a single JSON line: directive, blocked origin, redacted page path and disposition.
 - Redaction: query strings and fragments are dropped. Path identifiers (UUIDs, tokens, emails, long numbers, profile and invite slugs) become `:id`, `:token`, `:email`, `:n` and `:slug`; anything unusual becomes `:x`. Control characters are removed, so there's no log injection. Samples and raw bodies are never kept. Nothing is stored.
 
+### Advertising media
+`MAVS_CSP_MEDIA_HOSTS` stays empty (owner decision, 2026-12-15). Recommended practice: advertisers supply files, and MyAVSpace hosts them in its own storage (the upload control in the ad editor). That keeps every creative under the site's own origin, its retention and its takedown controls, with no third-party tracking pixels.
+
+### Known limitations
+- **Rate limiting is per server instance.** Vercel runs several instances and starts more under load. Each one keeps its own counters in memory, which reset when it recycles, so the effective limit grows with the number of instances. A determined sender can therefore exceed 10 per minute overall. This bounds log volume per instance; it is not an abuse boundary. The endpoint stores nothing and only writes bounded, redacted, deduplicated log lines, so the worst case is log noise. If that happens, the stronger control is a platform rate-limit rule (Vercel Firewall) on `/api/csp-report`, a configuration change that needs owner approval and may have cost. Turning the policy back to `off` also stops all report logging.
+- **Reports are browser-supplied and unauthenticated.** Anyone can send fake reports, so they are diagnostic signals, never evidence. Decisions to loosen the policy need a reproduction in a real browser.
+- **`style-src 'unsafe-inline'`** remains until inline styles move to CSS classes (see the policy table).
+
 ### Rollout
 1. Preview with `report-only`: run `tests/browser/csp-check.mjs` with `EXPECT=report-only`, signed out and signed in (planner, production, labor, freelancer, admin sign-in page, an upload page, a page with fonts, a study guide with a video).
 2. Preview with `enforce`: the same script with `EXPECT=enforce`. Also exercise the real flows: email sign-in, OAuth start, sign-up, an upload, and a study-guide video. Every page must pass: no violations, every script nonced, fonts loaded.
