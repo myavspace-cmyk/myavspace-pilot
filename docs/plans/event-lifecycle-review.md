@@ -58,6 +58,6 @@
    None blocks the pilot workflow as it runs today; each is in the post-release plan.
 
 ## 3. Still to verify live
-Every stage above should be clicked through for each account on Preview before Production. The end-to-end suite (#49) automates most of it once its image digests are resolved.
-- **Status:** activating the digest job was **refused by this session's safety check**.
-- **Founder decision needed:** see the release package, §7.
+Every stage above is covered by the E2E run that the V5 release package requires before production deployment (section 2). That run applies the V1 database sequence D1–D5 to the throwaway stack and then runs the suites (lifecycle, access, cross-company, financial privacy, change approvals, warehouse, browser) with every switch off.
+- **After deployment:** the founder's per-account walkthrough on production (V5, section 3, step 9).
+- **Status:** the read-only digest job is founder-approved and waiting for ChatGPT's review of the exact file; `e2e.yml` is waiting for its own activation approval.

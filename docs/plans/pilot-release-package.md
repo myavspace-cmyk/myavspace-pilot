@@ -1,181 +1,145 @@
-# Consolidated V1 release: release package (v4, 2026-12-15)
+# MyAVSpace V1 release package: V5 (authoritative, 2026-12-15)
 
-**For ChatGPT's independent review, then the founder's approval.** Nothing here has been merged, applied, switched on or deployed. Pilot = production (Supabase `vfegzpurhlsdansctrpl`, Vercel). main = `dd6f769`.
+**This is the only release instruction document.** It replaces v1–v4 in full; earlier versions are in git history only.
+- **Status:** nothing has been merged, deployed, switched on or applied. Every step below needs the approval named for it.
+- **Pilot = production:** Supabase `vfegzpurhlsdansctrpl`, Vercel project `myavspace-pilot`. main = `dd6f769`.
+- **Companion documents (evidence, not instructions):**
+  - [security-review-packet.md](security-review-packet.md)
+  - [v1-activation-register.md](v1-activation-register.md)
+  - [event-lifecycle-review.md](event-lifecycle-review.md)
+  - [pilot-release-evidence/](pilot-release-evidence/)
+  - [feature-switches.md](feature-switches.md)
 
-**v4 (founder decisions 2026-12-15 17:05):**
-- **Added to V1:** #33 (`7d9dd74`, test fixed), #48 (`fedadd2`, migration first), and #44 through **#77** (`c03d465`, ships off behind `landing_vision`, which also keeps today's default copy).
-- **Strict ordering:** 0 → 0b (#62 `b3ecd32`; fresh review requested).
-- **Node:** pinned to 22.x (**#78** `6570848`).
-- **Time zones:** stage 1 and the Denver mapping verified on the full V1 chain.
-- **Deploy check:** `release/verify-deploy.sh` confirms that production runs exactly the tested tree.
-- **E2E:** the digest job is prepared, inactive, for approval (#49 `778f308`).
-- **Rebuilt candidate:** **#75 `7b5b37e`**, CI **287/287** and build ✓. `rebuild-rc.sh` from the 17 approved heads reproduces it exactly.
+## 1. What V1 contains
+### 1.1 Code (merged once, as one release candidate)
+Order and heads are fixed in [release/approved-heads.txt](release/approved-heads.txt). Each head needs code-owner review; a new commit needs a new review and a new line in that file.
 
-Sections 1–10 below are v3. Where v4 differs, the lines above and the [activation register](v1-activation-register.md) (rev 2) take precedence.
+| # | PR | Head | CI on that head | Switch (all off at release) |
+|---|---|---|---|---|
+| 1 | #78 Node 22.x pin | `6570848` | 72/72 | — |
+| 2 | #55 migration history (repository only) | `e3166e1` | ✓ | — |
+| 3 | #48 show-notes lost-update guard | `fedadd2` | 75/75 | — (its migration first) |
+| 4 | #62 client finance, crew pay privacy (security fix) | `b3ecd32` | 80/80 | — (always on) |
+| 5 | #64 finance and pay access screens | `72776f4` | ✓ | `access_admin` |
+| 6 | #52 pay transparency | `f38047e` | ✓ | `pay_transparency` |
+| 7 | #50 show progress | `4f1a760` | ✓ | `show_progress`, `planner_readiness` |
+| 8 | #58 content security policy | `27efd64` | ✓ | `MAVS_CSP` (unset) |
+| 9 | #74 dynamic company branding | `0b4b922` | 90/90 | `company_branding` |
+| 10 | #53 consistency checks | `6cede23` | ✓ | `consistency_checks`, `check_tasks` |
+| 11 | #54 mobile change approvals | `826e9d8` | ✓ | `change_approvals` |
+| 12 | #60 booking protection | `3a2e67a` | ✓ | `booking_protection` |
+| 13 | #65 venue time zones (UI) | `c45fde3` | ✓ | `venue_time_zones` |
+| 14 | #76 role dashboards (#26, #29, #31, #32), switches + #62 preserved | `3950028` | 140/140 | `production_home`, `crew_desk_home`, `planner_home`, `staff_home` |
+| 15 | #33 brand colour tokens | `7d9dd74` | 136/136 | — (visual refinement) |
+| 16 | #44 landing vision | `1a764ec` | ✓ | via #77 |
+| 17 | #77 landing vision switch | `c03d465` | 77/77 | `landing_vision` (off also keeps today's default copy) |
 
-**v3 changes,** answering the director's 12 items from 2026-12-15 16:49 (section 9 maps each one):
-- single release candidate, rebuilt by script;
-- experience stack behind switches (#76);
-- intermediate-stage proof;
-- #55 auto-migration check;
-- security packet;
-- lifecycle review;
-- activation register;
-- deferred-feature review.
+**Always on at release:**
+- #62's finance and pay privacy;
+- #52's "no $0 for hidden pay" display fix;
+- #54's load-error display;
+- #76's office-page guard for in-house technicians (only narrows access);
+- #33's brand colour tokens.
 
-**Companion documents:**
-- [security-review-packet.md](security-review-packet.md): migrations 0, 0b and branding; intermediate stages; #55.
-- [v1-activation-register.md](v1-activation-register.md): five gates for each feature.
-- [event-lifecycle-review.md](event-lifecycle-review.md): 15 stages × 9 account types.
-- [pilot-release-evidence/](pilot-release-evidence/): raw test outputs.
-- [release/rebuild-rc.sh](release/rebuild-rc.sh) with [release/approved-heads.txt](release/approved-heads.txt).
+### 1.2 Tested release candidate
+**#75 `claude/pilot-release-1` @ `7b5b37e`** is test-only evidence and is never merged as-is.
+- **CI** run 49660279870 on Node 22: typecheck ✓, **287/287** unit and render tests, `next build` compiled ✓ (76 pages).
+- **Conflict resolutions:** they keep #62's finance gates; the gate calls match #62 file by file. Each resolution is listed in #75.
+- **Rebuild:** `release/rebuild-rc.sh 7b5b37e release/approved-heads.txt` rebuilds from main and the 17 heads. It refuses any changed head and takes the reviewed resolutions. **It reproduced `7b5b37e` byte for byte** ("VERIFIED: identical outside docs").
 
-## 1. Classification (37 open PRs incl. #75 and #76)
-### A. Ready to release (code; ships off or inert; safe on today's database)
-| PR | Head | Always-on effect | Switch |
+### 1.3 Database changes, in this order only
+| Step | File | Preflight | Approval |
 |---|---|---|---|
-| #55 migration history | `e3166e1` | None (repository files) | — |
-| #52 pay transparency | `f38047e` | No "$0" for hidden or missing pay | `pay_transparency` |
-| #50 show progress | `4f1a760` | None | `show_progress`, `planner_readiness` |
-| #53 consistency checks | `6cede23` | None | `consistency_checks`, `check_tasks` |
-| #54 mobile change approvals | `826e9d8` | Load errors shown | `change_approvals` |
-| #60 booking protection | `3a2e67a` | None | `booking_protection` |
-| #58 CSP | `27efd64` | None (`MAVS_CSP` unset) | `MAVS_CSP` |
-| #65 venue time zones | `c45fde3` | None | `venue_time_zones` |
-| #74 company branding (code) | `0b4b922` | None | `company_branding` |
-| #64 access screens (after #62) | `72776f4` | None (404) | `access_admin` |
-| **#76 experience stack** (#26, #29, #31, #32 + switches + #62 merged) | `3950028` | Office pages refuse in-house technicians, and the menu hides them (protective) | `production_home`, `crew_desk_home`, `planner_home`, `staff_home` |
+| D1 | #48 `supabase/migrations/20261213160000_show_note_checked_save.sql` (additive) | — | Founder (database) |
+| D2 | Migration 0: `docs/plans/financial-privacy.migration-draft.sql` (#62) | 9 function and 6 policy hashes from production; not already applied | Founder, after independent security review |
+| D3 | Migration 0b: `docs/plans/crew-compensation-privacy.migration-draft.sql` (#62) | Its own hashes, **and refuses unless D2 is applied exactly as reviewed** | Founder, after independent security review (the strict order is new: fresh review) |
+| D4 | Branding: `docs/plans/company-branding.migration-draft.sql` (#74) | Required functions; bucket and policies absent | Founder, after independent security review |
+| D5 | Stage 1: `migration-drafts/1-time-foundation.pilot-mapping.sql` + `1-time-foundation.sql`, in one transaction | Every event has a reviewed zone (the pilot's 7 events and 1 open brief match the mapping; Cedar Point Gala = America/Denver) | Founder (database). Required before final V1 acceptance. |
 
-### B. Requires minor corrections
-| Item | Correction |
-|---|---|
-| **#33 brand tokens.** Part of approved Release A and the V1 definition of done. | Merges cleanly onto the release candidate. One test fails: `tokens.test.mjs` forbids the brand hex outside `tokens.css`, and #74's colour picker needs it as its default value. Fix: one allow-list line in #33's test. It is a global colour refinement (`--pri` becomes #8208C9), not a feature. **Founder: include in release 1 or keep deferred?** |
-| **0b ordering (optional).** | 0b applies without 0 and is safe either way. A strict-order preflight is the reviewer's choice; it would change #62's head. |
-| **Preview environment variable.** | `MAVS_CSP=report-only` is left over on the `claude/csp-report-only` Preview deployment from an earlier test (marked "remove after testing"). The founder can delete it. |
+## 2. Gate: a clean end-to-end run is required before any production deployment
+No production merge or deploy happens until all of these hold:
+1. **Image digests:**
+   - the seven are resolved by the approved read-only job (`e2e-digests.yml`, after ChatGPT's review of the exact file, on a test-only PR off #75 + #49);
+   - they are **independently verified** by a second person on a different machine with `tests/integration/verify-digests.sh`;
+   - they are committed to the lock.
+2. **E2E activation:** `e2e.yml` gets its own review and founder approval, then runs on the test-only PR. It runs on the throwaway local stack:
+   1. production-parity check;
+   2. the V1 database sequence D1–D5 applied in order (`tests/e2e/apply-sequence.sh`);
+   3. the release candidate built and served;
+   4. every E2E suite with every switch off.
+3. **That run is clean:** zero failures and zero skips. The run ID and head are recorded on #12.
+4. **No code change after the run:** if anything in the candidate changes, rebuild (1.2) and rerun.
 
-### C. Requires database or security approval
-In the founder's priority order:
-1. #62 migrations 0 and 0b;
-2. the #74 branding migration;
-3. #48 (migration first, then code; reverted out of the candidate);
-4. stage 1 with the Denver mapping (then `venue_time_zones`);
-5. #49 workflow activation and image digests.
+## 3. Release sequence (each step needs its approval; stop on any failure)
+1. **Preconditions:**
+   - the E2E gate (section 2) passes;
+   - the independent security review of D2–D4 is complete;
+   - code-owner approvals cover all 17 heads.
+2. **Preparation (founder):**
+   - confirm a point-in-time restore point;
+   - confirm Supabase → Project Settings → Integrations → GitHub has "Deploy to production" **off** or is not connected (security packet, section 7);
+   - re-read the D2/D3 preflight hashes (read-only);
+   - re-check the event and open-brief lists against the D5 mapping (read-only).
+3. **D1** (#48 migration). The deployed app doesn't call it yet.
+4. **Code:**
+   - run `rebuild-rc.sh`, then merge with a merge commit;
+   - Vercel builds production;
+   - run `release/verify-deploy.sh 7b5b37e <merge> <deployed sha>`, which must report VERIFIED;
+   - check that the deployment is Ready with no runtime errors.
+5. **D2, then D3.** Run #62's post-release checks: role-by-role and read-only SQL.
+6. **D4**, then a branding read-only check.
+7. **D5**, then a read-only zone check.
+8. **Switches:** one key at a time, with approval: Preview → acceptance by the affected roles → Production. Record each in the activation register.
+   - `access_admin` only after D2 and D3;
+   - `venue_time_zones` only after D5;
+   - `planner_readiness` stays off: `event_readiness()` isn't in V1.
+9. **V1 acceptance:** the founder runs the per-account walkthrough (stabilization audit §4) on production, then signs off "customer ready" in the register.
 
-### D. Incomplete or unsafe now
-- #59 and #57 offline;
-- #61 (cancellation fees pending legal review);
-- #56 rooms;
-- #34–#39 older stack;
-- #40 and #63 (superseded evidence);
-- #17, #28, #44, #45, #30: research, proposals and process. #44 is in the V1 definition of done; see section 8.
+**Not in V1:**
+- Stripe and billing (stay disabled until separately configured, reviewed and tested);
+- cancellation fees (pending legal review);
+- the items in section 6.
 
-## 2. The single release candidate (items 1, 2, 12)
-**#75 `claude/pilot-release-1` @ `323b1ac`** is test-only evidence. It is main plus, in order: #55, #62, #64, #52, #50, #58, #74, #53, #54, #60, #65, #76. #48 is merged then reverted, so it nets to zero.
-- **CI run 49657519716:** typecheck ✓, **274/274** unit and render tests, build compiled ✓ (76 pages).
-- **#76 CI:** 140/140, compiled ✓.
+## 4. Why no step exposes more financial information than today
+Exposure is measured at the database: what each account can read with its own sign-in through the API. The full evidence is in security packet sections 6 and 8.
+- **Today:** client finance is exposed to in-house technicians, the labor company and freelancers; crew pay is exposed to technicians (pre-existing).
+- **D1:** unchanged.
+- **Code deploy:** the UI already hides finance from technicians (fail closed); the database is unchanged.
+- **D2:** client finance closed.
+- **D3:** crew pay and notes closed.
+- **D4 and D5:** unchanged.
+- **Ordering:** each migration is one transaction, and D3 can't run before D2.
+- **Rollback:** today's app on the migrated database shows no new failures.
 
-**Conflict resolutions (all reviewed in #75):**
-- every resolution keeps #62's gates;
-- the finance gate calls match #62 file by file (billing 2, money 4, show page 6, quote request action 2, page 2, finance-access 3).
-
-**Final release merge:** `release/rebuild-rc.sh` rebuilds the candidate from main and the **approved** heads.
-- It refuses if any head differs from `approved-heads.txt`.
-- Each conflict takes the reviewed resolution from #75.
-- The result must be **byte-identical** to the tested #75 tree.
-- **Tested today:** the rebuild of all 12 heads reproduced `323b1ac` exactly ("VERIFIED: identical outside docs").
-- Any new commit on a PR means a new review, a new line in the heads file, a new #75 run, then the rebuild.
-
-## 3. Switches at release
-All are off. `MAVS_FEATURES` is not set in any Vercel environment today. The release changes no environment variable.
-
-## 4. Cross-account regression
-Full schema, fictional seed, local throwaway database; never the pilot. Details in the security packet, section 5.
-- **Finance reads** are closed for technicians, the labor company and freelancers; other accounts are unchanged.
-- **Write and pay suites:** identical to the approved results.
-- **Branding isolation:** 52/52 (also after 0 and 0b).
-- **Definer-function audit:** 24/24 with `search_path=""` and no anon execute.
-- **RLS:** on for all 14 sensitive tables, with no direct writes.
-- **App RPC compatibility** (443 calls):
-  - on today's schema, the only new unresolved calls are switch-gated or fail closed;
-  - today's main app on the migrated schema shows no new failures.
-
-## 5. Intermediate stages (item 5)
-No state widens exposure. The order S0 today → S1 app → S2 migration 0 → S3 0b → S4 branding narrows it at each step. Migration 0b alone is also safe. The table and evidence are in the security packet, section 6.
-
-## 6. Release steps (after approvals)
-1. **Prepare:**
-   - the founder confirms the point-in-time restore point;
-   - the founder confirms the Supabase GitHub integration has "Deploy to production" off (security packet, section 7);
-   - re-read #62's preflight hashes (read-only).
-2. Run `rebuild-rc.sh` on the approved heads. Then merge with a merge commit, through code-owner review, and Vercel deploys. Check that the deployment is Ready, with no runtime errors. **All switches stay off.**
-3. Apply migration 0, then 0b, each separately approved. Run #62's post-release checks.
-4. Apply the branding migration, separately approved.
-5. **Each switch,** one at a time with approval: Preview → acceptance on Preview → Production. Record it in the activation register.
-6. Record each applied migration as a file after #55.
-
-## 7. Rollback plan
+## 5. Rollback
 | What | First response | Then | Never |
 |---|---|---|---|
-| A switch misbehaves | Remove the key and redeploy the same build | Fix forward | — |
-| Code release | Vercel Instant Rollback to the `dd6f769` deployment | Revert PR `git revert -m 1` | — |
-| Migrations 0 / 0b | Forward-fix. The app rolls back on its own (tested). | Point-in-time restore only for data loss, by founder decision | Restoring the vulnerable permissions |
-| Branding migration | Switch off | Forward-fix; rollback draft only if the feature must go | — |
-| #55 | Revert (repository files only) | — | — |
+| A switch | Remove the key; redeploy the same build | Fix forward | — |
+| Code release | Vercel Instant Rollback to the `dd6f769` deployment | Revert PR (`git revert -m 1 <merge>`), reviewed | — |
+| D1 (#48) | Leave it: additive and harmless if unused | — | — |
+| D2 / D3 | Forward-fix; the app can roll back alone (tested) | Point-in-time restore only for data loss, by founder decision | Restoring the vulnerable permissions |
+| D4 branding | Switch off | Forward-fix; `company-branding.rollback-draft.sql` only to remove the feature (approval) | — |
+| D5 stage 1 | Forward-fix (rollback risk in the migration-drafts README) | — | — |
+| `landing_vision` | Switch off | — | — |
 
-## 8. Deferred features against the V1 roadmap (item 10)
-Checked against `roadmap.md`, "Definition of done for founder acceptance" and Tracks A–C. Each row needs a founder or director decision before it moves to post-release development.
+## 6. Outside V1 (post-release roadmap, in order)
+1. Stage 2: offer statuses and booking terms; rate on every offer.
+2. CSP report-only browser test → enforce → offline show-day (#59/#57).
+3. #61 reconciliation (cancellation fees once legal review is done).
+4. #56 rooms (stage 5).
+5. #34 company switching, which replaces the multi-company branding fallback.
+6. The rest of the #35–#39 advanced stack.
+7. `event_readiness()` for `planner_readiness`.
 
-| Deferred item | In the approved V1 definition? | Recommendation |
-|---|---|---|
-| #33 brand tokens | **Yes** (Release A) | Include, with the one-line test fix (section 1B) |
-| #48 show-notes guard | **Yes:** "merged after approval **or explicitly deferred**" | Its own window right after 0/0b (migration then code), or an explicit deferral |
-| #44 landing vision | **Yes:** "merged, headline optional" | Revalidate against main, then founder review. Not in this candidate. |
-| E2E clean run (#49) | **Yes:** "one clean run" | Blocked (item 7, section 10). The alternative is the founder-run manual acceptance. |
-| Stage 1 time zones + #65 | Track A "incomplete workflows" (done or accepted out of scope) | Next database window after branding |
-| Stage 2 offer statuses and terms; rate on every offer | Track C P1 (after Release A) | Post-V1 |
-| #61 reconciliation / cancellation fees | No; pending legal review | Post-V1 |
-| #59 / #57 offline show-day | No (Track C) | Post-V1, after CSP enforce and E2E |
-| #56 rooms; #34–#39 advanced stack | No (Track B/C, ships off) | Post-V1. #34 replaces the multi-company branding fallback. |
-| Pin Node 22.x (`engines`) | Track A to-do | One-line PR before the final rebuild (recommended) |
-
-## 9. The director's items
-| # | Item | Status |
-|---|---|---|
-| 1, 2, 12 | Single candidate from approved heads; #75 stays evidence; rebuild and retest | Done (section 2). The final rebuild runs once heads are approved. |
-| 3 | Switches for the experience stack, #62 preserved | Done: #76 |
-| 4 | Security review priority 0 → 0b → branding | Packet ready for independent review |
-| 5 | No exposure at intermediate stages | Verified (section 5) |
-| 6 | #55 can't trigger migrations | Verified, plus one dashboard confirmation for the founder |
-| 7 | Image digests and live E2E | **Blocked** (section 10) |
-| 8 | Event lifecycle across accounts | Code and database review done; live click-through pending |
-| 9 | V1 activation register | Done |
-| 10 | Deferred features against V1 | Section 8; decisions needed |
-| 11 | Stripe disabled | Confirmed: `NEXT_PUBLIC_BILLING_ENABLED=false` in all Vercel environments, and no Stripe variables exist |
-
-## 10. Blocker: image digests and live E2E (item 7)
-- **What I tried:** a read-only GitHub Actions job resolving the seven digests by two methods. It would run only for a test-only PR (#75 + #49), with no secrets, a read-only token and $0 cost.
-- **Outcome:** this session's automatic safety check **refused** pushing it, as a workflow activation. Nothing was pushed and no workflow is active.
-- **Ways forward (founder's choice):**
-  - **(a) Founder approves running that job:** the proposal is ready as `e2e-digests.yml`, the job body exactly as described. A second person independently verifies with `tests/integration/verify-digests.sh`, as #49 requires.
-  - **(b) Founder allows `public.ecr.aws`** for this session's network (Claude settings → Capabilities). The digests are then resolved here, and CI verifies them.
-  - **(c) Founder or ChatGPT runs** the one-line resolution in #49's `REVIEW.md` on any machine with Docker.
-- **After that:** the founder approves activating `e2e.yml` (workflow_dispatch first) to get the clean run the V1 definition of done needs.
-
-## 11. v4 release sequence (supersedes section 6)
-1. **Prepare:**
-   - the founder confirms the restore point;
-   - the founder confirms Supabase "Deploy to production" is off;
-   - re-read preflight hashes (read-only);
-   - re-check the event and open-brief lists against the stage 1 mapping (read-only).
-2. **#48 migration** (approval): additive. The old app is unaffected.
-3. **Code:** run `rebuild-rc.sh` on the approved heads, then merge with a merge commit after code-owner review. Vercel deploys. Then run `verify-deploy.sh <#75 head> <merge> <deployed sha>`. All switches stay off.
-4. **Migration 0, then 0b** (approval; the order is enforced by 0b's preflight). Then #62's post-release checks.
-5. **Branding migration** (approval).
-6. **Stage 1 with the reviewed pilot mapping** (approval). Then `venue_time_zones`.
-7. **Switches,** one at a time: Preview → acceptance → Production. Record each in the register.
-8. **V1 acceptance:** the founder runs the per-account walkthrough. The E2E clean run happens once the digest job and E2E activation are approved.
-
-**Rollback (section 7) also covers:**
-- **#48:** revert the code; the function stays and is harmless.
-- **Stage 1:** forward-fix (its rollback risk is in the migration-drafts README).
-- **`landing_vision`:** switch off.
+## 7. Open items needing decisions
+1. **ChatGPT:**
+   - review of the exact `e2e-digests.yml` (blob `eddb963`), requested on #12;
+   - fresh security review of #62 `b3ecd32` (strict order), then D2–D4 as a whole;
+   - review of `e2e.yml` before its separate activation.
+2. **Founder:**
+   - the digest job runs after ChatGPT's review (already approved);
+   - activation of `e2e.yml` (separate);
+   - code-owner approvals;
+   - database approvals D1–D5;
+   - the Supabase "Deploy to production" confirmation;
+   - delete the leftover Preview variable `MAVS_CSP=report-only` on `claude/csp-report-only`.

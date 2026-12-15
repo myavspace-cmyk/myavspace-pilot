@@ -1,6 +1,8 @@
-# V1 feature activation register (2026-12-15, rev 2)
+# V1 feature activation register (2026-12-15, rev 3; follows the V5 release package)
 
 Each feature moves left to right through five gates. Each gate is a separate approval; nothing is ticked on someone's word without evidence.
+
+**Before any production deployment:** a clean E2E run (V5 package, section 2) is required.
 
 | Gate | Meaning | Evidence |
 |---|---|---|
@@ -47,7 +49,7 @@ Legend: ☐ not yet · — not needed · ⛔ blocked.
 
 ## Order constraints (enforced in the release steps)
 - **#48's migration** (additive) is applied before the code deploy, because the code calls it.
-- **Migration 0, then 0b, strictly:** 0b's preflight refuses unless 0 is applied exactly as reviewed. No intermediate state exposes more than today (security packet, section 6).
+- **Migration 0, then 0b, strictly:** 0b's preflight refuses unless 0 is applied exactly as reviewed. No intermediate state exposes more than today (security packet, section 6; V5 package, section 4).
 - **Stage 1** (time zones and the Denver mapping) is required before final V1 acceptance. `venue_time_zones` goes on after it.
 - **#64's switch** comes after both are applied. Before that, the screen shows no controls and refuses all changes.
 - **`venue_time_zones`** comes after stage 1; **`planner_readiness`** after `event_readiness()`.

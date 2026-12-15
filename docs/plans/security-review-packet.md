@@ -1,4 +1,4 @@
-# Security review packet: migrations 0, 0b, then company branding (2026-12-15)
+# Security review packet: V1 migrations (2026-12-15; sequence D1–D5 as in the V5 release package)
 
 **For independent review, in the founder's priority order (item 4).** Nothing has been applied anywhere real.
 All results are from a local throwaway Postgres with the full application schema and fictional seed data. Raw outputs are in [pilot-release-evidence/](pilot-release-evidence/).
@@ -66,7 +66,7 @@ Exposure is measured at the database: what each account can read through the API
 | S0 today (old app, today's database) | Exposed to technicians, the labor company and freelancers (pre-existing) | Exposed to technicians (pre-existing) | `read-rel_before`, `pay-rel_before` |
 | S1 new app, today's database | Database as S0. **App:** technicians are refused the money page and finance UI (fail closed while `sees_client_finance` is missing). | As S0 | unit and render tests |
 | S2 + migration 0 | **Closed** | As S0 (not widened) | `read-st_0`, `pay-st_0` |
-| S2′ (other order) 0b only | As S0 (not widened) | **Closed** | `read-st_b`, `pay-st_b` |
+| (0b before 0) | **Not possible:** 0b's preflight refuses unless 0 is applied as reviewed (section 8) | | `pay-strict` |
 | S3 0 + 0b | Closed | Closed | `read-rel_after`, `pay-rel_after` |
 | S4 + branding | Unchanged from S3 | Unchanged | branding 52/52 after 0 and 0b |
 | Rollback: old app on the S3 database | Closed (the database protects) | Closed | `rpccompat-main-on-after-schema`: no new failures |
@@ -78,7 +78,7 @@ Exposure is measured at the database: what each account can read through the API
 
 **Recommended order: S0 → S1 → S2 → S3 → S4.** App first gives the UI protection at once; migrations follow in the same window.
 
-**Note for reviewers:** 0b applies cleanly without 0, and the result is safe (row S2′). If strict ordering is wanted, a one-line preflight in 0b (`finance_access_grants` must exist) can be added. That would change #62's head, so it is the reviewer's call.
+**Strict order:** 0b refuses to run before 0 (section 8). The earlier test of 0b alone (`read-st_b`, `pay-st_b`) showed that even that order would not have widened exposure.
 
 ## 7. Merging #55 cannot apply migrations to production (item 6)
 - **What #55 contains:** 72 migration files whose versions exactly equal production's 72 applied versions (checked against `list_migrations`, read-only).
