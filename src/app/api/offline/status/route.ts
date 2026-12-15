@@ -10,6 +10,6 @@ export async function POST(req: Request) {
   let ids: string[] = [];
   try { const b = await req.json() as { events?: unknown }; ids = Array.isArray(b.events) ? b.events.map(String).slice(0, 20) : []; } catch { /* empty */ }
   const r = await offlineStatus(await createClient(), ids);
-  return new Response(JSON.stringify({ wipe: r.wipe, serverNow: Date.now() }), { status: r.status,
+  return new Response(JSON.stringify({ wipe: r.wipe, userId: r.userId ?? null, serverNow: Date.now() }), { status: r.status,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store, private" } });
 }

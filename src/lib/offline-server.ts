@@ -107,12 +107,12 @@ export async function loadSnapshot(sb: SupabaseClient, eventId: string, serverNo
 }
 
 /** Reconnect check: which stored copies must be wiped because this person can no longer see that show (or that day). */
-export async function offlineStatus(sb: SupabaseClient, eventIds: string[]): Promise<{ status: 200 | 401 | 503; wipe: string[] }> {
+export async function offlineStatus(sb: SupabaseClient, eventIds: string[]): Promise<{ status: 200 | 401 | 503; wipe: string[]; userId?: string }> {
   const { data: { user }, error } = await sb.auth.getUser();
   if (error || !user) return { status: 401, wipe: eventIds };                 // signed out: the device wipes everything
   const ids = eventIds.filter((x) => UUID.test(x)).slice(0, 20);
   const roles = await Promise.all(ids.map((e) => sb.rpc("event_role", { p_event: e }) as unknown as Promise<Q<string>>));
   if (failed(...roles)) return { status: 503, wipe: [] };                     // can't tell: keep until expiry, retry later
   const wipe = ids.filter((_, i) => !roles[i].data || roles[i].data === "planner");
-  return { status: 200, wipe: [...wipe, ...eventIds.filter((x) => !UUID.test(x))] };
+  return { status: 200, wipe: [...wipe, ...eventIds.filter((x) => !UUID.test(x))], userId: user.id };
 }

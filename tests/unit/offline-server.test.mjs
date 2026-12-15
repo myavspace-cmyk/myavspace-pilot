@@ -83,9 +83,9 @@ test("expiry uses the platform time zone (DST-safe): end of tomorrow + 12 h, cap
 });
 test("revocation on reconnect: signed out -> wipe all; no longer on a show (or planner) -> wipe it; lookup error -> keep (retry)", async () => {
   assert.deepEqual(await offlineStatus(sb({ user: null }), [EV]), { status: 401, wipe: [EV] });
-  assert.deepEqual(await offlineStatus(sb({ role: null }), [EV]), { status: 200, wipe: [EV] });
-  assert.deepEqual(await offlineStatus(sb({ role: "planner" }), [EV]), { status: 200, wipe: [EV] });
-  assert.deepEqual(await offlineStatus(sb({ role: "labor" }), [EV, "junk"]), { status: 200, wipe: ["junk"] });
+  assert.deepEqual(await offlineStatus(sb({ role: null }), [EV]), { status: 200, wipe: [EV], userId: "u1" });
+  assert.deepEqual(await offlineStatus(sb({ role: "planner" }), [EV]), { status: 200, wipe: [EV], userId: "u1" });
+  assert.deepEqual(await offlineStatus(sb({ role: "labor" }), [EV, "junk"]), { status: 200, wipe: ["junk"], userId: "u1" });
   assert.deepEqual(await offlineStatus(sb({ rpcOver: { event_role: bad } }), [EV]), { status: 503, wipe: [] });
 });
 
@@ -138,4 +138,53 @@ test("disabled by default: both the switch AND an enforced CSP are required; end
 });
 test("per-user request cap (per instance)", () => {
   const l = createUserLimiter(2); assert.deepEqual([l("u", 0), l("u", 1), l("u", 2), l("v", 3), l("u", 60_000)], [true, true, false, true, true]);
+});
+
+// ---- Offline page shell, service worker, cleanup ----
+import * as core from "../../public/offline/core.mjs";
+import { usableSnapshot } from "../../src/lib/offline-snapshot.ts";
+test("page core reads exactly what the app stores (same format), and cleans up the same way", async () => {
+  const kv = memoryKV(), st = new OfflineStore(kv); await st.bindUser("u1"); await st.save(snap(), 0);
+  const fresh = await core.readAll(kv, globalThis.crypto.subtle, { deviceNow: 1 * H });
+  assert.equal(fresh.length, 1); assert.equal(fresh[0].snapshot.phones.length, 1);
+  const later = await core.readAll(kv, globalThis.crypto.subtle, { deviceNow: 25 * H });
+  assert.deepEqual(later[0].snapshot.phones, []);
+  assert.deepEqual((await st.load(EV, { userId: "u1", deviceNow: 2 * H })).snapshot.phones, [], "phones gone from storage for both readers");
+  assert.deepEqual(await core.readAll(kv, globalThis.crypto.subtle, { deviceNow: 31 * H }), []); assert.equal(await st.raw(EV), undefined, "expired copy deleted by the page");
+  await st.save(snap(), 0); kv.m.delete("owner");
+  assert.deepEqual(await core.readAll(kv, globalThis.crypto.subtle, { deviceNow: 1 }), [], "no bound account: nothing shown, copy deleted");
+});
+test("page core and app agree on every display decision (parity)", () => {
+  const s = snap();
+  for (const [deviceNow, dl, el] of [[1, 0, 0], [25 * H, 0, 0], [31 * H, 0, 0], [-1, 0, 0], [H, 0, 49 * H], [H, 0, 2 * H]]) {
+    const a = usableSnapshot(s, { userId: "u1", deviceNow, downloadedAtDevice: dl, elapsedMs: el }), b = core.usable(s, { userId: "u1", deviceNow, downloadedAtDevice: dl, elapsedMs: el });
+    assert.deepEqual(b, a, JSON.stringify([deviceNow, dl, el]));
+  }
+  assert.deepEqual(core.usable(s, { userId: "u2", deviceNow: 0, downloadedAtDevice: 0 }), usableSnapshot(s, { userId: "u2", deviceNow: 0, downloadedAtDevice: 0 }));
+  assert.equal(core.SNAPSHOT_VERSION, 1);
+});
+test("service worker: scope /offline/ only, caches only the static shell, never API or data", () => {
+  const sw = readFileSync("public/offline/sw.js", "utf8");
+  assert.match(sw, /const SHELL = \["\/offline\/index\.html", "\/offline\/app\.mjs", "\/offline\/core\.mjs", "\/offline\/styles\.css"\];/);
+  assert.match(sw, /!SHELL\.includes\(u\.pathname\)\) return;/); assert.doesNotMatch(sw, /\/api\//);
+  assert.match(readFileSync("src/app/events/[id]/day/SaveOffline.tsx", "utf8"), /register\("\/offline\/sw\.js", \{ scope: "\/offline\/" \}\)/);
+});
+test("offline page: strict own policy, outside the nonce middleware, no HTML injection, wipes on sign-out/switch/off", () => {
+  const cfg = readFileSync("next.config.ts", "utf8");
+  assert.match(cfg, /source: "\/offline\/:path\*"/); assert.match(cfg, /default-src 'none'; script-src 'self'; style-src 'self'/);
+  assert.match(readFileSync("src/proxy.ts", "utf8"), /brand\/\|offline\/\)\.\*\)/);
+  const app = readFileSync("public/offline/app.mjs", "utf8") + readFileSync("public/offline/index.html", "utf8");
+  assert.doesNotMatch(app, /innerHTML|insertAdjacentHTML|document\.write|<script>[^<]/);
+  assert.match(app, /if \(r\.status === 401 \|\| r\.status === 404\) \{ await wipeAll\(kv\); return; \}/);
+  assert.match(app, /if \(b\.userId && b\.userId !== \(await kv\.get\("owner"\)\)\) \{ await wipeAll\(kv\); return; \}/);
+});
+test("disabled by default end to end: layout purges devices when off; Save control only when on; status reports the account", () => {
+  assert.match(readFileSync("src/app/layout.tsx", "utf8"), /<OfflineCleanup enabled=\{offlineEnabled\(\)\} \/>/);
+  const c = readFileSync("src/app/OfflineCleanup.tsx", "utf8"); assert.match(c, /if \(!enabled\) \{ void purgeOfflineDevice\(\); return; \}/);
+  assert.match(c, /if \(b\.userId && b\.userId !== owner\) \{ await purgeOfflineDevice\(\); return; \}/);
+  assert.match(readFileSync("src/lib/offline-idb.ts", "utf8"), /indexedDB\.deleteDatabase\(OFFLINE_DB\)/);
+  assert.match(readFileSync("src/app/events/[id]/day/page.tsx", "utf8"), /\{offlineEnabled\(\) && <SaveOffline eventId=\{id\} \/>\}/);
+});
+test("status tells the device which account is signed in (account-switch wipe)", async () => {
+  assert.deepEqual(await offlineStatus(sb({ role: "labor" }), [EV]), { status: 200, wipe: [], userId: "u1" });
 });

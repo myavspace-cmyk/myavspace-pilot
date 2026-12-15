@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import Shell, { Chip, fmtDate, fmtTime } from "@/app/Shell";
 import { requireUser } from "@/lib/session";
+import { offlineEnabled } from "@/lib/offline-gate";
+import SaveOffline from "./SaveOffline";
 
 // Show Day: crew, check-in, open spots, gear and rentals for one day of a show, on one page.
 // For production office staff and labor coordinators (outside labor companies see only their own crew).
@@ -124,6 +126,7 @@ export default async function ShowDay({ params, searchParams }: { params: Promis
         <Link href={`/events/${id}`} className="small mut">← {ev.name}</Link>
         <h1 style={{ marginTop: 6 }} data-testid="day-title">Show day · {dayLabel(date)}</h1>
         <p className="sub">{[ev.venue, ev.city].filter(Boolean).join(", ")}{date === t ? " · Today" : ""}</p></div></div>
+      {offlineEnabled() && <SaveOffline eventId={id} />}
       <div className="tabs" data-testid="day-tabs" style={{ flexWrap: "wrap" }}>
         {dayList.map((d) => <Link key={d} href={`/events/${id}/day?date=${d}`} className={d === date ? "on" : ""} data-testid="day-tab">
           {dayLabel(d)}{d === prep ? " · prep" : d === ret ? " · return" : ""}</Link>)}
