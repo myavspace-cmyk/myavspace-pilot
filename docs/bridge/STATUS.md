@@ -26,20 +26,41 @@ Every hour, and on demand by a coordinator, a tiny read-only workflow:
   "stopped": false, "complete": true, "errors": [], "dispatch_ok": true }
 ```
 
-**Rule for ChatGPT before each dispatch.** Use the `claude-status:v1` comment on #12 only if all of these hold:
-1. **Author:** `github-actions[bot]`, posted through the `github-actions` app (anyone can type the marker).
-2. **Fresh:** `generated_at` is within 75 minutes.
-3. **Complete:** `complete: true`.
-4. **Allowed:** `dispatch_ok: true`, which requires the workflow to be active, ChatGPT tasks enabled, a non-zero limit and `remaining > 0`.
+**Rule for ChatGPT before each dispatch.** Dispatch only if every check passes; otherwise don't dispatch, and record the reason on #12.
 
-If any of these fails, don't dispatch; record the reason on #12. The gate itself still enforces every control, so a stale status can't bypass anything.
+1. **Find the comment:** the status comment on #12 whose body **ends with** `<!-- claude-status:v1 -->` and is authored by `github-actions[bot]` (`user.type` `Bot`). If `performed_via_github_app.slug` is visible, it must be `github-actions`.
+2. **Verify the run:** fetch `GET /repos/myavspace-cmyk/myavspace-pilot/actions/runs/<generated_by_run>`. It must have all of these:
+   - `path` is `.github/workflows/claude-status.yml`;
+   - `event` is `schedule` or `workflow_dispatch`;
+   - `head_branch` is `main`;
+   - `head_sha` equals the JSON's `head_sha`;
+   - the comment's `updated_at` falls between the run's `run_started_at` and `run_started_at` + 10 minutes.
+   This check binds the comment to the trusted workflow even if a connector doesn't show the app field.
+3. **Freshness:** `generated_at` is within 75 minutes.
+4. **The JSON says it's safe:** `complete`, `controls.config_valid`, `idle` and `dispatch_ok` are all `true`.
+   - `dispatch_ok` requires all of these:
+     - the workflow is active;
+     - ChatGPT tasks are enabled;
+     - the limit is not 0;
+     - `remaining > 0`;
+     - no active reservation;
+     - nothing in progress or queued;
+     - valid configuration: well-formed JSON, the dispatch identity `myavspace-cmyk` among the coordinators, Issue #12 among the task issues, and a whole-number limit.
+
+**Connector self-check (ChatGPT, once).** Fetch reservation comment `7742031401` and run `49589968767`, then confirm the connector shows these values:
+- the comment: `user.login`, `user.type` and `performed_via_github_app.slug` (`github-actions[bot]`, `Bot`, `github-actions`);
+- the run: `path`, `event`, `head_branch`, `head_sha` and `run_started_at`.
+
+The REST API returns all of these (checked 2026-12-15). If the connector hides `performed_via_github_app`, step 2 is still enough: no other workflow can make its run carry this workflow's path.
 
 **Safety:**
 - **Permissions:** none at the top level. The job has `actions: read` (workflow state and run status) and `issues: write` (only to edit its own comment).
 - **No secrets.**
 - **No untrusted code:** it checks out the trusted commit, sparsely, with no persisted credentials.
-- **Triggers:** schedule and manual only (coordinator-gated), with a 5-minute timeout.
+- **Triggers:** schedule and manual only (coordinator-gated), with a 5-minute timeout. It runs **only on `main`**: a manual run started on another branch is skipped, so only trusted code runs.
 - **Never counted:** the comment can never contain the reservation marker (checked before posting), so it is never counted as a task. It carries `<!-- no-claude -->`.
+- **Never mistaken for another comment:** the status marker is the comment's last line. The workflow, and ChatGPT, select only bot comments that end with it, so a report quoting the marker is never picked.
+- **Next free slot:** after the (used − limit + 1)-th oldest reservation expires. This is correct when the owner lowers the limit below current usage; with limit 0 there is no slot.
 - **Cost:** $0 on this public repository (about 24 runs of roughly 20 seconds a day).
 
 **Activation:** merging the PR is a workflow change, so it needs code-owner review and owner approval. The schedule runs only from main. To stop it, disable the workflow.

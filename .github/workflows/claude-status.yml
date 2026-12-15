@@ -16,7 +16,11 @@ concurrency:
   cancel-in-progress: true
 jobs:
   status:
-    if: github.event_name == 'schedule' || contains(fromJSON(vars.CLAUDE_COORDINATORS || '["myavspace-cmyk"]'), github.actor)
+    # Trusted code only: schedules always run main; manual runs must also be on main (workflow_dispatch lets the caller
+    # pick a branch, and github.sha would then be that branch's commit).
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || contains(fromJSON(vars.CLAUDE_COORDINATORS || '["myavspace-cmyk"]'), github.actor))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -35,6 +39,9 @@ jobs:
           REPO: ${{ github.repository }}
           ISSUE: "12"
           RUN_ID: ${{ github.run_id }}
+          HEAD_SHA: ${{ github.sha }}
+          # Who ChatGPT's task comments are posted as (connector on the founder's account); must be a coordinator.
+          DISPATCH_LOGIN: myavspace-cmyk
           # The same expressions and defaults as .github/workflows/claude.yml (checked by claude-tests/status-tests.py).
           APPS: ${{ vars.CLAUDE_COMMENT_APPS || '[""]' }}
           DAILY_LIMIT_RAW: ${{ vars.CLAUDE_DAILY_TASK_LIMIT || '6' }}
@@ -57,18 +64,19 @@ jobs:
             echo "- Workflow: **$(jq -r .workflow.state "$s")** · ChatGPT tasks enabled: **$(jq -r .controls.chatgpt_tasks_enabled "$s")** · Daily limit: **$(jq -r .usage.limit "$s")**"
             echo "- Used in the last 24 h: **$(jq -r .usage.used "$s")** · Remaining: **$(jq -r .usage.remaining "$s")** · Next free slot: $(jq -r '.usage.next_slot_at // "now"' "$s")"
             echo "- Active reservations: **$(jq -r '.active_reservations | length' "$s")** · Runs in progress / queued: $(jq -r '"\(.runs.in_progress) / \(.runs.queued)"' "$s")"
+            echo "- Idle (no active reservation, nothing running or queued): **$(jq -r .idle "$s")** · Configuration valid: **$(jq -r .controls.config_valid "$s")**$(jq -r 'if .controls.config_valid then "" else " (" + (.controls.config_errors | join("; ")) + ")" end' "$s")"
             echo "- **Dispatch OK: $(jq -r .dispatch_ok "$s")**$(jq -r 'if .complete then "" else " (incomplete: " + (.errors | join(", ")) + ")" end' "$s")"
             echo
-            echo "Verify before trusting: author \`github-actions[bot]\` via the \`github-actions\` app, and \`generated_at\` within 75 minutes."
+            echo "Verify before trusting (docs/bridge/STATUS.md): author \`github-actions[bot]\`, body ends with the status marker, \`generated_by_run\` is a run of \`.github/workflows/claude-status.yml\` on main at \`head_sha\`, and \`generated_at\` within 75 minutes."
             echo
             echo '```json'; jq . "$s"; echo '```'
             echo
             echo "<!-- no-claude -->"
-            echo "<!-- claude-status:v1 -->"
+            printf '%s' "<!-- claude-status:v1 -->"
           } > "$RUNNER_TEMP/body.md"
           # Never write the reservation marker (the gate counts it).
           ! grep -qF '<!-- claude-reservation:v1' "$RUNNER_TEMP/body.md"
           id=$(gh api --paginate "repos/$REPO/issues/12/comments?per_page=100" --jq '.[] | select(.user.login == "github-actions[bot]"
-                and (.performed_via_github_app.slug // "") == "github-actions" and (.body | contains("<!-- claude-status:v1 -->"))) | .id' | head -1)
+                and (.performed_via_github_app.slug // "") == "github-actions" and (.body | endswith("<!-- claude-status:v1 -->"))) | .id' | head -1)
           if [ -n "$id" ]; then gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@"$RUNNER_TEMP/body.md" --jq '.html_url'
           else gh api -X POST "repos/$REPO/issues/12/comments" -F body=@"$RUNNER_TEMP/body.md" --jq '.html_url'; fi
