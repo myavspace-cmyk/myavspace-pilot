@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { featureOn } from "@/lib/flags";
+import { clashesFor, clashText, waitingFor } from "@/lib/booking-protection";
 import { Chip, fmtDate, fmtTime, money } from "./Shell";
 import { COMPLETION, type Pro } from "@/lib/pro";
 import { effectiveCall, quizActions, upcomingCalls, waitingOffers, type CallChange, type QuizRow } from "@/lib/freelancer-home";
@@ -10,7 +12,7 @@ import "./fhome.css";
 type Act = { kind: string; title: string; event_name: string; link: string; due: string | null };
 type Ev = { id: string; name: string; venue: string; city: string; start_date: string; end_date: string; status: string };
 type W = { hours: number; status: string };
-type Offer = { id: string; status: string; event_id: string; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean;
+type Offer = { id: string; status: string; event_id: string; sent_at?: string | null; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean;
   staffing_requests: { position: string; work_date: string; call_time: string; hours: number } | null; events: { name: string; venue: string; city: string } | null;
   worked_hours: W | W[] | null };
 type Change = CallChange & { offer_id: string };
@@ -30,7 +32,7 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
   /** True when the platform clock (pilot_today) could not be read and `today` is the fallback date. */
   todayFallback?: boolean; unread: number | null }) {
   const [offersQ, changesQ, invsQ, appsQ, slugQ, quizQ] = await Promise.all([
-    sb.from("offers").select("id, status, event_id, call_time, hours, location, change_pending, staffing_requests(position, work_date, call_time, hours), events(name, venue, city), worked_hours(hours, status)", { count: "exact" })
+    sb.from("offers").select("id, status, event_id, sent_at, call_time, hours, location, change_pending, staffing_requests(position, work_date, call_time, hours), events(name, venue, city), worked_hours(hours, status)", { count: "exact" })
       .eq("freelancer_id", userId).in("status", ["sent", "confirmed"]),
     sb.from("call_changes").select("offer_id, prev_call, prev_hours, prev_location, new_call, new_hours, new_location, reason").eq("response", "pending"),
     sb.from("crew_invoices").select("id, number, total, status, created_at, paid_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(4),
@@ -59,6 +61,16 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
   const next = upcoming[0] ?? null;
   // Every offer still waiting for an answer, including ones whose date has passed: they stay answerable in Schedule.
   const pending = waitingOffers(rows, today);
+  // Booking protection (ships disabled): clashes with the person's own calls, other offers and availability marks.
+  const protect = featureOn("booking_protection");
+  const availMarks = new Map((pro?.availability?.dates ?? []).map((d) => [d.d, d.kind]));
+  const offerNote = (r: (typeof rows)[number]) => {
+    const clashes = clashesFor({ key: r.id, title: r.title, date: r.date, time: r.callKnown ? r.time : null, hours: r.callKnown ? r.hrs : null, status: "sent" },
+      rows.map((x) => ({ key: x.id, title: x.title, date: x.date, time: x.callKnown ? x.time : null, hours: x.callKnown ? x.hrs : null, status: x.status })), availMarks);
+    return (<div className="small" data-testid="offer-protection"><span>Not booked until you confirm. {waitingFor(r.sent_at ?? null, Date.now()) ?? ""}</span>
+      {err.profile && <span className="mut" data-testid="avail-error"> Couldn&apos;t check your availability dates.</span>}
+      {clashes.length > 0 && <span className="fh-clash" role="status" data-testid="offer-clashes" style={{ display: "block", color: "var(--red)" }}>{clashes.map((c) => clashText(c, fmtDate, fmtTime)).join(" · ")}</span>}</div>);
+  };
   const awaiting = rows.filter((r) => r.worked?.status === "submitted");
   const invoices = (invsQ.data ?? []) as Inv[];
   const applications = (appsQ.data ?? []) as unknown as App[];
@@ -150,7 +162,7 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
         <section className="box sec" data-testid="pending-offers" aria-labelledby="fh-offers-h">
           <div className="bh"><h2 id="fh-offers-h">Booking offers</h2>{!err.offers && <span className={`chip fh-count${pending.length ? " fh-count-on" : ""}`}>{pending.length}</span>}<Link className="small fh-more" href="/schedule?v=agenda">Answer in Schedule</Link></div>
           {err.offers ? <LoadError what="your booking offers" /> : pending.length === 0 ? <div className="empty">No offers waiting. <Link href="/gigs">Browse open gigs</Link> or <Link href="/profile?tab=availability">update your availability</Link>.</div> : <div className="list">{pending.slice(0, 4).map((r) => (
-            <Link key={r.id} href="/schedule?v=agenda" className="hrow" data-testid="offer-row"><span><b>{r.title}</b><div className="small mut">{r.position} · {callLine(r)}</div></span><Chip s="sent" label={r.date < today ? "Offer · date passed" : "Offer"} /></Link>))}</div>}
+            <Link key={r.id} href="/schedule?v=agenda" className="hrow" data-testid="offer-row"><span><b>{r.title}</b><div className="small mut">{r.position} · {callLine(r)}</div>{protect && offerNote(r)}</span><Chip s="sent" label={r.date < today ? "Offer · date passed" : "Offer"} /></Link>))}</div>}
         </section>
 
         {calendar("main")}
