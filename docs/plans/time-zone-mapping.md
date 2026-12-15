@@ -27,3 +27,14 @@ The data comes from a read-only lookup of the pilot (`events`: name, venue, city
   - `create_brief` requires a zone. The app suggests one from the city, and the planner confirms it.
   - An event can't be created without a zone (verified: the insert is refused).
 - **Before running:** re-run the lookup. Any event created since this table was made must be added and reviewed.
+
+
+## Cedar Point Gala (`07b25c70`): venue check (2026-12-15)
+- **Recorded:** venue "The Granary Ballroom", city "Denver, CO". The pilot record has **no street address field**, only the venue name and city.
+- **Public sources:** web searches found **no venue named "The Granary Ballroom" in Denver**.
+  - The best-known "Granary" event venues are in **Salt Lake City, Utah** (Granary Live, 742 S 500 W; Granary Row, 330 S 700 W) and Edinburgh. Salt Lake City is also Mountain Time (`America/Denver`), the same zone.
+  - "Cedar Point" is best known as the amusement park in **Sandusky, Ohio** (Eastern, `America/New_York`).
+- **Conclusion:** the venue can't be confirmed from public sources and may be fictional pilot data. **Conflicting signals:** the record says Denver; the event name points to Ohio.
+- **Proposed zone:** `America/Denver`, consistent with the recorded city (and with Salt Lake City, should the venue actually be there).
+- **Before migration 1:** the planner or production company confirms the venue's real address. If it's in Ohio, the mapping becomes `America/New_York`.
+- **Pilot records were not changed.**
