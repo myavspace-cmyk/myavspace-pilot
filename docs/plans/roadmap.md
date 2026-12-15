@@ -172,3 +172,11 @@ Nothing is applied or installed. Per-migration preflight, tests and rollback: [d
 | Stages 1–6 | Executable SQL in `migration-drafts/`, applied in order on the full schema and tested. Open: Cedar Point venue confirmation (1); `btree_gist` installation approval (2); independent review per stage. |
 | Connected operations | The 7 app-side items are complete and disabled. Planner readiness (#50) matches the stage-4 `event_readiness()` output on the full schema. Gear-drafting defect A and guard B1 are in stage 4. |
 | Testing | `tests/fullschema/` harness (#49); #49 unblock steps (7 image digests + activation approval); consolidated [verification-checklist.md](verification-checklist.md). |
+
+## Stabilization round (2026-12-14, P1–P4)
+| Priority | Item | Status |
+|---|---|---|
+| P1 | #62 security review package | Atomic preflight (9 function and 6 policy hashes match production); forward-fix-only recovery; historical exposure review (13 finance activity entries possibly visible to 1 labor and 2 crew test accounts; no amounts; notifications and email clean). New finding: crew pay rates and private notes visible to colleagues → separate draft, **owner decision** |
+| P2 | Database integration | Local vs pilot differences documented (comments only, plus `admin_overview`); #55 history = production (72 records); stage files enter after #55; old/new app matrix: today's app works on all stages (431 calls checked); `create_brief` made transition-safe; `btree_gist` in the `extensions` schema |
+| P3 | #49 activation | 7 digest commands; file `.github/workflow-drafts/supabase-images.lock`; workflow review in `.github/workflow-drafts/REVIEW.md`. Stays inactive |
+| P4 | Stabilization | [stabilization-audit.md](stabilization-audit.md): dependency map, duplicates for owner decision, 0 broken links, account-by-account acceptance plan |
