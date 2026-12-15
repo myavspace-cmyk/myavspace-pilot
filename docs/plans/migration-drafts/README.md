@@ -19,7 +19,7 @@ Harness: `tests/fullschema/` in #49. `mkchain.sh <db> <N>` builds the seeded sch
 | 0 | `financial-privacy.migration-draft.sql` (#62) | — | 9 function + 6 policy hashes match production (read 2026-12-14); not already applied | — | **No rollback:** forward-fix only (restoring would re-open the gap) |
 | 1 | `1-time-foundation.sql` + `1-time-foundation.pilot-mapping.sql` (same transaction) | 0 | Every event has a reviewed zone (verified: a missing one stops it and leaves no trace) | **Cedar Point venue confirmation** | `call_time NOT NULL` can't return once TBD positions exist |
 | 2 | `2-booking.sql` | 1 | Backfilled spans may not overlap (unique conflict stops it) | **`btree_gist` installation** (into the `extensions` schema); the `pg_cron` job (written out but not created) | `expired`/`cancelled` must map back to `declined` |
-| 3 | `3-finance.sql` | 0, 2 | No show with >1 live final; no rental with >1 booked offer; no shift on >1 live labor invoice | — | Credit notes must be voided first |
+| 3 | `3-finance.sql` | 0, 0b, 2 | No show with >1 live final; no rental with >1 booked offer; no shift on >1 live labor invoice | — | Credit notes must be voided first |
 | 4 | `4-gear-readiness.sql` | 3 (order) | Approved quotes match their approved revision | — | Low (functions only, plus a guard trigger) |
 | 5 | `5-rooms.sql` | 4 (order) | — (backfill groups spellings by one rule) | — | Low: text `room` untouched |
 | 6 | `6-confidential-profiles.sql` | 3 | — | — | Security stage: **forward-fix only** (a rollback would lift confidentiality) |

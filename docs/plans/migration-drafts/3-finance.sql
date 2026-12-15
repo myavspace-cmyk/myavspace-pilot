@@ -143,7 +143,7 @@ create policy financial_adjustments_select on public.financial_adjustments for s
     when 'client' then public.sees_client_finance(event_id)
     when 'labor_invoice' then exists (select 1 from public.labor_invoices i where i.id = ref_id and (public.is_member(i.labor_org) or public.is_labor_coordinator(i.production_org)))
     when 'crew_pay' then exists (select 1 from public.offers o join public.staffing_requests r on r.id = o.request_id where o.id = ref_id
-                                 and (o.freelancer_id = (select auth.uid()) or (r.labor_org is not null and public.is_org_admin(r.labor_org))))
+                                 and (o.freelancer_id = (select auth.uid()) or (r.labor_org is not null and public.sees_crew_pay(r.labor_org))))   -- same rule as current pay (migration 0b)
     else false end);
 
 -- Backfill labor invoice items from existing invoices (voided invoices' items marked voided).
