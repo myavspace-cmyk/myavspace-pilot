@@ -1,0 +1,11 @@
+account                quotes inv    qrev  crev  qreq  activity money  tasks  notif 
+prod admin             2      1      1     1     1     5        1000.00 1      2     
+house tech             0      0      0     0     0     0        refused 0      2     
+house tech 2           0      0      0     0     0     0        refused 0      2     
+planner                1      1      1     1     1     5        1000.00 0      0     
+rival admin            0      0      0     0     0     0        refused 0      0     
+tech+rival admin       0      0      0     0     0     0        refused 0      2     
+tech+planner           1      1      1     1     1     5        1000.00 0      2     
+labor dept staff       2      1      1     1     1     5        1000.00 1      2     
+labor provider         0      0      0     0     0     0        refused 0      0     
+freelancer             0      0      0     0     0     0        refused 0      0     

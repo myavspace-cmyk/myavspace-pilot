@@ -16,4 +16,4 @@ FAIL pro_update() in app/pro/actions.ts: 0 matching functions
 FAIL sees_client_finance(p_event) in lib/finance-access.ts: 0 matching functions
 FAIL set_brief_time_zone(p_brief,p_time_zone) in app/requests/actions.ts: 0 matching functions
 FAIL set_org_branding(p_clear_logo,p_color,p_logo_path,p_org,p_slogan) in app/team/branding-actions.ts: 0 matching functions
-rel_before: 436 distinct app calls, 418 resolve to exactly one function, 18 fail
+rel_before: 443 distinct app calls, 425 resolve to exactly one function, 18 fail

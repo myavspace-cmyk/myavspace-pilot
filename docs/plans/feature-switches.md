@@ -22,6 +22,10 @@ Accepted by the project director as a temporary implementation (#12, 2026-12-14)
 | `access_admin` | #64 (stacked on #62) | Finance and pay access screens: grant and revoke with reasons, change history | `/team/access` (404 when off) and its Team link and actions | — | Migrations 0 and 0b applied |
 | `venue_time_zones` | #65 | Venue time zone picker in the planner flow; award asks for a zone first | The picker, the award prompt and their reads | — | Database stage 1 applied |
 | `company_branding` | #74 | Company logo, name, slogan and colour for company members; settings for company admins. **Standard feature, not a paid add-on: the switch is a rollout control only.** | The branded header, brand CSS and the Team branding settings | MyAVSpace branding for freelancers, multi-company members and the MAVS Admin area; watermark only on Home; semantic colours | Its migration for logos and settings (without it: company name with MyAVSpace colours) |
+| `production_home` | #26 via #76 | Production office dashboard; production page styling (`pd`) | The production home and `<main class="pd">` | Office-only pages refuse in-house technicians (protective) | — |
+| `crew_desk_home` | #29 via #76 | Crew desk for labor providers and the production labor department | That home | — | — |
+| `planner_home` | #31 via #76 | Planner home | That home | — | — |
+| `staff_home` | #32 via #76 | In-house technician home (own bookings) | That home | — | — |
 
 The same `src/lib/flags.ts` is in each PR. The files are identical, so they merge cleanly whatever the order. When a new key is added, the union of keys is kept.
 

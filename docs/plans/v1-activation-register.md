@@ -1,0 +1,49 @@
+# V1 feature activation register (2026-12-15)
+
+Each feature moves left to right through five gates. Each gate is a separate approval; nothing is ticked on someone's word without evidence.
+
+| Gate | Meaning | Evidence |
+|---|---|---|
+| **Code merged** | On main through code-owner review | Merge commit |
+| **Database ready** | Its migration is applied to the pilot, or it needs none | Migration file after #55, plus read-only checks |
+| **Enabled** | Its switch is on in Production (`MAVS_FEATURES`, or `MAVS_CSP` for the content security policy) | Vercel environment and a #12 record |
+| **Acceptance tested** | Each affected account was checked on Preview, and then Production, against [stabilization-audit.md](stabilization-audit.md) §4 | Record on #12 |
+| **Customer ready** | Founder sign-off: help text, support, no open blocker | Founder on #12 |
+
+**Status as of this commit:** nothing below has passed the first gate yet.
+- **Vercel today:** `MAVS_FEATURES` is not set and `NEXT_PUBLIC_BILLING_ENABLED=false` in every environment. No Stripe variables exist.
+- **Leftover to clean up:** `MAVS_CSP=report-only` on the Preview deployment of the `claude/csp-report-only` branch only, from the earlier test. It is marked "remove after testing", so the founder can delete it.
+
+Legend: ☐ not yet · — not needed · ⛔ blocked.
+
+## Release 1 (pilot V1)
+| Feature | PR | Switch | Database prerequisite | Code merged | Database ready | Enabled | Acceptance tested | Customer ready |
+|---|---|---|---|---|---|---|---|---|
+| Migration history (repository only) | #55 | — | — | ☐ | — | — | — | — |
+| **Client finance privacy** (security fix, always on) | #62 | — | Migration 0 | ☐ | ☐ | — (always on) | ☐ | ☐ |
+| **Crew pay and roster-note privacy** (security fix) | #62 | — | Migration 0b | ☐ | ☐ | — (always on) | ☐ | ☐ |
+| Finance and pay access screens | #64 | `access_admin` | 0 + 0b | ☐ | ☐ | ☐ | ☐ | ☐ |
+| Pay transparency | #52 | `pay_transparency` | — | ☐ | — | ☐ | ☐ | ☐ |
+| Show progress tracker | #50 | `show_progress` | — | ☐ | — | ☐ | ☐ | ☐ |
+| Planner readiness in the tracker | #50 | `planner_readiness` | `event_readiness()` (not drafted for release) | ☐ | ⛔ | ☐ | ☐ | ☐ |
+| Consistency checks; "Add as task" | #53 | `consistency_checks`, `check_tasks` | — | ☐ | — | ☐ | ☐ | ☐ |
+| Mobile change approvals | #54 | `change_approvals` | — | ☐ | — | ☐ | ☐ | ☐ |
+| Booking protection (warnings) | #60 | `booking_protection` | — | ☐ | — | ☐ | ☐ | ☐ |
+| Content security policy | #58 | `MAVS_CSP` | — | ☐ | — | ☐ (report-only first) | ⛔ browser test | ☐ |
+| Venue time zones | #65 | `venue_time_zones` | Stage 1 | ☐ | ☐ | ☐ | ☐ | ☐ |
+| **Dynamic company branding** | #74 | `company_branding` | Branding migration | ☐ | ☐ | ☐ | ☐ | ☐ |
+| Production dashboard (+ production page styling) | #26 + #76 | `production_home` | — | ☐ | — | ☐ | ☐ | ☐ |
+| Crew desk (labor provider and labor department) | #29 + #76 | `crew_desk_home` | — | ☐ | — | ☐ | ☐ | ☐ |
+| Planner home | #31 + #76 | `planner_home` | — | ☐ | — | ☐ | ☐ | ☐ |
+| In-house staff home | #32 + #76 | `staff_home` | — | ☐ | — | ☐ | ☐ | ☐ |
+| Office-page guard for in-house technicians (always on, protective) | #32 | — | — | ☐ | — | — | ☐ | ☐ |
+| Show notes lost-update guard | #48 | — (code and migration together) | #48 migration, applied **before** the code | ☐ | ☐ | — | ☐ | ☐ |
+
+**Stays off:** billing and Stripe. Not configured; needs separate setup, review and testing (founder direction, item 11).
+
+## Order constraints (enforced in the release steps)
+- **Migrations 0 and 0b** each close exposure on their own and work in either order. Neither intermediate state exposes more than today (see `pilot-release-package.md` §5).
+- **#64's switch** comes after both are applied. Before that, the screen shows no controls and refuses all changes.
+- **`venue_time_zones`** comes after stage 1; **`planner_readiness`** after `event_readiness()`.
+- **`company_branding`** works without its migration: company name with MyAVSpace colours, and settings say "available once the database update is applied".
+- **`MAVS_CSP`** goes report-only, then enforce, then `offline_showday` (post-V1).
