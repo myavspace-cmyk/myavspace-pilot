@@ -6,7 +6,7 @@
 // Fictional data created through the same RPCs the app uses; credentials only from the environment.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { as, must, skip as stackSkip, world, APP, runPassword, adminClient } from "./lib.mjs";
+import { as, must, skip as stackSkip, world, APP, runPassword, adminClient, withTz } from "./lib.mjs";
 
 const PHASE = process.env.OFFLINE_E2E_PHASE ?? "on";
 const skip = stackSkip || (process.env.OFFLINE_E2E !== "1" ? "offline E2E phase not enabled (OFFLINE_E2E=1)" : false);
@@ -23,7 +23,7 @@ before(async () => {
   const pilotToday = must(await A.rpc("pilot_today"), "pilot_today");
   for (const [key, name] of [["a", `E2E Offline A ${W.run}`], ["b", `E2E Offline B ${W.run}`]]) {
     const id = crypto.randomUUID();
-    must(await A.from("events").insert({ id, name, venue: "Hall O", city: "Chicago", start_date: pilotToday, end_date: pilotToday, planner_org: W.org.planner, production_org: W.org.production }), "event");
+    must(await A.from("events").insert(await withTz(A, { id, name, venue: "Hall O", city: "Chicago", start_date: pilotToday, end_date: pilotToday, planner_org: W.org.planner, production_org: W.org.production })), "event");
     const q = must(await PR.rpc("save_quote", { p_event: id, p_quote: null, p_title: "E2E", p_lines: [{ label: "Audio", qty: 1, rate: 100 }], p_tax: 0, p_valid: pilotToday, p_notes: "E2E", p_send: true }), "quote");
     must(await P.rpc("approve_quote", { p_quote: q }), "approve");
     must(await PR.rpc("create_staffing_request", { p_event: id, p_position: "A1 Audio Engineer", p_date: pilotToday, p_call: "07:00", p_hours: 10, p_headcount: 2 }), "position");

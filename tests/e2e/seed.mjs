@@ -1,7 +1,7 @@
 // Creates a fresh fictional world on the THROWAWAY stack: one account per supported role, the companies they belong to,
 // and shows at different dates. Accounts are created the way the product creates them (a pilot invite, then sign-up;
 // the auth trigger adds the profile, membership and roster link). Nothing here can reach the pilot (lib.mjs).
-import { adminClient, must, runPassword, RUN, uid } from "./lib.mjs";
+import { adminClient, must, runPassword, RUN, uid, withTz } from "./lib.mjs";
 
 const D = (n) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 export const ORG = { planner: uid(), production: uid(), production2: uid(), labor: uid(), vendor: uid() };
@@ -46,10 +46,10 @@ export async function seed() {
     if (r.dept) must(await admin.from("memberships").update({ department: r.dept }).eq("org_id", ORG[r.org]).eq("user_id", ids[k]), `dept ${k}`);
     if (r.staff) must(await admin.from("labor_roster").insert({ labor_org: ORG[r.org], user_id: ids[k], staff: true, rate_unit: "hour" }), `staff ${k}`);
   }
-  must(await admin.from("events").insert([
+  must(await admin.from("events").insert(await withTz(admin, [
     { id: EVENT.upcoming, name: `E2E Summit ${RUN}`, venue: "Hall A", city: "Chicago", start_date: D(5), end_date: D(6), planner_org: ORG.planner, production_org: ORG.production },
     { id: EVENT.past, name: `E2E Mixer ${RUN}`, venue: "Hall B", city: "Chicago", start_date: D(-5), end_date: D(-5), planner_org: ORG.planner, production_org: ORG.production },
-    { id: EVENT.other, name: `E2E Rival Show ${RUN}`, venue: "Hall C", city: "Denver", start_date: D(7), end_date: D(7), planner_org: ORG.planner, production_org: ORG.production2 },
-  ]), "events");
+    { id: EVENT.other, name: `E2E Rival Show ${RUN}`, venue: "Hall C", city: "Denver", _tz: "America/Denver", start_date: D(7), end_date: D(7), planner_org: ORG.planner, production_org: ORG.production2 },
+  ])), "events");
   return { ids, D };
 }

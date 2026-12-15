@@ -4,14 +4,14 @@
 // pinned by cross-company.e2e.mjs (KNOWN GAP). Fictional data only; loopback stack only.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { APP, as, must, skip as stackSkip, world, adminClient, runPassword, RUN } from "./lib.mjs";
+import { APP, as, must, skip as stackSkip, world, adminClient, runPassword, RUN, withTz } from "./lib.mjs";
 
 const skip = stackSkip || (process.env.FIN_FIX !== "1" ? "financial privacy fix not in this stack (FIN_FIX=1)" : false);
 let W, A, C = {}, ev, quote, inv, change, browser;
 before(async () => { if (skip) return; W = await world(); A = await adminClient();
   for (const k of ["planner", "productionAdmin", "laborDept", "warehouse", "inhouseTech", "otherProduction", "dualRole"]) C[k] = await as(W.email[k]);
   ev = crypto.randomUUID();
-  must(await A.from("events").insert({ id: ev, name: `E2E FinPriv ${RUN}`, venue: "Hall", city: "X", start_date: "2027-06-01", end_date: "2027-06-01", planner_org: W.org.planner, production_org: W.org.production }), "event");
+  must(await A.from("events").insert(await withTz(A, { id: ev, name: `E2E FinPriv ${RUN}`, venue: "Hall", city: "X", start_date: "2027-06-01", end_date: "2027-06-01", planner_org: W.org.planner, production_org: W.org.production })), "event");
   quote = must(await C.productionAdmin.rpc("save_quote", { p_event: ev, p_quote: null, p_title: "E2E", p_lines: [{ label: "Audio", qty: 1, rate: 1000 }], p_tax: 0, p_valid: "2027-06-01", p_notes: "", p_send: true }), "quote");
   must(await C.planner.rpc("approve_quote", { p_quote: quote }), "approve");
   inv = must(await C.productionAdmin.rpc("save_invoice", { p_event: ev, p_invoice: null, p_kind: "deposit", p_lines: [{ label: "Deposit", qty: 1, rate: 300 }], p_tax: 0, p_due: null, p_notes: "", p_send: true }), "invoice");

@@ -4,7 +4,7 @@
 //     part runs now. The database-level checks need the reviewed fix: GEAR_FIX=1 once migration 4 is in the stack.
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import { as, must, skip as stackSkip, world, adminClient, RUN } from "./lib.mjs";
+import { as, must, skip as stackSkip, world, adminClient, RUN, withTz } from "./lib.mjs";
 
 const fixSkip = stackSkip || (process.env.GEAR_FIX !== "1" ? "gear-drafting fix (migration 4) not in this stack (GEAR_FIX=1)" : false);
 let W, A, P, PR;
@@ -13,8 +13,8 @@ before(async () => { if (stackSkip) return; W = await world(); A = await adminCl
 
 async function show(tag) {
   const id = crypto.randomUUID(), d = "2027-04-20";
-  must(await A.from("events").insert({ id, name: `E2E gear ${tag} ${RUN}`, venue: "Hall", city: "X", start_date: d, end_date: d,
-    planner_org: W.org.planner, production_org: W.org.production }), "event");
+  must(await A.from("events").insert(await withTz(A, { id, name: `E2E gear ${tag} ${RUN}`, venue: "Hall", city: "X", start_date: d, end_date: d,
+    planner_org: W.org.planner, production_org: W.org.production })), "event");
   return id;
 }
 const sections = async (ev) => must(await A.from("gear_sections").select("source, line_no, label, quote_qty").eq("event_id", ev).order("source").order("line_no"), "sections");

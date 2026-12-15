@@ -49,3 +49,12 @@ export async function world() {
   const { readFileSync } = await import("node:fs");
   return JSON.parse(readFileSync(process.env.E2E_WORLD, "utf8"));
 }
+
+/** Event rows for inserts that work before and after migration stage 1 (events.time_zone, required, no default).
+ *  Adds the test zone only when the column exists and the row doesn't set one. Accepts one row or an array. */
+let tzColumn;
+export async function withTz(client, rows, zone = "America/Chicago") {
+  if (tzColumn === undefined) tzColumn = !(await client.from("events").select("time_zone").limit(0)).error;
+  const add = ({ _tz, ...r }) => (tzColumn && r.time_zone === undefined ? { ...r, time_zone: _tz ?? zone } : r);   // _tz: per-row hint
+  return Array.isArray(rows) ? rows.map(add) : add(rows);
+}

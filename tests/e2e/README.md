@@ -87,3 +87,34 @@ With `FIN_FIX=1`, `cross-company.e2e.mjs` also switches to the corrected matrix.
 These run after migrations 5 and 6. They follow the approved permissions:
 - **Rooms:** planner-owned agenda; production technical items and cues; crew and labor companies by room and department once advance access opens; append-only history.
 - **Confidential events:** per-company restrictions with reasons; offline copies off by default; redaction in the open-gigs marketplace; audit log.
+
+## Unblocking #49: exact remaining steps
+Nothing below can be done from the agent environment: the image registry is unreachable from it, and activating a workflow needs approval.
+
+1. **Resolve the 7 image digests** (any machine with Docker; about 5 minutes). For each line of `.github/workflow-drafts/supabase-images.lock`:
+   ```sh
+   docker buildx imagetools inspect public.ecr.aws/supabase/postgres:17.11.0.006 --format '{{json .Manifest.Digest}}'
+   # likewise kong:2.8.1, gotrue:v2.197.0, postgrest:v16.5, storage-api:v1.84.19, realtime:v2.147.1, edge-runtime:v1.77.8
+   ```
+   Replace each `PENDING` with the 64-hex digest.
+2. **Second, independent check of the digests** (a reviewer re-runs step 1 and compares). `image-lock.mjs` refuses PENDING, malformed, duplicate or unexpected entries.
+3. **Commit the lock file.** `.github/` is protected for agent PRs, so the founder's account commits it.
+4. **Owner approval to activate the workflow:** move `.github/workflow-drafts/e2e.yml` to `.github/workflows/e2e.yml`.
+   - The repo is **public**, so standard GitHub-hosted runners cost **nothing**.
+   - The workflow needs no secrets.
+   - Making it a **required** check is a separate ruleset decision; it can start as optional.
+5. **First run:** base suites only (no flags). Expect a few first-run fixes. The calls were checked statically, and the database side also passed the full-schema harness (`tests/fullschema/`).
+6. **Staged suites,** each after its migration is in the test stack:
+
+   | Flag | Migration |
+   |---|---|
+   | `FIN_FIX=1` | 0 |
+   | `BOOKING_SCHEMA=1` | 1–2 |
+   | `FIN_INTEGRITY=1` | 3 |
+   | `GEAR_FIX=1` | 4 |
+   | `ROOMS_SCHEMA=1` | 5 |
+   | `CONF_SCHEMA=1` | 6 |
+
+   For pre-merge review, an optional job step can apply `docs/plans/migration-drafts/*.sql` after `supabase start`. Not added yet: it changes the workflow.
+
+**Already handled:** event inserts go through `withTz()`, so the suites work both before and after stage 1 makes `events.time_zone` required.

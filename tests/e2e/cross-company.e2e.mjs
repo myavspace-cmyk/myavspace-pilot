@@ -4,14 +4,14 @@
 // and person must see none of its private records. Fictional data only; loopback stack only.
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import { as, must, skip, world, adminClient, RUN } from "./lib.mjs";
+import { as, must, skip, world, adminClient, RUN, withTz } from "./lib.mjs";
 
 let W, A, C = {}, ids = {};
 const ROLES = ["planner", "productionAdmin", "warehouse", "laborProvider", "freelancer", "freelancer2", "otherProduction", "vendorAdmin", "dualRole", "inhouseTech"];
 before(async () => { if (skip) return; W = await world(); A = await adminClient();
   for (const k of ROLES) C[k] = await as(W.email[k]);
   const ev = ids.event = crypto.randomUUID(), d = "2027-05-12";
-  must(await A.from("events").insert({ id: ev, name: `E2E XCo ${RUN}`, venue: "Hall", city: "X", start_date: d, end_date: d, planner_org: W.org.planner, production_org: W.org.production }), "event");
+  must(await A.from("events").insert(await withTz(A, { id: ev, name: `E2E XCo ${RUN}`, venue: "Hall", city: "X", start_date: d, end_date: d, planner_org: W.org.planner, production_org: W.org.production })), "event");
   ids.req = crypto.randomUUID();
   must(await A.from("staffing_requests").insert({ id: ids.req, event_id: ev, position: "A1", work_date: d, call_time: "08:00", hours: 8, headcount: 1, labor_org: W.org.labor, status: "filled" }), "position");
   ids.offer = crypto.randomUUID();
