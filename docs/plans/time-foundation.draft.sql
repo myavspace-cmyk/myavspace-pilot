@@ -86,3 +86,5 @@ alter table public.offers add column tbd_agreed_at timestamptz;
 -- call_span(date, time, numeric, text, text), assert_local_time, local_instants; drop columns events.time_zone,
 -- briefs.time_zone, staffing_requests.call_fold, offers.tbd_agreed_at. call_time NOT NULL can only be restored if no TBD
 -- positions exist (the rollback script checks and stops otherwise).
+
+-- Executable versions verified on the full schema: docs/plans/migration-drafts/1-time-foundation.sql and 2-booking.sql in PR #46.

@@ -124,3 +124,5 @@ revoke execute on function public.expire_offers(int) from public, anon, authenti
 
 -- ROLLBACK: drop triggers offer_span_sync, request_span_sync, event_tz_span_sync; drop table booking_spans; drop functions
 -- offer_span, offer_expired, expire_offers, trg_*_span; restore respond_offer from 20261201013149. btree_gist may stay.
+
+-- Executable versions verified on the full schema: docs/plans/migration-drafts/1-time-foundation.sql and 2-booking.sql in PR #46.
