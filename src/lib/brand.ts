@@ -25,8 +25,11 @@ export type OrgBranding = { org_id: string; primary_color: string | null; slogan
 //    members of their company): that company.
 //  - Members of more than one company: MyAVSpace, so no company's brand is ever shown next to another company's work.
 // Branding is used only if it belongs to that same company (defence in depth against a wrong row).
-export function resolveBrand(memberships: BrandMembership[], isPlatformAdmin: boolean, branding: OrgBranding | null): Brand {
-  if (isPlatformAdmin) return { ...PLATFORM, reason: "platform administrator" };
+// inAdminArea: a MAVS platform administrator viewing /admin. The administration area always keeps MyAVSpace
+// branding; elsewhere a platform administrator who also belongs to one company sees that company's branding.
+// Several companies: MyAVSpace branding until secure company switching (draft PR #34) ships.
+export function resolveBrand(memberships: BrandMembership[], inAdminArea: boolean, branding: OrgBranding | null): Brand {
+  if (inAdminArea) return { ...PLATFORM, reason: "MyAVSpace administration area" };
   const orgs = [...new Map(memberships.filter((m) => m.orgs).map((m) => [m.org_id, m.orgs!])).values()];
   if (orgs.length === 0) return { ...PLATFORM, reason: "freelancer" };
   if (orgs.length > 1) return { ...PLATFORM, reason: "member of several companies" };
@@ -101,7 +104,7 @@ export function brandCss(primary: string | null): string {
   const decl = (t: Tokens, theme: "light" | "dark") => {
     const bg = theme === "light" ? LIGHT_BG : DARK_BG;
     const soft = mix(bg, p, theme === "light" ? 0.1 : 0.2), tint = mix(bg, p, theme === "light" ? 0.06 : 0.12), peak2 = mix(bg, p, theme === "light" ? 0.18 : 0.3);
-    return `--pri:${t.pri};--prih:${t.prih};--prit:${t.prit};--pribg:${t.pribg};--onpri:${t.onpri};--wk-conf:${t.pri};` +
+    return `--pri:${t.pri};--prih:${t.prih};--prit:${t.prit};--pribg:${t.pribg};--onpri:${t.onpri};` +
       `--qz-pur:${t.pri};--qz-line:${t.prit};--qz-pur-h:${t.prih};--qz-pur-a:${t.prih};--qz-ink:${t.prit};--qz-soft:${soft};--qz-tint:${tint};` +
       `--peak1:${t.pribg};--peak2:${peak2};--peakline:${t.prit};--peakink:${t.prit}`;
   };

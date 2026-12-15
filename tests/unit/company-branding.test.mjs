@@ -11,7 +11,9 @@ const row = (o) => ({ org_id: D, primary_color: "#1f6feb", slogan: "Sound you ca
 
 test("who sees which brand", () => {
   assert.equal(resolveBrand([], false, null).kind, "platform");                                       // freelancer
-  assert.equal(resolveBrand([m(D, "production")], true, row()).kind, "platform");                    // platform admin
+  assert.equal(resolveBrand([m(D, "production")], true, row()).kind, "platform");                    // MAVS admin area
+  assert.equal(resolveBrand([m(D, "production")], false, row()).kind, "company");                    // same admin elsewhere
+  assert.equal(resolveBrand([], true, null).kind, "platform");
   for (const kind of ["production", "labor", "planner"]) {                                             // each company kind
     const b = resolveBrand([m(D, kind)], false, row());
     assert.deepEqual([b.kind, b.orgId, b.name, b.primary, b.slogan], ["company", D, "Test Productions", "#1f6feb", "Sound you can feel"]);
@@ -59,7 +61,7 @@ test("brand CSS: scoped to the company shell, light + dark, only hex values", ()
   assert.match(css, /^\.app\[data-brand=company\]\{--pri:#[0-9a-f]{6};/);
   assert.match(css, /html:root\[data-app-theme=dark\] \.app\[data-brand=company\]\{/);
   assert.match(css, /@media \(prefers-color-scheme:dark\)\{html:root:not\(\[data-app-theme=light\]\) \.app\[data-brand=company\]\{/);
-  const decl = "--pri:;--prih:;--prit:;--pribg:;--onpri:;--wk-conf:;--qz-pur:;--qz-line:;--qz-pur-h:;--qz-pur-a:;--qz-ink:;--qz-soft:;--qz-tint:;--peak1:;--peak2:;--peakline:;--peakink:";
+  const decl = "--pri:;--prih:;--prit:;--pribg:;--onpri:;--qz-pur:;--qz-line:;--qz-pur-h:;--qz-pur-a:;--qz-ink:;--qz-soft:;--qz-tint:;--peak1:;--peak2:;--peakline:;--peakink:";
   assert.equal(css.replace(/#[0-9a-f]{6}/g, ""), `.app[data-brand=company]{${decl}}html:root[data-app-theme=dark] .app[data-brand=company]{${decl}}` +
     `@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]) .app[data-brand=company]{${decl}}}` +
     ".app[data-brand=company] .qz-btn.pri{color:var(--onpri)}", "nothing but validated hex values is interpolated");
@@ -84,7 +86,7 @@ test("logo upload: PNG, JPEG or WebP by content, 512 KB max, SVG refused", () =>
 });
 test("shell wiring: off = today's header; watermark only on Home; per request, nothing stored in the browser", () => {
   const sh = readFileSync("src/app/Shell.tsx", "utf8"), br = readFileSync("src/app/Brand.tsx", "utf8");
-  assert.match(sh, /featureOn\("company_branding"\) \? await loadBrand\(sb, memberships, !!adm\) : null/);
+  assert.match(sh, /featureOn\("company_branding"\) \? await loadBrand\(sb, memberships, inAdmin\) : null/);
   assert.match(sh, /\{brand \? <BrandLogo brand=\{brand\} where="side" \/> : <div className="logo"><i><\/i>MyAVSpace <small>Pilot<\/small><\/div>\}/);
   assert.match(sh, /\{brand \? <BrandLogo brand=\{brand\} where="top" \/> : <div className="logo mlogo"><i><\/i>MyAVSpace<\/div>\}/);
   assert.match(sh, /\{brand\?\.kind === "company" && brand\.primary && <style data-testid="brand-style"/);
@@ -103,4 +105,19 @@ test("admin settings: switch-gated, admins only, validated before the database",
   assert.match(act, /upsert: false/);
   assert.match(page, /const admin = s\.memberships\.filter\(\(m\) => m\.role === "admin"\);/);
   assert.match(page, /featureOn\("company_branding"\) && brandOrgs\.length/);
+});
+
+test("semantic colours are never overridden: confirmed, pending, declined, cancelled, warnings, errors", () => {
+  for (const c of ["#8208c9", "#00ff00", "#ff0000", "#ffd400", "#000000", "#ffffff", "#123456"]) {
+    const css = brandCss(c);
+    for (const v of ["--green", "--greenbg", "--amber", "--amberbg", "--red", "--redd", "--redbg", "--wk-conf", "--wk-pend", "--wk-pend2", "--muted", "--ink", "--line", "--bg", "--card"]) {
+      assert.doesNotMatch(css, new RegExp(`${v}\\s*:`), `${c} must not set ${v}`);
+    }
+    assert.doesNotMatch(css, /border-radius|font-family|font-size/, "corners and typography stay as designed");
+  }
+});
+test("Shell: platform branding is decided by the admin area, not by who the person is", () => {
+  const sh = readFileSync("src/app/Shell.tsx", "utf8");
+  assert.match(sh, /const inAdmin = !!adm && active\.startsWith\("\/admin"\);/);
+  assert.doesNotMatch(sh, /loadBrand\(sb, memberships, !!adm\)/);
 });

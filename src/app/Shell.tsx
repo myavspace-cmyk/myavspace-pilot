@@ -71,9 +71,9 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   const adm = ((adminRows as { role: string; permissions: string[] }[] | null) ?? [])[0];
   const inAdmin = !!adm && active.startsWith("/admin");
   // Company branding (ships disabled: company_branding). Off: exactly today's MyAVSpace header. On: one company's
-  // logo, name, slogan and color for its members; MyAVSpace for freelancers, platform admins and multi-company members.
+  // logo, name, slogan and color for its members; MyAVSpace for freelancers, multi-company members and the MAVS Admin area.
   // Resolved per request from this session only (no client storage), so nothing carries over between accounts.
-  const brand: Brand | null = featureOn("company_branding") ? await loadBrand(sb, memberships, !!adm) : null;
+  const brand: Brand | null = featureOn("company_branding") ? await loadBrand(sb, memberships, inAdmin) : null;
   // Warehouse shows for production office staff (not in-house technicians).
   const prodOrg = memberships.find((m) => m.orgs.kind === "production")?.org_id;
   const { data: seesGear } = user && prodOrg ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false };
@@ -172,8 +172,8 @@ export function Chip({ s, label, testid }: { s: string; label?: string; testid?:
 
 // Company branding for the one company this person belongs to, or MyAVSpace. A missing table or logo (database update
 // not applied yet) falls back to the company name with MyAVSpace colors; nothing fails.
-async function loadBrand(sb: Awaited<ReturnType<typeof createClient>>, memberships: Membership[], isPlatformAdmin: boolean): Promise<Brand> {
-  const first = resolveBrand(memberships, isPlatformAdmin, null);
+async function loadBrand(sb: Awaited<ReturnType<typeof createClient>>, memberships: Membership[], inAdminArea: boolean): Promise<Brand> {
+  const first = resolveBrand(memberships, inAdminArea, null);
   if (first.kind !== "company" || !first.orgId) return first;
   const { data, error } = await sb.from("org_branding").select("org_id, primary_color, slogan, logo_path").eq("org_id", first.orgId).maybeSingle();
   if (error || !data) return first;
@@ -184,5 +184,5 @@ async function loadBrand(sb: Awaited<ReturnType<typeof createClient>>, membershi
     logo_url = signed?.signedUrl ?? null;
   }
   const b: OrgBranding = { org_id: row.org_id, primary_color: row.primary_color, slogan: row.slogan, logo_url };
-  return resolveBrand(memberships, isPlatformAdmin, b);
+  return resolveBrand(memberships, inAdminArea, b);
 }

@@ -5,6 +5,15 @@
 begin;
 do $pre$ begin
   if to_regclass('public.org_branding') is not null then raise exception 'PREFLIGHT: already applied'; end if;
+  if exists (select 1 from storage.buckets where id = 'org-logos') then raise exception 'PREFLIGHT: bucket org-logos exists'; end if;
+  if exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname like 'org_logos_%')
+    then raise exception 'PREFLIGHT: org_logos_* storage policies exist'; end if;
+  if to_regprocedure('public.is_member(uuid)') is null or to_regprocedure('public.is_org_admin(uuid)') is null
+     or to_regprocedure('public.safe_uuid(text)') is null or to_regprocedure('storage.foldername(text)') is null
+    then raise exception 'PREFLIGHT: is_member / is_org_admin / safe_uuid / storage.foldername missing'; end if;
+  if (select prosecdef from pg_proc where oid = 'public.is_member(uuid)'::regprocedure) is not true
+     or (select prosecdef from pg_proc where oid = 'public.is_org_admin(uuid)'::regprocedure) is not true
+    then raise exception 'PREFLIGHT: is_member / is_org_admin are expected to be security definer'; end if;
 end $pre$;
 
 create table public.org_branding (
@@ -49,5 +58,11 @@ create policy org_logos_read on storage.objects for select to authenticated
 create policy org_logos_write on storage.objects for insert to authenticated
   with check (bucket_id = 'org-logos' and public.is_org_admin(public.safe_uuid((storage.foldername(name))[1]))
               and name ~ '^[0-9a-f-]{36}/logo-[0-9]{10,13}\.(png|jpg|webp)$');
+-- Admins may delete their company's logos that are no longer in use (replaced or removed). The logo in use can't be
+-- deleted, so a company's header never points at a missing file. No update policy: uploads never overwrite.
+create policy org_logos_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'org-logos' and public.is_org_admin(public.safe_uuid((storage.foldername(name))[1]))
+         and not exists (select 1 from public.org_branding b where b.logo_path = storage.objects.name));
 commit;
--- Recovery: forward-fix. Removing it only returns everyone to MyAVSpace branding (the app falls back automatically).
+-- Recovery: turn the company_branding switch off first (everyone is back on MyAVSpace branding at once, no database
+-- change). Forward-fix any defect. company-branding.rollback-draft.sql removes it entirely if ever needed.
