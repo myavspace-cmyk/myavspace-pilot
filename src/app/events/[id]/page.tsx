@@ -9,6 +9,8 @@ import Changes, { changeTotals } from "./Changes";
 import PositionRequestForm from "./PositionRequestForm";
 import ShowProgress from "./ShowProgress";
 import ConsistencyChecks from "./ConsistencyChecks";
+import Rooms from "./Rooms";
+import { roomSummary } from "@/lib/rooms";
 import { consistencyChecks } from "@/lib/consistency";
 import { featureOn } from "@/lib/flags";
 import { showProgress, type Role as ProgressRole } from "@/lib/show-progress";
@@ -155,6 +157,12 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   type DeptRow = { av_departments?: { name: string } | { name: string }[] | null } | null;
   const deptOf = (x: DeptRow | DeptRow[] | undefined) => { const one = Array.isArray(x) ? x[0] : x; const d = one?.av_departments; return (Array.isArray(d) ? d[0]?.name : d?.name) ?? null; };
   const checksError = progressError || !!minQ?.error;
+  // Rooms (read-only, ships disabled): same audiences; planners see positions filled (they can't read bookings).
+  const roomsRole = featureOn("room_details") ? engineRole : null;
+  const roomsError = !!(reqs.error || (roomsRole !== "planner" && offers.error));
+  const rooms = roomsRole && !roomsError ? roomSummary({ role: roomsRole,
+    reqs: reqList.map((r) => ({ id: r.id, position: r.position, work_date: r.work_date, call_time: r.call_time, hours: Number(r.hours), headcount: r.headcount, status: r.status, room: r.room })),
+    offers: roomsRole === "planner" ? [] : offerList.map((o) => ({ request_id: o.request_id, status: o.status, location: o.location })) }) : null;
   const issues = checksRole && !checksError ? consistencyChecks({ eventId: id, start: e.start_date, end: e.end_date,
     reqs: reqList.map((r) => ({ id: r.id, position: r.position, work_date: r.work_date, hours: Number(r.hours), headcount: r.headcount, status: r.status, labor_org: r.labor_org,
       department: deptOf((r as unknown as { av_positions?: DeptRow }).av_positions) })),
@@ -177,6 +185,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
       </div>
       {progress && <ShowProgress p={progress} eventStatus={e.status} />}
       {checksRole && <ConsistencyChecks issues={issues} error={checksError} />}
+      {roomsRole && <Rooms s={rooms} error={roomsError} />}
       {progressRole && !progress && <div className="flash err small" role="alert" data-testid="progress-error">Show progress couldn&apos;t load. Refresh the page to try again.</div>}
       <Flash msg={sp.msg} err={sp.err} />
       {remember.length > 0 && e.end_date >= String(todayStr ?? "") && (
