@@ -8,7 +8,7 @@ import { saveNote } from "./actions";
 import { noteVersion } from "@/lib/note-version";
 
 type Show = { event_id: string; name: string; venue: string | null; city: string | null; start_date: string; end_date: string; my_role: string; positions: string | null; my_note: boolean; shared_notes: number };
-type Note = { event_id: string; went_well: string | null; improve: string | null; remember: string | null; shared: boolean };
+type Note = { event_id: string; went_well: string | null; improve: string | null; remember: string | null; shared: boolean; updated_at: string | null };
 type Shared = { author_name: string; went_well: string | null; improve: string | null; remember: string | null; updated_at: string };
 const ROLE: Record<string, string> = { planner: "Planner", production: "Production", labor: "Labor", freelancer: "Crew" };
 
@@ -20,7 +20,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
   const list = (shows ?? []) as Show[];
   // Only the notes for the shows listed, with an exact count: a missing note would show an empty form that overwrites it.
   const ids = list.map((x) => x.event_id);
-  const notesQ = ids.length ? await s.supabase.from("show_notes").select("event_id, went_well, improve, remember, shared", { count: "exact" }).eq("author", s.user.id).in("event_id", ids)
+  const notesQ = ids.length ? await s.supabase.from("show_notes").select("event_id, went_well, improve, remember, shared, updated_at", { count: "exact" }).eq("author", s.user.id).in("event_id", ids)
     : { data: [], error: null, count: 0 };
   const mine = notesQ.data;
   const mineErr = !!notesQ.error || (notesQ.count ?? (mine ?? []).length) > (mine ?? []).length;
