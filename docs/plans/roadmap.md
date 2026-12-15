@@ -121,11 +121,20 @@ The package will contain:
 | — | Profiles: verified work list, references, share links | DB proposal (`profiles-proposal.md`) | Review; migration approval |
 | #49 | E2E pipeline (now incl. booking-protection DB tests, skipped until schema exists) | Draft, inactive | 7 image digests; workflow approval |
 
-## Next app-only slices (from the connected-operations audit; each disabled by default)
-1. Planner readiness counts (#50 `show_progress`).
-2. "Add as task" from consistency checks (#53).
-3. Change → gear-plan check (after #61 categories).
-4. Rental returns at wrap.
-5. Rental and labor-invoice ledgers in #61.
+## Connected Event Operations cycle (2026-12-15): built, disabled
 
-Profiles DB work waits on proposal review.
+| Item | PR / switch | Status |
+|---|---|---|
+| Approved changes → gear-plan reconciliation | #61 `gear_reconciliation` | Built. Found that credit lines are drafted as gear and quote re-approvals don't update sections; DB fix proposed (package A2). |
+| Accepted rental costs → production view | #61 `change_reconciliation` | Built (admins and labor coordinators only). |
+| Labor invoice comparison | #61 `change_reconciliation` | Built: billed vs worked now vs client-approved; minimum call; duplicates; corrections after billing. |
+| Planner readiness | #50 `planner_readiness` | App built; needs `event_readiness()` (package A1). Unchanged view until then. |
+| Checks → tasks | #53 `check_tasks` | Built on the existing `save_task`; duplicate guard. |
+| Rental returns → wrap verification | #53 (`consistency_checks`) | Built: wrap page and event checks. |
+| Labor compensation ledger | #61 `change_reconciliation` | Built (labor company admins only). |
+| Consolidated DB review package | #46 | [db-architecture-review-package.md](db-architecture-review-package.md): migration order, security model, privacy matrix, verification, owner decisions. |
+
+**Next, pending approvals:**
+1. Independent DB review of the package.
+2. Owner decisions (package section 8).
+3. #49 activation, to run the isolated tests.

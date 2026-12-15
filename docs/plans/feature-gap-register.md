@@ -151,7 +151,12 @@ Priority key:
 - **Security and privacy:** Each department sees only its own data (existing RLS).
 - **Estimated complexity:** High
 - **Acceptance criteria:** Moving a session's time produces suggested crew-call and gear changes that a coordinator accepts or rejects.
-- **Status (2026-12-15):** Connected-operations audit ([audit-2026-12-15.md](audit-2026-12-15.md)): 9 gaps. 7 can use existing structures (change → gear check, rental costs, labor-invoice comparison, planner readiness counts, check → task, rental returns at wrap, labor compensation ledger); 2 need DB (call-change link, rooms).
+- **Status (2026-12-15, later):** the 7 app-side items from the connected-operations audit are built, all disabled.
+  - **#61 `gear_reconciliation`:** gear list vs approved scope.
+  - **#61 `change_reconciliation`:** production costs, labor-invoice comparison and crew pay vs billed.
+  - **#50 `planner_readiness`:** counts-only gear readiness; needs the proposed `event_readiness()`.
+  - **#53:** wrap verification, and checks → tasks (`check_tasks`).
+  - **DB review:** [db-architecture-review-package.md](db-architecture-review-package.md).
 - **Recommended priority:** P3 (Track C)
 
 ### 6. Financial connectivity
