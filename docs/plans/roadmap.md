@@ -203,5 +203,6 @@ Nothing is applied or installed. Per-migration preflight, tests and rollback: [d
 | Consistent crew-pay privacy | Migration 0b: one rule for production **and** labor companies (admin or labor department, plus payroll grant). Labor companies get the department setting; backfill and a join default keep today's access. Booking permissions unchanged. Stage 3 pay history follows the same rule. |
 | Concurrency | No double crew-invoice payment, grant/revoke races, immediate revocation (`payconcurrency.sh`) |
 | Access screens #64 | Crew-pay grants for labor companies too |
-| Next (no new approvals needed; ship disabled) | Stage 1 UI: venue time-zone picker and the "set the zone before awarding" prompt, behind a switch that goes on only after stage 1. Stage 2 UI: labels for `expired`/`cancelled` and the TBD agreement. |
+| Stage 1 UI | **Draft #65** (off, `venue_time_zones`): required venue zone with no default; awarding a request without a zone asks for one first. Switch on only after stage 1. |
+| Next (ships disabled) | Stage 2 UI: labels for `expired`/`cancelled` and the TBD agreement |
 | Waiting on environment | #49 image digests (`public.ecr.aws`); CSP browser verification (#58) and offline security tests (#57/#59) need the #49 stack |

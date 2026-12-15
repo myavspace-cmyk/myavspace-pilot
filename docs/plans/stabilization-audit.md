@@ -9,6 +9,7 @@ No unrelated features. Findings only; nothing has been closed, merged or deploye
 |---|---|---|---|
 | 1 | **#62** financial privacy: migrations 0 + 0b, app gates, [release package](financial-security-release.md) in #62 | main | Security; next for independent review |
 | 1a | **#64** finance and pay access screens (off) | #62 | Merge after #62; switch on after 0 and 0b are applied |
+| — | **#65** venue time zones in the planner flow (off) | main | Switch on only after database stage 1 |
 | 2 | **#55** migration history (72 files = production) | main | Must merge before any stage becomes a migration file |
 | 3 | **#46** register, roadmap, migration drafts 1–6 | main | Docs |
 | 4 | **#49** E2E pipeline | main | Inactive: needs 7 image digests plus activation approval |
