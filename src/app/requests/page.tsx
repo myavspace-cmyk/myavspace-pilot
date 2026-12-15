@@ -2,6 +2,7 @@ import Link from "next/link";
 import Shell, { Chip, fmtDate, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
+import { orgFinanceAccess } from "@/lib/finance-access";
 import { SERVICES } from "@/lib/services";
 import { answerRequest, closeBrief, saveListing, selectQuote, withdrawRequest } from "./actions";
 
@@ -28,6 +29,9 @@ export default async function Requests({ searchParams }: { searchParams: Promise
     </Shell>
   );
   if (kind !== "planner" && kind !== "production") return shell(<div className="empty">Quote requests are between event planners and production companies.</div>);
+  // Quote requests carry prices: not for in-house technicians. Fails closed.
+  if (kind === "production" && !(await orgFinanceAccess(s.supabase, m.org_id)).read)
+    return shell(<div className="empty" data-testid="requests-restricted">Quote requests are handled by your company&apos;s office staff.</div>);
 
   if (kind === "planner") {
     const { data } = await s.supabase.from("briefs")
