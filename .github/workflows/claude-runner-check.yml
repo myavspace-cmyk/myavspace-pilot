@@ -10,6 +10,7 @@ on:
       - .github/workflows/claude-runner-check.yml
       - .github/workflows/claude-security-selftest.yml
       - .github/workflows/ci.yml
+      - docs/bridge/**
       - .github/claude-tests/**
       - .github/claude-publish/**
       - vercel.json
@@ -117,6 +118,8 @@ jobs:
         run: |
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
           python3 .github/claude-tests/workflow-policy-tests.py .
+      - name: Coordination bridge (trigger gate, dedup, daily cap, machine-readable report)
+        run: python3 .github/claude-tests/bridge-tests.py .
       - name: End-to-end pipeline with the real step scripts (local origin, stubbed gh, no credentials)
         run: python3 .github/claude-tests/pipeline-tests.py .
       - name: Execution trace of the publisher (no agent-written code runs)
