@@ -1,0 +1,1 @@
+2026-12-15 ~23:10 UTC, production (vfegzpurhlsdansctrpl), read-only transaction, rolled back: ALL PREFLIGHTS PASSED (read-only) for D2 (migration 0), D3 (0b, apart from its strict-order check, which needs 0 applied first) and D4 (branding). D5 mapping: re-checked read-only the same day (7 events, 1 open brief, identical to the reviewed mapping).
