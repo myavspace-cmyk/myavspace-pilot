@@ -3,9 +3,11 @@ import { notFound } from "next/navigation";
 import Shell, { fmtDate, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
+import { featureOn } from "@/lib/flags";
+import { gearScopeCheck, type ScopeIssue } from "@/lib/gear-scope";
 import { addLine, addSection, applyKit, clearFlag, deleteSection, saveAsKit, setQty, setSectionStatus, setStatus, setWindow } from "./actions";
 
-type Section = { id: string; source: "quote" | "change" | "manual"; line_no: number | null; label: string; quote_qty: number | null; position: number;
+type Section = { id: string; source: "quote" | "change" | "manual"; quote_id: string | null; change_id: string | null; line_no: number | null; label: string; quote_qty: number | null; position: number;
   kit_id: string | null; suggested_kit: string | null; flag: "change" | "kit_filled" | null };
 type Line = { id: string; section_id: string; item_id: string; qty: number; status: string; note: string | null };
 type Avail = { item_id: string; item_name: string; needed: number; owned: number; elsewhere: number; available: number; short: number };
@@ -24,7 +26,7 @@ export default async function GearPage({ params, searchParams }: { params: Promi
   const [{ data: manage }, { data: win }, { data: secRaw }, { data: lineRaw }, { data: items }, { data: kits }, { data: avail }, { data: quotes }, { data: rentRaw }] = await Promise.all([
     sb.rpc("is_warehouse", { p_org: ev.production_org }),
     sb.from("event_gear").select("prep_days, return_days").eq("event_id", id).maybeSingle(),
-    sb.from("gear_sections").select("id, source, line_no, label, quote_qty, position, kit_id, suggested_kit, flag").eq("event_id", id).order("position"),
+    sb.from("gear_sections").select("id, source, quote_id, change_id, line_no, label, quote_qty, position, kit_id, suggested_kit, flag").eq("event_id", id).order("position"),
     sb.from("gear_lines").select("id, section_id, item_id, qty, status, note").eq("event_id", id),
     sb.from("inventory_items").select("id, name, quantity, active").eq("org_id", ev.production_org).order("name"),
     sb.from("kits").select("id, name, kit_items(item_id, qty)").eq("org_id", ev.production_org).order("name"),
@@ -58,6 +60,28 @@ export default async function GearPage({ params, searchParams }: { params: Promi
   const flagged = sections.filter((x) => x.flag).length;
   const empty = sections.filter((x) => !lines.some((l) => l.section_id === x.id)).length;
   const approved = (quotes ?? []).some((q) => q.status === "approved");
+  // Gear plan vs approved scope (ships disabled: gear_reconciliation). Read-only; any failed read shows an error, never "all clear".
+  const scopeOn = featureOn("gear_reconciliation");
+  const [sq, sc, sp2] = scopeOn ? await Promise.all([
+    sb.from("quotes").select("id, lines").eq("event_id", id).eq("status", "approved"),
+    sb.from("change_requests").select("id, title, change_revisions(rev_no, lines)").eq("event_id", id).eq("status", "approved"),
+    sb.from("av_positions").select("acronym, title"),
+  ]) : [null, null, null];
+  const scopeErr = scopeOn && !!(sq?.error || sc?.error || sp2?.error);
+  type Ln = { label: string; qty: number; rate: number };
+  const scope: ScopeIssue[] = scopeOn && !scopeErr ? gearScopeCheck({
+    sections: sections.map((x) => ({ ...x, hasGear: lines.some((l) => l.section_id === x.id) })),
+    approvedQuote: ((sq?.data ?? []) as { id: string; lines: Ln[] }[])[0] ?? null,
+    approvedChanges: ((sc?.data ?? []) as { id: string; title: string; change_revisions: { rev_no: number; lines: Ln[] }[] }[]).map((c) => ({ id: c.id, title: c.title,
+      lines: [...(c.change_revisions ?? [])].sort((a, b) => b.rev_no - a.rev_no)[0]?.lines ?? [] })),
+    positionNames: ((sp2?.data ?? []) as { acronym: string | null; title: string | null }[]).flatMap((p) => [p.acronym ?? "", p.title ?? ""]) }) : [];
+  const scopeText = (x: ScopeIssue) =>
+    x.kind === "qty_changed" ? `${x.label}: the approved quote now says ${x.now} (gear was drafted for ${x.was}).`
+    : x.kind === "line_changed" ? `${x.label}: this quote line is now "${x.now}". Check the gear still fits.`
+    : x.kind === "not_in_scope" ? `${x.label}: gear is planned but ${x.why === "quote_line_removed" ? "the line is no longer in the approved quote" : x.why === "quote_not_approved" ? "its quote is no longer the approved one" : "its change is no longer approved"}.`
+    : x.kind === "credit_drafted" ? `${x.label}: this is a credit or removal in an approved change, so it needs no gear.${x.alsoPlanned.length ? ` Check whether gear under ${x.alsoPlanned.join(", ")} should come off.` : ""}`
+    : x.kind === "crew_line" ? `${x.label}: looks like crew, not gear. Nothing to pull.`
+    : `Approved change "${x.title}" has ${x.lines} gear line${x.lines === 1 ? "" : "s"} but no sections on this list.`;
   const units = lines.reduce((a, l) => a + l.qty, 0);
   const byStatus = (st: string) => lines.filter((l) => l.status === st).length;
   const ORDER = ["planned", "pulled", "packed", "loaded", "returned", "damaged"];
@@ -72,6 +96,12 @@ export default async function GearPage({ params, searchParams }: { params: Promi
       </div></div>
       <Flash msg={sp.msg} err={sp.err} />
 
+      {scopeErr && <div className="flash err small" role="alert" data-testid="scope-error">Couldn&apos;t compare the gear list with the approved quote and changes. Refresh the page to try again.</div>}
+      {scope.length > 0 && (
+        <section className="box sec" data-testid="gear-scope" aria-labelledby="scope-h">
+          <div className="bh"><h2 id="scope-h">Gear list vs approved scope</h2><span className="small mut">{plural(scope.length, "thing")} to check · nothing changes automatically</span></div>
+          <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{scope.map((x, i) => <li key={i} data-testid={`scope-${x.kind}`}>{scopeText(x)}</li>)}</ul>
+        </section>)}
       <div className="grid g2 sec">
         <section className="box" data-testid="gear-summary">
           <div className="bh"><h2>Summary</h2></div>
