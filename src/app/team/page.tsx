@@ -78,6 +78,18 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
                 <div key={x.user_id} data-testid="member-row" data-name={pn.get(x.user_id)?.full_name ?? ""}>
                   <div className="li"><Avatar name={pn.get(x.user_id)?.full_name ?? "?"} /><b>{pn.get(x.user_id)?.full_name}</b>
                     <span className="row" style={{ gap: 4, flexWrap: "wrap" }}><span className="chip">{x.role}</span>{x.department && <span className="chip blue">{x.department === "labor" ? "Labor" : "Warehouse"}</span>}{inHouse && <span className="chip green" data-testid="in-house-chip">In-house crew</span>}</span></div>
+                  {m.orgs.kind === "labor" && x.role !== "admin" && (
+                    <div className="row" style={{ gap: 6, flexWrap: "wrap", margin: "0 0 10px 42px" }}>
+                      {/* Same rule as production companies: the labor department sees crew pay and private roster notes.
+                          Saving a department needs the reviewed database update (migration 0b); until then it is refused. */}
+                      <form action={setDepartment} className="row" style={{ gap: 4 }}>
+                        <input type="hidden" name="org" value={m.org_id} /><input type="hidden" name="user" value={x.user_id} />
+                        <select name="department" defaultValue={x.department ?? ""} aria-label="Crew pay access" data-testid="labor-department-select">
+                          <option value="labor">Crew coordinator (sees crew pay and notes)</option><option value="">No crew pay or notes</option>
+                        </select>
+                        <button className="btn sm" data-testid="save-labor-department">Save</button>
+                      </form>
+                    </div>)}
                   {m.orgs.kind === "production" && <>
                     <div className="row" style={{ gap: 6, flexWrap: "wrap", margin: "0 0 10px 42px" }}>
                       <form action={setDepartment} className="row" style={{ gap: 4 }}>
