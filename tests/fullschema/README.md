@@ -36,7 +36,11 @@ The #49 pipeline: a real Supabase stack (GoTrue sign-in, PostgREST, Storage), th
 
 ## Migration chain (stages 0–6)
 ```sh
-FIX0=<pr62>/docs/plans/financial-privacy.migration-draft.sql STAGES=<pr46>/docs/plans/migration-drafts ./mkchain.sh chain 6
+FIX0=<pr62>/docs/plans/financial-privacy.migration-draft.sql FIX0B=<pr62>/docs/plans/crew-compensation-privacy.migration-draft.sql \
+  STAGES=<pr46>/docs/plans/migration-drafts ./mkchain.sh chain 6
+# Crew pay / roster notes (migration 0b): chain 0 without FIX0B, load pay-seed.sql, copy the database, apply 0b to the copy,
+# then ./paytests.sh <before> and ./paytests.sh <after> after
+# Old/new app compatibility: python3 rpccompat.py <app>/src <db>   (every rpc() call must resolve to exactly one function)
 ./stage2tests.sh chain   # each stageN test expects a fresh chain built to stage N
 ```
 `local-mapping.sql` holds the time zones for the three local test shows. The pilot mapping file is used only on the pilot.

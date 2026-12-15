@@ -11,6 +11,14 @@ done
 ```
 **Check before committing:** `node tests/integration/image-lock.mjs check .github/workflow-drafts/supabase-images.lock` should print `Image lock complete: 7 images`. It refuses anything pending, malformed, duplicated or unexpected.
 
+## 1b. Independent verification (owner approval 7723731707, item 5)
+Two people, two machines, two methods:
+1. **Person A** runs the block above and fills the lock in a commit.
+2. **Person B** (a different person on a different machine) runs `sh tests/integration/verify-digests.sh`. It re-resolves every tag with `docker buildx imagetools inspect` **and** with the registry's own HTTP API, and needs `MATCH` on all 7 (`All 7 digests verified by both methods.`). Person B pastes the output on the PR.
+3. **In CI later:** `image-lock.mjs pull` pulls by digest only, so a wrong digest can't be swapped in silently.
+
+Digests are not resolved in this session: its network policy doesn't allow `public.ecr.aws`, and that was not bypassed.
+
 ## 2. Security review of `e2e.yml` (done 2026-12-14)
 | Check | Result |
 |---|---|
