@@ -7,13 +7,37 @@ begin;
 alter table public.events add column time_zone text not null default 'America/Chicago'
   check (time_zone in (select name from pg_timezone_names));  -- (enforced in a trigger in the real migration: CHECK can't subquery)
 
--- Absolute interval of a call: [start, start + elapsed hours). Unknown time = the whole local day.
-create or replace function public.call_span(p_date date, p_call time, p_hours numeric, p_tz text) returns tstzrange
+-- Local wall-clock time -> the instants it can mean in the venue's zone (0 in a spring-forward gap, 2 in a fall-back hour).
+-- Postgres alone silently shifts gap times and silently picks one instant for ambiguous times; the approved rules don't.
+create or replace function public.local_instants(p_date date, p_call time, p_tz text) returns timestamptz[]
 language sql stable set search_path = '' as $$
-  select case when p_call is null
-    then tstzrange((p_date::timestamp) at time zone p_tz, ((p_date + 1)::timestamp) at time zone p_tz, '[)')
-    else tstzrange((p_date + p_call) at time zone p_tz,
-                   ((p_date + p_call) at time zone p_tz) + make_interval(mins => round(coalesce(p_hours, 0) * 60)::int), '[)') end $$;
+  with t as (select (p_date + p_call) as ts, ((p_date + p_call) at time zone p_tz) as u)
+  select array(select x from (values (t.u - interval '1 hour'), (t.u), (t.u + interval '1 hour')) v(x)
+               where (x at time zone p_tz) = t.ts order by x) from t $$;
+
+-- Entry rule (called by create/update_position_request, change_call, send_offer): a gap time is refused, never shifted.
+create or replace function public.assert_local_time(p_date date, p_call time, p_tz text) returns void
+language plpgsql stable set search_path = '' as $$
+begin
+  if p_call is not null and cardinality(public.local_instants(p_date, p_call, p_tz)) = 0 then
+    raise exception '% doesn''t exist on % in %; choose a time after the clock change', to_char(p_call, 'HH24:MI'), p_date, p_tz;
+  end if;
+end $$;
+
+-- Absolute interval of a call: [start, start + elapsed hours). Unknown time = the whole local day (23 or 25 h on DST days).
+-- Ambiguous time: p_fold 'first'/'second' pins it (staffing_requests.call_fold); unpinned = conservative, from the first
+-- possible start to the last possible end. Callers check assert_local_time first, so a gap never reaches here.
+create or replace function public.call_span(p_date date, p_call time, p_hours numeric, p_tz text, p_fold text default null) returns tstzrange
+language sql stable set search_path = '' as $$
+  with c as (select public.local_instants(p_date, p_call, p_tz) a, make_interval(mins => round(coalesce(p_hours, 0) * 60)::int) d)
+  select case
+    when p_call is null then tstzrange((p_date::timestamp) at time zone p_tz, ((p_date + 1)::timestamp) at time zone p_tz, '[)')
+    when cardinality(c.a) = 2 and p_fold = 'first'  then tstzrange(c.a[1], c.a[1] + c.d, '[)')
+    when cardinality(c.a) = 2 and p_fold = 'second' then tstzrange(c.a[2], c.a[2] + c.d, '[)')
+    else tstzrange(c.a[1], c.a[cardinality(c.a)] + c.d, '[)') end from c $$;   -- a gap (empty array) gives an unbounded range: blocks, never misses
+
+-- Pins an ambiguous call (only meaningful in the fall-back hour); set by production on the position.
+alter table public.staffing_requests add column call_fold text check (call_fold in ('first', 'second'));
 
 -- Offer expiry: platform defaults + per-company overrides (bounded).
 create table public.platform_offer_expiry (id int primary key default 1 check (id = 1),
@@ -77,12 +101,12 @@ create policy standby_read on public.staffing_standby for select using (freelanc
 --   if p_accept and exists (
 --        select 1 from public.offers o2 join public.staffing_requests r2 on r2.id = o2.request_id join public.events e2 on e2.id = r2.event_id
 --        where o2.freelancer_id = o.freelancer_id and o2.status = 'confirmed' and o2.id <> o.id
---          and public.call_span(r2.work_date, coalesce(o2.confirmed_call, o2.call_time, r2.call_time), coalesce(o2.confirmed_hours, o2.hours, r2.hours), e2.time_zone)
---           && public.call_span(r.work_date, coalesce(o.call_time, r.call_time), coalesce(o.hours, r.hours), tz))
+--          and public.call_span(r2.work_date, coalesce(o2.confirmed_call, o2.call_time, r2.call_time), coalesce(o2.confirmed_hours, o2.hours, r2.hours), e2.time_zone, r2.call_fold)
+--           && public.call_span(r.work_date, coalesce(o.call_time, r.call_time), coalesce(o.hours, r.hours), tz, r.call_fold))
 --   then perform public.log_activity(o.event_id, 'conflict_blocked', r.position);
 --        raise exception 'This overlaps a call you already booked. The company has been told and can resolve it.'; end if;
 --   ... existing accept logic ...; update public.offers set terms_accepted_at = now() where id = p_offer;   -- accepted terms preserved
 commit;
 
--- ROLLBACK (draft): drop the new tables; drop the new offers/events columns; drop function public.call_span(date, time, numeric, text);
+-- ROLLBACK (draft): drop the new tables; drop the new offers/events columns; drop function public.call_span(date, time, numeric, text, text), public.assert_local_time(date, time, text), public.local_instants(date, time, text); drop column staffing_requests.call_fold;
 --   restore the previous offers status check.

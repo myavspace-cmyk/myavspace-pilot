@@ -80,3 +80,15 @@
 - Isolated rebuild (#49): RLS tests per role, plus every concurrency and time test listed in 3.
 - Schema-parity fingerprint updated after approval.
 - Legal review of cancellation wording and fee values (separate approval).
+
+## Time functions: verified in a throwaway local Postgres 16 (2026-12-15)
+`local_instants`, `assert_local_time` and `call_span` from the draft were run in a local throwaway database, not the project's (America/Chicago, results in UTC):
+- normal 08:00 → one instant;
+- spring-forward 02:30 → none, and `assert_local_time` raises;
+- fall-back 01:30 → two instants (06:30Z and 07:30Z); unpinned span 06:30–08:30Z; `first` and `second` pin each one;
+- unknown time → 23 h on the spring date and 25 h on the fall date;
+- overnight 20:00 + 8 h overlaps 02:00 next day, and back-to-back doesn't;
+- 09:00 New York + 4 h doesn't overlap 12:30 Chicago;
+- fall-back 00:00 + 3 h doesn't overlap 02:30; an unpinned 01:30 overlaps 02:15.
+
+These match `tests/e2e/booking-protection.e2e.mjs`. Plain `timestamp at time zone` would have shifted 02:30 silently and chosen one 01:30. The draft no longer relies on that.
