@@ -42,3 +42,19 @@ Real browser engines through Playwright: **Chromium with Android emulation (Pixe
 **Pipeline needs:** `npx playwright install --with-deps chromium webkit` (pinned Playwright version from the lockfile), and an app restart between phases. Data is fictional and created through the same RPCs the app uses.
 
 **Still manual, on real devices** (emulation is engine-level): add to home screen and open offline on an Android phone (Chrome) and an iPhone (Safari); iOS storage eviction after 7 days of no use; low-storage behavior.
+
+## Booking protection (`booking-protection.e2e.mjs`)
+Skipped until the reviewed booking-protection migration (#60 proposal) is applied to the isolated stack, then run with `BOOKING_SCHEMA=1`. These tests cover:
+- simultaneous acceptance from two devices (3 rounds);
+- cross-company overlap;
+- no freelancer override, with conflicts resolved by the sending company;
+- rescheduling attempts by another company, the planner or the technician;
+- server-side offer expiry;
+- overnight calls and back-to-back calls;
+- cross-time-zone calls;
+- the spring-forward gap, refused at entry;
+- fall-back ambiguity, handled conservatively;
+- unknown call times;
+- the accepted-terms snapshot, with fees `pending-approval`.
+
+They use fictional data only, on the loopback stack only. They never run against the pilot.
