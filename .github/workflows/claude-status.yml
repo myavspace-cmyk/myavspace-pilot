@@ -1,0 +1,97 @@
+# Read-only status of the Claude bridge for ChatGPT and the owner (proposal; takes effect only when merged to main).
+# Every hour (and on demand by a coordinator) it computes, WITHOUT changing anything the bridge uses:
+#   the current CLAUDE_COMMENT_APPS and CLAUDE_DAILY_TASK_LIMIT (plus coordinators and task issues), whether the
+#   Claude engineering workflow is enabled, active reservations, rolling 24 h usage and the remaining allowance.
+# It edits ONE comment on Issue #12 in place (marker <!-- claude-status:v1 -->, posted by github-actions[bot]),
+# so it adds no notifications. No secrets, no checkout of untrusted code, no writes besides that comment.
+# Variable values are configuration, not credentials. Cost: public-repository runner minutes are free.
+name: Claude automation status
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: claude-status
+  cancel-in-progress: true
+jobs:
+  status:
+    # Trusted code only: schedules always run main; manual runs must also be on main (workflow_dispatch lets the caller
+    # pick a branch, and github.sha would then be that branch's commit).
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || contains(fromJSON(vars.CLAUDE_COORDINATORS || '["myavspace-cmyk"]'), github.actor))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read     # workflow state and run status
+      issues: write     # edit the single status comment on #12
+    steps:
+      - name: Check out trusted commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/claude-status
+      - name: Compute status
+        id: status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: "12"
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          HEAD_SHA: ${{ github.sha }}
+          # Who ChatGPT's task comments are posted as (connector on the founder's account); must be a coordinator.
+          DISPATCH_LOGIN: myavspace-cmyk
+          # The same expressions and defaults as .github/workflows/claude.yml (checked by claude-tests/status-tests.py).
+          APPS: ${{ vars.CLAUDE_COMMENT_APPS || '[""]' }}
+          DAILY_LIMIT_RAW: ${{ vars.CLAUDE_DAILY_TASK_LIMIT || '6' }}
+          COORDINATORS: ${{ vars.CLAUDE_COORDINATORS || '["myavspace-cmyk"]' }}
+          ISSUES: ${{ vars.CLAUDE_TASK_ISSUES || '[12]' }}
+        run: |
+          set -euo pipefail
+          bash .github/claude-status/status.sh > "$RUNNER_TEMP/status.json"
+          jq . "$RUNNER_TEMP/status.json" >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p "$RUNNER_TEMP/status-artifact" && cp "$RUNNER_TEMP/status.json" "$RUNNER_TEMP/status-artifact/status.json"
+          echo "artifact=$(bash .github/claude-status/artifact-name.sh "$RUNNER_TEMP/status.json")" >> "$GITHUB_OUTPUT"
+      # The artifact NAME carries the dispatch-critical fields: readers that can list a run's artifacts (ChatGPT's
+      # connector) get them from GitHub's own metadata (run id, repository, branch, commit, timestamps), not from text
+      # anyone could post. Immutable (no overwrite), one per run attempt, kept 1 day. Storage is free on public repos.
+      - name: Publish status artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ steps.status.outputs.artifact }}
+          path: ${{ runner.temp }}/status-artifact/status.json
+          retention-days: 1
+          overwrite: false
+          if-no-files-found: error
+      - name: Update the status comment (Issue 12)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          s="$RUNNER_TEMP/status.json"
+          {
+            echo "**Claude automation status** (updated hourly; read-only). Generated $(jq -r .generated_at "$s")."
+            echo
+            echo "- Workflow: **$(jq -r .workflow.state "$s")** · ChatGPT tasks enabled: **$(jq -r .controls.chatgpt_tasks_enabled "$s")** · Daily limit: **$(jq -r .usage.limit "$s")**"
+            echo "- Used in the last 24 h: **$(jq -r .usage.used "$s")** · Remaining: **$(jq -r .usage.remaining "$s")** · Next free slot: $(jq -r '.usage.next_slot_at // "now"' "$s")"
+            echo "- Active reservations: **$(jq -r '.active_reservations | length' "$s")** · Runs in progress / queued: $(jq -r '"\(.runs.in_progress) / \(.runs.queued)"' "$s")"
+            echo "- Idle (no active reservation, nothing running or queued): **$(jq -r .idle "$s")** · Configuration valid: **$(jq -r .controls.config_valid "$s")**$(jq -r 'if .controls.config_valid then "" else " (" + (.controls.config_errors | join("; ")) + ")" end' "$s")"
+            echo "- **Dispatch OK: $(jq -r .dispatch_ok "$s")**$(jq -r 'if .complete then "" else " (incomplete: " + (.errors | join(", ")) + ")" end' "$s")"
+            echo
+            echo "For people. Agents must not dispatch on this comment: verify the run's status artifact instead (docs/bridge/STATUS.md, .github/claude-status/verify.py)."
+            echo
+            echo '```json'; jq . "$s"; echo '```'
+            echo
+            echo "<!-- no-claude -->"
+            printf '%s' "<!-- claude-status:v1 -->"
+          } > "$RUNNER_TEMP/body.md"
+          # Never write the reservation marker (the gate counts it).
+          ! grep -qF '<!-- claude-reservation:v1' "$RUNNER_TEMP/body.md"
+          id=$(gh api --paginate "repos/$REPO/issues/12/comments?per_page=100" --jq '.[] | select(.user.login == "github-actions[bot]"
+                and (.performed_via_github_app.slug // "") == "github-actions" and (.body | endswith("<!-- claude-status:v1 -->"))) | .id' | head -1)
+          if [ -n "$id" ]; then gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@"$RUNNER_TEMP/body.md" --jq '.html_url'
+          else gh api -X POST "repos/$REPO/issues/12/comments" -F body=@"$RUNNER_TEMP/body.md" --jq '.html_url'; fi

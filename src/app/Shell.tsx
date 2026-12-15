@@ -7,6 +7,7 @@ import Bell from "@/app/Bell";
 import MobileMenu from "@/app/MobileMenu";
 import { createClient } from "@/lib/supabase/server";
 import SiteBanner from "./SiteBanner";
+import { featureOn } from "@/lib/flags";
 import "./fx.css";
 import "./pd.css";
 
@@ -154,7 +155,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
         </header>
         {active === "/" && <div className="wm-anchor"><span className="wm" aria-hidden="true" data-testid="watermark" /></div>}
         {!inAdmin && <SiteBanner items={(notices ?? []) as { id: string; kind: string; title: string; body: string | null; link_url: string | null; link_label: string | null }[]} />}
-        <main className={inAdmin ? undefined : fx ? "fx" : pd ? "pd" : undefined}>{inAdmin ? <div className="adm-layout"><AdminNav active={active} perms={adm!.permissions} isSuper={adm!.role === "super_admin"} /><div className="adm-main">{children}</div></div> : children}</main>
+        <main className={inAdmin ? undefined : fx ? "fx" : pd && featureOn("production_home") ? "pd" : undefined}>{inAdmin ? <div className="adm-layout"><AdminNav active={active} perms={adm!.permissions} isSuper={adm!.role === "super_admin"} /><div className="adm-main">{children}</div></div> : children}</main>
         {inAdmin && <AdminIdle />}
       </div>
     </div>

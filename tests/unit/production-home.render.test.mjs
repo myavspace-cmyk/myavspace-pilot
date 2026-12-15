@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fakeSupabase } from "./support/fake-supabase.mjs";
+// The role dashboards ship disabled; these tests cover them switched on (experience-switches.render.test.mjs covers off).
+process.env.MAVS_FEATURES = "production_home,crew_desk_home,planner_home,staff_home";
 
 let render, prerender, ProductionHome, Home, loadError = null;
 try {
@@ -144,4 +146,20 @@ test("Production dashboard: every query is scoped to the current company (multi-
   assert.deepEqual(sb.calls.find((c) => c[0] === "quote_requests" && c[1] === "eq" && c[2] === "production_org"), ["quote_requests", "eq", "production_org", "p1"]);
   assert.deepEqual(sb.calls.find((c) => c[0] === "rpc" && c[1] === "warehouse_shortages")?.[2], { p_org: "p1" });
   assert.doesNotMatch(text(h), /Someone else's show/);
+});
+
+// ---------- Switches off (ship disabled): every role keeps today's shared home ----------
+test("Switches off: production office, labor desk, planner and in-house technician all keep the shared home; no dashboard queries", { skip }, async () => {
+  const prev = process.env.MAVS_FEATURES; delete process.env.MAVS_FEATURES;
+  try {
+    const LABOR = { org_id: "l1", role: "admin", orgs: { id: "l1", name: "Lakeside Labor", kind: "labor" } };
+    const PLAN = { org_id: "a1", role: "admin", orgs: { id: "a1", name: "Acme Planning", kind: "planner" } };
+    for (const [name, who, rpc] of [["off-production", { memberships: [PROD] }, {}], ["off-labor", { memberships: [LABOR] }, {}],
+      ["off-planner", { memberships: [PLAN] }, {}], ["off-staff", { memberships: [PROD], isFreelancer: true }, { is_inhouse_tech: ok(true) }]]) {
+      const { h, calls } = await homePage(name, who, rpc);
+      assert.match(h, /data-testid="home-stats"/, `${name}: shared home`);
+      for (const id of ["production-home", "planner-home", "crew-desk", "staff-home"]) assert.doesNotMatch(h, new RegExp(`data-testid="${id}"`), `${name}: no ${id}`);
+      assert.ok(!calls.some((c) => c[0] === "rpc" && c[1] === "warehouse_shortages"), `${name}: no dashboard-only reads`);
+    }
+  } finally { if (prev === undefined) delete process.env.MAVS_FEATURES; else process.env.MAVS_FEATURES = prev; }
 });

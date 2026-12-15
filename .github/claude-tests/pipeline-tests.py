@@ -217,7 +217,7 @@ def full_pipeline(name, edit, expect):
         mainsha = git(["rev-parse", "refs/heads/main"], origin)
         check(mainsha == base, f"{name}: main on origin is unchanged")
         r6, pout = R.run("publish", step("publish", "Open the draft PR"), pws,
-                         {"GH_TOKEN": "x", "REPO": "example/repo", "BRANCH": branch, "NUMBER": "12", "TITLE": "Smoke"}, ptemp)
+                         {"GH_TOKEN": "x", "REPO": "example/repo", "BRANCH": branch, "NUMBER": "12", "TITLE": "Smoke", "BASE_REF": "main"}, ptemp)
         calls = [json.loads(l) for l in open(R.gh_log)]
         prcall = [c for c in calls if any(a.endswith("/pulls") for a in c)]
         check(r6.returncode == 0 and pout.get("url", "").endswith("/pull/999") and prcall and "draft=true" in prcall[0] and "base=main" in prcall[0],
@@ -236,8 +236,9 @@ def report(R, tmp, env, name, must, must_not):
     os.makedirs(temp, exist_ok=True)
     base_env = {"GH_TOKEN": "x", "REPO": "example/repo", "NUMBER": "12", "RUN_URL": "https://example/run", "RULES": "success",
                 "SANDBOX": "success", "CLAUDE": "success", "CHANGED": "", "EXPORT_NOTE": "", "EXPORT_STATUS": "", "PATCH": "not run",
-                "REASON": "", "INSTALL": "not run", "TYPECHECK": "not run", "BUILD": "not run", "BRANCH": "", "SHA": "",
-                "PR_URL": "", "PR_NOTE": ""}
+                "REASON": "", "INSTALL": "not run", "TYPECHECK": "not run", "UNIT": "not run", "BUILD": "not run", "BRANCH": "", "SHA": "",
+                "PR_URL": "", "PR_NOTE": "", "FILES": "", "WANTED": "true", "SKIP": "", "SOURCE": "comment:1",
+                "SOURCE_APP": "claude", "TURNS": "", "COST": "", "DURATION": "", "RUN_ID": "48860000000", "RUN_ATTEMPT": "1", "HEAD_SHA": "c" * 40}
     open(R.gh_log, "w").close()
     r, _ = R.run("report", J["report"]["steps"][0], tmp, {**base_env, **env}, temp)
     calls = [json.loads(l) for l in open(R.gh_log)]

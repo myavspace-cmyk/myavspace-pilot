@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import Shell, { Chip, fmtDate, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
+import { clientFinanceAccess } from "@/lib/finance-access";
 import { answerQuote, invoiceStatus, saveInvoice, saveQuote } from "./actions";
 
 type Line = { label: string; qty: number; rate: number };
@@ -34,6 +35,12 @@ export default async function MoneyPage({ params, searchParams }: { params: Prom
   const s = await requireUser(); const sb = s.supabase;
   const { data: role } = await sb.rpc("event_role", { p_event: id });
   if (role !== "planner" && role !== "production") notFound();
+  // Client financials: in-house technicians get a 404 here (direct URLs included) unless an admin authorized them, and
+  // then read-only. Fails closed.
+  const { data: evOrg } = await sb.from("events").select("production_org").eq("id", id).maybeSingle();
+  if (!evOrg) notFound();
+  const access = await clientFinanceAccess(sb, id, role, (evOrg as { production_org: string }).production_org);
+  if (!access.read) notFound();
   const [{ data: ev }, { data: qs, error: qErr }, { data: invs, error: iErr }, { data: sum }, { data: revs }, { data: chg }] = await Promise.all([
     sb.from("events").select("name, start_date, end_date").eq("id", id).maybeSingle(),
     sb.from("quotes").select("id, number, title, amount, status, rev, lines, subtotal, tax_rate, valid_until, notes, change_note, approved_rev").eq("event_id", id).order("created_at"),
@@ -46,7 +53,7 @@ export default async function MoneyPage({ params, searchParams }: { params: Prom
   const quotes = (qs ?? []) as Quote[]; const invoices = (invs ?? []) as Inv[];
   const m = ((sum ?? []) as { quote_total: number; changes_total: number; revised_total: number; invoiced: number; paid: number; balance: number }[])[0];
   const approvedQ = quotes.find((q) => q.status === "approved");
-  const prod = role === "production";
+  const prod = role === "production" && access.write;   // forms and production-only panels need write access
   // Suggested final-invoice lines: approved quote + approved changes - already invoiced.
   const { data: chRevs } = (chg ?? []).length ? await sb.from("change_revisions").select("change_id, rev_no, total").in("change_id", (chg ?? []).map((c) => c.id)) : { data: [] };
   const chTotal = (cid: string) => ((chRevs ?? []) as { change_id: string; rev_no: number; total: number }[]).filter((r) => r.change_id === cid).sort((a, b) => b.rev_no - a.rev_no)[0]?.total;
