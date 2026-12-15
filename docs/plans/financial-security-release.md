@@ -26,6 +26,7 @@
 ## 3. Preflight (built into each file; stops the transaction with nothing applied)
 - **Migration 0:** 9 function hashes, 6 policy hashes, and a check that it isn't already applied.
 - **Migration 0b:** 7 function hashes, 4 policy hashes, the `labor_roster` column grants, the `memberships` triggers, and a check that it isn't already applied.
+- **Strict order (director, 2026-12-15):** 0b also refuses unless migration 0 is applied exactly as reviewed: both grant/log tables exist and 3 function hashes match. **Tested:** 0b alone is refused with nothing applied; a changed `sees_client_finance` is refused; 0 then 0b applies cleanly. The pay suite is identical to the approved results.
 - **Production state:** all hashes were read from production (read-only) and match the local full schema.
 - **Tested:** clean apply passes. Re-run, a changed function, a changed policy and a changed grant each stop the transaction.
 - **Before the window (people):**

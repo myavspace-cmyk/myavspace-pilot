@@ -8,7 +8,7 @@
 -- existing labor-company members are backfilled into it and new ones join in it, so nobody loses access today, and an
 -- admin can now take someone out of it (e.g. a sales assistant) to remove crew pay and notes. Crew BOOKING permissions
 -- (handles_crew, staffing, offers) are not changed by this file.
--- Ships in the same release window as migration 0 (#62), after it; independent of it. Apply with
+-- Ships in the same release window as migration 0 (#62), strictly after it (the preflight refuses otherwise). Apply with
 --   psql -v ON_ERROR_STOP=1 -f <this file>     (one transaction; the preflight aborts it before any change)
 -- Recovery is forward-fix only: restoring the old reads would re-open the disclosure.
 begin;
@@ -39,6 +39,17 @@ begin
     raise exception 'PREFLIGHT: labor_roster column grants changed since this draft';
   end if;
   if to_regclass('public.payroll_access_grants') is not null then raise exception 'PREFLIGHT: already applied'; end if;
+  -- Strict order (director, #12 2026-12-15): migration 0 must already be applied, exactly as reviewed. These three
+  -- hashes are the functions migration 0 creates, read after applying it on the full schema.
+  if to_regclass('public.finance_access_grants') is null or to_regclass('public.finance_access_log') is null then
+    raise exception 'PREFLIGHT: apply migration 0 (financial-privacy) first';
+  end if;
+  select string_agg(x.sig, ', ') into v_bad from (values
+    ('sees_client_finance(uuid)', 'a2b17b4e9ffbe8a5244291f3405c18e7'),
+    ('writes_client_finance(uuid)', 'edafa1c64b3b10a92e4242d18ea533f6'),
+    ('set_finance_access(uuid,uuid,boolean,text)', 'eae88eb916085347eba571ead7d453d6')) x(sig, h)
+  where to_regprocedure('public.' || x.sig) is null or md5(pg_get_functiondef(to_regprocedure('public.' || x.sig))) <> x.h;
+  if v_bad is not null then raise exception 'PREFLIGHT: migration 0 is not the reviewed version: %', v_bad; end if;
   if exists (select 1 from pg_trigger where tgrelid = 'public.memberships'::regclass and not tgisinternal
              and tgname <> 'account_approval_on_membership') then
     raise exception 'PREFLIGHT: memberships triggers changed since this draft';
