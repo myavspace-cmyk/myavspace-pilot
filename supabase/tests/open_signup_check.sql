@@ -1,4 +1,4 @@
--- Open sign-up check. Safe on LIVE: everything rolls back. Apply 20261206230000_open_signup.sql first.
+-- Open sign-up check. Safe on LIVE: everything rolls back. Apply 20261207041514_open_signup.sql first.
 -- Expected (Dec 6, 2026): company=admin/approved freelancer=independent/approved join_invite=independent join=pending
 --   riley_told=1 existing_quiet=0 jordan_join=pending | jordan_in=member newjoin_invite=member | newjoin_first=member
 --   newco_first=admin no_pending_left=0

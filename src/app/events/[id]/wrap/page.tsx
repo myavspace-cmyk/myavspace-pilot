@@ -1,8 +1,11 @@
+import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import Shell, { fmtDate } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
+import { featureOn } from "@/lib/flags";
+import { wrapVerification } from "@/lib/wrap-check";
 import { wrapGear } from "./actions";
 
 // Wrap check-in: bring a show's gear back into the warehouse in one pass, note damage, and see rentals due back.
@@ -21,7 +24,7 @@ export default async function Wrap({ params, searchParams }: { params: Promise<{
   if (!ev) notFound();
   const { data: sees } = await sb.rpc("sees_gear", { p_org: ev.production_org });
   if (!sees) redirect(`/events/${id}`);
-  const [{ data: can }, { data: secs }, { data: lines }, { data: items }, { data: rents }, { data: today }] = await Promise.all([
+  const [{ data: can }, { data: secs, error: secErr }, { data: lines, error: lineErr }, { data: items }, { data: rents }, { data: today }] = await Promise.all([
     sb.rpc("is_warehouse", { p_org: ev.production_org }),
     sb.from("gear_sections").select("id, label, position").eq("event_id", id).order("position"),
     sb.from("gear_lines").select("id, section_id, item_id, qty, status, note").eq("event_id", id),
@@ -37,19 +40,29 @@ export default async function Wrap({ params, searchParams }: { params: Promise<{
   const t = String(today ?? "");
   const ended = (ev.end_date ?? ev.start_date) <= t;
   const rentals = ((rents ?? []) as unknown as Rental[]).map((r) => ({ ...r, b: r.rental_offers.find((o) => ["accepted", "delivered", "returned"].includes(o.status)) })).filter((r) => r.b);
+  // Wrap verification (ships with consistency_checks): one answer to "is this show wrapped?". Read-only.
+  const verify = featureOn("consistency_checks") && t ? wrapVerification({ today: t, end: ev.end_date ?? ev.start_date, gear: ls,
+    rentals: rentals.map((r) => ({ id: r.id, vendor: r.b!.orgs?.name ?? "a rental company", end_date: r.end_date, status: r.b!.status,
+      summary: r.rental_request_lines.slice(0, 3).map((l) => `${l.qty} × ${l.label}`).join(", ") || "rental" })) }) : null;
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/warehouse" title={`${ev.name}: wrap`}>
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/warehouse" title={`${ev.name}: wrap`}>
       <div className="head"><div>
         <Link href={`/events/${id}/day`} className="small mut">← Show day</Link>
         <h1 style={{ marginTop: 6 }}>Wrap check-in</h1>
         <p className="sub">{ev.name} · {fmtDate(ev.start_date)}{ev.end_date && ev.end_date !== ev.start_date ? ` – ${fmtDate(ev.end_date)}` : ""}</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       <section className="box sec" data-testid="wrap-summary">
-        <p style={{ margin: 0 }}><b data-testid="wrap-out">{out.reduce((a, l) => a + l.qty, 0)}</b> units still out · <b>{back}</b> returned · <b data-testid="wrap-damaged">{damaged.reduce((a, l) => a + l.qty, 0)}</b> damaged</p>
+        <p style={{ margin: 0 }}><b data-testid="wrap-out">{secErr || lineErr ? "—" : out.reduce((a, l) => a + l.qty, 0)}</b> units still out · <b>{secErr || lineErr ? "—" : back}</b> returned · <b data-testid="wrap-damaged">{secErr || lineErr ? "—" : damaged.reduce((a, l) => a + l.qty, 0)}</b> damaged</p>
         {!ended && <p className="small mut" style={{ margin: "6px 0 0" }}>The show hasn&apos;t ended yet. You can still check gear in early.</p>}
         {!can && <p className="small mut" style={{ margin: "6px 0 0" }}>View only: the warehouse manager or a company admin checks gear in.</p>}
       </section>
+      {verify?.ended && (
+        <section className="box sec" data-testid="wrap-verify" aria-labelledby="wv-h">
+          <div className="bh"><h2 id="wv-h">Wrap verification</h2>{verify.complete ? <span className="chip green" data-testid="wrap-complete">Wrapped</span> : <span className="chip amber" data-testid="wrap-incomplete">Not wrapped yet</span>}</div>
+          {verify.items.length === 0 ? <p className="small mut" style={{ margin: 0 }}>All gear is back and every rental is marked returned.</p>
+            : <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{verify.items.map((x) => <li key={x.id} data-testid={`wrap-item`} data-level={x.level}>{x.text}.</li>)}</ul>}
+        </section>)}
 
       {rentals.length > 0 && (
         <section className="box sec" data-testid="wrap-rentals">
@@ -61,12 +74,12 @@ export default async function Wrap({ params, searchParams }: { params: Promise<{
                 <span><b>{r.b!.orgs?.name ?? "Rental company"}</b> · {r.rental_request_lines.map((l) => `${l.qty} × ${l.label}`).join(", ")}</span>
                 <span>{st === "returned" ? <span className="chip green">Returned</span> : st === "delivered"
                   ? <span className={`chip ${due ? (r.end_date < t ? "red" : "amber") : "blue"}`} data-testid="wrap-rental-status">{due ? `Due back ${fmtDate(r.end_date)}` : `Back by ${fmtDate(r.end_date)}`}</span>
-                  : <span className="chip">Not delivered yet</span>}</span>
+                  : <span className="chip" data-testid="wrap-rental-undelivered">{verify?.ended ? "Never marked delivered" : "Not delivered yet"}</span>}</span>
               </div>); })}</div>
           <p className="small mut" style={{ margin: "6px 0 0" }}>Send rented gear back to the rental company. They mark it returned on their side, and it shows here.</p>
         </section>)}
 
-      {out.length === 0 ? (
+      {secErr || lineErr ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load the gear to check in. Refresh the page to try again.</div> : out.length === 0 ? (
         <section className="box sec"><div className="empty" data-testid="wrap-done">{ls.length === 0 ? "This show has no gear list." : "All gear is checked in."}</div></section>
       ) : can ? (
         <form action={wrapGear} data-testid="wrap-form">

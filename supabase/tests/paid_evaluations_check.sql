@@ -1,4 +1,4 @@
--- Paid evaluations check. Safe on LIVE: everything rolls back. Apply 20261207110000_paid_evaluations.sql first.
+-- Paid evaluations check. Safe on LIVE: everything rolls back. Apply 20261207154807_paid_evaluations.sql first.
 -- Expected: labor_blocked=true offers=1 needs_quiz=true requested=true dup_blocked=true riley_sees=1:Jordan Reyes casey_sees=0
 --   pass_unscheduled_blocked=true scheduled=scheduled paid=true passed=passed evaluated=1 overview=Brightline Productions/passed again_blocked=true jordan_told>=3
 do $t$

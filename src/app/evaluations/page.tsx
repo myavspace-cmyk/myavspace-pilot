@@ -1,8 +1,10 @@
+import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
 import Shell, { money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { saveOffer, toggleCheck, updateEvaluation } from "./actions";
+import { denyInhouseTech } from "@/lib/office-guard";
 
 type Req = { id: string; tech_name: string; tech_email: string | null; tech_phone: string | null; tech_city: string | null; acronym: string; position_title: string;
   fee: number; status: string; scheduled_at: string | null; location: string | null; company_note: string | null; tech_note: string | null; paid: boolean; created_at: string };
@@ -16,9 +18,10 @@ const LABEL: Record<string, [string, string]> = { requested: ["New request", "am
 export default async function Evaluations({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireUser();
+  await denyInhouseTech(s);
   const m = s.memberships.find((x) => x.orgs.kind === "production");
   const shell = (c: React.ReactNode) => (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/evaluations" title="Evaluations">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/evaluations" title="Evaluations">
       <div className="head"><div><h1>Evaluations</h1><p className="sub">Test techs hands-on for a fee. Techs who pass show as <span className="chip purple">Evaluated</span> to every company.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       {c}
