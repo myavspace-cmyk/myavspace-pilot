@@ -34,7 +34,7 @@ export function roomSummary(i: RoomInput): RoomSummary {
   // Rooms are matched case-insensitively ("Ballroom A" = "ballroom a"); the first spelling seen is shown.
   for (const r of i.reqs.filter((x) => x.headcount > 0)) {
     const name = norm(r.room); if (!name) { unassigned += r.headcount; continue; }
-    const k = name.toLowerCase(); if (!by.has(k)) by.set(k, { name, positions: [], need: 0, have: 0, dates: [], callLocations: [], ready: false });
+    const k = name.toLowerCase(); if (!by.has(k)) by.set(k, { name, positions: [], need: 0, have: 0, dates: [], callLocations: [], ready: false, windows: [] });
     const room = by.get(k)!;
     const have = plan ? (r.status === "filled" ? r.headcount : 0) : Math.min(conf.get(r.id) ?? 0, r.headcount);
     room.positions.push({ id: r.id, position: r.position, date: r.work_date, call: r.call_time, need: r.headcount, have });
