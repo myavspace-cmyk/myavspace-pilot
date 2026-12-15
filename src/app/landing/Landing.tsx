@@ -3,6 +3,7 @@ import "./landing-vision.css";
 import Icon, { iconPaths } from "./icons";
 import type { CSSProperties } from "react";
 import { CATEGORY_PHOTOS, ROLE_ICONS, STRIP_ICONS, categoriesOf, ecosystemOf, platformOf, stripPhoto, type LandingContent } from "@/lib/landing";
+import { featureOn } from "@/lib/flags";
 import { COMMITMENT, CONNECTED, DIFFERENT, FUTURE, JOIN_PATH, PILLARS, POSITIONING } from "@/lib/landing-vision";
 
 // Diagram labels longer than one short line wrap onto two lines at the space nearest the middle.
@@ -26,6 +27,8 @@ const EXAMPLE: [string, string, string][] = [
 // Photos are optional: until an admin uploads one, each spot shows a lit-stage treatment instead of a stock picture.
 export default function Landing({ c, preview }: { c: LandingContent; preview?: boolean }) {
   const h = c.hero;
+  // Vision sections (#44) ship disabled: landing_vision. Off = today's landing page.
+  const vision = featureOn("landing_vision");
   const cats = categoriesOf(c).filter((x) => x.show);
   const pages = new Set(c.pages ?? []);
   const email = c.contact?.support_email;
@@ -49,14 +52,14 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
       <header className="lp-hero">
         {h.image ? (h.image_alt ? <span className="lp-sr">{h.image_alt}</span> : null) : <><div className="lp-stage" aria-hidden="true"><i /><i /><i /><i /><b /></div><div className="lp-hero-shade" aria-hidden="true" /></>}
         <nav className="lp-top" aria-label="Site">
-          <div className="lp-top-links">{pf.roles.show && roles.length > 0 && <a href="#who" className="lp-nav-x">Who it&apos;s for</a>}{pf.workflow.show && <a href="#how" className="lp-nav-x">How it works</a>}{c.explore.show && <a href="#explore">Explore</a>}<a href="#future" className="lp-nav-x">Vision</a>
+          <div className="lp-top-links">{pf.roles.show && roles.length > 0 && <a href="#who" className="lp-nav-x">Who it&apos;s for</a>}{pf.workflow.show && <a href="#how" className="lp-nav-x">How it works</a>}{c.explore.show && <a href="#explore">Explore</a>}{vision && <a href="#future" className="lp-nav-x">Vision</a>}
             <a href="/signup" className="lp-btn lp-btn-pri lp-btn-sm" data-testid="lp-join">{h.join_label || "JOIN MAVS"}</a>
             <a href="/login" className="lp-btn lp-btn-ghost lp-btn-sm" data-testid="lp-login">{h.login_label || "LOGIN"}</a></div>
         </nav>
         <div className="lp-hero-in">
           <div className="lp-hero-copy">
             <img src="/brand/logo-watermark-white.png" alt="MyAVSpace, MAVS Ventures" className="lp-logo" />
-            <p className="lp-eyebrow" data-testid="lp-positioning">{POSITIONING}</p>
+            {vision && <p className="lp-eyebrow" data-testid="lp-positioning">{POSITIONING}</p>}
             <h1 className="lp-h1"><span>{h.title1}</span><span className="lp-purple">{h.title2}</span></h1>
             <p className="lp-tagline">{h.tagline}</p>
             <p className="lp-lead">{h.body}</p>
@@ -76,15 +79,15 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
 
       {pf.pilot.show && pf.pilot.text && <p className="lp-pilot" data-testid="lp-pilot"><b>Pilot</b>{pf.pilot.text}</p>}
 
-      <section id="connected" className="lp-sec" aria-labelledby="lp-connected" data-testid="lp-connected">
+      {vision && <>      <section id="connected" className="lp-sec" aria-labelledby="lp-connected" data-testid="lp-connected">
         <div className="lp-wrap">
           <h2 id="lp-connected" className="lp-h2">{CONNECTED.title}</h2>
           <p className="lp-sub">{CONNECTED.body}</p>
           <ul className="lp-four">{CONNECTED.pillars4.map((x) => <li key={x.title}><b>{x.title}</b><span>{x.body}</span></li>)}</ul>
         </div>
-      </section>
+      </section></>}
 
-      <section id="pillars" className="lp-sec lp-how-sec" aria-labelledby="lp-pillars">
+      {vision && <>      <section id="pillars" className="lp-sec lp-how-sec" aria-labelledby="lp-pillars">
         <div className="lp-wrap">
           <h2 id="lp-pillars" className="lp-h2">Six pillars, one platform</h2>
           <p className="lp-sub">Everything the platform does falls under six pillars. Each one already works in the pilot, and each keeps growing.</p>
@@ -92,7 +95,7 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
             <span className="lp-cat-ico"><Icon name={x.icon} size={22} /></span><h3>{x.title}</h3><p>{x.body}</p>
             <p className="lp-today"><span className="lp-now">Today</span>{x.today}</p></li>)}</ul>
         </div>
-      </section>
+      </section></>}
 
       {pf.roles.show && roles.length > 0 && <section id="who" className="lp-sec" aria-labelledby="lp-who">
         <div className="lp-wrap">
@@ -100,7 +103,7 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
           <p className="lp-sub">{pf.roles.subtitle}</p>
           <ul className="lp-roles">{roles.map((r) => <li key={r.key} className="lp-role" data-testid="lp-role" data-role={r.key}>
             <span className="lp-cat-ico"><Icon name={ROLE_ICONS[r.key] ?? "sparkles"} size={22} /></span>
-            {JOIN_PATH[r.key] && <span className="lp-join-path" data-testid="lp-join-path">{JOIN_PATH[r.key]}</span>}
+            {vision && JOIN_PATH[r.key] && <span className="lp-join-path" data-testid="lp-join-path">{JOIN_PATH[r.key]}</span>}
             <h3>{r.title}</h3>{r.who && <p className="lp-role-who">{r.who}</p>}
             <ul className="lp-benefits lp-role-list">{r.benefits.map((b) => <li key={b}><span className="lp-check"><Icon name="check" size={14} strokeWidth={2.5} /></span>{b}</li>)}
               {r.planned.map((b) => <li key={b} className="lp-planned" data-testid="lp-planned"><span className="lp-soon">Planned</span>{b}</li>)}</ul>
@@ -108,7 +111,7 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
         </div>
       </section>}
 
-      <section id="different" className="lp-sec" aria-labelledby="lp-different">
+      {vision && <>      <section id="different" className="lp-sec" aria-labelledby="lp-different">
         <div className="lp-wrap">
           <h2 id="lp-different" className="lp-h2">{DIFFERENT.title}</h2>
           <p className="lp-sub">{DIFFERENT.subtitle}</p>
@@ -117,7 +120,7 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
             <span className="lp-today"><span className="lp-now">Today</span>{x.today}</span>
             <span className="lp-today"><span className="lp-soon">Next</span>{x.next}</span></li>)}</ul>
         </div>
-      </section>
+      </section></>}
 
       {pf.workflow.show && pf.workflow.steps.length > 0 && <section id="how" className="lp-sec lp-how-sec" aria-labelledby="lp-how">
         <div className="lp-wrap">
@@ -147,21 +150,21 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
         </div>
       </section>}
 
-      <section id="future" className="lp-sec lp-how-sec" aria-labelledby="lp-future" data-testid="lp-future">
+      {vision && <>      <section id="future" className="lp-sec lp-how-sec" aria-labelledby="lp-future" data-testid="lp-future">
         <div className="lp-wrap">
           <h2 id="lp-future" className="lp-h2">{FUTURE.title}</h2>
           <p className="lp-sub" data-testid="lp-future-intro">{FUTURE.intro}</p>
           <ul className="lp-future">{FUTURE.items.map((x) => <li key={x.topic} data-testid="lp-future-item"><span className="lp-future-topic">{x.topic}</span><b>{x.title}</b><span>{x.body}</span></li>)}</ul>
         </div>
-      </section>
+      </section></>}
 
-      <section id="commitment" className="lp-sec" aria-labelledby="lp-commitment">
+      {vision && <>      <section id="commitment" className="lp-sec" aria-labelledby="lp-commitment">
         <div className="lp-wrap lp-commit">
           <h2 id="lp-commitment" className="lp-h2">{COMMITMENT.title}</h2>
           <p className="lp-sub">{COMMITMENT.body}</p>
           <ul className="lp-benefits">{COMMITMENT.points.map((b) => <li key={b}><span className="lp-check"><Icon name="check" size={16} strokeWidth={2.5} /></span>{b}</li>)}</ul>
         </div>
-      </section>
+      </section></>}
 
       {(c.ecosystem.show || c.join.show) && <section className="lp-sec lp-eco-sec" aria-labelledby="lp-join">
         <div className="lp-wrap lp-two">

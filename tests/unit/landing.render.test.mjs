@@ -10,6 +10,8 @@ import { fakeSupabase } from "./support/fake-supabase.mjs";
 
 // Must run before any app module loads: the landing server actions create their own Supabase client (see landing-support).
 (await import("node:module")).register("./landing-support/hooks.mjs", import.meta.url);
+// The vision sections ship disabled (landing_vision); these tests cover them on. The last test covers off.
+process.env.MAVS_FEATURES = "landing_vision";
 let render, Landing, Editor, L, V, loadError = null;
 try {
   ({ renderToStaticMarkup: render } = await import("react-dom/server"));
@@ -361,4 +363,17 @@ test("Publishing path on the real v3 document: load suggested copy, preview, und
   const sb = fakeSupabase({ rpc: { admin_landing: { data: { draft: d, unpublished_changes: false }, error: null } } }); globalThis.__TEST_SESSION__ = { supabase: sb };
   const fd = new FormData(); fd.set("was", ""); fd.set("version", "3"); let to = ""; try { await actions.restoreLanding(fd); } catch (e) { to = decodeURIComponent(String(e.message).replace(/\+/g, " ")); }
   assert.deepEqual(sb.calls.find((c) => c[1] === "admin_landing_restore")?.[2], { p_version: 3 }); assert.match(to, /Version 3 copied into the draft/);
+});
+
+test("landing_vision off: today's landing page, none of the vision sections or the Vision link", { skip }, () => {
+  const prev = process.env.MAVS_FEATURES; delete process.env.MAVS_FEATURES;
+  try {
+    const h = page("vision-off", LIVE);
+    for (const id of ["lp-positioning", "lp-connected", "lp-pillar", "lp-join-path", "lp-challenge", "lp-future", "lp-future-item"]) assert.equal(count(h, id), 0, id);
+    for (const sec of ["connected", "pillars", "different", "future", "commitment"]) assert.doesNotMatch(h, new RegExp(`id="${sec}"`), sec);
+    assert.doesNotMatch(h, /href="#future"/);
+    assert.match(h, /data-testid="lp-join"/); assert.match(h, /data-testid="lp-login"/);
+    assert.equal(count(h, "lp-role"), 6, "today's six account types"); assert.doesNotMatch(h, /data-role="warehouse"|data-role="rental"/);
+    assert.match(text(h), /From the first quote to the final strike/, "today's workflow copy");
+  } finally { if (prev === undefined) delete process.env.MAVS_FEATURES; else process.env.MAVS_FEATURES = prev; }
 });
