@@ -49,6 +49,7 @@ No unrelated features. Findings only; nothing has been closed, merged or deploye
   - **Stage 1:** a planner zone picker is needed, plus a "set the venue time zone" prompt before awarding. The database refuses to award a brief without a zone; until the UI ships, the error says so.
   - **Stage 2:** offer statuses `expired` and `cancelled` need labels in the offer lists, plus the TBD-agreement checkbox.
   - **Stage 6:** UI for share links and references.
+- **Admin screens for finance and payroll grants:** missing. The grants exist only as database functions (migrations 0 and 0b). Build them disabled after review.
 - **#61:** cancellation fees stay pending legal review (payments disabled; no fee is ever charged).
 
 ## 4. Account-by-account acceptance test plan
@@ -57,15 +58,18 @@ Run on the throwaway stack (#49) with fictional seed accounts, then repeated by 
 | Account | Must work | Must be refused or hidden |
 |---|---|---|
 | **Production admin** | Quote, invoice, mark paid, propose a change; grant or revoke a tech's read-only finance access, with a reason; see the access log; see crew rates | Another company's shows and finance |
-| **In-house tech** | Their schedule, gear, run of show for assigned rooms, check-in | Money page (404); quote, invoice and change prices; finance activity; quote-request answers; finance tasks and notices; colleagues' pay rates *(if the compensation draft is approved)* |
+| **In-house tech** | Their schedule, gear, run of show for assigned rooms, check-in; **their own pay** (booking pay, their invoices, their roster rate) | Money page (404); quote, invoice and change prices; finance activity; quote-request answers; finance tasks and notices; **colleagues' pay; private roster notes** |
+| **Tech with payroll access** (admin grant, with a reason) | Colleagues' roster rates, in-house booking pay, crew invoices (read only) | Private roster notes; recording payment; granting payroll access to others; other companies' pay |
 | **Tech with finance access** | Reads this company's client totals | Every finance write; company-wide quote requests |
 | **Tech who is also a rival admin** | Full finance in their own company | Client finance of the company where they are a tech |
-| **Labor-department coordinator** | Crew booking, labor invoices, crew rates | Client quotes/invoices unless also office |
+| **Labor-department coordinator** | Crew booking, labor invoices, crew rates, private roster notes | Client quotes/invoices unless also office |
 | **Event planner** | Create a quote request (with venue time zone after stage 1); award; approve quotes; their own agenda in the run of show; readiness counts | Production costs, crew pay, labor invoices |
 | **Tech who is also a planner** | Planner rights in the planner company | Production finance |
 | **Labor company admin** | Their assigned rooms and departments; their labor invoices; their crew roster and rates | Client finance; **finance activity on shows they staff** |
 | **Booked freelancer** | Offers (TBD agreement after stage 2), their call times in the venue's zone, their pay, their profile and share links | Client finance; finance activity; other crew's pay |
 | **Outsider** | Public profiles and open gigs (confidential titles redacted) | Every event page and API (404 / empty) |
 | **Platform admin** | Admin console, reports, audit | — (admin actions audited) |
+
+**Grant lifecycle (admin):** grant with a reason, then revoke, then check the log; a person who leaves loses access; nobody can grant themselves.
 
 **Cross-cutting checks for each account:** direct URLs, mobile layout, notifications and emails received, the activity panel, and offline copies disabled on confidential events.
