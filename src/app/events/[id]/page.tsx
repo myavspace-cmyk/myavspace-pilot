@@ -7,6 +7,9 @@ import { requireUser } from "@/lib/session";
 import CheckIn from "./CheckIn";
 import Changes, { changeTotals } from "./Changes";
 import PositionRequestForm from "./PositionRequestForm";
+import ShowProgress from "./ShowProgress";
+import { featureOn } from "@/lib/flags";
+import { showProgress, type Role as ProgressRole } from "@/lib/show-progress";
 import { ASSIGNMENTS, LEVEL_LABEL } from "@/lib/positions";
 import { approveQuote, changeCall, editPosition, postGig, releaseStaffing, reviewHours, sendOffer, splitStaffing, uploadFile } from "./actions";
 
@@ -107,7 +110,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const totals = role === "planner" || role === "production" ? await changeTotals(sb, id) : { approved: 0, count: 0 };
   const original = (quotes.data ?? []).filter((q) => q.status === "approved").reduce((a, q) => a + Number(q.amount), 0);
   // Gear list card for production office staff (warehouse manager and admins edit on the gear page).
-  const { data: seesGear } = role === "production" && !isTech ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false };
+  const { data: seesGear, error: seesGearErr } = role === "production" && !isTech ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false, error: null };
   const [gearSecs, gearLines, gearAvail] = seesGear ? await Promise.all([
     sb.from("gear_sections").select("id, flag").eq("event_id", id),
     sb.from("gear_lines").select("section_id, qty").eq("event_id", id),
@@ -124,6 +127,33 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   // Notes from earlier shows at this venue or for this client ("remember for next time").
   const [{ data: todayStr }, { data: remRaw }] = await Promise.all([sb.rpc("pilot_today"), sb.rpc("remember_notes", { p_event: id })]);
   type Rem = { from_event: string; from_name: string; from_date: string; match: string; author_name: string | null; mine: boolean; remember: string | null; improve: string | null };
+  // Show progress tracker (read-only): planners, production office staff and labor companies. Invoices and change
+  // requests are read only by the roles row-level security already lets read them (planner, production).
+  // Audiences for the Connected Event Engine panels; each panel ships disabled behind its own switch (src/lib/flags.ts).
+  const engineRole = (role === "planner" || role === "labor" || (role === "production" && !isTech) ? role : null) as ProgressRole | null;
+  const progressRole = featureOn("show_progress") ? engineRole : null;
+  const seesBilling = progressRole === "planner" || progressRole === "production";
+  const [invQ, chgQ] = seesBilling ? await Promise.all([sb.from("invoices").select("status, kind").eq("event_id", id), sb.from("change_requests").select("status").eq("event_id", id)])
+    : [null, null];
+  const progressError = !!(quotes.error || reqs.error || offers.error || invQ?.error || chgQ?.error || (progressRole !== "planner" && "error" in worked && !!worked.error)
+    || !!seesGearErr || !!(gearSecs?.error || gearLines?.error || gearAvail?.error));
+
+  // Planner readiness (ships disabled: planner_readiness; needs the proposed event_readiness() function). Until that function
+  // exists the call reports "not found" and the planner keeps the current view; any other failure is an error, never a guess.
+  const rdQ = progressRole === "planner" && featureOn("planner_readiness") ? await sb.rpc("event_readiness", { p_event: id }) : null;
+  const rdMissing = !!rdQ?.error && ["PGRST202", "42883"].includes(String(rdQ.error.code));
+  const rdErr = !!rdQ?.error && !rdMissing;
+  const readiness = rdQ && !rdQ.error && rdQ.data ? (() => { const d = rdQ.data as { gear?: string; sections?: number; ready_sections?: number };
+    return ["none", "preparing", "ready", "loaded"].includes(String(d.gear)) ? { gear: d.gear as "none" | "preparing" | "ready" | "loaded", sections: Number(d.sections) || 0, readySections: Number(d.ready_sections) || 0 } : null; })() : null;
+  const progress = progressRole && !progressError && !rdErr && todayStr ? showProgress({
+    role: progressRole, eventId: id, today: String(todayStr), start: e.start_date, end: e.end_date, eventStatus: e.status,
+    productionName: e.production?.name ?? "Production", plannerName: e.planner?.name ?? "The planner", laborNames: Object.fromEntries(reqList.filter((r) => r.labor_org && laborName.get(r.labor_org)).map((r) => [r.labor_org as string, String(laborName.get(r.labor_org as string))])),
+    quotes: (quotes.data ?? []) as { status: string }[], changes: seesBilling ? (chgQ?.data ?? []) as { status: string }[] : null,
+    reqs: reqList.map((r) => ({ id: r.id, status: r.status, headcount: r.headcount, labor_org: r.labor_org })),
+    offers: progressRole === "planner" ? [] : offerList.map((o) => ({ request_id: o.request_id, status: o.status, change_pending: !!o.change_pending })),
+    hours: progressRole === "planner" ? null : ((worked.data ?? []) as { status: string }[]),
+    gear, readiness, invoices: seesBilling ? (invQ?.data ?? []) as { status: string; kind: string }[] : null,
+  }) : null;
   const remember = ((remRaw ?? []) as Rem[]);
 
   return (
@@ -138,6 +168,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           {role === "labor" && <Link href={`/events/${id}/bill`} className="btn sm" data-testid="open-bill">Bill for hours</Link>}
           {role && e.end_date < String(todayStr ?? "") && <Link href={`/events/${id}/recap`} className="btn sm" data-testid="open-recap">Recap</Link>}<Chip s={e.status} testid="event-status" /><span className="chip blue">You: {ROLE[role ?? ""] ?? role}</span></div>
       </div>
+      {progress && <ShowProgress p={progress} eventStatus={e.status} />}
+      {progressRole && !progress && <div className="flash err small" role="alert" data-testid="progress-error">Show progress couldn&apos;t load. Refresh the page to try again.</div>}
       <Flash msg={sp.msg} err={sp.err} />
       {remember.length > 0 && e.end_date >= String(todayStr ?? "") && (
         <section className="box sec" data-testid="remember-box">

@@ -1,0 +1,17 @@
+/* Show progress tracker. 4px corners, theme colors from the existing variables (works in light and dark). */
+.sp-head{display:flex;flex-wrap:wrap;gap:12px 28px;margin:6px 0 10px}
+.sp-head>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sp-head b{font-size:16px}
+.sp-ready{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.sp-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.sp-step{display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid var(--line);border-radius:4px;min-width:0}
+.sp-step .sp-body{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+.sp-ico{flex:none;width:18px;text-align:center;font-weight:700}
+.sp-done .sp-ico{color:var(--green)}
+.sp-current{border-color:var(--blue)}
+.sp-current .sp-ico{color:var(--blue)}
+.sp-na,.sp-todo{opacity:.8}
+.sp-deps{margin:10px 0 0;padding-left:18px}
+@media (max-width:1100px){.sp-steps{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.sp-steps{grid-template-columns:minmax(0,1fr)}}
+
