@@ -137,14 +137,22 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     : [null, null];
   const progressError = !!(quotes.error || reqs.error || offers.error || invQ?.error || chgQ?.error || (progressRole !== "planner" && "error" in worked && !!worked.error)
     || !!seesGearErr || !!(gearSecs?.error || gearLines?.error || gearAvail?.error));
-  const progress = progressRole && !progressError && todayStr ? showProgress({
+
+  // Planner readiness (ships disabled: planner_readiness; needs the proposed event_readiness() function). Until that function
+  // exists the call reports "not found" and the planner keeps the current view; any other failure is an error, never a guess.
+  const rdQ = progressRole === "planner" && featureOn("planner_readiness") ? await sb.rpc("event_readiness", { p_event: id }) : null;
+  const rdMissing = !!rdQ?.error && ["PGRST202", "42883"].includes(String(rdQ.error.code));
+  const rdErr = !!rdQ?.error && !rdMissing;
+  const readiness = rdQ && !rdQ.error && rdQ.data ? (() => { const d = rdQ.data as { gear?: string; sections?: number; ready_sections?: number };
+    return ["none", "preparing", "ready", "loaded"].includes(String(d.gear)) ? { gear: d.gear as "none" | "preparing" | "ready" | "loaded", sections: Number(d.sections) || 0, readySections: Number(d.ready_sections) || 0 } : null; })() : null;
+  const progress = progressRole && !progressError && !rdErr && todayStr ? showProgress({
     role: progressRole, eventId: id, today: String(todayStr), start: e.start_date, end: e.end_date, eventStatus: e.status,
     productionName: e.production?.name ?? "Production", plannerName: e.planner?.name ?? "The planner", laborNames: Object.fromEntries(reqList.filter((r) => r.labor_org && laborName.get(r.labor_org)).map((r) => [r.labor_org as string, String(laborName.get(r.labor_org as string))])),
     quotes: (quotes.data ?? []) as { status: string }[], changes: seesBilling ? (chgQ?.data ?? []) as { status: string }[] : null,
     reqs: reqList.map((r) => ({ id: r.id, status: r.status, headcount: r.headcount, labor_org: r.labor_org })),
     offers: progressRole === "planner" ? [] : offerList.map((o) => ({ request_id: o.request_id, status: o.status, change_pending: !!o.change_pending })),
     hours: progressRole === "planner" ? null : ((worked.data ?? []) as { status: string }[]),
-    gear, invoices: seesBilling ? (invQ?.data ?? []) as { status: string; kind: string }[] : null,
+    gear, readiness, invoices: seesBilling ? (invQ?.data ?? []) as { status: string; kind: string }[] : null,
   }) : null;
   const remember = ((remRaw ?? []) as Rem[]);
 

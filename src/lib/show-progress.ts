@@ -22,6 +22,9 @@ export type ProgressInput = {
   hours: { status: string }[] | null;                 // null when the viewer can't see crew hours (planner)
   gear: { sections: number; empty: number; flags: number; units: number; short: number } | null; // null without gear access
   invoices: { status: string; kind: string }[] | null; // null when the viewer can't see invoices (labor)
+  // Planner readiness (counts only, no items, costs or shortages), from the proposed event_readiness() function.
+  // Omitted or null when switched off or not yet available: the planner then sees "Managed by the production company".
+  readiness?: { gear: "none" | "preparing" | "ready" | "loaded"; sections: number; readySections: number } | null;
 };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -73,7 +76,14 @@ export function showProgress(i: ProgressInput): Progress {
 
   // 3. Equipment (only with gear access; otherwise production handles it).
   let g: Step;
-  if (!i.gear) g = { key: "gear", label: "Gear", state: "na", owner: i.productionName, detail: "Managed by the production company", next: null, href: null };
+  const rd = i.role === "planner" ? i.readiness ?? null : null;
+  if (!i.gear && rd) {
+    // Planner view: readiness only. The planner can't act on gear, so there is no next action or link, and no shortage detail.
+    if (rd.gear === "none") g = { key: "gear", label: "Gear", state: ended ? "na" : "todo", owner: i.productionName, detail: "No gear list yet", next: null, href: null };
+    else if (rd.gear === "preparing") g = { key: "gear", label: "Gear", state: "current", owner: i.productionName, detail: `Gear being prepared · ${rd.readySections} of ${plural(rd.sections, "section")} ready`, next: null, href: null };
+    else g = { key: "gear", label: "Gear", state: "done", owner: null, detail: rd.gear === "loaded" ? "Gear loaded" : "Gear ready", next: null, href: null };
+  }
+  else if (!i.gear) g = { key: "gear", label: "Gear", state: "na", owner: i.productionName, detail: "Managed by the production company", next: null, href: null };
   else if (i.gear.sections === 0) g = { key: "gear", label: "Gear", state: ended ? "na" : "todo", owner: "Warehouse", detail: "No gear list", next: ended ? null : "Start the gear list if this show needs gear", href: `${base}/gear` };
   else if (i.gear.short > 0) g = { key: "gear", label: "Gear", state: "current", owner: "Warehouse", detail: `${plural(i.gear.short, "item")} short`, next: "Rent or reassign the short items", href: `${base}/gear` };
   else if (i.gear.flags > 0 || i.gear.empty > 0) g = { key: "gear", label: "Gear", state: "current", owner: "Warehouse", detail: [i.gear.flags ? `${plural(i.gear.flags, "section")} to review` : "", i.gear.empty ? `${plural(i.gear.empty, "empty section")}` : ""].filter(Boolean).join(" · "), next: "Finish the gear list", href: `${base}/gear` };

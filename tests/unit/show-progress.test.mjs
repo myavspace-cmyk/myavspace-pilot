@@ -182,3 +182,22 @@ test("failed or incomplete reads: the page shows an error, never a partial track
   assert.match(page, /progressRole && !progress && <div[^>]*data-testid="progress-error"/);
   assert.match(page, /offers: progressRole === "planner" \? \[\]/, "planners' (inaccessible) bookings are never passed in");
 });
+
+test("planner readiness: counts only, no next action or link, no shortages; absent = unchanged view; never used for other roles", () => {
+  const pl = (rd, o = {}) => showProgress({ role: "planner", ...base, hours: null, readiness: rd, ...o });
+  assert.equal(step(pl(null), "gear").detail, "Managed by the production company");
+  const none = step(pl({ gear: "none", sections: 0, readySections: 0 }), "gear");
+  assert.deepEqual([none.state, none.detail, none.next, none.href, none.owner], ["todo", "No gear list yet", null, null, "Northstar Production"]);
+  const prep = step(pl({ gear: "preparing", sections: 5, readySections: 3 }), "gear");
+  assert.deepEqual([prep.state, prep.detail, prep.next, prep.href], ["current", "Gear being prepared · 3 of 5 sections ready", null, null]);
+  assert.equal(step(pl({ gear: "ready", sections: 5, readySections: 5 }), "gear").state, "done");
+  assert.equal(step(pl({ gear: "loaded", sections: 5, readySections: 5 }), "gear").detail, "Gear loaded");
+  assert.doesNotMatch(JSON.stringify(pl({ gear: "preparing", sections: 5, readySections: 3 })), /short|\$|Warehouse/);
+  assert.equal(step(P({ readiness: { gear: "ready", sections: 1, readySections: 1 } }), "gear").detail, "Managed by the production company", "production ignores it");
+});
+test("planner readiness wiring: own switch; missing function falls back; other errors show the error", () => {
+  const pg = readFileSync("src/app/events/[id]/page.tsx", "utf8");
+  assert.match(pg, /progressRole === "planner" && featureOn\("planner_readiness"\) \? await sb\.rpc\("event_readiness"/);
+  assert.match(pg, /\["PGRST202", "42883"\]/);
+  assert.match(pg, /progressRole && !progressError && !rdErr && todayStr/);
+});
