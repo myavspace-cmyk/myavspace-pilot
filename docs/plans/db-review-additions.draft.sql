@@ -29,30 +29,7 @@ end $$;
 revoke execute on function public.event_readiness(uuid) from public, anon;
 grant execute on function public.event_readiness(uuid) to authenticated;
 
--- A2. Gear drafting fixes (found by the #61 gear-list check):
---   a) credit or removal lines (negative price) in an approved change are not drafted as gear sections;
---   b) when a quote is approved again, sections drafted from it whose line changed (label, quantity) or disappeared are
---      flagged for the warehouse instead of staying silently out of date. Nothing is deleted or re-filled automatically.
---   (a) is one line in draft_gear_sections, after "continue when v_label is null;":
---       continue when p_source = 'change' and coalesce(nullif(ln->>'rate', '')::numeric, 0) < 0;
-create or replace function public.flag_changed_quote_sections(p_event uuid, p_quote uuid, p_lines jsonb) returns int
-language plpgsql security definer set search_path = '' as $$
-declare n int;
-begin
-  update public.gear_sections s set flag = 'change'
-   where s.event_id = p_event and s.source = 'quote' and s.quote_id = p_quote and s.line_no is not null and s.flag is distinct from 'change'
-     and (s.line_no > jsonb_array_length(p_lines)
-          or public.gear_norm(p_lines -> (s.line_no - 1) ->> 'label') <> public.gear_norm(s.label)
-          or nullif(p_lines -> (s.line_no - 1) ->> 'qty', '')::numeric is distinct from s.quote_qty);
-  get diagnostics n = row_count;
-  return n;
-end $$;
-revoke execute on function public.flag_changed_quote_sections(uuid, uuid, jsonb) from public, anon, authenticated;
---   called from trg_quote_gear on (re-)approval, before draft_gear_sections:
---       perform public.flag_changed_quote_sections(new.event_id, new.id, new.lines);
-
--- A3. Confidential events (profiles disclosure rule). Set by the production or planner company; read only by pro_profile.
-alter table public.events add column confidential boolean not null default false;
+-- A2 and A3 moved: gear drafting fixes -> gear-drafting-fix.draft.sql; confidential events -> confidential-events.draft.sql.
 
 -- A4. Portable profiles (profiles-proposal.md). Writes via RPCs only; no table write grants.
 create table public.profile_verified_work (
@@ -90,5 +67,4 @@ revoke insert, update, delete, truncate on public.profile_verified_work, public.
 -- Everyone else reads these only through pro_profile(p_slug, p_as, p_token), which returns the disclosure-safe fields
 -- (position, month/year, city, labor company; production company only if show_client and the event isn't confidential).
 
--- ROLLBACK (draft): drop the three profile tables; drop column events.confidential; drop functions event_readiness,
--- gear_short_exists, flag_changed_quote_sections; restore draft_gear_sections and trg_quote_gear from 20261205010000.
+-- ROLLBACK (draft): drop the three profile tables; drop functions event_readiness, gear_short_exists.

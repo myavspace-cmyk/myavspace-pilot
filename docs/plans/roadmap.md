@@ -138,3 +138,16 @@ The package will contain:
 1. Independent DB review of the package.
 2. Owner decisions (package section 8).
 3. #49 activation, to run the isolated tests.
+
+## Database architecture and connected operations validation (2026-12-15)
+**For engineering review.** Nothing is applied.
+
+| Item | Where | Status |
+|---|---|---|
+| Booking enforcement (expiry, sweep, overlaps, concurrency) | #60 `booking-enforcement.draft.sql` | Drafted. Verified locally with concurrent sessions. |
+| Rooms decisions; ownership, permissions, history | #56 proposal | Three recommendations with examples; append-only `ros_history`. |
+| Planner readiness (counts only) | #50 + A1 | App built and disabled; function drafted and verified locally. |
+| Confidential events | #46 `confidential-events.draft.sql` | Owner controls and audit log verified locally; redaction plan for gigs, email, offline, bulletin, reports and ads. |
+| Financial reconciliation | #46 `finance-integrity.draft.sql` | Labor double-billing race reproduced and fixed; client cap and single final verified under concurrency; adjustment history. |
+| Gear drafting defects | #46 `gear-drafting-fix.draft.sql`, #49 `gear-drafting.e2e.mjs`, #61 | A (discount/credit lines) is real and fixed. B is unreachable through the app; guard B1 recommended. Regression tests written. |
+| Migration review, existing data, cross-company tests | #46 `db-migration-review.md`, #49 `cross-company.e2e.mjs` | Six migrations documented; pilot counts; 10-role permission matrix on today's schema. |

@@ -9,8 +9,8 @@
 | 1 | Booking protection | #60 `docs/plans/booking-protection-proposal.md` | `booking-protection.draft.sql` (#60) | #60 `booking_protection` |
 | 2 | Structured rooms and run of show | #56 `docs/plans/rooms-run-of-show-proposal.md` | `rooms-run-of-show.draft.sql` (#56) | #56 `room_details` |
 | 3 | Change-order reconciliation | #61 `docs/plans/change-orders-proposal.md` | none yet (no new tables; column and RPC changes listed below) | #61 `change_reconciliation`, `gear_reconciliation` |
-| 4 | Professional profile privacy | #46 `docs/plans/profiles-proposal.md` | [`db-review-additions.draft.sql`](db-review-additions.draft.sql) A3, A4 | none yet |
-| + | Planner readiness, gear drafting fixes | this package | [`db-review-additions.draft.sql`](db-review-additions.draft.sql) A1, A2 | #50 `planner_readiness`; #61 `gear_reconciliation` |
+| 4 | Professional profile privacy and confidential events | #46 `docs/plans/profiles-proposal.md` | [`db-review-additions.draft.sql`](db-review-additions.draft.sql) A4; [`confidential-events.draft.sql`](confidential-events.draft.sql) | none yet |
+| + | Planner readiness, gear drafting fixes, financial integrity | this package | A1; [`gear-drafting-fix.draft.sql`](gear-drafting-fix.draft.sql); [`finance-integrity.draft.sql`](finance-integrity.draft.sql) | #50 `planner_readiness`; #61 `gear_reconciliation` |
 
 ## 1. Combined change inventory
 
@@ -54,14 +54,13 @@
 **Scheduled work:** the offer-expiry sweep (1). Choose an existing scheduled-job pattern or `pg_cron`. Owner decision; expiry is enforced lazily on read even without the sweep.
 
 ## 2. Recommended migration order
-Each step is a separate migration with its own rollback, reviewed and approved on its own. Nothing depends on a later step.
-
-1. **Time foundation:** `events.time_zone` with its trigger, `local_instants`, `assert_local_time`, `call_span`, `staffing_requests.call_fold`. Shared by booking and run of show.
-2. **Booking protection:** expiry, conflicts, cancellation policies (**fee values left pending**), standby.
-3. **Change-order schema:** categories, approvers, `call_changes.change_id`.
-4. **Gear drafting fixes and planner readiness** (A1, A2). Small, and independent of 2 and 3.
-5. **Rooms and run of show** (with backfill). After 1, so run-of-show times use the venue zone.
-6. **Profiles** (A3, A4, `pro_profile` changes). Independent; it can move earlier if the owner prefers.
+Per-migration details (tables, functions, triggers, RLS, existing data, rollback, permission tests) are in **[db-migration-review.md](db-migration-review.md)**.
+1. **Time foundation.**
+2. **Booking protection and enforcement:** exclusion-constraint spans, serialized accepts, server-side expiry, the `expire_offers` sweep (`booking-enforcement.draft.sql`, #60).
+3. **Change orders and financial integrity** (`finance-integrity.draft.sql`).
+4. **Gear drafting fixes and planner readiness** (`gear-drafting-fix.draft.sql`, A1).
+5. **Rooms and run of show.**
+6. **Confidential events and profiles** (`confidential-events.draft.sql`, A4).
 
 ## 3. Shared security model (all four proposals)
 - **Writes only through RPCs:**

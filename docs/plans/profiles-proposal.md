@@ -55,7 +55,7 @@ These rules hold for the public page, share links, QR codes, PDF and résumé al
 | Reference contact details | Never returned (item 2). |
 
 **Proposed:**
-- **`events.confidential boolean default false`**, set by the production or planner company. When it's on, a verified-work item for that event shows only the position, year and "Confidential client". The labor company and city are hidden too, and `show_client` is ignored.
+- **`events.confidential`** (draft: [confidential-events.draft.sql](confidential-events.draft.sql)): either show company's admins can turn it on; only the company that turned it on can turn it off, with a reason; append-only `event_confidentiality_log`; redaction in `open_gigs`, email, offline copies, bulletin, reports and ads. Set by the production or planner company. When it's on, a verified-work item for that event shows only the position, year and "Confidential client". The labor company and city are hidden too, and `show_client` is ignored.
 - **Self-entered portfolio warning.** Portfolio items and uploaded résumés are free text the person writes. The editor shows "Don't name clients or events you're not allowed to share", and nothing is auto-filled from bookings.
 - **Isolated tests (#49), after approval:**
   - a confidential event never leaks its name, client or city through any view or link scope;

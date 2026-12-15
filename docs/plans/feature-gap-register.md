@@ -67,9 +67,11 @@ Priority key:
 - **Target accounts:** Freelancers, labor providers, production companies
 - **Existing implementation:** Booking offers with position, date and call time; replacement offers; day and hourly rates on profiles (`pro/actions.ts`); offers on gigs (`gigs/actions.ts`).
 - **Missing requirements:** Rate on every offer; cancellation terms and kill fee shown before acceptance; a record of on-time payment per company.
+- **Finding:** `call_time` is NOT NULL today, so TBD calls can't exist yet. Allowing them is an owner decision.
 - **Status (2026-12-15):** #60 built (freelancer clash warnings, DST-safe, disabled). **Product design approved** (expiry defaults, conflicts block, no override, platform and company cancellation policies, accepted terms preserved). DB design: `booking-protection-proposal.md`.
   - Time handling is defined: gap times refused at entry; ambiguous times conservative; unknown time = whole local day.
   - Isolated DB tests are written (#49 `booking-protection.e2e.mjs`, skipped until the schema exists).
+  - **Enforcement draft (2026-12-15):** exclusion-constraint spans, serialized accepts, server-side expiry and an `expire_offers` sweep (`pg_cron` recommended). Verified locally with concurrent sessions.
   - **Fee percentages: pending legal review and separate approval.**
 - **Technical dependencies:** Offers table (rate and terms columns would need a reviewed migration); notifications.
 - **Security and privacy:** Rates are visible only to the parties to the offer; payment-record data must not identify individuals publicly.
@@ -86,7 +88,8 @@ Priority key:
 - **Status (2026-12-15):** Proposal ([profiles-proposal.md](profiles-proposal.md)), not applied:
   - opt-in verified work history, consented references, and expiring, revocable share links;
   - link-scoped QR codes and PDFs, and a generated résumé (QR, public PDF and uploaded résumé already exist);
-  - non-disclosure rules for confidential events, clients, rates and internal records, plus a proposed `events.confidential` flag.
+  - non-disclosure rules for confidential events, clients, rates and internal records, plus a proposed `events.confidential` flag;
+  - confidential-event owner controls and audit log (draft). Finding: `open_gigs()` shows event names and venues to all signed-in freelancers, so it must redact confidential shows.
 - **Technical dependencies:** Verifier roles; credential expiry jobs; possibly a third-party verification provider.
 - **Security and privacy:** Certificates are personal data: owner-controlled visibility, no public download, audit of verifier actions.
 - **Estimated complexity:** Medium–High
@@ -169,6 +172,12 @@ Priority key:
 - **Security and privacy:** Highest sensitivity: no card or bank data in our database; provider-hosted flows only; separate security review.
 - **Estimated complexity:** High
 - **Acceptance criteria:** Deferred until a financial architecture is approved. No live transactions, commitments or payouts before then.
+- **Duplicate-charge audit (2026-12-15):**
+  - Labor invoices can bill a shift twice under concurrent sends (reproduced locally); fix F1.
+  - Client invoices have no cap and no single-final rule; fix F2.
+  - Rentals are safe in the RPC; index F3.
+  - Append-only adjustment history: F4.
+  - Pre-existing access gap: in-house techs can read client invoices (pinned in #49; the fix needs approval).
 - **Status (2026-12-15):** #61 reconciliation design: four ledgers (client revenue, production costs, labor invoices, technician compensation), each visible only to its owner. It separates technician-approved worked hours from client-approved billable hours, and handles partial coverage without double billing. Read-only; no payments.
 - **Recommended priority:** Decision only (Track D)
 
