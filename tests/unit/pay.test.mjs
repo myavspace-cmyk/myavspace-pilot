@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { payRate, payLabel, payEstimate, payTotal } from "../../src/lib/pay.ts";
+import { payRate, payLabel, payEstimate, payTotal, payMissing, ESTIMATE_NOTE } from "../../src/lib/pay.ts";
 
 test("labels by unit; Postgres numeric strings accepted; default unit is hour", () => {
   assert.equal(payLabel({ pay_rate: "55.00", pay_unit: "hour" }), "$55/h");
@@ -33,4 +33,19 @@ test("no page shows a hidden or missing rate as $0", () => {
     assert.doesNotMatch(s, /pay_rate \?\? 0\)\}\/h|e\.pay \?\? 0/, f);
     assert.match(s, /from "@\/lib\/pay"/, f);
   }
+});
+
+test("missing pay is explained by who is looking: not recorded vs hidden by design", () => {
+  assert.deepEqual(payMissing({ kind: "crew" }), { text: "Pay not on record: ask the company before accepting", reason: "not-recorded" });
+  assert.deepEqual(payMissing({ kind: "company", inHouse: false, coordinator: false, sentBy: "Lakeside Labor" }), { text: "Pay set by Lakeside Labor", reason: "hidden" });
+  assert.equal(payMissing({ kind: "company", inHouse: false, coordinator: false }).text, "Pay set by the labor company");
+  assert.deepEqual(payMissing({ kind: "company", inHouse: true, coordinator: false }), { text: "Pay visible to labor coordinators", reason: "hidden" });
+  assert.deepEqual(payMissing({ kind: "company", inHouse: true, coordinator: true }), { text: "Pay not on record", reason: "not-recorded" });
+});
+test("the estimate caveat names overtime, minimum calls and unpaid breaks", () => {
+  assert.match(ESTIMATE_NOTE, /overtime/); assert.match(ESTIMATE_NOTE, /minimum calls/); assert.match(ESTIMATE_NOTE, /unpaid breaks/);
+});
+test("show page: a labor company looking at its own crew is never told 'set by' itself", () => {
+  const s = readFileSync("src/app/events/[id]/page.tsx", "utf8");
+  assert.match(s, /inHouse: r\.labor_org === prodOrg \|\| role === "labor"/);
 });

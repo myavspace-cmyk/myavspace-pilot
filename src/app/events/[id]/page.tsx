@@ -2,7 +2,7 @@ import { showFreelancerHome } from "@/lib/freelancer-home";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Shell, { Chip, fmtDate, fmtTime, money } from "@/app/Shell";
-import { payLabel } from "@/lib/pay";
+import { payLabel, payMissing } from "@/lib/pay";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import CheckIn from "./CheckIn";
@@ -274,7 +274,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   <div className="list" style={{ marginTop: 6 }}>{ro.map((o) => (
     <div key={o.id} data-testid="offer-row">
       <div className="hrow"><span>{names.get(o.freelancer_id) ?? "Crew member"}{o.replaces ? " (replacement)" : ""}{o.call_time ? <span className="small mut"> · call {fmtTime(o.call_time)}, {o.hours} h{o.location ? `, ${o.location}` : ""}</span> : null}</span>
-        <span className="row">{payLabel(o.offer_pay) ? <b data-testid="crew-pay">{payLabel(o.offer_pay)}</b> : <span className="mut" data-testid="crew-pay-hidden" title="Pay is visible to the crew member, the labor company that sent the offer, and labor coordinators">Pay —</span>}<Chip s={o.change_pending ? "sent" : o.status} label={o.change_pending ? "change pending" : o.status} /></span></div>
+        <span className="row">{payLabel(o.offer_pay) ? <b data-testid="crew-pay">{payLabel(o.offer_pay)}</b> : <span className="mut" data-testid="crew-pay-hidden" data-reason={payMissing({ kind: "company", inHouse: r.labor_org === prodOrg || role === "labor", coordinator: role === "labor" || isCoord, sentBy: r.labor_org ? laborName.get(r.labor_org) : null }).reason}>{payMissing({ kind: "company", inHouse: r.labor_org === prodOrg || role === "labor", coordinator: role === "labor" || isCoord, sentBy: r.labor_org ? laborName.get(r.labor_org) : null }).text}</span>}<Chip s={o.change_pending ? "sent" : o.status} label={o.change_pending ? "change pending" : o.status} /></span></div>
       {o.status === "confirmed" && (
         <details className="small" style={{ margin: "2px 0 8px" }}>
           <summary style={{ cursor: "pointer", color: "var(--blue)" }} data-testid="change-call-toggle">Change call</summary>

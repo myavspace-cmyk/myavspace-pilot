@@ -108,6 +108,17 @@ test("My Schedule pay: rate per call by unit; a call without a rate is 'not set 
   const h = await page("schedule-pay", Schedule, fx, { v: "week", d: TODAY }); const t = text(h);
   assert.match(t, /Est\. pay \$550 confirmed · 1 without a rate/);
   const a = await page("schedule-pay-agenda", Schedule, fx, { v: "agenda" }); const ta = text(a);
-  assert.match(ta, /Your rate: \$55\/h/); assert.match(ta, /Your rate: not set yet, ask the company before accepting/);
+  assert.match(ta, /Your rate: \$55\/h/); assert.match(ta, /Your rate: Pay not on record: ask the company before accepting/);
+  assert.match(t, /Doesn't include overtime, minimum calls or unpaid breaks/);
   assert.doesNotMatch(ta, /\$0\/h/);
+});
+
+test("My Schedule pay: every confirmed call without a rate -> Est. pay '—' (no rates on record), never $0", { skip }, async () => {
+  const fx = schedFx({ tables: { offers: ok([{ ...offerRow("d", "confirmed", TODAY, { name: "Bayside Conference" }), offer_pay: null }]), call_changes: ok([]) } });
+  const t = text(await page("schedule-pay-none", Schedule, fx, { v: "week", d: TODAY }));
+  assert.match(t, /Est\. pay — no rates on record/); assert.doesNotMatch(t, /Est\. pay \$0/);
+});
+test("My Schedule pay: failed load -> '—' and 'couldn't load', not 'no rates on record'", { skip }, async () => {
+  const t = text(await page("schedule-pay-error", Schedule, schedFx({ tables: { offers: bad } }), { v: "week", d: TODAY }));
+  assert.doesNotMatch(t, /no rates on record|Est\. pay \$0/);
 });

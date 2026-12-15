@@ -32,3 +32,17 @@ export function payTotal(rows: { pay: Pay; hours: number | null | undefined }[])
   return { total: Math.round(total * 100) / 100, unknown };
 }
 export const fmtPay = usd;
+
+// What an empty rate means depends on who is looking. send_offer always records a rate, so for the crew member an empty
+// rate on their own offer means none was recorded (older offers). For company staff it is usually hidden by design.
+// A failed lookup is never shown this way: the rate is read in the same query as the offer, so a failure fails the
+// whole list, which shows a load error instead.
+export type PayViewer = { kind: "crew" } | { kind: "company"; inHouse: boolean; coordinator: boolean; sentBy?: string | null };
+export function payMissing(v: PayViewer): { text: string; reason: "not-recorded" | "hidden" } {
+  if (v.kind === "crew") return { text: "Pay not on record: ask the company before accepting", reason: "not-recorded" };
+  if (!v.inHouse) return { text: v.sentBy ? `Pay set by ${v.sentBy}` : "Pay set by the labor company", reason: "hidden" };
+  return v.coordinator ? { text: "Pay not on record", reason: "not-recorded" } : { text: "Pay visible to labor coordinators", reason: "hidden" };
+}
+
+/** Shown wherever an estimate is: pay terms beyond rate and unit aren't recorded, so the estimate can't include them. */
+export const ESTIMATE_NOTE = "Estimate: rate × scheduled hours. Doesn't include overtime, minimum calls or unpaid breaks.";

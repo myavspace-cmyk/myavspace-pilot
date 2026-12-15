@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Shell, { Chip, fmtDate, fmtTime, money } from "@/app/Shell";
-import { payLabel, payTotal, type Pay } from "@/lib/pay";
+import { payLabel, payTotal, payMissing, ESTIMATE_NOTE, type Pay } from "@/lib/pay";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { platformToday, showFreelancerHome } from "@/lib/freelancer-home";
@@ -190,7 +190,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
           </div>
           <div style={{ marginTop: 4 }}>{e.position} · {e.hours} h · <Link href={e.href}>{e.title}</Link></div>
           {(e.venue || e.location) && <div className="small mut">{[e.location, e.venue].filter(Boolean).join(" · ")}</div>}
-          <div className="small" style={{ marginTop: 4 }} data-testid="your-rate">Your rate: {payLabel(e.pay) ? <b>{payLabel(e.pay)}</b> : <span className="mut">not set yet, ask the company before accepting</span>}</div>
+          <div className="small" style={{ marginTop: 4 }} data-testid="your-rate">Your rate: {payLabel(e.pay) ? <b>{payLabel(e.pay)}</b> : <span className="mut" data-testid="rate-missing">{payMissing({ kind: "crew" }).text}</span>}</div>
           {e.status === "change" && !e.change && (
             <div className="flash err small" role="alert" style={{ marginTop: 10 }} data-testid="call-change-error">
               The call changed, but its details couldn&apos;t be loaded, so it can&apos;t be answered here yet. Refresh the page to try again.</div>
@@ -287,9 +287,12 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
         <div className="wsum" aria-label="Week summary">
           <div className="stat"><span>Week of {dayShort(wk0)}</span><b>{loadErr.offers ? "—" : we.length}</b><span>{loadErr.offers ? "couldn't load" : `${we.length === 1 ? "call" : "calls"}${we.length - cf.length ? `, ${we.length - cf.length} pending` : ""}`}</span></div>
           <div className="stat"><span>Hours</span><b>{loadErr.offers ? "—" : Math.round(hrs * 10) / 10}</b><span>confirmed</span></div>
-          <div className="stat"><span>Est. pay</span><b data-testid="est-pay">{loadErr.offers ? "—" : money(earn).replace(/\.00$/, "")}</b><span data-testid="est-pay-note">{earnUnknown ? `confirmed · ${earnUnknown} without a rate` : "confirmed"}</span></div>
+          <div className="stat"><span>Est. pay</span><b data-testid="est-pay">{loadErr.offers || (cf.length > 0 && earnUnknown === cf.length) ? "—" : money(earn).replace(/\.00$/, "")}</b>
+            <span data-testid="est-pay-note" title={ESTIMATE_NOTE}>{loadErr.offers ? "couldn't load" : cf.length > 0 && earnUnknown === cf.length ? "no rates on record"
+              : earnUnknown ? `confirmed · ${earnUnknown} without a rate` : "confirmed"}</span></div>
         </div>
       )}
+      {mode === "me" && <p className="small mut" data-testid="estimate-note" style={{ margin: "4px 0 12px" }}>{ESTIMATE_NOTE}</p>}
       {mode === "me" && pending.length > 0 && v !== "agenda" && (
         <div className="box sec" style={{ borderColor: "var(--amber)" }}>
           <div className="bh"><h2>Offers and call changes waiting on you</h2><span className="chip amber" style={{ marginLeft: "auto" }}>{pending.length}</span></div>

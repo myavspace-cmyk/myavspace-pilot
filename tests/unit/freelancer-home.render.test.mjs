@@ -149,8 +149,14 @@ test("pay transparency: offers and the next call show the rate and an estimate; 
     offer("no-rate", "sent", "2026-12-20", { name: "Riverside Launch", extra: { offer_pay: null } }),
   ]) } }));
   const offers = section(h, "home-offers") || text(h);
-  assert.match(text(h), /\$55\/h · about \$550 for this call/, "next call: rate x 10 h");
-  assert.match(offers, /\$400\/day · about \$400 for this call/);
-  assert.match(offers, /Pay not set yet: ask the company before accepting/);
+  assert.match(text(h), /\$55\/h · about \$550 for this call \(estimate\)/, "next call: rate x 10 h");
+  assert.match(offers, /\$400\/day · about \$400 for this call \(estimate\)/);
+  assert.match(offers, /Pay not on record: ask the company before accepting/);
+  assert.match(text(h), /Doesn't include overtime, minimum calls or unpaid breaks/, "estimate caveat is visible");
   assert.doesNotMatch(text(h), /\$0\/h|\$0 for this call/);
+});
+
+test("pay: a failed offers lookup shows the load error, never a missing-rate message", { skip }, async () => {
+  const t = text(await html("home-pay-error", fixture({ tables: { offers: bad } })));
+  assert.match(t, /Couldn't load your booking offers/); assert.doesNotMatch(t, /Pay not on record|\$0/);
 });

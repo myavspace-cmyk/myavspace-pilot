@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Chip, fmtDate, fmtTime, money } from "./Shell";
 import { COMPLETION, type Pro } from "@/lib/pro";
 import { effectiveCall, quizActions, upcomingCalls, waitingOffers, type CallChange, type QuizRow } from "@/lib/freelancer-home";
-import { payLabel, payEstimate, fmtPay, type Pay } from "@/lib/pay";
+import { payLabel, payEstimate, payMissing, fmtPay, ESTIMATE_NOTE, type Pay } from "@/lib/pay";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import "./fhome.css";
 
@@ -123,9 +123,9 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
     : <>{fmtDate(r.date)} · call time changed, see Schedule</>;
   // Pay shown before accepting and on every booking. No rate on the offer: say so, never $0.
   const payLine = (r: (typeof rows)[number]) => {
-    const l = payLabel(r.offer_pay); if (!l) return <span className="mut" data-testid="pay-missing">Pay not set yet: ask the company before accepting</span>;
+    const l = payLabel(r.offer_pay); if (!l) return <span className="mut" data-testid="pay-missing">{payMissing({ kind: "crew" }).text}</span>;
     const est = payEstimate(r.offer_pay, r.callKnown ? r.hrs : null);
-    return <span data-testid="pay-line"><b>{l}</b>{est != null ? ` · about ${fmtPay(est)} for this call` : ""}</span>;
+    return <span data-testid="pay-line" title={est != null ? ESTIMATE_NOTE : undefined}><b>{l}</b>{est != null ? ` · about ${fmtPay(est)} for this call (estimate)` : ""}</span>;
   };
 
   return (
@@ -159,6 +159,7 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
           <div className="bh"><h2 id="fh-offers-h">Booking offers</h2>{!err.offers && <span className={`chip fh-count${pending.length ? " fh-count-on" : ""}`}>{pending.length}</span>}<Link className="small fh-more" href="/schedule?v=agenda">Answer in Schedule</Link></div>
           {err.offers ? <LoadError what="your booking offers" /> : pending.length === 0 ? <div className="empty">No offers waiting. <Link href="/gigs">Browse open gigs</Link> or <Link href="/profile?tab=availability">update your availability</Link>.</div> : <div className="list">{pending.slice(0, 4).map((r) => (
             <Link key={r.id} href="/schedule?v=agenda" className="hrow" data-testid="offer-row"><span><b>{r.title}</b><div className="small mut">{r.position} · {callLine(r)}</div><div className="small">{payLine(r)}</div></span><Chip s="sent" label={r.date < today ? "Offer · date passed" : "Offer"} /></Link>))}</div>}
+          {!err.offers && pending.some((r) => payEstimate(r.offer_pay, r.callKnown ? r.hrs : null) != null) && <p className="small mut" data-testid="estimate-note" style={{ margin: "6px 0 0" }}>{ESTIMATE_NOTE}</p>}
         </section>
 
         {calendar("main")}
