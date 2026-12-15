@@ -19,3 +19,14 @@ export function approvalCards(changes: ChangeRow[], revs: RevRow[]): { cards: Ca
   cards.sort((a, b) => (a.event?.start_date ?? "9999").localeCompare(b.event?.start_date ?? "9999") || a.change.created_at.localeCompare(b.change.created_at));
   return { cards, missingRevision };
 }
+
+// Turns the server's refusals into what actually happened. A double tap or a second device answering first leaves the
+// change already decided: that's not an error for the person, so say what the result was.
+export const STATUS_WORD: Record<string, string> = { approved: "approved", declined: "declined", revisions: "sent back for revisions", requested: "sent back for revisions" };
+export function explainAnswer(error: string | null, currentStatus: string | null, act: string): { kind: "msg" | "err"; text: string } {
+  if (!error) return { kind: "msg", text: act === "approve" ? "Change approved." : act === "decline" ? "Change declined." : "Revisions requested." };
+  if (/no revision waiting/i.test(error) && currentStatus && STATUS_WORD[currentStatus])
+    return { kind: "msg", text: `Already answered: this change was ${STATUS_WORD[currentStatus]}. Nothing else was changed.` };
+  if (/replaced by revision/i.test(error)) return { kind: "err", text: `${error} Its new price is shown below.` };
+  return { kind: "err", text: error };
+}

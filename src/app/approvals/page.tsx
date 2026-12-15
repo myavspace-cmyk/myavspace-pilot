@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/session";
 import { featureOn } from "@/lib/flags";
 import { approvalCards, type ChangeRow, type RevRow } from "@/lib/approvals";
 import { answerChange } from "./actions";
+import SubmitOnce from "./SubmitOnce";
 import "./approvals.css";
 
 // Change-order approvals for planners, built for phones: every change waiting on you, its price and impact, and
@@ -41,13 +42,13 @@ export default async function Approvals({ searchParams }: { searchParams: Promis
           {(r.crew_need || r.impact) && <dl className="ap-impact small">{r.crew_need && <><dt>Crew</dt><dd>{r.crew_need}</dd></>}{r.impact && <><dt>Schedule / gear</dt><dd>{r.impact}</dd></>}</dl>}
           <p className="small mut">Approving adds {money(r.total)} on top of your approved quote.</p>
           <div className="ap-acts">
-            <form action={answerChange}><Hidden c={c.id} e={c.event_id} r={r.rev_no} act="approve" /><button className="btn pri ap-btn" data-testid="approve">Approve {money(r.total)}</button></form>
-            <form action={answerChange}><Hidden c={c.id} e={c.event_id} r={r.rev_no} act="decline" /><button className="btn ap-btn" data-testid="decline">Decline</button></form>
+            <form action={answerChange}><Hidden c={c.id} e={c.event_id} r={r.rev_no} act="approve" /><SubmitOnce className="btn pri ap-btn" testid="approve" pending="Approving…">Approve {money(r.total)}</SubmitOnce></form>
+            <form action={answerChange}><Hidden c={c.id} e={c.event_id} r={r.rev_no} act="decline" /><SubmitOnce className="btn ap-btn" testid="decline" pending="Declining…">Decline</SubmitOnce></form>
           </div>
           <details className="ap-revise"><summary data-testid="revise-toggle">Ask for revisions</summary>
             <form action={answerChange} className="form"><Hidden c={c.id} e={c.event_id} r={r.rev_no} act="revise" />
               <label className="f">What should change?<textarea name="note" required rows={3} data-testid="revise-note" /></label>
-              <button className="btn ap-btn" data-testid="send-revise">Send to production</button></form></details>
+              <SubmitOnce className="btn ap-btn" testid="send-revise" pending="Sending…">Send to production</SubmitOnce></form></details>
         </article>))}</div>)}
   </>);
 }
