@@ -1,4 +1,4 @@
--- Rollback for 20261208180000_email_notifications. Run by hand only, after Geovani approves (drops objects).
+-- Rollback for 20261208161342_email_notifications. Run by hand only, after Geovani approves (drops objects).
 select cron.unschedule('mavs-email-worker');
 select cron.unschedule('mavs-reminders');
 drop trigger if exists notification_email on public.notifications;

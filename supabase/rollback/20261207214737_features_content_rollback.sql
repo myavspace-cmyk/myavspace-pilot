@@ -1,4 +1,4 @@
--- Rollback for 20261207280000_features_content (Supabase SQL editor, project owner).
+-- Rollback for 20261207214737_features_content (Supabase SQL editor, project owner).
 begin;
 do $$ declare r record; begin
   for r in select c.relname from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace

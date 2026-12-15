@@ -32,7 +32,7 @@ Platform administrators ("MAVS Admins") are separate from company admins inside 
 
 ## Rollback
 
-`supabase/rollback/20261207200000_admin_security_rollback.sql` restores the previous single-flag admin model (current active admins keep admin rights) and the original function bodies. The migration saved those bodies in `public.rollback_admin_security`. The audit log is kept, renamed to `admin_audit_archive`. After running it, revert the app commit and redeploy.
+`supabase/rollback/20261207201829_admin_security_rollback.sql` restores the previous single-flag admin model (current active admins keep admin rights) and the original function bodies. The migration saved those bodies in `public.rollback_admin_security`. The audit log is kept, renamed to `admin_audit_archive`. After running it, revert the app commit and redeploy.
 
 ## Known limits (pilot)
 

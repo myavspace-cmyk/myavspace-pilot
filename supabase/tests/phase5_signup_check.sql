@@ -1,5 +1,5 @@
--- SUPERSEDED Dec 6 by open sign-up (20261206230000_open_signup.sql): companies and freelancers no longer wait for approval. Use open_signup_check.sql instead.
--- Phase 5 sign-up check. Safe on LIVE: everything rolls back. Apply 20261206170000_phase5_signup.sql and 20261206200000_signup_no_email_probe.sql first.
+-- SUPERSEDED Dec 6 by open sign-up (20261207041514_open_signup.sql): companies and freelancers no longer wait for approval. Use open_signup_check.sql instead.
+-- Phase 5 sign-up check. Safe on LIVE: everything rolls back. Apply 20261206180228_phase5_signup.sql and 20261207015509_signup_no_email_probe.sql first.
 -- Expected (Dec 6, 2026): search=1 short_search=0 dup_pending_quiet=true existing_user_quiet=true dup_company_blocked=true
 --   anon_cant_read=true jamie_sees=2 jamie_todo=2 jamie_cant_join_decide=true casey_sees=0 riley_sees=1 riley_todo=1 riley_notif=1
 --   join=approved/member first_signin=admin phone=555-0100 city=Denver declined_cant_signin=true (org_created=0 only because Jamie can't see orgs)

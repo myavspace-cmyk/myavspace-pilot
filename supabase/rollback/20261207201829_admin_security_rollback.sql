@@ -1,4 +1,4 @@
--- Rollback for 20261207200000_admin_security. Run in the Supabase SQL editor as the project owner.
+-- Rollback for 20261207201829_admin_security. Run in the Supabase SQL editor as the project owner.
 -- Restores the single "admin" flag (every active admin keeps admin rights), the original function bodies,
 -- and removes the roles, admin sessions, MFA enforcement, lockouts, alerts and Security Center.
 -- The audit log is kept as a plain table (renamed) so history isn't lost.

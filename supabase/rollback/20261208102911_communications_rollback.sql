@@ -1,4 +1,4 @@
--- Rollback for 20261208100000_communications (Supabase SQL editor, project owner).
+-- Rollback for 20261208102911_communications (Supabase SQL editor, project owner).
 begin;
 do $$ declare r record; begin for r in select def from public.rollback_platform_p7 loop execute r.def; end loop; end $$;  -- restores run_due_admin_jobs
 drop trigger if exists audit_admin_change on public.comm_messages;

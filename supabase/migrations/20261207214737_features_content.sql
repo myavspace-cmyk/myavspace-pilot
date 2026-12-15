@@ -1,7 +1,7 @@
 -- Phase 6 (Geovani, Dec 7): Feature Management and Content Management.
 -- Feature switches are checked on the server (every page request) and in the database (new rows in each feature's tables),
 -- and can only take access away: they never grant admin rights or skip any security check.
--- Rollback: supabase/rollback/20261207280000_features_content_rollback.sql
+-- Rollback: supabase/rollback/20261207214737_features_content_rollback.sql
 
 create table public.rollback_platform_p6 (name text primary key, def text not null, saved_at timestamptz not null default now());
 alter table public.rollback_platform_p6 enable row level security;

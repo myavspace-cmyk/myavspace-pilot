@@ -1,7 +1,7 @@
 -- Phase 4 (Geovani, Dec 7): promo codes, platform fee rules and a payment-provider sync queue.
 -- Nothing charges: the payment provider isn't connected. Fee rules only calculate; the sync queue only records what a
 -- provider would need to be told, once, with a unique key, so nothing can be sent twice later. Nothing is ever marked paid.
--- Rollback: supabase/rollback/20261207240000_promos_fees_billing_sync_rollback.sql
+-- Rollback: supabase/rollback/20261207212052_promos_fees_billing_sync_rollback.sql
 
 create table public.rollback_platform_p4 (name text primary key, def text not null, saved_at timestamptz not null default now());
 alter table public.rollback_platform_p4 enable row level security;
