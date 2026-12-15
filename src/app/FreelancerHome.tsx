@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Chip, fmtDate, fmtTime, money } from "./Shell";
 import { COMPLETION, type Pro } from "@/lib/pro";
 import { effectiveCall, quizActions, upcomingCalls, waitingOffers, type CallChange, type QuizRow } from "@/lib/freelancer-home";
+import { payLabel, payEstimate, payMissing, fmtPay, ESTIMATE_NOTE, type Pay } from "@/lib/pay";
+import { featureOn } from "@/lib/flags";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import "./fhome.css";
 
@@ -10,7 +12,7 @@ import "./fhome.css";
 type Act = { kind: string; title: string; event_name: string; link: string; due: string | null };
 type Ev = { id: string; name: string; venue: string; city: string; start_date: string; end_date: string; status: string };
 type W = { hours: number; status: string };
-type Offer = { id: string; status: string; event_id: string; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean;
+type Offer = { offer_pay: Pay; id: string; status: string; event_id: string; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean;
   staffing_requests: { position: string; work_date: string; call_time: string; hours: number } | null; events: { name: string; venue: string; city: string } | null;
   worked_hours: W | W[] | null };
 type Change = CallChange & { offer_id: string };
@@ -30,7 +32,7 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
   /** True when the platform clock (pilot_today) could not be read and `today` is the fallback date. */
   todayFallback?: boolean; unread: number | null }) {
   const [offersQ, changesQ, invsQ, appsQ, slugQ, quizQ] = await Promise.all([
-    sb.from("offers").select("id, status, event_id, call_time, hours, location, change_pending, staffing_requests(position, work_date, call_time, hours), events(name, venue, city), worked_hours(hours, status)", { count: "exact" })
+    sb.from("offers").select("id, status, event_id, call_time, hours, location, change_pending, offer_pay(pay_rate, pay_unit), staffing_requests(position, work_date, call_time, hours), events(name, venue, city), worked_hours(hours, status)", { count: "exact" })
       .eq("freelancer_id", userId).in("status", ["sent", "confirmed"]),
     sb.from("call_changes").select("offer_id, prev_call, prev_hours, prev_location, new_call, new_hours, new_location, reason").eq("response", "pending"),
     sb.from("crew_invoices").select("id, number, total, status, created_at, paid_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(4),
@@ -120,6 +122,14 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
   const callLine = (r: (typeof rows)[number]) => r.callKnown
     ? <>{fmtDate(r.date)}{r.time ? ` · call ${fmtTime(r.time)}` : ""}{r.hrs != null ? ` · ${r.hrs} h` : ""}</>
     : <>{fmtDate(r.date)} · call time changed, see Schedule</>;
+  // New pay display ships disabled (MAVS_FEATURES: pay_transparency).
+  const payOn = featureOn("pay_transparency");
+  // Pay shown before accepting and on every booking. No rate on the offer: say so, never $0.
+  const payLine = (r: (typeof rows)[number]) => {
+    const l = payLabel(r.offer_pay); if (!l) return <span className="mut" data-testid="pay-missing">{payMissing({ kind: "crew" }).text}</span>;
+    const est = payEstimate(r.offer_pay, r.callKnown ? r.hrs : null);
+    return <span data-testid="pay-line" title={est != null ? ESTIMATE_NOTE : undefined}><b>{l}</b>{est != null ? ` · about ${fmtPay(est)} for this call (estimate)` : ""}</span>;
+  };
 
   return (
     <div className="fh" data-testid="freelancer-home">
@@ -137,6 +147,7 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
                 <div className="fh-next-t"><b>{next.title}</b><span className="small mut">{next.position}</span></div>
                 <div className="fh-next-when" data-testid="next-call-when">{next.date === today && <span className="chip fh-count fh-count-on" style={{ marginRight: 8 }}>Today</span>}{callLine(next)}</div>
                 {next.place && <div className="small mut">{next.place}</div>}
+                {payOn && <div className="small">{payLine(next)}</div>}
               </div>
             </div>
             {next.change_pending && <div className="fh-change" data-testid="call-change" role="status"><b>Call change waiting for your answer:</b>{" "}
@@ -150,7 +161,8 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
         <section className="box sec" data-testid="pending-offers" aria-labelledby="fh-offers-h">
           <div className="bh"><h2 id="fh-offers-h">Booking offers</h2>{!err.offers && <span className={`chip fh-count${pending.length ? " fh-count-on" : ""}`}>{pending.length}</span>}<Link className="small fh-more" href="/schedule?v=agenda">Answer in Schedule</Link></div>
           {err.offers ? <LoadError what="your booking offers" /> : pending.length === 0 ? <div className="empty">No offers waiting. <Link href="/gigs">Browse open gigs</Link> or <Link href="/profile?tab=availability">update your availability</Link>.</div> : <div className="list">{pending.slice(0, 4).map((r) => (
-            <Link key={r.id} href="/schedule?v=agenda" className="hrow" data-testid="offer-row"><span><b>{r.title}</b><div className="small mut">{r.position} · {callLine(r)}</div></span><Chip s="sent" label={r.date < today ? "Offer · date passed" : "Offer"} /></Link>))}</div>}
+            <Link key={r.id} href="/schedule?v=agenda" className="hrow" data-testid="offer-row"><span><b>{r.title}</b><div className="small mut">{r.position} · {callLine(r)}</div>{payOn && <div className="small">{payLine(r)}</div>}</span><Chip s="sent" label={r.date < today ? "Offer · date passed" : "Offer"} /></Link>))}</div>}
+          {payOn && !err.offers && pending.some((r) => payEstimate(r.offer_pay, r.callKnown ? r.hrs : null) != null) && <p className="small mut" data-testid="estimate-note" style={{ margin: "6px 0 0" }}>{ESTIMATE_NOTE}</p>}
         </section>
 
         {calendar("main")}
