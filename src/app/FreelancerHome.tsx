@@ -5,7 +5,6 @@ import { Chip, fmtDate, fmtTime, money } from "./Shell";
 import { COMPLETION, type Pro } from "@/lib/pro";
 import { effectiveCall, quizActions, upcomingCalls, waitingOffers, type CallChange, type QuizRow } from "@/lib/freelancer-home";
 import { payLabel, payEstimate, payMissing, fmtPay, ESTIMATE_NOTE, type Pay } from "@/lib/pay";
-import { featureOn } from "@/lib/flags";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import "./fhome.css";
 

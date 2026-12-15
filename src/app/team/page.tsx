@@ -5,7 +5,6 @@ import Shell, { Avatar } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { SITE_URL } from "@/lib/env";
-import { featureOn } from "@/lib/flags";
 import Link from "next/link";
 import { invite, setDepartment, setInHouse } from "./actions";
 import { decideSignup } from "@/app/admin/signups/actions";
