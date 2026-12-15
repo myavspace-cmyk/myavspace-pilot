@@ -185,7 +185,7 @@ Priority key:
   - **Financial privacy (approved, migration 0):** in-house techs could read and write client financials. Fixed in draft PR #62 (app gates, fail closed) plus `financial-privacy.draft.sql`; verified with 8 accounts, including dual-role.
   - **Deposits, installments, credits and corrections:** `check_client_invoice` verified locally across 20 scenarios; isolated tests in #49.
 - **Status (2026-12-15):** #61 reconciliation design: four ledgers (client revenue, production costs, labor invoices, technician compensation), each visible only to its owner. It separates technician-approved worked hours from client-approved billable hours, and handles partial coverage without double billing. Read-only; no payments.
-- **Crew compensation privacy (found 2026-12-14):** crew default rates and private roster notes are readable by every company member (direct table plus `labor_crew()`). **Approved (7723731707)** and built as migration 0b in #62: payroll access is a separate permission; technicians see their own pay; notes are for coordinators only. Pilot: no historical disclosure. Not applied.
+- **Crew compensation privacy (found 2026-12-14):** crew default rates and private roster notes are readable by every company member (direct table plus `labor_crew()`). **Approved (7723731707)** and built as migration 0b in #62: payroll access is a separate permission; technicians see their own pay; notes are for coordinators only. Pilot: no historical disclosure. Not applied. Admin grant screens: draft #64, off by default.
 - **Recommended priority:** Decision only (Track D)
 
 ### 7. Industry-wide communication

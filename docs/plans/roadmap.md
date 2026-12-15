@@ -188,3 +188,11 @@ Nothing is applied or installed. Per-migration preflight, tests and rollback: [d
 | Cedar Point = America/Denver | Mapping updated (pilot records unchanged). The open brief "Spring Sales Kickoff" is also mapped (Chicago), so it stays awardable. |
 | `btree_gist` | Isolated testing only (`extensions` schema) |
 | Image digests | **Blocked here:** this session's network policy doesn't allow `public.ecr.aws` (not bypassed). The two-person, two-method procedure and `verify-digests.sh` are ready in #49 |
+
+## Integration round (2026-12-15, after ChatGPT verification)
+| Item | Status |
+|---|---|
+| Portable harness | #49: supports 0b (`FIX0B`); files with their own BEGIN/COMMIT run without `--single-transaction`; pay seed and tests; reproduces the results exactly |
+| Access screens | **Draft #64** (off): finance and pay grant/revoke, reasons, change history, company isolation, no self-grant, fails closed without the database update |
+| Release package | #62 `financial-security-release.md`: migrations 0 + 0b, access matrix, preflight, steps, forward-fix, checks, disclosure, reviewer checklist |
+| Image digests | Still blocked: `public.ecr.aws` not allowed in this session |

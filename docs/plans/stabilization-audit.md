@@ -7,7 +7,8 @@ No unrelated features. Findings only; nothing has been closed, merged or deploye
 
 | Order | PR | Depends on | Status |
 |---|---|---|---|
-| 1 | **#62** financial privacy | main | Security; next for independent review |
+| 1 | **#62** financial privacy: migrations 0 + 0b, app gates, [release package](financial-security-release.md) in #62 | main | Security; next for independent review |
+| 1a | **#64** finance and pay access screens (off) | #62 | Merge after #62; switch on after 0 and 0b are applied |
 | 2 | **#55** migration history (72 files = production) | main | Must merge before any stage becomes a migration file |
 | 3 | **#46** register, roadmap, migration drafts 1–6 | main | Docs |
 | 4 | **#49** E2E pipeline | main | Inactive: needs 7 image digests plus activation approval |
@@ -49,7 +50,7 @@ No unrelated features. Findings only; nothing has been closed, merged or deploye
   - **Stage 1:** a planner zone picker is needed, plus a "set the venue time zone" prompt before awarding. The database refuses to award a brief without a zone; until the UI ships, the error says so.
   - **Stage 2:** offer statuses `expired` and `cancelled` need labels in the offer lists, plus the TBD-agreement checkbox.
   - **Stage 6:** UI for share links and references.
-- **Admin screens for finance and payroll grants:** missing. The grants exist only as database functions (migrations 0 and 0b). Build them disabled after review.
+- **Admin screens for finance and payroll grants:** built in draft #64 (off by default), stacked on #62.
 - **#61:** cancellation fees stay pending legal review (payments disabled; no fee is ever charged).
 
 ## 4. Account-by-account acceptance test plan
@@ -70,6 +71,15 @@ Run on the throwaway stack (#49) with fictional seed accounts, then repeated by 
 | **Outsider** | Public profiles and open gigs (confidential titles redacted) | Every event page and API (404 / empty) |
 | **Platform admin** | Admin console, reports, audit | — (admin actions audited) |
 
-**Grant lifecycle (admin):** grant with a reason, then revoke, then check the log; a person who leaves loses access; nobody can grant themselves.
+**Grant lifecycle (admin, #64 screens with `access_admin` on, on the throwaway stack only):**
+1. `/team/access` shows only the companies you administer, and never your own row.
+2. Granting without a reason is refused.
+3. Grant finance to a tech: the tech now sees the money page read-only, and Save is refused.
+4. Remove the grant: the tech gets a 404 again.
+5. Grant crew pay: the person sees colleagues' rates but not private notes.
+6. Change history lists every change with its reason and who made it.
+7. A rival company's admin sees nothing and can't change anything.
+8. A person who leaves the company loses access.
+9. With the switch off, `/team/access` returns 404 and the Team page shows no link.
 
 **Cross-cutting checks for each account:** direct URLs, mobile layout, notifications and emails received, the activity panel, and offline copies disabled on confidential events.
