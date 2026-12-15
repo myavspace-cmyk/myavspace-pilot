@@ -87,9 +87,24 @@ test("DST fall back: 00:00 + 3 h ends 02:00 local, so 02:30 is allowed; an unpin
   must(await accept(F3, await offer(amb.req, F3)), "ambiguous booked");
   assert.ok((await accept(F3, await offer(late.req, F3))).error, "overlaps the second possible occurrence");
 });
-test("unknown call time occupies the whole local day", { skip }, async () => {
+test("TBD call: accepting needs explicit agreement; once booked it occupies the whole local day", { skip }, async () => {
   const tbd = await show("2027-02-18", null, 8), any = await show("2027-02-18", "22:00", 1);
-  must(await accept(F, await offer(tbd.req)), "tbd"); assert.ok((await accept(F, await offer(any.req))).error);
+  const o = await offer(tbd.req);
+  assert.match((await accept(F, o)).error?.message ?? "", /no time yet/, "plain accept refused");
+  must(await F.rpc("respond_offer", { p_offer: o, p_accept: true, p_tbd_agree: true }), "accept with agreement");
+  assert.ok(must(await A.from("offers").select("tbd_agreed_at").eq("id", o).single(), "row").tbd_agreed_at);
+  assert.ok((await accept(F, await offer(any.req))).error, "whole day blocked");
+});
+test("TBD call: setting the time later needs the technician's confirmation", { skip }, async () => {
+  const tbd = await show("2027-02-22", null, 8); const o = await offer(tbd.req);
+  must(await F.rpc("respond_offer", { p_offer: o, p_accept: true, p_tbd_agree: true }), "accept");
+  must(await LA.rpc("change_call", { p_offer: o, p_call: "09:00", p_hours: 8, p_location: "", p_reason: "time set" }), "set time");
+  assert.equal(must(await A.from("offers").select("change_pending").eq("id", o).single(), "row").change_pending, true);
+});
+test("time zone: an event can't be created without one, and unknown zones are refused", { skip }, async () => {
+  const base = { name: `E2E tz ${RUN}`, venue: "H", city: "X", start_date: "2027-03-01", end_date: "2027-03-01", planner_org: W.org.planner, production_org: W.org.production };
+  assert.ok((await A.from("events").insert({ id: crypto.randomUUID(), ...base })).error, "no default");
+  assert.match((await A.from("events").insert({ id: crypto.randomUUID(), ...base, time_zone: "Mars/Olympus" })).error?.message ?? "", /Unknown time zone/);
 });
 test("cancellation: accepted terms snapshot is preserved; no fee amount is computed while values are pending approval", { skip }, async () => {
   const s = await show("2027-02-19", "08:00", 8); const o = await offer(s.req);
