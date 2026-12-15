@@ -24,13 +24,25 @@ export function zonedToUtc(date: string, time: string, tz = PLATFORM_TZ): number
   const back = (u: number) => u + offsetMs(u, tz) === wall;
   return back(Math.min(first, second)) ? Math.min(first, second) : back(Math.max(first, second)) ? Math.max(first, second) : Math.max(first, second);
 }
+/** Every instant a local wall-clock time can mean: [] in a spring-forward gap (the time doesn't exist), one normally,
+ *  two in a fall-back hour (ambiguous). */
+export function zonedCandidates(date: string, time: string, tz = PLATFORM_TZ): number[] {
+  const [h, m] = time.split(":").map(Number);
+  const wall = Date.parse(`${date}T00:00:00Z`) + ((h || 0) * 60 + (m || 0)) * MIN;
+  const out = new Set<number>();
+  for (const probe of [wall - 14 * 3_600_000, wall, wall + 14 * 3_600_000]) { const u = wall - offsetMs(probe, tz); if (u + offsetMs(u, tz) === wall) out.add(u); }
+  return [...out].sort((a, b) => a - b);
+}
 /** A call as an absolute interval [start, end) in ms, in its event's time zone. Duration is elapsed time, so a call
  *  across a DST change still lasts its hours. Unknown call time: the whole local day (23 or 25 h on DST days). */
 export function span(c: { date: string; time: string | null; hours: number | null; tz?: string }): { start: number; end: number; known: boolean } {
   const tz = c.tz || PLATFORM_TZ;
   if (!c.time) return { start: zonedToUtc(c.date, "00:00", tz), end: zonedToUtc(addDay(c.date, 1), "00:00", tz), known: false };
-  const start = zonedToUtc(c.date, c.time, tz);
-  return { start, end: start + Math.max(0, Math.round((Number(c.hours) || 0) * 60)) * MIN, known: true };
+  // Conservative for conflict checks: an ambiguous fall-back time covers from its first possible start to its last
+  // possible end; a time in the spring-forward gap (doesn't exist) is treated as the instant the clock jumps to.
+  const c2 = zonedCandidates(c.date, c.time, tz), dur = Math.max(0, Math.round((Number(c.hours) || 0) * 60)) * MIN;
+  const start = c2.length ? c2[0] : zonedToUtc(c.date, c.time, tz), lastStart = c2.length ? c2[c2.length - 1] : start;
+  return { start, end: lastStart + dur, known: true };
 }
 export const TIGHT_MIN = 60;   // less than an hour between calls is flagged as tight (travel, meals)
 

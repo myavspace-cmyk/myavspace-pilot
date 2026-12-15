@@ -42,14 +42,15 @@
   - `send_offer` and `change_call` take the same freelancer lock before their overlap checks.
 - **Event time zones:** new `events.time_zone` (IANA name, default `America/Chicago`, validated against `pg_timezone_names`). Calls are local wall-clock times at the venue.
 - **Overlap rule:** `call_span(date, call, hours, tz)` returns a `tstzrange` in **absolute time**: `start = (date + call) at time zone tz`, `end = start + hours` (elapsed). Overlap means the ranges overlap (`&&`, half-open `[ )`), so back-to-back calls don't conflict.
-- **DST:**
-  - A call across a DST change keeps its elapsed duration.
-  - A local start time in the spring-forward gap (02:00–02:59) is normalized forward (PostgreSQL behavior; the app's `zonedToUtc` matches).
-  - An ambiguous fall-back time takes the first occurrence. The app shows the offset in the offer when a call starts inside an ambiguous hour.
+- **DST and local-time safety (defined):**
+  - **Spring-forward gap:** a local time that doesn't exist (for example 02:30 on the spring-forward date). **Refused at entry.** `create/update_position_request`, `change_call` and `send_offer` raise "02:30 doesn't exist on that date in <zone>; choose 03:00 or later". Nothing is silently shifted.
+  - **Fall-back ambiguity:** a time that occurs twice (01:00–01:59 on the fall-back date). Accepted, stored as wall time, and shown with both offsets ("01:30 CDT or CST, ambiguous"). Production can pin it with `call_fold` (`first` / `second`) on the position. **For conflict checks an unpinned ambiguous call is conservative:** it occupies from its first possible start to its last possible end, so a real overlap is never missed. Expiry deadlines use the earliest possible start.
+  - **Duration:** elapsed time, so a call across a DST change keeps its hours.
 - **Overnight calls:** handled naturally, since the end is start plus elapsed hours.
-- **Unknown times:** a call with no time occupies the whole local day `[date 00:00, date+1 00:00)` in the venue's zone (23 or 25 h on DST days). This is conservative and blocks any confirmed call that day.
+- **Unknown times (defined):** a call with no time occupies the whole local day `[date 00:00, date+1 00:00)` in the venue's zone (23 or 25 h on DST days). Conservative: it conflicts with any confirmed call that day, and expiry treats the call as starting at local midnight. Once a time is set, the normal rules apply.
 - **Cross-time-zone shows:** compared in absolute time.
-- **Tests (isolated stack):**
+- **Server-side only:** expiry, conflict blocking, gap refusal and ambiguity handling are enforced in the RPCs, inside the locks. The app's warnings (#60 code) use the same rules, but they are advice only; the database is the authority.
+- **Tests (isolated stack):** `tests/e2e/booking-protection.e2e.mjs` in #49, run once the migration exists in the isolated stack. Covers:
   - two accepts racing (exactly one wins);
   - accept racing expiry, and accept racing cancellation;
   - spring-forward and fall-back calls; overnight; unknown time;

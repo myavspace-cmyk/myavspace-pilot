@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { clashesFor, clashText, span, waitingFor, zonedToUtc } from "../../src/lib/booking-protection.ts";
+import { clashesFor, clashText, span, waitingFor, zonedToUtc, zonedCandidates } from "../../src/lib/booking-protection.ts";
 
 const C = (key, date, time, hours, status = "confirmed", title = `Show ${key}`) => ({ key, title, date, time, hours, status });
 const offer = (o = {}) => ({ key: "o", title: "Offer", date: "2026-12-20", time: "13:00:00", hours: 6, status: "sent", ...o });
@@ -74,4 +74,14 @@ test("shows in different time zones compare in absolute time", () => {
 });
 test("unknown call time covers the whole local day, which is 23 h on a spring-forward day", () => {
   const s = span({ date: "2027-03-14", time: null, hours: null }); assert.equal(s.end - s.start, 23 * 3_600_000);
+});
+
+test("ambiguous and missing local times: candidates, and conservative spans for conflict checks", () => {
+  assert.deepEqual(zonedCandidates("2026-11-01", "01:30", "America/Chicago"), [Date.UTC(2026, 10, 1, 6, 30), Date.UTC(2026, 10, 1, 7, 30)], "two meanings in the fall-back hour");
+  assert.deepEqual(zonedCandidates("2027-03-14", "02:30", "America/Chicago"), [], "doesn't exist in the spring-forward gap");
+  assert.equal(zonedCandidates("2026-12-20", "07:00", "America/Chicago").length, 1);
+  const s = span({ date: "2026-11-01", time: "01:30:00", hours: 1, tz: "America/Chicago" });
+  assert.equal(s.end - s.start, 2 * 3_600_000, "covers both possible occurrences (first start to second end)");
+  // An offer at 02:15 CST (08:15 UTC) overlaps the second possible occurrence of a 01:30 call: flagged, never missed.
+  assert.deepEqual(kinds(clashesFor(offer({ date: "2026-11-01", time: "02:15:00", hours: 1 }), [C("a", "2026-11-01", "01:30:00", 1)], none)), ["overlap"]);
 });
