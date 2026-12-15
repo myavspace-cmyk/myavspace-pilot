@@ -12,7 +12,7 @@ row() { u=$1; n=$2
 hdr() { printf "%-26s %-7s %-7s %-7s %-7s %-4s %-4s %-12s\n" account direct crew_D crew_E crew_B pay inv own_rate; }
 hdr
 row 01 "D admin"; row 02 "D tech"; row 03 "D tech (own in-house offer)"; row 06 "D tech + E admin"; row 08 "D labor coordinator"
-row 04 "planner"; row 05 "E admin"; row 09 "B labor-co admin"; row 10 "freelancer (B, E roster)"
+row 04 "planner"; row 05 "E admin"; row 09 "B labor-co admin"; row 11 "B labor staff (no dept yet)"; row 10 "freelancer (B, E roster)"
 [ "$2" = after ] || exit 0
 echo; echo "== payroll authorization"
 echo "tech grants self:        $($A $DB ${U}02 "select set_payroll_access('$D','${U}02',true,'x')")"
@@ -35,3 +35,18 @@ $A $DB ${U}01 "select set_payroll_access('$D','${U}03',true,'Back on payroll')" 
 psql ${PGARGS:--h /tmp -p 5499 -U postgres} -d $DB -qc "delete from memberships where org_id='$D' and user_id='${U}03'"
 hdr; row 03 "03 granted, left company"
 echo "log entries:             $(psql ${PGARGS:--h /tmp -p 5499 -U postgres} -d $DB -At -c "select string_agg(granted::text||':'||reason, ' | ' order by id) from payroll_access_log")"
+echo; echo "== labor company B: the same rule as production"
+hdr; row 09 "B admin"; row 11 "B staff (pre-existing)"
+echo "11 department after 0b:   $(psql ${PGARGS:--h /tmp -p 5499 -U postgres} -d $DB -At -c "select coalesce(department,'none') from memberships where user_id='${U}11'")"
+psql ${PGARGS:--h /tmp -p 5499 -U postgres} -d $DB -qc "insert into auth.users (id, email, email_confirmed_at) values ('${U}12','laborlate@test.local',now())"
+echo "12 joins B after 0b, dept: $(psql ${PGARGS:--h /tmp -p 5499 -U postgres} -d $DB -At -c "select coalesce(department,'none') from memberships where user_id='${U}12'")"
+echo "B admin sets warehouse:   $($A $DB ${U}09 "select set_member_department('$B','${U}11','warehouse')")"
+echo "B admin removes 11 from labor: $($A $DB ${U}09 "select set_member_department('$B','${U}11','')") ok"
+hdr; row 11 "B staff, no department"
+INV=$(psql ${PGARGS:--h /tmp -p 5499 -U postgres} -d $DB -At -c "select id from crew_invoices where labor_org='$B' limit 1")
+echo "11 marks invoice paid:    $($A $DB ${U}11 "select set_crew_invoice('$INV','paid','x')")"
+echo "11 still books crew:      staffing visible $($A $DB ${U}11 "select count(*) from staffing_requests where labor_org='$B'"), labor_crew rows $($A $DB ${U}11 "select count(*) from labor_crew('$B')")"
+echo "B admin grants 11 payroll: $($A $DB ${U}09 "select set_payroll_access('$B','${U}11',true,'Bookkeeper')") ok"
+hdr; row 11 "B staff + payroll grant"
+echo "B admin restores 11 labor: $($A $DB ${U}09 "select set_member_department('$B','${U}11','labor')") ok"
+hdr; row 11 "B staff back in labor"
