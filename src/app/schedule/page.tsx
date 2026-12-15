@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { featureOn } from "@/lib/flags";
+import { clashesFor, clashText, waitingFor } from "@/lib/booking-protection";
 import Shell, { Chip, fmtDate, fmtTime, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
@@ -9,7 +11,7 @@ import { respondCallChange, respondOffer, submitHours } from "@/app/calendar/act
 type View = "year" | "month" | "week" | "agenda";
 type Entry = {
   key: string; date: string; time?: string; hours?: number; title: string; sub: string; status: string;
-  href: string; offerId?: string; pay?: number; venue?: string; position?: string; location?: string | null;
+  href: string; offerId?: string; sentAt?: string | null; pay?: number; venue?: string; position?: string; location?: string | null;
   change?: { prev_call: string | null; prev_hours: number | null; prev_location: string | null; new_call: string; new_hours: number; new_location: string | null; reason: string | null } | null;
   worked?: { time_in: string; time_out: string; break_min: number; hours: number; status: string; review_note: string | null } | null;
   att?: { time_in: string | null; time_out: string | null; in_source: string | null; out_source: string | null } | null;
@@ -43,7 +45,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const teams = new Map<string, string>();
   if (mode === "me") {
     const { data, error: offersError } = await sb.from("offers")
-      .select("id, status, event_id, call_time, hours, location, change_pending, offer_pay(pay_rate), staffing_requests(position, work_date, call_time, hours), events(name, venue, city), worked_hours(time_in, time_out, break_min, hours, status, review_note), attendance(time_in, time_out, in_source, out_source)")
+      .select("id, status, event_id, sent_at, call_time, hours, location, change_pending, offer_pay(pay_rate), staffing_requests(position, work_date, call_time, hours), events(name, venue, city), worked_hours(time_in, time_out, break_min, hours, status, review_note), attendance(time_in, time_out, in_source, out_source)")
       .eq("freelancer_id", s.user.id);
     const offersCount = (await sb.from("offers").select("id", { count: "exact", head: true }).eq("freelancer_id", s.user.id)).count;
     const { data: changes, error: changesError } = await sb.from("call_changes").select("offer_id, prev_call, prev_hours, prev_location, new_call, new_hours, new_location, reason").eq("response", "pending");
@@ -51,7 +53,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
     // A short load (row cap) is treated as a failed load: never present a partial list as complete.
     loadErr = { offers: !!offersError || (offersCount ?? 0) > (data ?? []).length, changes: !!changesError, shows: false };
     type W = { time_in: string; time_out: string; break_min: number; hours: number; status: string; review_note: string | null };
-    type Row = { id: string; status: string; event_id: string; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean; offer_pay: { pay_rate: number } | null; worked_hours: W | W[] | null; attendance: Entry["att"] | Entry["att"][];
+    type Row = { id: string; status: string; event_id: string; sent_at: string | null; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean; offer_pay: { pay_rate: number } | null; worked_hours: W | W[] | null; attendance: Entry["att"] | Entry["att"][];
       staffing_requests: { position: string; work_date: string; call_time: string; hours: number } | null; events: { name: string; venue: string; city: string } | null };
     entries = ((data ?? []) as unknown as Row[]).filter((r) => r.staffing_requests).map((r) => ({
       key: r.id, date: r.staffing_requests!.work_date, time: r.call_time ?? r.staffing_requests!.call_time, hours: Number(r.hours ?? r.staffing_requests!.hours),
@@ -60,7 +62,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
       att: Array.isArray(r.attendance) ? r.attendance[0] ?? null : r.attendance ?? null,
       title: r.events?.name ?? "Show no longer shared", sub: r.staffing_requests!.position, position: r.staffing_requests!.position,
       venue: r.events ? [r.events.venue, r.events.city].filter(Boolean).join(", ") : "", status: r.change_pending && r.status === "confirmed" ? "change" : r.status,
-      href: r.events ? `/events/${r.event_id}` : "#", offerId: r.id, pay: Number(r.offer_pay?.pay_rate ?? 0),
+      href: r.events ? `/events/${r.event_id}` : "#", offerId: r.id, sentAt: r.sent_at, pay: Number(r.offer_pay?.pay_rate ?? 0),
     }));
   } else {
     const { data: evs, error: evsErr, count: evCount } = await sb.from("events").select("id, name, venue, city, start_date, end_date, status", { count: "exact" }).order("start_date");
@@ -88,6 +90,12 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
     }
   }
   entries.sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? "")));
+  // Booking protection (ships disabled): the person's own availability marks; a failed read is said, never ignored.
+  const protect = mode === "me" && featureOn("booking_protection");
+  const availQ = protect ? await sb.from("profile_availability").select("on_date, kind").eq("user_id", s.user.id) : null;
+  const avail = new Map(((availQ?.data ?? []) as { on_date: string; kind: string }[]).map((a) => [a.on_date, a.kind]));
+  const availErr = !!availQ?.error;
+  const nowMs = Date.now();
 
   const v: View = (["year", "month", "week", "agenda"] as View[]).includes(sp.v as View) ? (sp.v as View) : isFree ? "agenda" : "month";
   let sel = sp.d && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) ? sp.d : today;
@@ -229,6 +237,17 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
               </details>
             )
           )}
+          {e.status === "sent" && protect && (() => {
+            // Booking protection (disabled by default): what this offer would clash with, before answering.
+            const clashes = clashesFor({ key: e.key, title: e.title, date: e.date, time: e.time ?? null, hours: e.hours ?? null, status: "sent" },
+              entries.map((x) => ({ key: x.key, title: x.title, date: x.date, time: x.time ?? null, hours: x.hours ?? null, status: x.status })), avail);
+            return (<div className="small" style={{ marginTop: 8 }} data-testid="offer-protection">
+              <div><b>Not booked until you confirm.</b> {waitingFor(e.sentAt ?? null, nowMs) ?? ""}</div>
+              {availErr && <div className="mut" data-testid="avail-error">Couldn&apos;t check your availability dates.</div>}
+              {clashes.length > 0 && <ul className="flash err small" role="status" data-testid="offer-clashes" style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                {clashes.map((c, i) => <li key={i}>{clashText(c, fmtDate, fmtTime)}</li>)}</ul>}
+            </div>);
+          })()}
           {e.status === "sent" && (
             <div className="row" style={{ marginTop: 10 }}>
               <form action={respondOffer}><input type="hidden" name="offer" value={e.offerId} /><input type="hidden" name="accept" value="1" /><button className="btn ok sm" data-testid="confirm-offer">Confirm booking</button></form>
