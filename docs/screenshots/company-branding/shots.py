@@ -16,7 +16,9 @@ REPO, SRC, OUT = sys.argv[1:4]
 os.makedirs(OUT, exist_ok=True)
 HERE = os.path.dirname(os.path.abspath(__file__))
 css = "".join(open(f"{REPO}/src/app/{f}").read() for f in ("demo.css", "globals.css", "typography.css", "fx.css"))
-css = css.replace("url(/brand/", f"url(file://{REPO}/public/brand/")
+# Files from public/ are inlined (a page loaded with set_content can't read file:// URLs).
+css = re.sub(r"url\(/brand/([^)]+)\)", lambda m: "url(data:image/%s;base64,%s)" % (
+    "png" if m.group(1).endswith(".png") else "webp", base64.b64encode(open(f"{REPO}/public/brand/{m.group(1)}", "rb").read()).decode()), css)
 
 pages = {}
 if os.path.isdir(SRC):
