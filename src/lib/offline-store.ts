@@ -5,7 +5,7 @@
 import { usableSnapshot, type Snapshot } from "@/lib/offline-snapshot";
 
 export interface KV { get(k: string): Promise<unknown>; set(k: string, v: unknown): Promise<void>; del(k: string): Promise<void>; keys(): Promise<string[]> }
-type Rec = { eventId: string; iv: Uint8Array; ct: ArrayBuffer; downloadedAtDevice: number };
+type Rec = { eventId: string; iv: Uint8Array<ArrayBuffer>; ct: ArrayBuffer; downloadedAtDevice: number };
 const OWNER = "owner", KEY = "key", SNAP = (e: string) => `snap:${e}`;
 
 export class OfflineStore {
@@ -36,7 +36,7 @@ export class OfflineStore {
     if (await this.kv.get(OWNER) !== opts.userId) { await this.wipeAll(); return null; }
     const r = await this.kv.get(SNAP(eventId)) as Rec | undefined; if (!r) return null;
     let s: Snapshot;
-    try { s = JSON.parse(new TextDecoder().decode(await this.subtle.decrypt({ name: "AES-GCM", iv: r.iv }, await this.key(), r.ct))); }
+    try { s = JSON.parse(new TextDecoder().decode(await this.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(r.iv) }, await this.key(), r.ct))); }
     catch { await this.kv.del(SNAP(eventId)); return null; }                   // unreadable or tampered: delete
     const u = usableSnapshot(s, { userId: opts.userId, deviceNow: opts.deviceNow, downloadedAtDevice: r.downloadedAtDevice, elapsedMs: opts.elapsedMs });
     if (!u.show) { await this.kv.del(SNAP(eventId)); return null; }           // expired, other user or old version: delete
