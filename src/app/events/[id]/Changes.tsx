@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Chip, fmtDate, fmtTime, money } from "@/app/Shell";
+import { featureOn } from "@/lib/flags";
+import { revisionDiff } from "@/lib/change-reconcile";
 import { addChangePosition, proposeChange, requestChange, respondChange } from "./actions";
 
 type CR = { id: string; title: string; details: string | null; status: string; created_at: string; decision_note: string | null };
@@ -56,6 +58,18 @@ export default async function Changes({ id, sb, role, approved, startDate, endDa
             {c.decision_note && c.status === "revisions" && <p className="flash err small" style={{ marginTop: 6 }}>Planner asked: {c.decision_note}</p>}
             {r && (
               <div style={{ marginTop: 8 }} data-testid="revision">
+                {featureOn("change_reconciliation") && mine[1] && (() => {
+                  // What changed since the previous revision (ships disabled: change_reconciliation).
+                  const d = revisionDiff(mine[1], r);
+                  return (<details className="small" style={{ marginBottom: 6 }} data-testid="revision-diff">
+                    <summary>Changes from revision {mine[1].rev_no}: {d.totalDelta === 0 ? "same total" : `${d.totalDelta > 0 ? "+" : "−"}${money(Math.abs(d.totalDelta))}`}</summary>
+                    {d.lines.length === 0 ? <p className="mut" style={{ margin: "4px 0" }}>No line changes (tax, crew need or impact may differ).</p> : (
+                      <ul style={{ margin: "4px 0", paddingLeft: 18 }}>{d.lines.map((l, i) => <li key={i} data-kind={l.kind}>
+                        {l.kind === "added" ? `Added: ${l.label} (${l.after!.qty} × ${money(l.after!.rate)})`
+                          : l.kind === "removed" ? `Removed: ${l.label}` : `Changed: ${l.label} ${l.before!.qty} × ${money(l.before!.rate)} → ${l.after!.qty} × ${money(l.after!.rate)}`}
+                        {" "}({l.amountDelta >= 0 ? "+" : "−"}{money(Math.abs(l.amountDelta))})</li>)}</ul>)}
+                  </details>);
+                })()}
                 <div className="small mut">Revision {r.rev_no}{mine.length > 1 ? ` (replaces revision ${r.rev_no - 1})` : ""} · {fmtDate(r.created_at.slice(0, 10))}</div>
                 <table className="stack" style={{ marginTop: 4 }}><thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Price</th><th className="num">Amount</th></tr></thead>
                   <tbody>{r.lines.map((l, i) => <tr key={i}><td data-l="Item">{l.label}</td><td data-l="Qty" className="num">{l.qty}</td><td data-l="Price" className="num">{money(l.rate)}</td><td data-l="Amount" className="num">{money(l.qty * l.rate)}</td></tr>)}</tbody></table>
