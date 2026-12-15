@@ -10,6 +10,7 @@ import PositionRequestForm from "./PositionRequestForm";
 import ShowProgress from "./ShowProgress";
 import ConsistencyChecks from "./ConsistencyChecks";
 import { consistencyChecks } from "@/lib/consistency";
+import { wrapVerification } from "@/lib/wrap-check";
 import { featureOn } from "@/lib/flags";
 import { showProgress, type Role as ProgressRole } from "@/lib/show-progress";
 import { ASSIGNMENTS, LEVEL_LABEL } from "@/lib/positions";
@@ -36,7 +37,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const sb = s.supabase;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { data: ev } = await sb.from("events")
-    .select("id, name, venue, city, start_date, end_date, status, labor_org, production_org, planner:planner_org(name), production:production_org(name), labor:labor_org(name)")
+    .select("id, name, venue, city, start_date, end_date, status, labor_org, production_org, planner_org, planner:planner_org(name), production:production_org(name), labor:labor_org(name)")
     .eq("id", id).maybeSingle();
   if (!ev) notFound();
   const { data: role } = await sb.rpc("event_role", { p_event: id });
@@ -115,7 +116,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const { data: seesGear, error: seesGearErr } = role === "production" && !isTech ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false, error: null };
   const [gearSecs, gearLines, gearAvail] = seesGear ? await Promise.all([
     sb.from("gear_sections").select("id, flag").eq("event_id", id),
-    sb.from("gear_lines").select("section_id, qty, inventory_items(av_departments(name))").eq("event_id", id),
+    sb.from("gear_lines").select("section_id, qty, status, inventory_items(av_departments(name))").eq("event_id", id),
     sb.rpc("gear_availability", { p_event: id }),
   ]) : [null, null, null];
   const gear = seesGear ? {
@@ -154,12 +155,25 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const minQ = checksRole === "labor" ? await sb.from("labor_bill_rates").select("labor_org, position, min_hours").is("removed_at", null) : null;
   type DeptRow = { av_departments?: { name: string } | { name: string }[] | null } | null;
   const deptOf = (x: DeptRow | DeptRow[] | undefined) => { const one = Array.isArray(x) ? x[0] : x; const d = one?.av_departments; return (Array.isArray(d) ? d[0]?.name : d?.name) ?? null; };
-  const checksError = progressError || !!minQ?.error;
+  // Wrap verification (production with gear access, after the show) and "Add as task" (ships disabled: check_tasks).
+  const wantWrap = !!checksRole && !!seesGear && !!todayStr && e.end_date < String(todayStr);
+  const rentQ = wantWrap ? await sb.from("rental_requests").select("id, end_date, rental_request_lines(label, qty), rental_offers(status, orgs(name))").eq("event_id", id).eq("renter_org", prodOrg).in("status", ["booked", "done"]) : null;
+  type WR = { id: string; end_date: string; rental_request_lines: { label: string; qty: number }[]; rental_offers: { status: string; orgs: { name: string } | null }[] };
+  const wrap = wantWrap && !rentQ?.error ? wrapVerification({ today: String(todayStr), end: e.end_date,
+    gear: ((gearLines?.data ?? []) as unknown as { qty: number; status: string }[]),
+    rentals: ((rentQ?.data ?? []) as unknown as WR[]).flatMap((r) => { const b = r.rental_offers.find((o) => ["accepted", "delivered", "returned"].includes(o.status));
+      return b ? [{ id: r.id, vendor: b.orgs?.name ?? "a rental company", end_date: r.end_date, status: b.status, summary: r.rental_request_lines.slice(0, 3).map((l) => `${l.qty} × ${l.label}`).join(", ") || "rental" }] : []; }) }) : null;
+  const taskOrg = !checksRole || !featureOn("check_tasks") ? null
+    : role === "planner" ? (s.memberships.find((m) => m.org_id === (e as unknown as { planner_org: string }).planner_org)?.org_id ?? null)
+    : role === "labor" ? (reqList.map((r) => r.labor_org).find((o): o is string => !!o && crewOrgs.includes(o)) ?? null) : prodOrg;
+  const openTasksQ = taskOrg ? await sb.from("tasks").select("title").eq("event_id", id).eq("org_id", taskOrg).eq("done", false).is("removed_at", null) : null;
+  const checksError = progressError || !!minQ?.error || !!rentQ?.error || !!openTasksQ?.error;
   const issues = checksRole && !checksError ? consistencyChecks({ eventId: id, start: e.start_date, end: e.end_date,
     reqs: reqList.map((r) => ({ id: r.id, position: r.position, work_date: r.work_date, hours: Number(r.hours), headcount: r.headcount, status: r.status, labor_org: r.labor_org,
       department: deptOf((r as unknown as { av_positions?: DeptRow }).av_positions) })),
     gear: seesGear ? ((gearLines?.data ?? []) as unknown as { qty: number; inventory_items: { av_departments: unknown } | null }[]).map((l) => ({ qty: l.qty, department: deptOf(l.inventory_items as DeptRow) })) : null,
     minCalls: minQ ? (minQ.data ?? []) as { labor_org: string; position: string; min_hours: number }[] : null,
+    wrap,
   }) : [];
   const remember = ((remRaw ?? []) as Rem[]);
 
@@ -176,7 +190,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           {role && e.end_date < String(todayStr ?? "") && <Link href={`/events/${id}/recap`} className="btn sm" data-testid="open-recap">Recap</Link>}<Chip s={e.status} testid="event-status" /><span className="chip blue">You: {ROLE[role ?? ""] ?? role}</span></div>
       </div>
       {progress && <ShowProgress p={progress} eventStatus={e.status} />}
-      {checksRole && <ConsistencyChecks issues={issues} error={checksError} />}
+      {checksRole && <ConsistencyChecks issues={issues} error={checksError} eventId={id} taskOrg={taskOrg} openTasks={((openTasksQ?.data ?? []) as { title: string }[]).map((t) => t.title)} />}
       {progressRole && !progress && <div className="flash err small" role="alert" data-testid="progress-error">Show progress couldn&apos;t load. Refresh the page to try again.</div>}
       <Flash msg={sp.msg} err={sp.err} />
       {remember.length > 0 && e.end_date >= String(todayStr ?? "") && (

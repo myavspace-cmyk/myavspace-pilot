@@ -15,3 +15,9 @@ test("issues render with level chips and links; none renders nothing; error rend
   assert.equal(render(CC({ issues: [], error: false })), "");
   const e = render(CC({ issues: [], error: true })); assert.match(e, /data-testid="checks-error"/); assert.doesNotMatch(e, /consistency-checks/);
 });
+test("add as task: shown only with a task company; an open task with the same title shows 'On tasks' instead", { skip }, () => {
+  const issues = [{ id: "a", level: "warn", text: "Crew requested but no gear", href: null }, { id: "b", level: "info", text: "Gear but no crew", href: null }];
+  assert.doesNotMatch(render(CC({ issues, error: false })), /check-add-task/);
+  const h = render(CC({ issues, error: false, eventId: "E", taskOrg: "O", openTasks: ["Check: Gear but no crew"] }));
+  assert.equal((h.match(/data-testid="check-add-task"/g) ?? []).length, 1); assert.match(h, /data-testid="check-task-exists"/);
+});

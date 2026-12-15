@@ -10,6 +10,7 @@ export type ConsistencyInput = {
   reqs: { id: string; position: string; work_date: string; hours: number; headcount: number; status: string; labor_org: string | null; department: string | null }[];
   gear: { department: string | null; qty: number }[] | null;           // null: viewer has no gear access
   minCalls: { labor_org: string; position: string; min_hours: number }[] | null; // null: viewer isn't a labor company
+  wrap?: { items: { id: string; level: "warn" | "info"; text: string }[] } | null; // wrap verification (production with gear access)
 };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -46,5 +47,6 @@ export function consistencyChecks(i: ConsistencyInput): Issue[] {
         text: `${r.position} on ${r.work_date}: ${r.hours} h requested, below your ${m} h minimum call` });
     }
   }
+  for (const w of i.wrap?.items ?? []) out.push({ id: w.id, level: w.level, text: w.text, href: `${base}/wrap` });
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === "warn" ? -1 : 1));
 }

@@ -44,7 +44,7 @@ test("page: read-only, gated like the tracker, gear only with access, rates only
   const page = readFileSync("src/app/events/[id]/page.tsx", "utf8");
   assert.match(page, /const minQ = checksRole === "labor" \? await sb\.from\("labor_bill_rates"\)/);
   assert.match(page, /gear: seesGear \?/); assert.match(page, /const checksError = progressError \|\| !!minQ\?\.error/);
-  assert.match(page, /\{checksRole && <ConsistencyChecks issues=\{issues\} error=\{checksError\} \/>\}/);
+  assert.match(page, /\{checksRole && <ConsistencyChecks issues=\{issues\} error=\{checksError\} eventId=\{id\} taskOrg=\{taskOrg\}/);
   assert.match(page, /const checksRole = featureOn\("consistency_checks"\) \? engineRole : null;/, "ships disabled");
   const comp = readFileSync("src/app/events/[id]/ConsistencyChecks.tsx", "utf8");
   assert.match(comp, /if \(error\) return <div className="flash err small" role="alert" data-testid="checks-error">/);
