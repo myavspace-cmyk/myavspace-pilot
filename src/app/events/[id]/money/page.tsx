@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { featureOn } from "@/lib/flags";
+import { hoursReconciliation } from "@/lib/change-reconcile";
 import { notFound } from "next/navigation";
 import Shell, { Chip, fmtDate, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -46,6 +48,20 @@ export default async function MoneyPage({ params, searchParams }: { params: Prom
   const m = ((sum ?? []) as { quote_total: number; changes_total: number; revised_total: number; invoiced: number; paid: number; balance: number }[])[0];
   const approvedQ = quotes.find((q) => q.status === "approved");
   const prod = role === "production";
+  // Crew-hours reconciliation for production (ships disabled: change_reconciliation). Reads only what production can
+  // already read (RLS: manages_offer for call changes and hours). Any failed read shows an error, never zeros.
+  const reconOn = prod && featureOn("change_reconciliation");
+  const [rq, ro, rw, rc] = reconOn ? await Promise.all([
+    sb.from("staffing_requests").select("id, hours, change_id").eq("event_id", id),
+    sb.from("offers").select("id, request_id, status, hours, confirmed_hours").eq("event_id", id),
+    sb.from("worked_hours").select("offer_id, hours, status").eq("event_id", id),
+    sb.from("change_requests").select("id").eq("event_id", id).eq("status", "approved"),
+  ]) : [null, null, null, null];
+  const reconErr = reconOn && !!(rq?.error || ro?.error || rw?.error || rc?.error);
+  const recon = reconOn && !reconErr ? hoursReconciliation({ reqs: (rq?.data ?? []) as { id: string; hours: number; change_id: string | null }[],
+    offers: (ro?.data ?? []) as { id: string; request_id: string; status: string; hours: number | null; confirmed_hours: number | null }[],
+    worked: (rw?.data ?? []) as { offer_id: string; hours: number | null; status: string }[],
+    approvedChanges: new Set(((rc?.data ?? []) as { id: string }[]).map((c) => c.id)) }) : null;
   // Suggested final-invoice lines: approved quote + approved changes - already invoiced.
   const { data: chRevs } = (chg ?? []).length ? await sb.from("change_revisions").select("change_id, rev_no, total").in("change_id", (chg ?? []).map((c) => c.id)) : { data: [] };
   const chTotal = (cid: string) => ((chRevs ?? []) as { change_id: string; rev_no: number; total: number }[]).filter((r) => r.change_id === cid).sort((a, b) => b.rev_no - a.rev_no)[0]?.total;
@@ -70,6 +86,22 @@ export default async function MoneyPage({ params, searchParams }: { params: Prom
           <div className="stat"><div className="small mut">Balance</div><b data-testid="sum-balance">{money(m.balance)}</b></div>
         </div>
       )}
+      {reconErr && <div className="flash err small" role="alert" data-testid="recon-error">Crew-hours check couldn&apos;t load. Refresh the page to try again.</div>}
+      {recon && recon.bookedCrew > 0 && (
+        <section className="box sec" data-testid="hours-recon" aria-labelledby="recon-h">
+          <div className="bh"><h2 id="recon-h">Crew hours vs billing</h2><span className="small mut">Production only · nothing is priced automatically</span></div>
+          <div className="kv small">
+            <span className="mut">Booked crew</span><span>{recon.bookedCrew}</span>
+            <span className="mut">Hours as requested</span><span>{recon.scheduled} h</span>
+            <span className="mut">Hours booked now</span><span>{recon.booked} h</span>
+            {recon.coveredByChanges > 0 && <><span className="mut">On positions from approved changes</span><span>{recon.coveredByChanges} h (already priced)</span></>}
+            <span className="mut">Approved worked hours</span><span>{recon.workedApproved} h{recon.workedPending > 0 ? ` · ${recon.workedPending} h waiting for review` : ""}</span>
+          </div>
+          {(recon.callChangeExtra > 0 || recon.beyondBooked > 0) && <ul className="flash err small" role="status" data-testid="recon-flags" style={{ margin: "8px 0 0", paddingLeft: 18 }}>
+            {recon.callChangeExtra > 0 && <li data-testid="recon-callchange">{recon.callChangeExtra} h added by call changes are not covered by an approved change order. Ask the planner to request a change, or include them in the final invoice.</li>}
+            {recon.beyondBooked > 0 && <li data-testid="recon-beyond">{recon.beyondBooked} h of approved worked hours go beyond what was booked.</li>}
+          </ul>}
+        </section>)}
       <div className="grid g2">
         <section className="box" style={{ alignSelf: "start" }}>
           <div className="bh"><h2>Quotes</h2></div>
