@@ -42,9 +42,10 @@ test("no gear access or not a labor company: those checks don't run (nothing inf
 test("page: read-only, gated like the tracker, gear only with access, rates only for labor, failures shown", () => {
   const src = readFileSync("src/lib/consistency.ts", "utf8"); assert.doesNotMatch(src, /\.(insert|update|upsert|delete|rpc)\(/);
   const page = readFileSync("src/app/events/[id]/page.tsx", "utf8");
-  assert.match(page, /const minQ = progressRole === "labor" \? await sb\.from\("labor_bill_rates"\)/);
+  assert.match(page, /const minQ = checksRole === "labor" \? await sb\.from\("labor_bill_rates"\)/);
   assert.match(page, /gear: seesGear \?/); assert.match(page, /const checksError = progressError \|\| !!minQ\?\.error/);
-  assert.match(page, /\{progressRole && <ConsistencyChecks issues=\{issues\} error=\{checksError\} \/>\}/);
+  assert.match(page, /\{checksRole && <ConsistencyChecks issues=\{issues\} error=\{checksError\} \/>\}/);
+  assert.match(page, /const checksRole = featureOn\("consistency_checks"\) \? engineRole : null;/, "ships disabled");
   const comp = readFileSync("src/app/events/[id]/ConsistencyChecks.tsx", "utf8");
   assert.match(comp, /if \(error\) return <div className="flash err small" role="alert" data-testid="checks-error">/);
 });

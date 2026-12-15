@@ -150,11 +150,12 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   }) : null;
   // Labor and gear checks (read-only): same audiences as the tracker; gear only with gear access; minimum calls only for
   // the labor company itself (its rates are private to it).
-  const minQ = progressRole === "labor" ? await sb.from("labor_bill_rates").select("labor_org, position, min_hours").is("removed_at", null) : null;
+  const checksRole = featureOn("consistency_checks") ? engineRole : null;
+  const minQ = checksRole === "labor" ? await sb.from("labor_bill_rates").select("labor_org, position, min_hours").is("removed_at", null) : null;
   type DeptRow = { av_departments?: { name: string } | { name: string }[] | null } | null;
   const deptOf = (x: DeptRow | DeptRow[] | undefined) => { const one = Array.isArray(x) ? x[0] : x; const d = one?.av_departments; return (Array.isArray(d) ? d[0]?.name : d?.name) ?? null; };
   const checksError = progressError || !!minQ?.error;
-  const issues = progressRole && !checksError ? consistencyChecks({ eventId: id, start: e.start_date, end: e.end_date,
+  const issues = checksRole && !checksError ? consistencyChecks({ eventId: id, start: e.start_date, end: e.end_date,
     reqs: reqList.map((r) => ({ id: r.id, position: r.position, work_date: r.work_date, hours: Number(r.hours), headcount: r.headcount, status: r.status, labor_org: r.labor_org,
       department: deptOf((r as unknown as { av_positions?: DeptRow }).av_positions) })),
     gear: seesGear ? ((gearLines?.data ?? []) as unknown as { qty: number; inventory_items: { av_departments: unknown } | null }[]).map((l) => ({ qty: l.qty, department: deptOf(l.inventory_items as DeptRow) })) : null,
@@ -175,7 +176,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           {role && e.end_date < String(todayStr ?? "") && <Link href={`/events/${id}/recap`} className="btn sm" data-testid="open-recap">Recap</Link>}<Chip s={e.status} testid="event-status" /><span className="chip blue">You: {ROLE[role ?? ""] ?? role}</span></div>
       </div>
       {progress && <ShowProgress p={progress} eventStatus={e.status} />}
-      {progressRole && <ConsistencyChecks issues={issues} error={checksError} />}
+      {checksRole && <ConsistencyChecks issues={issues} error={checksError} />}
       {progressRole && !progress && <div className="flash err small" role="alert" data-testid="progress-error">Show progress couldn&apos;t load. Refresh the page to try again.</div>}
       <Flash msg={sp.msg} err={sp.err} />
       {remember.length > 0 && e.end_date >= String(todayStr ?? "") && (
