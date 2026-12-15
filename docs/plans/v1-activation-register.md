@@ -8,6 +8,8 @@ Each feature moves left to right through five gates. Each gate is a separate app
 | Check | Status | Evidence |
 |---|---|---|
 | Merging migration files can't trigger production migrations (Supabase GitHub integration) | ✅ **Passed** 2026-12-15 | **Founder confirmation** (#12, 18:02): verified in the Supabase Integrations dashboard on the main branch; GitHub is **not connected** to the project. **Supporting evidence:** #55's 72 files equal production's 72 versions; 40 merged files were never auto-applied; no Supabase checks or bots; no repository step applies migrations (security packet, section 7). **Standing rule:** GitHub stays disconnected; every production migration needs separate founder approval. |
+| Production still matches the reviewed preflights (D2, D3, D4), read-only | ✅ 2026-12-15 (re-run on release day) | `release/preflight-readonly.sql` against production in a read-only transaction, rolled back: all passed (`production-preflight-readonly.txt`) |
+| D5 mapping matches production's events and open briefs | ✅ 2026-12-15 (re-check on release day) | 7 events + 1 open brief, read-only |
 | Clean E2E run on the release candidate | ☐ | V5, section 2 |
 | Independent security review of D1–D5 (incl. #62 `b3ecd32`) | ☐ (with ChatGPT) | Security packet, sections 8–9 |
 | Code-owner approvals for the 17 heads | ☐ | `release/approved-heads.txt` |

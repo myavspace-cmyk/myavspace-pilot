@@ -78,7 +78,7 @@ No production merge or deploy happens until all of these hold:
 2. **Preparation (founder):**
    - confirm a point-in-time restore point;
    - Supabase GitHub integration: **passed**. The founder confirmed on 2026-12-15 that GitHub is not connected (register, preconditions). Re-check on release day that it is still disconnected; it stays disconnected;
-   - re-read the D2/D3 preflight hashes (read-only);
+   - run `release/preflight-readonly.sql` against production (read-only transaction, rolled back; last result 2026-12-15: all passed);
    - re-check the event and open-brief lists against the D5 mapping (read-only).
 3. **D1** (#48 migration). The deployed app doesn't call it yet.
 4. **Code:**
