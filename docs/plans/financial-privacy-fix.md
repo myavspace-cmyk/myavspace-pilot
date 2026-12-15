@@ -234,13 +234,107 @@ colleague reads grants: 0 (after revoke: none to see anyway)
 | `event_money()` totals, dashboard tasks | Techs | 0 in-house techs | No disclosure |
 After release, the same RLS change hides the 13 old entries from everyone without client-finance access. No data is deleted. Recommendation: since all three accounts are test accounts, no notice is needed; if the owner treats them as real, the notice would say quote/invoice status entries (no amounts) were visible on shows they worked.
 
-## Related finding, not covered by decision 1: crew pay rates
-The same scan found crew **pay** data visible to colleagues. It is company compensation, not client finance, so it needs its own owner decision. Draft only: `crew-compensation-privacy.draft.sql`.
-- **Today:** any member of a company (in-house techs included) can read colleagues' `labor_roster.default_rate` and `rate_unit` directly. `labor_crew()` also returns the rates **and the private roster notes** to every member.
-- **Pilot:** 2 roster rows carry a rate and 1 a private note. None of the companies involved has a non-admin member, so no colleague could have read them.
-- **Proposed rule:** admins and labor-department coordinators see rates and notes; other members get the roster without them. The app reads rates only through `labor_crew()`, so no app change is needed.
-- **Tested on the full schema:** the tech's direct read is now refused; through the RPC they get 5 rows, 0 rates and 0 notes. The admin, the labor coordinator and the labor-company admin are unchanged.
-- **Not changed:** `profiles.day_rate` and `hourly_rate`. Technicians publish those themselves on their public profile.
+## Crew compensation and private roster notes (migration 0b, owner approval 7723731707)
+**File:** `crew-compensation-privacy.migration-draft.sql`. It is one transaction, released in the same window as migration 0, after it. Like migration 0, it has a built-in preflight and is forward-fix only.
+
+| Data | Who sees it after | Before |
+|---|---|---|
+| Crew default rates (`labor_roster`) | Admins and labor coordinators; **separately authorized payroll staff**; each technician sees **their own** (`my_roster_terms()`, and their own row in `labor_crew()`) | Every company member, directly and through `labor_crew()` |
+| Private roster notes | Admins and labor coordinators only. **A payroll grant does not open notes.** | Every company member, through `labor_crew()` |
+| Booking pay (`offer_pay`) | The technician; outside labor companies (unchanged); in-house: coordinators **or payroll** | In-house: coordinators |
+| Crew invoices | The sender; coordinators; payroll (**read only**: only coordinators record payment) | Sender and coordinators |
+| Labor bill rates | Coordinators (in a labor company every member is office staff, so nothing changes there) | Every member |
+
+"Labor coordinator" is the existing rule (`handles_crew`): in a production company, an admin or a member of the labor department; in a labor company, every member.
+
+**Payroll authorization:**
+- It has its own table and log, separate from roster notes and from client-finance access.
+- Only an admin can grant it, a reason is required, and it is never self-granted.
+- It can only go to a current member, and revoking it takes effect immediately.
+- If the person leaves the company, it stops counting even if the grant row is left behind.
+- Admins see the log.
+
+### Full-schema results (fictional seed; each account through direct API calls and the real functions)
+Columns:
+- `direct` = select rates from the table;
+- `crew_X` = `labor_crew(X)` rates and notes returned;
+- `pay` = booking-pay rows;
+- `inv` = crew invoices;
+- `own_rate` = `my_roster_terms()`.
+
+Company D has an in-house roster of 5 with private notes, two in-house bookings (techs 02 and 03) and two crew invoices.
+
+**Before:**
+```
+account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
+D admin                    5       5r/5n   -       -       2    2    n/a         
+D tech                     5       5r/5n   -       -       1    1    n/a         
+D tech (own in-house offer) 5       5r/5n   -       -       1    1    n/a         
+D tech + E admin           6       5r/5n   1r/1n   -       0    0    n/a         
+D labor coordinator        5       5r/5n   -       -       2    2    n/a         
+planner                    0       -       -       -       0    0    n/a         
+E admin                    1       -       1r/1n   -       0    0    n/a         
+B labor-co admin           1       -       -       1r/1n   1    1    n/a         
+freelancer (B, E roster)   2       -       -       -       1    1    n/a
+```
+**After (with payroll grant, revocation and leaving tests):**
+```
+account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
+D admin                    denied  5r/5n   -       -       2    2    none        
+D tech                     denied  1r/0n   -       -       1    1    42.00       
+D tech (own in-house offer) denied  1r/0n   -       -       1    1    43.00       
+D tech + E admin           denied  1r/0n   1r/1n   -       0    0    46.00       
+D labor coordinator        denied  5r/5n   -       -       2    2    48.00       
+planner                    denied  -       -       -       0    0    none        
+E admin                    denied  -       1r/1n   -       0    0    none        
+B labor-co admin           denied  -       -       1r/1n   1    1    none        
+freelancer (B, E roster)   denied  -       -       -       1    1    70.00,50.00 
+
+== payroll authorization
+tech grants self:        ERROR Only a company admin can change payroll access
+non-admin grants other:  ERROR Only a company admin can change payroll access
+admin, no reason:        ERROR Give a reason
+admin grants outsider:   ERROR That person isn't on your team
+direct insert grant:     ERROR permission denied for table payroll_access_grants
+direct insert log:       ERROR permission denied for table payroll_access_log
+self-promote to labor:   ERROR permission denied for table memberships
+rival admin grants in D: ERROR Only a company admin can change payroll access
+admin grants D tech 03:   ok
+E admin grants 06 in E:  (06 is already E admin)
+account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
+03 with D payroll          denied  5r/0n   -       -       2    2    43.00       
+02 (no grant)              denied  1r/0n   -       -       1    1    42.00       
+03 sees grants/log:      1/0   admin: 1/1   tech 02: 0/0
+03 marks invoice paid:   ERROR Only the labor company can record payment
+03 grants 02 onward:     ERROR Only a company admin can change payroll access
+admin revokes 03:         ok
+account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
+03 after revoke            denied  1r/0n   -       -       1    1    43.00       
+account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
+03 granted, left company   denied  -       -       -       1    1    43.00       
+log entries:             true:Runs weekly payroll | false:Role ended | true:Back on payroll
+```
+**Results:**
+- Dual role: 06, a D tech and E admin, sees all of E but only their own pay in D.
+- Cross-company: 03's payroll grant in D gives nothing in E or B.
+- Migration 0's read matrix is unchanged with 0b applied.
+- Preflight tests:
+  - re-run, changed function, changed policy and changed column grant all stop the transaction with nothing created.
+- Stages 1–6: applied on top and re-tested, with identical results.
+- App: all 431 calls still resolve.
+
+### Disclosure audit (pilot, read-only, 2026-12-15)
+| Path | Pilot records | Finding |
+|---|---|---|
+| Roster rates and notes | 2 rates and 1 note. No non-coordinator member in any company whose roster has rates. | No colleague could have read them |
+| Notifications with amounts | 1 crew-invoice and 2 labor-invoice notices, all to admins or coordinators. The 4 offer notices to crew carry no amounts. | No disclosure |
+| Activity log | 10 offer entries (sent/confirmed): position only, no pay | No disclosure |
+| Emails | 3 account invites only | No disclosure |
+| Exports | Platform-admin only (`admin_require`); `admin_revenue` gives company-wide totals only | No change needed |
+| Profile day/hourly rates | Published by the technician on their own profile | Intentionally public; unchanged |
+
+### Follow-up (not built; ships disabled when built)
+Admin screens to grant or revoke finance access and payroll access. Until then, grants are made only by an admin, through the database function.
 
 ## Coordinated release plan
 1. **Review:** independent review of this PR and the SQL. Reviewers can reproduce the full-schema run with `tests/fullschema/`.
@@ -261,7 +355,8 @@ The same scan found crew **pay** data visible to colleagues. It is company compe
    - the admin and the labor-department coordinator are unchanged;
    - quote notices skip techs.
 6. **If something goes wrong:** forward-fix only (see Recovery). Never restore the old permissions.
-7. **#63 stays unmerged** as integration evidence. #61 is rebased onto #62 after #62 ships.
+7. **Migration 0b** (crew pay and notes) runs right after migration 0, in the same window, with its own preflight. No app change is needed.
+8. **#63 stays unmerged** as integration evidence. #61 is rebased onto #62 after #62 ships.
 
 ## Integrating with #61
 #61 changes the same money page (reconciliation panels). Integration branch `claude/integrate-61-62` merges both with #62's access check kept first and #61's panels after it. The panels already exclude techs (costs need a labor coordinator; crew pay needs a labor-company admin).
