@@ -1,6 +1,6 @@
 # Activating the E2E workflow: reviewer steps (stays INACTIVE until the owner approves)
 
-## 0. Resolving the digests on a GitHub runner (proposed; needs founder approval)
+## 0. Resolving the digests on a GitHub runner (founder-approved 2026-12-15 17:53, subject to ChatGPT review of this exact file)
 `e2e-digests.yml` (in this folder, inactive) resolves all seven digests **by two methods**: `docker buildx imagetools inspect` and the registry's own HTTP API. It prints one `DIGEST MATCH|MISMATCH name tag buildx-digest api-digest` line each.
 
 | Constraint (founder, 2026-12-15 17:05) | How it holds |
@@ -13,7 +13,7 @@
 
 **On approval:**
 1. Create `claude/e2e-live` from #75 + #49.
-2. Copy this file to `.github/workflows/e2e-digests.yml` on that branch only.
+2. Copy this file **byte for byte** to `.github/workflows/e2e-digests.yml` on that branch only. Its git blob hash must equal the one ChatGPT reviewed.
 3. Open the draft PR, and read the one run's log.
 4. Fill `supabase-images.lock` from the MATCH lines.
 5. Independent verification: a different person on a different machine runs `tests/integration/verify-digests.sh` (section 1b).
