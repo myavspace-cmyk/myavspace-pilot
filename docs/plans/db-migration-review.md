@@ -33,6 +33,12 @@ All seven product and architecture decisions are approved. **This is not authori
 - **Confidential events:** per-company restrictions; offline copies off by default.
 - **Review order:** as above.
 
+## Executable drafts and full-schema verification (2026-12-15)
+All seven stages are now **executable SQL**: real function definitions, policies, grants and revokes, generated from the current function bodies.
+- **Migration 0:** #62.
+- **Stages 1–6:** [`migration-drafts/`](migration-drafts/README.md).
+- **Verification:** all seven were applied in order, each as one transaction, to a throwaway local Postgres holding the **complete application schema** (all 68 repo migrations, fingerprint-matched to the pilot), then tested through the real functions as each role. Results, dependencies, preflights, rollback risks and the stub-vs-full distinction are in that README. **Nothing was applied to the pilot or production.**
+
 ## Summary
 
 | # | Migration | Drafts | Depends on | Pilot rows affected (2026-12-15) |
