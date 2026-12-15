@@ -1,0 +1,53 @@
+PASS migration applies in one transaction
+PASS second run refused by preflight
+PASS orgs unchanged
+PASS no branding rows until a company sets them
+PASS bucket private, 512 KB, no SVG
+PASS RLS on, anon has no grants
+PASS authenticated: select only
+PASS D admin uploads to D
+PASS D admin uploads second logo
+PASS D technician cannot upload
+PASS E admin cannot upload into D
+PASS freelancer cannot upload
+PASS SVG name refused
+PASS path traversal name refused
+PASS E admin uploads to E
+PASS D admin sets D
+PASS colour stored lowercase
+PASS D technician refused
+PASS E admin refused on D
+PASS freelancer refused
+PASS E admin cannot point D at E's logo (own org)
+PASS E admin cannot use a path outside E
+PASS logo that was never uploaded refused
+PASS bad colour refused
+PASS markup in slogan refused
+PASS direct insert refused
+PASS direct update affects nothing
+PASS E admin sets E
+PASS D admin sees D only
+PASS D technician sees D only
+PASS D labor department sees D only
+PASS E admin sees E only
+PASS D member + E admin sees both, nothing else
+PASS planner sees none
+PASS labor company admin sees none
+PASS freelancer sees none
+PASS anon sees nothing
+PASS E admin lists no D logo files
+PASS freelancer lists no logo files
+PASS D technician can read D logo files
+PASS D admin cannot delete the logo in use
+PASS D technician cannot delete
+PASS E admin cannot delete D's unused logo
+PASS D admin deletes D's unused logo
+PASS no update policy: D admin cannot rename a logo
+PASS clearing the logo keeps colour
+PASS after clearing, the old logo can be deleted
+PASS org delete cascades its branding only (3 rows, then 2)
+PASS rollback applies
+PASS rollback removed table, function, policies
+PASS second rollback refused
+PASS orgs still unchanged
+pass=52 fail=0
