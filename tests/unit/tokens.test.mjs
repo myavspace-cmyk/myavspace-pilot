@@ -29,7 +29,8 @@ test("tokens.css defines the tested values (kept in step with this test)", () =>
   for (const v of ["--pri:var(--accent)", "--prit:var(--accent-ink)", "--r-btn:var(--r)"]) assert.ok(tokens.replace(/\s/g, "").includes(v), `${v} (old variables alias the tokens)`);
 });
 test("the brand color is defined only in tokens.css (outside allow-listed public pages)", () => {
-  const ALLOW = ["src/app/tokens.css", "src/app/landing/", "src/app/login/", "src/app/pro/"];
+  // BrandingEditor (company branding, #74): an <input type="color"> needs a literal default, not a CSS variable.
+  const ALLOW = ["src/app/tokens.css", "src/app/landing/", "src/app/login/", "src/app/pro/", "src/app/team/BrandingEditor.tsx"];
   const files = []; const walk = (d) => readdirSync(d).forEach((f) => { const p = join(d, f); statSync(p).isDirectory() ? walk(p) : /\.(css|tsx?)$/.test(f) && files.push(p); }); walk("src/app");
   const hits = files.filter((f) => !ALLOW.some((a) => f.startsWith(a)))
     .filter((f) => /#8208c9/i.test(readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "")));
