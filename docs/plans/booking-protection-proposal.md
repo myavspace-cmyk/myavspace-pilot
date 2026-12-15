@@ -132,3 +132,24 @@ Still disabled. Nothing here computes or charges a fee, and fee values are not s
 ### Existing data (read-only pilot lookup, 2026-12-15)
 - 5 offers, all confirmed; 0 people with two confirmed calls on the same day. The backfill would create 5 spans with no conflicts.
 - If a conflict is ever found, the backfill stops for a person to resolve it. Nothing is silently dropped.
+
+
+## Approved decisions (owner, #12 7722109781, 2026-12-15) and what changed
+- **Venue time zones (decision 3):** migration 1 is now its own draft, [`time-foundation.draft.sql`](time-foundation.draft.sql).
+  - No default; the reviewed per-event mapping is in [time-zone-mapping.md](time-zone-mapping.md).
+  - The Denver show would have been 1 h off under a Chicago default.
+  - The preflight stops on any unmapped event (verified atomic).
+- **TBD call times (decision 2):** `staffing_requests.call_time` becomes nullable.
+  - A TBD booking blocks the whole local day (conservative).
+  - Accepting one needs **explicit agreement**: `respond_offer(..., p_tbd_agree)` stores `offers.tbd_agreed_at`.
+  - When the time is later set, the booking goes to `change_pending`, and the technician confirms through the existing call-change flow.
+- **Extensions (decision 4):** approved as architecture only, not installed. Compatibility and cost, checked read-only on the pilot:
+
+  | Extension | Pilot status | Needed for | Cost |
+  |---|---|---|---|
+  | `pg_cron` | **Already installed (1.6.4)**, running 3 jobs: admin jobs every 15 min, email worker every minute, reminders hourly | The 5-minute `expire_offers` job: a 4th job in the same pattern | No new extension, no added plan cost; runs on existing database compute |
+  | `btree_gist` | Available (1.7), **not installed** (Postgres 17.12) | The `booking_spans` exclusion constraint | Free; installing it needs a separate approval |
+
+  Supabase advises at most 8 concurrent cron jobs, each under 10 minutes. `expire_offers` is a single indexed update in batches of up to 500, far below that.
+- **Expiry enforcement stays independent of cleanup:** `respond_offer` refuses expired offers, and reads treat them as expired, whether or not the job ran.
+- **Cancellation fees:** still pending legal review. Nothing is seeded or charged.
