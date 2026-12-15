@@ -96,6 +96,7 @@ test("read-only: no writes, no new status values, no stored state", () => {
   assert.doesNotMatch(src, /\.(insert|update|upsert|delete|rpc)\(/); assert.doesNotMatch(src, /from\s+["']@\/lib\/supabase/);
   const page = readFileSync("src/app/events/[id]/page.tsx", "utf8");
   assert.match(page, /role === "production" && !isTech/, "in-house technicians don't get the tracker");
+  assert.match(page, /const progressRole = featureOn\("show_progress"\) \? engineRole : null;/, "ships disabled");
   assert.match(page, /const seesBilling = progressRole === "planner" \|\| progressRole === "production"/, "invoices and change requests only for roles RLS allows");
   assert.doesNotMatch(page.slice(page.indexOf("Show progress tracker")), /\.(insert|update|upsert|delete)\(/);
 });
