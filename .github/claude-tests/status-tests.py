@@ -5,6 +5,7 @@ workflow's least-privilege shape. Usage: status-tests.py <repo-root>"""
 import datetime as dt
 import json
 import os
+import re
 import stat
 import subprocess
 import sys
@@ -38,11 +39,11 @@ genv = next(s for s in gate["jobs"]["claude"]["steps"] if s.get("id") == "wanted
 for k, gk in (("APPS", "APPS"), ("DAILY_LIMIT_RAW", "DAILY_LIMIT"), ("COORDINATORS", "COORDINATORS"), ("ISSUES", "ISSUES")):
     check(env[k] == genv[gk], f"parity: {k} uses the gate's expression and default ({genv[gk]})")
 for frag in ['.user.login == "github-actions[bot]" and .user.type == "Bot"', '(.performed_via_github_app.slug // "") == "github-actions"',
-             "<!-- claude-reservation:v1 source=", "date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ", "issues/comments?since=$since&per_page=100",
-             '[[ "$DAILY_LIMIT" =~ ^[0-9]+$ ]] || DAILY_LIMIT=6']:
-    probe = frag.replace("DAILY_LIMIT", "limit").replace('"$limit"', '"$limit"') if "=~" in frag else frag
-    in_status = probe in status_src or frag.replace('[[ "$DAILY_LIMIT" =~ ^[0-9]+$ ]] || DAILY_LIMIT=6', '[[ "$limit" =~ ^[0-9]+$ ]] || limit=6') in status_src
-    check(frag in gate_src and in_status, f"parity: same reservation rule as the gate: {frag[:60]}")
+             "<!-- claude-reservation:v1 source=", "date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ", "issues/comments?since=$since&per_page=100"]:
+    check(frag in gate_src and frag in status_src, f"parity: same reservation rule as the gate: {frag[:60]}")
+
+check('[[ "$DAILY_LIMIT" =~ ^[0-9]+$ ]] || DAILY_LIMIT=6' in gate_src and "else limit=6; fi" in status_src,
+      "limit: the gate falls back to 6 for non-digits; the status counts the same way, and also flags it invalid (tested below)")
 
 # Least privilege and isolation
 check(set(on) == {"schedule", "workflow_dispatch"}, "triggers: hourly schedule and manual only (no comment, PR or push trigger)")
@@ -116,16 +117,20 @@ def run(name, comments, runs, apps='["","chatgpt-codex-connector"]', limit="6", 
         json.dump(fx, open(os.path.join(d, "fx.json"), "w"))
         e = {**os.environ, "PATH": d + ":" + os.environ["PATH"], "FIXTURE": os.path.join(d, "fx.json"), "REPO": "o/r", "ISSUE": "12",
              "APPS": apps, "DAILY_LIMIT_RAW": limit, "COORDINATORS": coord, "ISSUES": issues, "RUN_ID": "99", "GH_TOKEN": "x",
-             "DISPATCH_LOGIN": "myavspace-cmyk", "HEAD_SHA": "a" * 40}
+             "DISPATCH_LOGIN": "myavspace-cmyk", "HEAD_SHA": "a" * 40, "RUN_ATTEMPT": "1"}
         r = subprocess.run(["bash", os.path.join(ROOT, ".github/claude-status/status.sh")], env=e, capture_output=True, text=True)
         if r.returncode:
             check(False, f"{name}: exit {r.returncode} {r.stderr[:200]}")
             return
         s = json.loads(r.stdout)
+        LAST.clear(); LAST.update(s)
         bad = [f"{k}={s_get(s, k)!r} (want {v!r})" for k, v in expect.items() if s_get(s, k) != v]
         if errfrag and not any(errfrag in e for e in s["controls"]["config_errors"]):
             bad.append(f"config_errors {s['controls']['config_errors']} lacks {errfrag!r}")
         check(not bad, f"{name}" + (": " + "; ".join(bad) if bad else ""))
+
+
+LAST = {}
 
 
 def s_get(s, dotted):
@@ -169,8 +174,15 @@ run("limit lowered to exactly current usage (6): next slot = oldest + 24 h", ful
 run("emergency stop: daily limit 0 (idle otherwise)", base, idle_runs, limit="0", expect={"controls.daily_task_limit": 0, "stopped": True, "dispatch_ok": False})
 run("emergency stop: ChatGPT app removed (idle otherwise)", base, idle_runs, apps='[""]', expect={"controls.chatgpt_tasks_enabled": False, "stopped": True, "dispatch_ok": False})
 run("emergency stop: workflow disabled (idle otherwise)", base, idle_runs, wf_state="disabled_manually", expect={"workflow.state": "disabled_manually", "stopped": True, "dispatch_ok": False})
-run("invalid limit: effective 6 like the gate, but configuration invalid so no dispatch", base, idle_runs, limit="abc",
-    expect={"controls.daily_task_limit": 6, "controls.daily_task_limit_raw": "abc", "controls.config_valid": False, "dispatch_ok": False})
+for raw, eff, valid in [("abc", 6, False), ("06", 6, True), ("08", 6, False), ("007", 6, False), ("7", 6, False),
+                        ("0", 0, True), ("3", 3, True), ("9" * 40, 6, False), ("-1", 6, False), (" 3", 6, False)]:
+    run(f"limit {raw[:12]!r}: effective {eff}, valid {valid} (decimal, capped at 6, no overflow)", base, idle_runs, limit=raw,
+        expect={"controls.daily_task_limit": eff, "controls.daily_task_limit_valid": valid, "controls.config_valid": valid,
+                **({} if valid else {"dispatch_ok": False})})
+run("08 is decimal 8, not octal: reported invalid, no shell error", base, idle_runs, limit="08", expect={"complete": True})
+run("raw configuration is not published", base, idle_runs, expect={"controls.config_valid": True})
+check(not ({"comment_apps", "comment_apps_raw", "coordinators", "task_issues", "daily_task_limit_raw"} & set(LAST.get("controls", {}))),
+      f"published controls are booleans and the effective limit only: {sorted(LAST.get('controls', {}))}")
 for nm, kw, frag in [
     ("coordinators malformed JSON", {"coord": "myavspace-cmyk"}, "CLAUDE_COORDINATORS is not a JSON array of strings"),
     ("coordinators without the dispatch identity", {"coord": '["someone-else"]'}, "does not include the dispatch identity myavspace-cmyk"),
@@ -183,6 +195,82 @@ for nm, kw, frag in [
 run("API failure: incomplete, never dispatch", base, runs, fail=["issues/comments?since="], expect={"complete": False, "dispatch_ok": False})
 run("unknown run status counts as active", base, {101: "completed", 102: "completed"}, fail=["actions/runs/103"],
     expect={"active_reservations.0.run_status": "unknown", "complete": False, "dispatch_ok": False})
+
+# Artifact name: carries every dispatch-critical field, only safe characters
+sys.path.insert(0, os.path.join(ROOT, ".github/claude-status"))
+import verify as V
+def artifact_name(status):
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+        json.dump(status, f)
+    r = subprocess.run(["bash", os.path.join(ROOT, ".github/claude-status/artifact-name.sh"), f.name], capture_output=True, text=True)
+    os.unlink(f.name)
+    return r.returncode, r.stdout.strip()
+run("idle, valid: status for the artifact name", base, idle_runs, expect={"dispatch_ok": True})
+rc, nm = artifact_name(LAST)
+m = V.NAME.match(nm)
+check(rc == 0 and m and m["run"] == "99" and m["att"] == "1" and m["lim"] == "6" and m["used"] == "3" and m["rem"] == "3"
+      and (m["idle"], m["cfg"], m["cmp"], m["stop"], m["ok"]) == ("1", "1", "1", "0", "1") and re.fullmatch(r"[A-Za-z0-9_.-]+", nm) and len(nm) < 200,
+      f"artifact name encodes run, attempt, time, limit, usage and all flags with safe characters: {nm}")
+bad = dict(LAST); bad["usage"] = {**LAST["usage"], "limit": 7}
+check(artifact_name(bad)[0] != 0, "artifact name builder refuses out-of-format values (fails the run, no artifact)")
+
+# Workflow and verifier agree
+wsteps = [st.get("name") for st in job["steps"]]
+check(wsteps == V.STEPS, f"verifier's expected steps are the workflow's steps: {wsteps}")
+up = next(st for st in job["steps"] if st.get("name") == "Publish status artifact")
+check(up["uses"] == "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9" and up["with"]["retention-days"] == 1
+      and up["with"]["overwrite"] is False and up["with"]["if-no-files-found"] == "error" and "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9" in gate_src,
+      "artifact: same pinned official upload action as the bridge, immutable, kept 1 day")
+check(job["permissions"] == {"actions": "read", "issues": "write"}, "no new permissions for the artifact")
+
+# Connector-compatible verification (reference verify.py) against spoofing and ambiguity
+SHA = "c" * 40
+WF_TEXT = wf_src
+other_files = {f".github/workflows/{n}": text(f".github/workflows/{n}") for n in ("claude.yml", "ci.yml", "claude-runner-check.yml", "claude-security-selftest.yml")}
+now = NOW
+at = (now - dt.timedelta(minutes=20))
+NAMEOK = lambda run=500, **kw: "claude-status-v1_run-%d_att-1_at-%s_lim-6_used-3_rem-3_idle-%s_cfg-1_cmp-1_stop-%s_ok-%s" % (
+    run, at.strftime("%Y%m%dT%H%M%SZ"), kw.get("idle", "1"), kw.get("stop", "0"), kw.get("ok", "1"))
+def art(run=500, name=None, branch="main", sha=SHA, repo=1, head_repo=1, created=None, expired=False):
+    return {"name": name or NAMEOK(run), "created_at": (created or at + dt.timedelta(seconds=40)).strftime("%Y-%m-%dT%H:%M:%SZ"), "expired": expired,
+            "workflow_run": {"id": run, "repository_id": repo, "head_repository_id": head_repo, "head_branch": branch, "head_sha": sha}}
+def jobs(names=V.STEPS, concl="success", job="status", extra=()):
+    st = [{"name": "Set up job", "conclusion": "success"}] + [{"name": n, "conclusion": concl if n == "Compute status" else "success"} for n in names] + \
+         [{"name": "Post Check out trusted commit", "conclusion": "success"}, {"name": "Complete job", "conclusion": "success"}]
+    return [{"name": job, "conclusion": "success" if concl == "success" else "failure", "steps": st}] + list(extra)
+SCRIPTS = {q: text(q) for q in V.APPROVED_PATHS[1:]}
+APPROVED = {V.WORKFLOW: WF_TEXT, **SCRIPTS}
+def vcase(name, expect_ok, runs=(500,), arts=None, jb=None, files=None, approved=None, now_=None, why=None):
+    arts = arts if arts is not None else {500: [art()]}
+    jb = jb if jb is not None else {r: jobs() for r in runs}
+    files = {**SCRIPTS, **(files if files is not None else {V.WORKFLOW: WF_TEXT, **other_files})}
+    ok, reason = V.verify(SHA, list(runs), arts, jb, files, approved if approved is not None else APPROVED, now_ or now)
+    check(ok == expect_ok and (why is None or why in reason), f"verify: {name} -> {ok}: {reason}")
+vcase("genuine scheduled run on main", True)
+vcase("latest of two genuine runs is used", True, runs=(500, 501), arts={500: [art(500, created=at)], 501: [art(501)]})
+vcase("no scheduled run for the current main commit (manual runs are not accepted)", False, runs=(), why="no status artifact")
+vcase("status workflow at this commit differs from the approved version", False, approved={**APPROVED, V.WORKFLOW: WF_TEXT + "#"}, why="not the approved version")
+vcase("status script at this commit differs from the approved version", False, files={V.WORKFLOW: WF_TEXT, **other_files, ".github/claude-status/status.sh": "echo fake"}, why="status.sh")
+vcase("another workflow could produce status artifacts", False, files={V.WORKFLOW: WF_TEXT, ".github/workflows/x.yml": "name: " + V.PREFIX}, why="ambiguous")
+vcase("another workflow is also scheduled (could fake the name at run time)", False,
+      files={V.WORKFLOW: WF_TEXT, **other_files, ".github/workflows/x.yml": "on:\n  schedule:\n    - cron: '0 * * * *'\njobs: {}\n"}, why="scheduled workflows")
+vcase("an unparsable workflow file at this commit", False, files={V.WORKFLOW: WF_TEXT, **other_files, ".github/workflows/x.yml": "on: [\n"}, why="cannot parse")
+vcase("the status workflow is missing at this commit", False, files=dict(other_files), why="not the approved version")
+vcase("artifact from a branch other than main", False, arts={500: [art(branch="claude/x")]}, why="does not match")
+vcase("artifact for another commit", False, arts={500: [art(sha="d" * 40)]}, why="does not match")
+vcase("artifact from a fork", False, arts={500: [art(head_repo=2)]}, why="does not match")
+vcase("name claims another run id", False, arts={500: [art(name=NAMEOK(run=501))]}, why="does not match")
+vcase("two status artifacts in one run", False, arts={500: [art(), art()]}, why="ambiguous")
+vcase("malformed name (extra field)", False, arts={500: [art(name=NAMEOK() + "_x-1")]}, why="exact status format")
+vcase("different job name", False, jb={500: jobs(job="build")}, why="exactly one successful")
+vcase("extra job in the run", False, jb={500: jobs(extra=[{"name": "other", "conclusion": "success", "steps": []}])}, why="exactly one successful")
+vcase("different steps", False, jb={500: jobs(names=["Compute status", "Publish status artifact", "Update the status comment (Issue 12)"])}, why="steps differ")
+vcase("a step failed", False, jb={500: jobs(concl="failure")}, why="exactly one successful")
+vcase("stale (older than 75 minutes)", False, now_=now + dt.timedelta(minutes=60), why="stale")
+vcase("artifact uploaded long after the status time", False, arts={500: [art(created=at + dt.timedelta(minutes=30))]}, why="stale or inconsistent")
+vcase("expired artifact", False, arts={500: [art(expired=True)]}, why="expired")
+vcase("busy", False, arts={500: [art(name=NAMEOK(idle="0", ok="0"))]}, why="does not allow")
+vcase("stopped", False, arts={500: [art(name=NAMEOK(stop="1", ok="0"))]}, why="does not allow")
 
 print(f"--- {F} failure(s)")
 sys.exit(1 if F else 0)

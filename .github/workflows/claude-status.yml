@@ -27,7 +27,8 @@ jobs:
       actions: read     # workflow state and run status
       issues: write     # edit the single status comment on #12
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Check out trusted commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -39,6 +40,7 @@ jobs:
           REPO: ${{ github.repository }}
           ISSUE: "12"
           RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
           HEAD_SHA: ${{ github.sha }}
           # Who ChatGPT's task comments are posted as (connector on the founder's account); must be a coordinator.
           DISPATCH_LOGIN: myavspace-cmyk
@@ -51,7 +53,20 @@ jobs:
           set -euo pipefail
           bash .github/claude-status/status.sh > "$RUNNER_TEMP/status.json"
           jq . "$RUNNER_TEMP/status.json" >> "$GITHUB_STEP_SUMMARY"
-      - name: Update the status comment on #12
+          mkdir -p "$RUNNER_TEMP/status-artifact" && cp "$RUNNER_TEMP/status.json" "$RUNNER_TEMP/status-artifact/status.json"
+          echo "artifact=$(bash .github/claude-status/artifact-name.sh "$RUNNER_TEMP/status.json")" >> "$GITHUB_OUTPUT"
+      # The artifact NAME carries the dispatch-critical fields: readers that can list a run's artifacts (ChatGPT's
+      # connector) get them from GitHub's own metadata (run id, repository, branch, commit, timestamps), not from text
+      # anyone could post. Immutable (no overwrite), one per run attempt, kept 1 day. Storage is free on public repos.
+      - name: Publish status artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ steps.status.outputs.artifact }}
+          path: ${{ runner.temp }}/status-artifact/status.json
+          retention-days: 1
+          overwrite: false
+          if-no-files-found: error
+      - name: Update the status comment (Issue 12)
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -67,7 +82,7 @@ jobs:
             echo "- Idle (no active reservation, nothing running or queued): **$(jq -r .idle "$s")** · Configuration valid: **$(jq -r .controls.config_valid "$s")**$(jq -r 'if .controls.config_valid then "" else " (" + (.controls.config_errors | join("; ")) + ")" end' "$s")"
             echo "- **Dispatch OK: $(jq -r .dispatch_ok "$s")**$(jq -r 'if .complete then "" else " (incomplete: " + (.errors | join(", ")) + ")" end' "$s")"
             echo
-            echo "Verify before trusting (docs/bridge/STATUS.md): author \`github-actions[bot]\`, body ends with the status marker, \`generated_by_run\` is a run of \`.github/workflows/claude-status.yml\` on main at \`head_sha\`, and \`generated_at\` within 75 minutes."
+            echo "For people. Agents must not dispatch on this comment: verify the run's status artifact instead (docs/bridge/STATUS.md, .github/claude-status/verify.py)."
             echo
             echo '```json'; jq . "$s"; echo '```'
             echo

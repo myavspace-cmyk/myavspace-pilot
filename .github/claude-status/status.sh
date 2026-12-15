@@ -1,13 +1,20 @@
 #!/usr/bin/env bash
 # Read-only automation status for ChatGPT (and the owner): what the Claude bridge would allow right now.
-# Inputs (env): REPO, ISSUE, APPS, DAILY_LIMIT_RAW, COORDINATORS, ISSUES, DISPATCH_LOGIN, RUN_ID, HEAD_SHA, GH_TOKEN.
+# Inputs (env): REPO, ISSUE, APPS, DAILY_LIMIT_RAW, COORDINATORS, ISSUES, DISPATCH_LOGIN, RUN_ID, RUN_ATTEMPT, HEAD_SHA, GH_TOKEN.
 # Output: status JSON on stdout. dispatch_ok is true only when everything is known, valid and idle (fail closed).
 # Counting uses the SAME reservation filter as .github/workflows/claude.yml (bot-authored, github-actions app,
 # "<!-- claude-reservation:v1 source=" marker, rolling 24 h by update time); claude-tests/status-tests.py checks parity.
 set -euo pipefail
 now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
-limit=$DAILY_LIMIT_RAW; [[ "$limit" =~ ^[0-9]+$ ]] || limit=6          # same fallback as the gate
+# Limit: the gate accepts any digits and falls back to 6 otherwise. Here: at most 3 digits, parsed as decimal
+# (leading zeros are not octal), and valid only from 0 to 6 (AUTONOMY.md amendment 1: never above 6). Anything else
+# is reported as invalid configuration (no dispatch) and counted as the gate would, capped at 6.
+limit_valid=false
+if [[ "$DAILY_LIMIT_RAW" =~ ^[0-9]{1,3}$ ]]; then
+  limit=$((10#$DAILY_LIMIT_RAW)); [ "$limit" -le 6 ] && limit_valid=true; [ "$limit" -gt 6 ] && limit=6
+elif [[ "$DAILY_LIMIT_RAW" =~ ^[0-9]+$ ]]; then limit=6            # oversized: never trusted, never overflows
+else limit=6; fi
 errors=()
 
 wf_state=$(gh api "repos/$REPO/actions/workflows/claude.yml" --jq '.state' 2>/dev/null) || { wf_state=unknown; errors+=("workflow"); }
@@ -36,8 +43,8 @@ done <<<"$res"
 inprog=$(gh api "repos/$REPO/actions/workflows/claude.yml/runs?status=in_progress&per_page=1" --jq '.total_count' 2>/dev/null) || { inprog=null; errors+=("in_progress"); }
 queued=$(gh api "repos/$REPO/actions/workflows/claude.yml/runs?status=queued&per_page=1" --jq '.total_count' 2>/dev/null) || { queued=null; errors+=("queued"); }
 
-jq -n --arg now "$now" --arg run "$RUN_ID" --arg head "$HEAD_SHA" --arg repo "$REPO" --argjson issue "$ISSUE" --arg login "$DISPATCH_LOGIN" \
-  --arg apps_raw "$APPS" --arg limit_raw "$DAILY_LIMIT_RAW" --argjson limit "$limit" --arg coord_raw "$COORDINATORS" --arg issues_raw "$ISSUES" \
+jq -n --arg now "$now" --arg run "$RUN_ID" --arg attempt "${RUN_ATTEMPT:-1}" --arg head "$HEAD_SHA" --arg repo "$REPO" --argjson issue "$ISSUE" --arg login "$DISPATCH_LOGIN" \
+  --arg apps_raw "$APPS" --argjson limit_valid "$limit_valid" --argjson limit "$limit" --arg coord_raw "$COORDINATORS" --arg issues_raw "$ISSUES" \
   --arg wf "$wf_state" --argjson used "$used" --argjson remaining "$remaining" --arg next "$next_slot" \
   --argjson active "$active" --arg inprog "$inprog" --arg queued "$queued" --arg errs "$(IFS=,; echo "${errors[*]-}")" '
   ($apps_raw | try fromjson catch null) as $apps |
@@ -50,17 +57,19 @@ jq -n --arg now "$now" --arg run "$RUN_ID" --arg head "$HEAD_SHA" --arg repo "$R
      (if ($coord | type) == "array" and ($coord | any(. == $login)) then empty else "CLAUDE_COORDINATORS does not include the dispatch identity " + $login end),
      (if ($issues | type) == "array" and ($issues | all(type == "number")) then empty else "CLAUDE_TASK_ISSUES is not a JSON array of numbers" end),
      (if ($issues | type) == "array" and ($issues | any(. == $issue)) then empty else "CLAUDE_TASK_ISSUES does not include issue " + ($issue | tostring) end),
-     (if ($limit_raw | test("^[0-9]+$")) then empty else "CLAUDE_DAILY_TASK_LIMIT is not a whole number (the gate would use 6)" end)
+     (if $limit_valid then empty else "CLAUDE_DAILY_TASK_LIMIT is not a whole number from 0 to 6" end)
    ]) as $config_errors |
   ($inprog | try tonumber catch null) as $ip | ($queued | try tonumber catch null) as $qu |
   {
-    schema: "myavspace.claude-status/v1", generated_at: $now, generated_by_run: ($run | tonumber),
+    schema: "myavspace.claude-status/v1", generated_at: $now, generated_by_run: ($run | tonumber), run_attempt: ($attempt | tonumber),
     status_workflow: ".github/workflows/claude-status.yml", head_sha: $head, repository: $repo, issue: $issue,
+    # Only what dispatch needs; raw configuration values are not published.
     controls: {
-      comment_apps: $apps, comment_apps_raw: $apps_raw,
       chatgpt_tasks_enabled: ((if ($apps | type) == "array" then $apps else [] end) | any(. == "chatgpt-codex-connector")),
-      daily_task_limit: $limit, daily_task_limit_raw: $limit_raw,
-      coordinators: $coord, task_issues: $issues, dispatch_identity: $login,
+      daily_task_limit: $limit, daily_task_limit_valid: $limit_valid,
+      dispatch_identity: $login,
+      dispatch_identity_is_coordinator: (($coord | type) == "array" and ($coord | any(. == $login))),
+      issue_is_task_issue: (($issues | type) == "array" and ($issues | any(. == $issue))),
       config_valid: ($config_errors | length == 0), config_errors: $config_errors
     },
     workflow: {path: ".github/workflows/claude.yml", state: $wf},

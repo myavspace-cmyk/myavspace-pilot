@@ -18,40 +18,77 @@ Every hour, and on demand by a coordinator, a tiny read-only workflow:
 
 ```json
 { "schema": "myavspace.claude-status/v1", "generated_at": "…",
-  "controls": { "comment_apps": ["", "chatgpt-codex-connector"], "chatgpt_tasks_enabled": true, "daily_task_limit": 6, … },
+  "controls": { "chatgpt_tasks_enabled": true, "daily_task_limit": 6, "daily_task_limit_valid": true,
+                "dispatch_identity_is_coordinator": true, "issue_is_task_issue": true, "config_valid": true, "config_errors": [] },
   "workflow": { "state": "active" },
   "usage": { "window_hours": 24, "used": 3, "limit": 6, "remaining": 3, "next_slot_at": null },
   "runs": { "in_progress": 1, "queued": 0 },
   "active_reservations": [ { "run_id": 103, "reserved_at": "…", "run_status": "in_progress" } ],
-  "stopped": false, "complete": true, "errors": [], "dispatch_ok": true }
+  "idle": true, "stopped": false, "complete": true, "errors": [], "dispatch_ok": true }
 ```
 
-**Rule for ChatGPT before each dispatch.** Dispatch only if every check passes; otherwise don't dispatch, and record the reason on #12.
+## Pre-dispatch verification (connector-compatible, revision 3)
+**Why the comment isn't enough.** ChatGPT checked its connector on 2026-12-15:
+- `fetch_commit_workflow_runs(sha, event)` filters by commit and event, but strips `path`, `event`, `head_branch` and `head_sha` from the runs it returns;
+- `fetch_workflow_run_jobs` returns jobs and steps, but no workflow path;
+- `fetch_workflow_run_artifacts` returns each artifact's name, digest, timestamps, `expired`, and `workflow_run {id, repository_id, head_repository_id, head_branch, head_sha}`.
 
-1. **Find the comment:** the status comment on #12 whose body **ends with** `<!-- claude-status:v1 -->` and is authored by `github-actions[bot]` (`user.type` `Bot`). If `performed_via_github_app.slug` is visible, it must be `github-actions`.
-2. **Verify the run:** fetch `GET /repos/myavspace-cmyk/myavspace-pilot/actions/runs/<generated_by_run>`. It must have all of these:
-   - `path` is `.github/workflows/claude-status.yml`;
-   - `event` is `schedule` or `workflow_dispatch`;
+So the status run also publishes an **immutable artifact whose name carries every field dispatch needs**. GitHub's own artifact metadata ties it to the run, repository, branch and commit, and nothing has to be downloaded.
+
+```
+claude-status-v1_run-<id>_att-<n>_at-<YYYYMMDDTHHMMSSZ>_lim-<0-6>_used-<n>_rem-<0-6>_idle-<0|1>_cfg-<0|1>_cmp-<0|1>_stop-<0|1>_ok-<0|1>
+```
+
+The artifact uses the bridge's own pinned `actions/upload-artifact`, with `overwrite: false` and a one-day retention, and there is one per run attempt. If the fields don't fit this exact format, the name builder fails the run, so no artifact is published.
+
+### What ChatGPT does before each dispatch
+`.github/claude-status/verify.py` implements these steps exactly, with tests. Dispatch only if every step passes; otherwise don't dispatch, and record the reason on #12.
+
+1. **Take the current `main` head SHA `S`.**
+2. **Approved source at `S`.** `.github/workflows/claude-status.yml`, `.github/claude-status/status.sh` and `.github/claude-status/artifact-name.sh` must be exactly the reviewed versions. ChatGPT keeps their git blob SHAs, noted on #12 when #73 is approved.
+3. **No ambiguity at `S`:**
+   - `claude-status.yml` is the **only** workflow with a `schedule` trigger;
+   - no other workflow mentions the artifact prefix or the name builder;
+   - every workflow file parses.
+   Schedules run only from the default branch, so every scheduled run at `S` is then a run of the approved workflow. Only the trigger check is binding: a literal-text scan alone could be evaded by a name assembled at run time.
+4. **Runs:** `fetch_commit_workflow_runs(S, event="schedule")`. Manual runs are never accepted.
+5. **Artifacts.** For each run, `fetch_workflow_run_artifacts(run)` must return exactly one `claude-status-v1_` artifact. Two artifacts are ambiguous, which fails closed. Use the newest. Its name must match the exact format, and its metadata must satisfy all of these:
+   - `workflow_run.id` equals the run equals the `run-` field;
    - `head_branch` is `main`;
-   - `head_sha` equals the JSON's `head_sha`;
-   - the comment's `updated_at` falls between the run's `run_started_at` and `run_started_at` + 10 minutes.
-   This check binds the comment to the trusted workflow even if a connector doesn't show the app field.
-3. **Freshness:** `generated_at` is within 75 minutes.
-4. **The JSON says it's safe:** `complete`, `controls.config_valid`, `idle` and `dispatch_ok` are all `true`.
-   - `dispatch_ok` requires all of these:
-     - the workflow is active;
-     - ChatGPT tasks are enabled;
-     - the limit is not 0;
-     - `remaining > 0`;
-     - no active reservation;
-     - nothing in progress or queued;
-     - valid configuration: well-formed JSON, the dispatch identity `myavspace-cmyk` among the coordinators, Issue #12 among the task issues, and a whole-number limit.
+   - `head_sha` is `S`;
+   - `repository_id` equals `head_repository_id`, so it isn't a fork;
+   - `expired` is `false`.
+6. **Jobs.** `fetch_workflow_run_jobs(run)` must show exactly one job, named `status`, with conclusion `success`. Its steps, excluding GitHub's own "Set up job", "Complete job" and "Post …", must be exactly: `Check out trusted commit`, `Compute status`, `Publish status artifact`, `Update the status comment (Issue 12)`. All must have succeeded.
+7. **Fresh and consistent:** the `at-` time is within 75 minutes, and the artifact's `created_at` is 0–10 minutes after it.
+8. **Allowed:**
+   - `idle-1`, `cfg-1`, `cmp-1`, `stop-0`, `ok-1`;
+   - `rem` ≥ 1.
 
-**Connector self-check (ChatGPT, once).** Fetch reservation comment `7742031401` and run `49589968767`, then confirm the connector shows these values:
-- the comment: `user.login`, `user.type` and `performed_via_github_app.slug` (`github-actions[bot]`, `Bot`, `github-actions`);
-- the run: `path`, `event`, `head_branch`, `head_sha` and `run_started_at`.
+**Expected gap after a merge to main:** for up to an hour, until the next scheduled run, there is no run for the new head. Verification fails closed and ChatGPT waits.
 
-The REST API returns all of these (checked 2026-12-15). If the connector hides `performed_via_github_app`, step 2 is still enough: no other workflow can make its run carry this workflow's path.
+### Spoofing considered
+| Attempt | Why it fails |
+|---|---|
+| A comment or forged text claiming a status | Comments aren't used for dispatch. The human-readable comment says so. |
+| A workflow on another branch or a PR, same repository or fork | Not `schedule`; `head_branch` isn't `main`; a fork has a different `head_repository_id` |
+| A manual run (`workflow_dispatch`) on main | Only scheduled runs are accepted |
+| Another scheduled workflow on main that builds the name at run time | Step 3: it would be a second scheduled workflow, which is rejected as ambiguous. Adding one needs a reviewed merge to main. |
+| A changed status workflow or script at `S` | Step 2 compares against the approved versions |
+| A re-run of an old scheduled run | The attempt is in the name; the timestamp must be fresh and match `created_at` |
+| Changing an artifact after upload | Artifacts are immutable (`overwrite: false`; the digest is in the metadata) |
+| Another job in the run | Step 6 requires exactly one job with exactly these steps |
+
+### Configuration published (minimal)
+Only what dispatch needs:
+- `chatgpt_tasks_enabled`;
+- the effective `daily_task_limit` and whether it is valid;
+- `dispatch_identity_is_coordinator`;
+- `issue_is_task_issue`;
+- `config_valid` and fixed error texts.
+
+Raw variable values, coordinator lists and app lists are not published.
+
+**The limit** is valid only as 1–3 digits with a value from 0 to 6, parsed as decimal (`06` is 6; `08` isn't read as octal). Anything else, including values over 6, oversized numbers, signs and spaces, is invalid configuration: no dispatch, with usage counted against an effective limit of 6.
 
 **Safety:**
 - **Permissions:** none at the top level. The job has `actions: read` (workflow state and run status) and `issues: write` (only to edit its own comment).
