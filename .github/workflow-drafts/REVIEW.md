@@ -54,10 +54,20 @@ Digests are not resolved in this session: its network policy doesn't allow `publ
 | Fork pull requests (future trigger) | Safe as written: no secrets and a read-only token. **Never** use `pull_request_target`. |
 | Residual risks | `npm ci` runs dependency install scripts (no secrets exist to steal). `edge-runtime` is pulled but not started, adding about 1 minute; kept so the lock matches the CLI's image set. |
 
-## 3. Activation, when approved (not now)
-Moving the file is a separate, owner-approved change:
-1. `git mv .github/workflow-drafts/e2e.yml .github/workflows/e2e.yml`.
-2. Run it once with `workflow_dispatch`.
-3. Only then propose `pull_request` triggers and the nightly run.
+## 3. Activation, when approved (separate founder approval; ChatGPT reviews the exact file first)
+**What runs:**
+- the release candidate (`claude/e2e-live` = #75 + #49 + #46, a test-only draft PR) on a throwaway local stack;
+- parity with production first;
+- then the V1 database sequence in release order (`tests/e2e/v1-sequence.txt` through `apply-sequence.sh`: #48, 0, 0b, branding, stage 1 with the reviewed mapping);
+- then every E2E suite, **with every switch off**: what production would run on day one.
 
-**Does not change:** required checks and branch protection.
+**Trigger:** `pull_request` for head branch `claude/e2e-live` only, on the preflight job (`e2e` needs it). A workflow on a non-default branch can't be started with `workflow_dispatch`, so this is the narrowest trigger available.
+
+**Steps:**
+1. Fill the lock (section 0/1) and get its independent verification.
+2. ChatGPT reviews `e2e.yml` byte for byte.
+3. The founder approves.
+4. Copy it to `.github/workflows/` on `claude/e2e-live` only.
+5. One run. The **V5 release package requires this run to be clean before any production deployment.**
+
+Nightly and other triggers are separate decisions.

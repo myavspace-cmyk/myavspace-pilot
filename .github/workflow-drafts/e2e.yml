@@ -8,7 +8,9 @@
 # Fork pull requests are safe: the job holds no secrets and the token is read-only.
 name: E2E (local, secretless)
 on:
-  workflow_dispatch:
+  # Proposed for the first activation (separate founder approval): the test-only release-candidate PR only.
+  pull_request:
+    types: [opened, synchronize, reopened]
 permissions:
   contents: read
 concurrency:
@@ -25,6 +27,7 @@ env:
   UPLOAD_ARTIFACT_SHA: "cf430e030ddbb5b0abf93d22962f4752f3646cd9" # actions/upload-artifact v7.0.2 (verified against the tag 2026-12-14)
 jobs:
   preflight:
+    if: github.head_ref == 'claude/e2e-live'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -81,6 +84,8 @@ jobs:
           supabase init --force
           sed -i "s/^project_id = .*/project_id = \"myav-e2e-${GITHUB_RUN_ID}\"/" supabase/config.toml
           grep -qx "project_id = \"myav-e2e-${GITHUB_RUN_ID}\"" supabase/config.toml
+      - name: Hold back the V1 migration files that production doesn't have yet (applied after the parity check)
+        run: sh tests/e2e/apply-sequence.sh hold tests/e2e/v1-sequence.txt
       - name: Start the throwaway stack (applies every repo migration)
         run: supabase start -x studio,imgproxy,mailpit,vector,logflare,supavisor,postgres-meta,edge-runtime
       - name: Exactly the expected containers, this run's label, verified images
@@ -94,6 +99,8 @@ jobs:
           rm -f "$RUNNER_TEMP/status.env"
       - name: Schema parity with production (repo migrations must rebuild production exactly)
         run: psql "$INT_DB_URL" -At -f tests/e2e/schema-parity.sql | node tests/e2e/schema-parity.mjs
+      - name: Apply the V1 database sequence in release order (#48, 0, 0b, branding, stage 1), each one transaction
+        run: sh tests/e2e/apply-sequence.sh apply tests/e2e/v1-sequence.txt
       - name: Build and serve the app against the throwaway stack only
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ env.INT_API_URL }}
