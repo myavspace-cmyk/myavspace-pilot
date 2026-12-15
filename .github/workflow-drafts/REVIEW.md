@@ -1,5 +1,26 @@
 # Activating the E2E workflow: reviewer steps (stays INACTIVE until the owner approves)
 
+## 0. Resolving the digests on a GitHub runner (proposed; needs founder approval)
+`e2e-digests.yml` (in this folder, inactive) resolves all seven digests **by two methods**: `docker buildx imagetools inspect` and the registry's own HTTP API. It prints one `DIGEST MATCH|MISMATCH name tag buildx-digest api-digest` line each.
+
+| Constraint (founder, 2026-12-15 17:05) | How it holds |
+|---|---|
+| Test-only PR off #75 + #49 | Runs only on `pull_request` for head branch `claude/e2e-live` (`if: github.head_ref == 'claude/e2e-live'`). That branch is #75 merged with #49, opened as a draft PR marked "do not merge". Nothing touches main. |
+| No secrets | None referenced. Anonymous registry token only. |
+| Read-only permissions | `permissions: contents: read`. No checkout, no write of any kind. |
+| No spending | Standard GitHub-hosted runner on a public repository: $0. 5-minute timeout. One run. |
+| No production or database changes | No Supabase, Vercel or pilot access; nothing is pulled, started or deployed. |
+
+**On approval:**
+1. Create `claude/e2e-live` from #75 + #49.
+2. Copy this file to `.github/workflows/e2e-digests.yml` on that branch only.
+3. Open the draft PR, and read the one run's log.
+4. Fill `supabase-images.lock` from the MATCH lines.
+5. Independent verification: a different person on a different machine runs `tests/integration/verify-digests.sh` (section 1b).
+6. Delete the test branch and its PR.
+
+`e2e.yml` itself is then proposed for its own activation approval (section 3).
+
 ## 1. Fill the seven image digests
 **File to update:** `.github/workflow-drafts/supabase-images.lock`. Replace each `PENDING` with the digest printed for that line, without the quotes.
 
