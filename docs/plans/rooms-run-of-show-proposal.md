@@ -15,6 +15,11 @@ A room is the unit people actually work in. Every participant should see the sam
 | Change orders | `change_requests` per show | `change_requests.room_id` (optional) |
 | Room readiness | none | **Derived, not stored:** crew confirmed, gear ready, floor plan present, run of show set, open changes |
 
+## Interim, without database changes (built in #56, disabled behind `room_details`)
+- **Rooms panel:** crew per room with readiness, crew call locations, and a **derived crew window per room and day** (first call to last wrap, from position call times and hours, overnight marked). This is a read-only preview of what a run of show will hold. It is not a run of show: there are no sessions, cues or approvals.
+- **Room-name suggestions** on the position create and edit forms (the show's existing names), plus a warning for **probable duplicate rooms** ("Ballroom-A" vs "Ballroom A"), so the text data is clean before the backfill.
+- **The room shown on crew calls** (freelancer home, schedule), from each crew member's own position (existing permissions).
+
 ## Tables (summary)
 - **`rooms`:** `id`, `event_id`, `name` (unique per event, case-insensitive), `floor`, `capacity`, `setup` (theater, classroom, rounds…), `notes`, `sort`, `version`, timestamps.
 - **`ros_items`:** `id`, `event_id`, `room_id`, `starts_at`, `ends_at` (`ends_at > starts_at`), `kind`, `title`, `notes`, `owner_dept`, `visibility` (`all` or `production`), `version`, timestamps.

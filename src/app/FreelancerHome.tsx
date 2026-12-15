@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { featureOn } from "@/lib/flags";
 import { Chip, fmtDate, fmtTime, money } from "./Shell";
 import { COMPLETION, type Pro } from "@/lib/pro";
 import { effectiveCall, quizActions, upcomingCalls, waitingOffers, type CallChange, type QuizRow } from "@/lib/freelancer-home";
@@ -11,7 +12,7 @@ type Act = { kind: string; title: string; event_name: string; link: string; due:
 type Ev = { id: string; name: string; venue: string; city: string; start_date: string; end_date: string; status: string };
 type W = { hours: number; status: string };
 type Offer = { id: string; status: string; event_id: string; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean;
-  staffing_requests: { position: string; work_date: string; call_time: string; hours: number } | null; events: { name: string; venue: string; city: string } | null;
+  staffing_requests: { position: string; work_date: string; call_time: string; hours: number; room?: string | null } | null; events: { name: string; venue: string; city: string } | null;
   worked_hours: W | W[] | null };
 type Change = CallChange & { offer_id: string };
 type Inv = { id: string; number: string; total: number; status: string; created_at: string; paid_at: string | null };
@@ -30,7 +31,7 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
   /** True when the platform clock (pilot_today) could not be read and `today` is the fallback date. */
   todayFallback?: boolean; unread: number | null }) {
   const [offersQ, changesQ, invsQ, appsQ, slugQ, quizQ] = await Promise.all([
-    sb.from("offers").select("id, status, event_id, call_time, hours, location, change_pending, staffing_requests(position, work_date, call_time, hours), events(name, venue, city), worked_hours(hours, status)", { count: "exact" })
+    sb.from("offers").select("id, status, event_id, call_time, hours, location, change_pending, staffing_requests(position, work_date, call_time, hours, room), events(name, venue, city), worked_hours(hours, status)", { count: "exact" })
       .eq("freelancer_id", userId).in("status", ["sent", "confirmed"]),
     sb.from("call_changes").select("offer_id, prev_call, prev_hours, prev_location, new_call, new_hours, new_location, reason").eq("response", "pending"),
     sb.from("crew_invoices").select("id, number, total, status, created_at, paid_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(4),
@@ -45,13 +46,14 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
     profile: !!slugQ.error || !!proQ?.error };
   const pro = (proQ?.data ?? null) as Pro | null;
   const chg = new Map(((changesQ.data ?? []) as Change[]).map((c) => [c.offer_id, c]));
+  const roomsOn = featureOn("room_details");   // room on each call (ships disabled)
   const rows = ((offersQ.data ?? []) as unknown as Offer[]).filter((o) => o.staffing_requests).map((o) => {
     const r = o.staffing_requests!; const w = Array.isArray(o.worked_hours) ? o.worked_hours[0] ?? null : o.worked_hours;
     const change = o.change_pending ? chg.get(o.id) ?? null : null;
     const call = effectiveCall(o, r, change);
     const venue = o.events ? [o.events.venue, o.events.city].filter(Boolean).join(", ") : "";
     return { ...o, date: r.work_date, time: call.time, hrs: call.hours, callKnown: call.known, position: r.position, worked: w, change,
-      title: o.events?.name ?? "Show no longer shared", place: [call.location, venue].filter(Boolean).join(" · ") };
+      title: o.events?.name ?? "Show no longer shared", place: [call.location, roomsOn && r.room ? `Room: ${r.room}` : "", venue].filter(Boolean).join(" · ") };
   }).sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? "")));
   // Dates follow the platform clock (pilot_today, the platform time zone), like Schedule. Calls are kept for their
   // whole work date, so today's call stays here while it is in progress; there is no time-of-day cut-off.

@@ -10,7 +10,7 @@ import PositionRequestForm from "./PositionRequestForm";
 import ShowProgress from "./ShowProgress";
 import ConsistencyChecks from "./ConsistencyChecks";
 import Rooms from "./Rooms";
-import { roomSummary } from "@/lib/rooms";
+import { roomSummary, roomNames } from "@/lib/rooms";
 import { consistencyChecks } from "@/lib/consistency";
 import { featureOn } from "@/lib/flags";
 import { showProgress, type Role as ProgressRole } from "@/lib/show-progress";
@@ -186,6 +186,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
       {progress && <ShowProgress p={progress} eventStatus={e.status} />}
       {checksRole && <ConsistencyChecks issues={issues} error={checksError} />}
       {roomsRole && <Rooms s={rooms} error={roomsError} />}
+      {featureOn("room_details") && <datalist id="show-rooms" data-testid="show-rooms">{roomNames(reqList).map((n) => <option key={n} value={n} />)}</datalist>}
       {progressRole && !progress && <div className="flash err small" role="alert" data-testid="progress-error">Show progress couldn&apos;t load. Refresh the page to try again.</div>}
       <Flash msg={sp.msg} err={sp.err} />
       {remember.length > 0 && e.end_date >= String(todayStr ?? "") && (
@@ -290,7 +291,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                               <option value="">Not set</option>
                               {ASSIGNMENTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                             </select></label>
-                          <label className="f">Room<input name="room" maxLength={120} defaultValue={r.room ?? ""} data-testid="ep-room" /></label>
+                          <label className="f">Room<input name="room" maxLength={120} defaultValue={r.room ?? ""} list="show-rooms" data-testid="ep-room" /></label>
                           {r.position_id && <label className="f full">For this assignment<textarea name="extra" rows={2} maxLength={1000} defaultValue={r.extra_responsibilities ?? ""} data-testid="ep-extra" /></label>}
                           <button className="btn pri sm" data-testid="ep-save">Save changes</button>
                         </form>

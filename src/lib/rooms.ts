@@ -7,10 +7,22 @@ export type RoomInput = {
   offers: { request_id: string; status: string; location: string | null }[];   // planners: pass [] (they can't read bookings)
 };
 export type Room = { name: string; positions: { id: string; position: string; date: string; call: string; need: number; have: number }[];
-  need: number; have: number; dates: string[]; callLocations: string[]; ready: boolean };
-export type RoomSummary = { rooms: Room[]; unassigned: number; unit: "confirmed" | "positions" };
+  need: number; have: number; dates: string[]; callLocations: string[]; ready: boolean;
+  /** Crew on site per day, from position call times and hours: first call to last wrap (read-only, derived). */
+  windows: { date: string; firstCall: string; lastWrap: string; overnight: boolean }[] };
+export type RoomSummary = { rooms: Room[]; unassigned: number; unit: "confirmed" | "positions";
+  /** Room names that are probably the same room spelled differently ("Ballroom-A" / "Ballroom A"). */
+  similar: string[][] };
 
 const norm = (s: string | null) => (s ?? "").trim().replace(/\s+/g, " ");
+const toMin = (t: string) => { const [h, m] = (t ?? "0:0").split(":").map(Number); return (h || 0) * 60 + (m || 0); };
+const fromMin = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+/** Distinct room names on a show, for suggestions in room inputs (keeps spelling consistent). */
+export function roomNames(reqs: { room: string | null }[]): string[] {
+  const m = new Map<string, string>();
+  for (const n of reqs.map((r) => norm(r.room)).filter(Boolean)) if (!m.has(n.toLowerCase())) m.set(n.toLowerCase(), n);   // first spelling wins
+  return [...m.values()].sort();
+}
 export function roomSummary(i: RoomInput): RoomSummary {
   const plan = i.role === "planner";
   const conf = new Map<string, number>(); const locs = new Map<string, Set<string>>();
@@ -30,7 +42,17 @@ export function roomSummary(i: RoomInput): RoomSummary {
     if (!room.dates.includes(r.work_date)) room.dates.push(r.work_date);
     for (const l of locs.get(r.id) ?? []) if (!room.callLocations.some((x) => x.toLowerCase() === l.toLowerCase())) room.callLocations.push(l);
   }
+  const hoursOf = new Map(i.reqs.map((r) => [r.id, Number(r.hours) || 0]));
   const rooms = [...by.values()].map((r) => ({ ...r, dates: r.dates.sort(), ready: r.have >= r.need,
-    positions: r.positions.sort((a, b) => (a.date + a.call).localeCompare(b.date + b.call)) })).sort((a, b) => a.name.localeCompare(b.name));
-  return { rooms, unassigned, unit: plan ? "positions" : "confirmed" };
+    positions: r.positions.sort((a, b) => (a.date + a.call).localeCompare(b.date + b.call)),
+    windows: r.dates.sort().map((d) => {
+      const ps = r.positions.filter((p) => p.date === d);
+      const starts = ps.map((p) => toMin(p.call)); const ends = ps.map((p) => toMin(p.call) + Math.round((hoursOf.get(p.id) ?? 0) * 60));
+      const first = Math.min(...starts), last = Math.max(...ends);
+      return { date: d, firstCall: fromMin(first), lastWrap: fromMin(last % 1440), overnight: last >= 1440 };
+    }) })).sort((a, b) => a.name.localeCompare(b.name));
+  // Probable duplicates: same letters and digits once spaces and punctuation are ignored.
+  const groups = new Map<string, string[]>();
+  for (const r of rooms) { const k = r.name.toLowerCase().replace(/[^a-z0-9]/g, ""); if (k) groups.set(k, [...(groups.get(k) ?? []), r.name]); }
+  return { rooms, unassigned, unit: plan ? "positions" : "confirmed", similar: [...groups.values()].filter((g) => g.length > 1) };
 }
