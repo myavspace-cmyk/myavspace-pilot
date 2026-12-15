@@ -19,12 +19,13 @@
 | Tech with a finance grant | Read only | Own only | None |
 | Member with a payroll grant | As their role allows | Read (in-house) | None |
 | Planner | Their own quotes and invoices | None | None |
-| Labor company member | None | Their company (unchanged) | Their company (unchanged) |
+| Labor company: labor department (all current members after the backfill) | None | Their company | Their company |
+| Labor company: member taken out of the department | None | Own only (with a payroll grant: read) | None |
 | Booked freelancer | None | Own only | None |
 
 ## 3. Preflight (built into each file; stops the transaction with nothing applied)
 - **Migration 0:** 9 function hashes, 6 policy hashes, and a check that it isn't already applied.
-- **Migration 0b:** 4 function hashes, 4 policy hashes, the `labor_roster` column grants, and a check that it isn't already applied.
+- **Migration 0b:** 7 function hashes, 4 policy hashes, the `labor_roster` column grants, the `memberships` triggers, and a check that it isn't already applied.
 - **Production state:** all hashes were read from production (read-only) and match the local full schema.
 - **Tested:** clean apply passes. Re-run, a changed function, a changed policy and a changed grant each stop the transaction.
 - **Before the window (people):**

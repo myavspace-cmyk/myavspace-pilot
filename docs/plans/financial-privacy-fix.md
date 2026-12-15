@@ -241,11 +241,20 @@ After release, the same RLS change hides the 13 old entries from everyone withou
 |---|---|---|
 | Crew default rates (`labor_roster`) | Admins and labor coordinators; **separately authorized payroll staff**; each technician sees **their own** (`my_roster_terms()`, and their own row in `labor_crew()`) | Every company member, directly and through `labor_crew()` |
 | Private roster notes | Admins and labor coordinators only. **A payroll grant does not open notes.** | Every company member, through `labor_crew()` |
-| Booking pay (`offer_pay`) | The technician; outside labor companies (unchanged); in-house: coordinators **or payroll** | In-house: coordinators |
+| Booking pay (`offer_pay`) | The technician; the company that booked them: coordinators **or payroll** (both kinds of company) | In-house: coordinators; labor companies: every member |
 | Crew invoices | The sender; coordinators; payroll (**read only**: only coordinators record payment) | Sender and coordinators |
-| Labor bill rates | Coordinators (in a labor company every member is office staff, so nothing changes there) | Every member |
+| Labor bill rates | Coordinators | Every member |
 
-"Labor coordinator" is the existing rule (`handles_crew`): in a production company, an admin or a member of the labor department; in a labor company, every member.
+**One rule for both kinds of company** (owner: consistent compensation privacy across production and labor companies). Crew pay and notes follow `is_labor_coordinator`: a company admin, or a member of its labor department.
+- **Labor companies get the labor-department setting** (a Team page control, "Crew coordinator" or "No crew pay or notes"; warehouse stays production-only).
+- **Nobody loses access at release:** existing non-admin labor-company members are moved into the labor department (pilot: 0 such members), and new members join in it.
+- **Admins can opt someone out:** taking a person out of the department removes crew pay and notes.
+- **Also following the coordinator rule in labor companies:**
+  - recording crew-invoice payment;
+  - crew-invoice notices (which carry the amount);
+  - labor bill rates.
+- **Crew booking permissions are unchanged.** A labor-company member outside the department can still book crew, but doesn't see pay.
+- **Stage 3's pay-change history** now uses the same rule (it was admin-only).
 
 **Payroll authorization:**
 - It has its own table and log, separate from roster notes and from client-finance access.
@@ -275,9 +284,10 @@ D labor coordinator        5       5r/5n   -       -       2    2    n/a
 planner                    0       -       -       -       0    0    n/a         
 E admin                    1       -       1r/1n   -       0    0    n/a         
 B labor-co admin           1       -       -       1r/1n   1    1    n/a         
+B labor staff (no dept yet) 1       -       -       1r/1n   1    1    n/a         
 freelancer (B, E roster)   2       -       -       -       1    1    n/a
 ```
-**After (with payroll grant, revocation and leaving tests):**
+**After (with payroll grant, revocation, leaving and labor-company tests):**
 ```
 account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
 D admin                    denied  5r/5n   -       -       2    2    none        
@@ -288,6 +298,7 @@ D labor coordinator        denied  5r/5n   -       -       2    2    48.00
 planner                    denied  -       -       -       0    0    none        
 E admin                    denied  -       1r/1n   -       0    0    none        
 B labor-co admin           denied  -       -       1r/1n   1    1    none        
+B labor staff (no dept yet) denied  -       -       1r/1n   1    1    none        
 freelancer (B, E roster)   denied  -       -       -       1    1    70.00,50.00 
 
 == payroll authorization
@@ -313,6 +324,25 @@ account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate
 account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
 03 granted, left company   denied  -       -       -       1    1    43.00       
 log entries:             true:Runs weekly payroll | false:Role ended | true:Back on payroll
+
+== labor company B: the same rule as production
+account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
+B admin                    denied  -       -       1r/1n   1    1    none        
+B staff (pre-existing)     denied  -       -       1r/1n   1    1    none        
+11 department after 0b:   labor
+12 joins B after 0b, dept: labor
+B admin sets warehouse:   ERROR That department isn't available for this company
+B admin removes 11 from labor:  ok
+account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
+B staff, no department     denied  -       -       0r/0n   0    0    none        
+11 marks invoice paid:    ERROR Only the labor company can record payment
+11 still books crew:      staffing visible 1, labor_crew rows 1
+B admin grants 11 payroll:  ok
+account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
+B staff + payroll grant    denied  -       -       1r/0n   1    1    none        
+B admin restores 11 labor:  ok
+account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
+B staff back in labor      denied  -       -       1r/1n   1    1    none
 ```
 **Results:**
 - Dual role: 06, a D tech and E admin, sees all of E but only their own pay in D.
