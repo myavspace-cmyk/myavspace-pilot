@@ -1,3 +1,4 @@
+import { isProductionMember } from "@/lib/production-home";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import Shell, { fmtDate } from "@/app/Shell";
@@ -19,7 +20,7 @@ export default async function Warehouse({ searchParams }: { searchParams: Promis
   const P = org.org_id;
   const tab = sp.tab === "kits" ? "kits" : sp.tab === "short" ? "short" : "inventory";
   const today = new Date().toISOString().slice(0, 10);
-  const [{ data: manage }, { data: depts }, { data: itemsRaw }, { data: kitsRaw }, { data: matches }, { data: upcoming }] = await Promise.all([
+  const [{ data: manage }, { data: depts }, { data: itemsRaw, error: itemsErr }, { data: kitsRaw, error: kitsErr }, { data: matches }, { data: upcoming }] = await Promise.all([
     s.supabase.rpc("is_warehouse", { p_org: P }),
     s.supabase.from("av_departments").select("id, name").eq("active", true).order("display_order"),
     s.supabase.from("inventory_items").select("id, name, department_id, quantity, notes, active").eq("org_id", P).order("name"),
@@ -58,7 +59,7 @@ export default async function Warehouse({ searchParams }: { searchParams: Promis
   const kitHref = (k: string, rows?: number) => `/warehouse?tab=kits&kit=${k}${rows ? `&rows=${rows}` : ""}`;
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/warehouse" title="Warehouse">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} active="/warehouse" title="Warehouse">
       <div className="head"><div><h1>Warehouse</h1>
         <p className="sub">{org.orgs.name} · the gear you own and the kits you build from it.{can ? "" : " View only: the warehouse manager or a company admin makes changes."}</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
@@ -72,7 +73,7 @@ export default async function Warehouse({ searchParams }: { searchParams: Promis
         <section className="box sec" data-testid="shortages-tab">
           <div className="bh"><h2>Upcoming shows short on gear</h2></div>
           <p className="small mut" style={{ marginTop: 0 }}>Counted against everything you own and every other show holding the same gear on overlapping dates, including prep and return days.</p>
-          {shortErr && <div className="flash err small">{shortErr.message}</div>}
+          {shortErr && <div className="flash err small" role="alert" data-testid="load-error">Couldn&apos;t check shortages. Refresh the page to try again.</div>}
           {!shortErr && shortShows.length === 0 && <div className="empty" data-testid="shortages-empty">Nothing is short on any upcoming show.</div>}
           {shortShows.map((sh) => {
             const rows = shorts.filter((x) => x.event_id === sh.event_id);
@@ -112,7 +113,7 @@ export default async function Warehouse({ searchParams }: { searchParams: Promis
         </form>
         <section className="box">
           <div className="bh"><h2>Inventory</h2><span className="r small mut">{shownItems.length} item{shownItems.length === 1 ? "" : "s"} · {shownItems.reduce((a, i) => a + i.quantity, 0)} units</span></div>
-          {shownItems.length === 0 ? <div className="empty">{items.length === 0 ? (can ? "No items yet. Add your first item above." : "No inventory yet.") : "No items match these filters."}</div> : (
+          {itemsErr ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load inventory. Refresh the page to try again.</div> : shownItems.length === 0 ? <div className="empty">{items.length === 0 ? (can ? "No items yet. Add your first item above." : "No inventory yet.") : "No items match these filters."}</div> : (
             <table className="stack" data-testid="inventory-table"><thead><tr><th>Item</th><th>Category</th><th>Owned</th><th>Upcoming shows</th><th>Notes</th>{can && <th></th>}</tr></thead>
               <tbody>{shownItems.map((i) => (
                 <tr key={i.id} data-testid="item-row" data-name={i.name}>
@@ -161,7 +162,7 @@ export default async function Warehouse({ searchParams }: { searchParams: Promis
         )}
         <section className="box">
           <div className="bh"><h2>Kits</h2></div>
-          {kits.length === 0 ? <div className="empty">{can ? "No kits yet. A kit is a saved set of items, like everything for main stage audio." : "No kits yet."}</div> : (
+          {kitsErr ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load kits. Refresh the page to try again.</div> : kits.length === 0 ? <div className="empty">{can ? "No kits yet. A kit is a saved set of items, like everything for main stage audio." : "No kits yet."}</div> : (
             <div className="list">{kits.map((k) => {
               const m = (matches ?? []).filter((x) => x.kit_id === k.id);
               const units = k.kit_items.reduce((a, x) => a + x.qty, 0);

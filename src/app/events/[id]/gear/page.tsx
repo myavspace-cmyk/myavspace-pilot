@@ -1,3 +1,4 @@
+import { isProductionMember } from "@/lib/production-home";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Shell, { fmtDate, money } from "@/app/Shell";
@@ -21,7 +22,7 @@ export default async function GearPage({ params, searchParams }: { params: Promi
   if (!ev) notFound();
   const { data: sees } = await sb.rpc("sees_gear", { p_org: ev.production_org });
   if (!sees) notFound();
-  const [{ data: manage }, { data: win }, { data: secRaw }, { data: lineRaw }, { data: items }, { data: kits }, { data: avail }, { data: quotes }, { data: rentRaw }] = await Promise.all([
+  const [{ data: manage }, { data: win }, { data: secRaw, error: secErr }, { data: lineRaw, error: lineErr }, { data: items }, { data: kits }, { data: avail }, { data: quotes }, { data: rentRaw }] = await Promise.all([
     sb.rpc("is_warehouse", { p_org: ev.production_org }),
     sb.from("event_gear").select("prep_days, return_days").eq("event_id", id).maybeSingle(),
     sb.from("gear_sections").select("id, source, line_no, label, quote_qty, position, kit_id, suggested_kit, flag").eq("event_id", id).order("position"),
@@ -64,7 +65,7 @@ export default async function GearPage({ params, searchParams }: { params: Promi
   const H = (sec?: string) => <><input type="hidden" name="event" value={id} />{sec && <input type="hidden" name="section" value={sec} />}</>;
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/warehouse" title="Gear list">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={isProductionMember(s) !== null} active="/warehouse" title="Gear list">
       <div className="head"><div>
         <Link href={`/events/${id}`} className="small mut">← {ev.name}</Link>
         <h1 style={{ marginTop: 6 }}>Gear list</h1>
@@ -117,7 +118,8 @@ export default async function GearPage({ params, searchParams }: { params: Promi
         </section>
       )}
 
-      {sections.length === 0 && (
+      {(secErr || lineErr) && <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load this gear list. Refresh the page to try again.</div>}
+      {!secErr && !lineErr && sections.length === 0 && (
         <section className="box sec"><div className="empty" data-testid="gear-empty">{approved
           ? "No gear sections yet. Add one below."
           : "The gear list starts when the planner approves the quote: each quote line becomes a section here."}</div></section>
