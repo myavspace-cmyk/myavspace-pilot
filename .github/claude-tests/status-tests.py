@@ -228,10 +228,13 @@ SHA = "c" * 40
 WF_TEXT = wf_src
 other_files = {f".github/workflows/{n}": text(f".github/workflows/{n}") for n in ("claude.yml", "ci.yml", "claude-runner-check.yml", "claude-security-selftest.yml")}
 now = NOW
-at = (now - dt.timedelta(minutes=20))
-NAMEOK = lambda run=500, **kw: "claude-status-v1_run-%d_att-1_at-%s_lim-6_used-3_rem-3_idle-%s_cfg-1_cmp-1_stop-%s_ok-%s" % (
-    run, at.strftime("%Y%m%dT%H%M%SZ"), kw.get("idle", "1"), kw.get("stop", "0"), kw.get("ok", "1"))
-def art(run=500, name=None, branch="main", sha=SHA, repo=1, head_repo=1, created=None, expired=False):
+at = (now - dt.timedelta(minutes=20)).replace(microsecond=0)
+NAMEOK = lambda run=500, **kw: "claude-status-v1_run-%d_att-1_at-%s_lim-%s_used-%s_rem-%s_idle-%s_cfg-1_cmp-1_stop-%s_ok-%s" % (
+    run, kw.get("at", at).strftime("%Y%m%dT%H%M%SZ"), kw.get("lim", "6"), kw.get("used", "3"), kw.get("rem", "3"),
+    kw.get("idle", "1"), kw.get("stop", "0"), kw.get("ok", "1"))
+RUN = lambda i, st="completed", c="success": {"id": i, "status": st, "conclusion": c}
+RID = V.REPOSITORY_ID
+def art(run=500, name=None, branch="main", sha=SHA, repo=RID, head_repo=RID, created=None, expired=False):
     return {"name": name or NAMEOK(run), "created_at": (created or at + dt.timedelta(seconds=40)).strftime("%Y-%m-%dT%H:%M:%SZ"), "expired": expired,
             "workflow_run": {"id": run, "repository_id": repo, "head_repository_id": head_repo, "head_branch": branch, "head_sha": sha}}
 def jobs(names=V.STEPS, concl="success", job="status", extra=()):
@@ -240,15 +243,42 @@ def jobs(names=V.STEPS, concl="success", job="status", extra=()):
     return [{"name": job, "conclusion": "success" if concl == "success" else "failure", "steps": st}] + list(extra)
 SCRIPTS = {q: text(q) for q in V.APPROVED_PATHS[1:]}
 APPROVED = {V.WORKFLOW: WF_TEXT, **SCRIPTS}
-def vcase(name, expect_ok, runs=(500,), arts=None, jb=None, files=None, approved=None, now_=None, why=None):
+def vcase(name, expect_ok, runs=None, arts=None, jb=None, files=None, approved=None, now_=None, why=None, resv=(), used=()):
+    runs = runs if runs is not None else [RUN(500)]
     arts = arts if arts is not None else {500: [art()]}
-    jb = jb if jb is not None else {r: jobs() for r in runs}
+    jb = jb if jb is not None else {(r["id"] if isinstance(r, dict) else r): jobs() for r in runs}
     files = {**SCRIPTS, **(files if files is not None else {V.WORKFLOW: WF_TEXT, **other_files})}
-    ok, reason = V.verify(SHA, list(runs), arts, jb, files, approved if approved is not None else APPROVED, now_ or now)
+    ok, reason = V.verify(SHA, list(runs), arts, jb, files, approved if approved is not None else APPROVED, now_ or now,
+                          reservations_at=resv, used_status_runs=used)
     check(ok == expect_ok and (why is None or why in reason), f"verify: {name} -> {ok}: {reason}")
 vcase("genuine scheduled run on main", True)
-vcase("latest of two genuine runs is used", True, runs=(500, 501), arts={500: [art(500, created=at)], 501: [art(501)]})
-vcase("no scheduled run for the current main commit (manual runs are not accepted)", False, runs=(), why="no status artifact")
+vcase("latest of two genuine runs is used", True, runs=[RUN(500), RUN(501)], arts={500: [art(500, created=at)], 501: [art(501)]})
+vcase("no scheduled run for the current main commit (manual runs are not accepted)", False, runs=[], why="no scheduled run")
+# 1. never fall back to an older artifact
+old_ok = {500: [art(500)]}
+vcase("newest run failed: no fallback to the older good artifact", False, runs=[RUN(500), RUN(501, "completed", "failure")], arts=old_ok, why="newest scheduled run 501")
+vcase("newest run still in progress: no fallback", False, runs=[RUN(500), RUN(501, "in_progress", None)], arts=old_ok, why="newest scheduled run 501")
+vcase("newest run queued: no fallback", False, runs=[RUN(500), RUN(501, "queued", None)], arts=old_ok, why="newest scheduled run 501")
+vcase("newest run succeeded but published no artifact: no fallback", False, runs=[RUN(500), RUN(501)], arts=old_ok, why="0 status artifacts")
+vcase("run status not provided by the lookup: fail closed", False, runs=[500], why="None/None")
+vcase("newest decided by run id, not list order", False, runs=[RUN(501, "completed", "failure"), RUN(500)], arts=old_ok, why="newest scheduled run 501")
+# 2. non-negative age
+vcase("status time in the future: rejected", False, arts={500: [art(name=NAMEOK(at=now + dt.timedelta(minutes=5)), created=now + dt.timedelta(minutes=5, seconds=30))]}, why="future-dated")
+vcase("artifact created in the future: rejected", False, now_=at + dt.timedelta(seconds=10), why="future-dated")
+vcase("status exactly 75 minutes old: still accepted (boundary)", True, now_=at + dt.timedelta(minutes=75))
+vcase("status 75 minutes and 1 second old: rejected", False, now_=at + dt.timedelta(minutes=75, seconds=1), why="stale")
+# 3. repository identity is the known id
+vcase("both ids equal but not this repository (1478496303)", False, arts={500: [art(repo=99, head_repo=99)]}, why="does not match")
+vcase("head repository id missing", False, arts={500: [art(head_repo=None)]}, why="does not match")
+# 4. allowance arithmetic and reuse
+vcase("rem inconsistent with lim - used", False, arts={500: [art(name=NAMEOK(lim="6", used="5", rem="3"))]}, why="arithmetic")
+vcase("rem claims allowance when used exceeds a lowered limit", False, arts={500: [art(name=NAMEOK(lim="2", used="4", rem="1"))]}, why="arithmetic")
+vcase("consistent and exactly one slot left: accepted", True, arts={500: [art(name=NAMEOK(lim="6", used="5", rem="1"))]})
+vcase("no slot left even though ok-1 is claimed", False, arts={500: [art(name=NAMEOK(lim="6", used="6", rem="0"))]}, why="does not allow")
+vcase("a task was reserved after this status was taken", False, resv=[(at + dt.timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%SZ")], why="reservation")
+vcase("a reservation at the same second as the status counts as after", False, resv=[at.strftime("%Y-%m-%dT%H:%M:%SZ")], why="reservation")
+vcase("only earlier reservations: accepted", True, resv=[(at - dt.timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%SZ")])
+vcase("status already used for a dispatch: single use", False, used=[500], why="already used")
 vcase("status workflow at this commit differs from the approved version", False, approved={**APPROVED, V.WORKFLOW: WF_TEXT + "#"}, why="not the approved version")
 vcase("status script at this commit differs from the approved version", False, files={V.WORKFLOW: WF_TEXT, **other_files, ".github/claude-status/status.sh": "echo fake"}, why="status.sh")
 vcase("another workflow could produce status artifacts", False, files={V.WORKFLOW: WF_TEXT, ".github/workflows/x.yml": "name: " + V.PREFIX}, why="ambiguous")
@@ -260,14 +290,15 @@ vcase("artifact from a branch other than main", False, arts={500: [art(branch="c
 vcase("artifact for another commit", False, arts={500: [art(sha="d" * 40)]}, why="does not match")
 vcase("artifact from a fork", False, arts={500: [art(head_repo=2)]}, why="does not match")
 vcase("name claims another run id", False, arts={500: [art(name=NAMEOK(run=501))]}, why="does not match")
-vcase("two status artifacts in one run", False, arts={500: [art(), art()]}, why="ambiguous")
+vcase("two status artifacts in one run", False, arts={500: [art(), art()]}, why="needs exactly 1")
 vcase("malformed name (extra field)", False, arts={500: [art(name=NAMEOK() + "_x-1")]}, why="exact status format")
 vcase("different job name", False, jb={500: jobs(job="build")}, why="exactly one successful")
 vcase("extra job in the run", False, jb={500: jobs(extra=[{"name": "other", "conclusion": "success", "steps": []}])}, why="exactly one successful")
 vcase("different steps", False, jb={500: jobs(names=["Compute status", "Publish status artifact", "Update the status comment (Issue 12)"])}, why="steps differ")
 vcase("a step failed", False, jb={500: jobs(concl="failure")}, why="exactly one successful")
 vcase("stale (older than 75 minutes)", False, now_=now + dt.timedelta(minutes=60), why="stale")
-vcase("artifact uploaded long after the status time", False, arts={500: [art(created=at + dt.timedelta(minutes=30))]}, why="stale or inconsistent")
+vcase("artifact uploaded long after the status time", False, arts={500: [art(created=at + dt.timedelta(minutes=30))]},
+      now_=at + dt.timedelta(minutes=40), why="inconsistent")
 vcase("expired artifact", False, arts={500: [art(expired=True)]}, why="expired")
 vcase("busy", False, arts={500: [art(name=NAMEOK(idle="0", ok="0"))]}, why="does not allow")
 vcase("stopped", False, arts={500: [art(name=NAMEOK(stop="1", ok="0"))]}, why="does not allow")

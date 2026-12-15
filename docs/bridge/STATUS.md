@@ -51,18 +51,26 @@ The artifact uses the bridge's own pinned `actions/upload-artifact`, with `overw
    - no other workflow mentions the artifact prefix or the name builder;
    - every workflow file parses.
    Schedules run only from the default branch, so every scheduled run at `S` is then a run of the approved workflow. Only the trigger check is binding: a literal-text scan alone could be evaded by a name assembled at run time.
-4. **Runs:** `fetch_commit_workflow_runs(S, event="schedule")`. Manual runs are never accepted.
-5. **Artifacts.** For each run, `fetch_workflow_run_artifacts(run)` must return exactly one `claude-status-v1_` artifact. Two artifacts are ambiguous, which fails closed. Use the newest. Its name must match the exact format, and its metadata must satisfy all of these:
+4. **Runs: the newest decides.** Call `fetch_commit_workflow_runs(S, event="schedule")`; each run needs `id`, `status` and `conclusion`. The **newest** run (highest id) must be `completed`/`success`. If it is pending, failed or has no artifact, **fail closed**. Never fall back to an older run's artifact. If the lookup doesn't return status and conclusion, fail closed too. Manual runs are never accepted.
+5. **Artifact.** `fetch_workflow_run_artifacts(newest)` must return exactly one `claude-status-v1_` artifact. Its name must match the exact format, and its metadata must satisfy all of these:
    - `workflow_run.id` equals the run equals the `run-` field;
    - `head_branch` is `main`;
    - `head_sha` is `S`;
-   - `repository_id` equals `head_repository_id`, so it isn't a fork;
+   - **`repository_id` and `head_repository_id` are both `1478496303`**, this repository's ID (`GET /repos/myavspace-cmyk/myavspace-pilot`); equal IDs alone aren't enough;
    - `expired` is `false`.
 6. **Jobs.** `fetch_workflow_run_jobs(run)` must show exactly one job, named `status`, with conclusion `success`. Its steps, excluding GitHub's own "Set up job", "Complete job" and "Post …", must be exactly: `Check out trusted commit`, `Compute status`, `Publish status artifact`, `Update the status comment (Issue 12)`. All must have succeeded.
-7. **Fresh and consistent:** the `at-` time is within 75 minutes, and the artifact's `created_at` is 0–10 minutes after it.
-8. **Allowed:**
+7. **Timing.** Neither the status nor the upload may be in the future:
+   - 0 ≤ now − `at-` ≤ 75 minutes;
+   - 0 ≤ `created_at` − `at-` ≤ 10 minutes;
+   - `created_at` ≤ now.
+8. **Consistent and allowed:**
+   - `rem` equals max(`lim` − `used`, 0) exactly;
    - `idle-1`, `cfg-1`, `cmp-1`, `stop-0`, `ok-1`;
    - `rem` ≥ 1.
+9. **Fresh with respect to the queue.**
+   - **Not already used:** ChatGPT hasn't dispatched on this status run before. **Each status authorises at most one dispatch.**
+   - **Nothing reserved since:** no `github-actions[bot]` comment on #12 containing `<!-- claude-reservation:v1` was created at or after the status time `at-`.
+   - Otherwise, wait for the next hourly status.
 
 **Expected gap after a merge to main:** for up to an hour, until the next scheduled run, there is no run for the new head. Verification fails closed and ChatGPT waits.
 
@@ -75,6 +83,11 @@ The artifact uses the bridge's own pinned `actions/upload-artifact`, with `overw
 | Another scheduled workflow on main that builds the name at run time | Step 3: it would be a second scheduled workflow, which is rejected as ambiguous. Adding one needs a reviewed merge to main. |
 | A changed status workflow or script at `S` | Step 2 compares against the approved versions |
 | A re-run of an old scheduled run | The attempt is in the name; the timestamp must be fresh and match `created_at` |
+| An older good status while the newest run failed or is pending | Step 4: only the newest scheduled run counts; there is no fallback |
+| A future-dated status | Step 7 requires a non-negative age |
+| Another repository with matching IDs | Step 5 requires the known repository ID |
+| Reusing one status for several dispatches, or after a new task was reserved | Step 9: single use, and no reservation at or after the status time |
+| `ok-1` with inconsistent numbers | Step 8 recomputes the allowance |
 | Changing an artifact after upload | Artifacts are immutable (`overwrite: false`; the digest is in the metadata) |
 | Another job in the run | Step 6 requires exactly one job with exactly these steps |
 
