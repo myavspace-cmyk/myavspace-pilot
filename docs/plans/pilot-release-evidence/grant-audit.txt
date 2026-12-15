@@ -1,0 +1,14 @@
+finance_access_grants | f | f | f | f
+finance_access_log | f | f | f | f
+payroll_access_grants | f | f | f | f
+payroll_access_log | f | f | f | f
+org_branding | f | f | f | f
+quotes | f | f | f | f
+invoices | f | f | f | f
+quote_revisions | f | f | f | f
+change_revisions | f | f | f | f
+quote_requests | f | f | f | f
+activity | f | f | f | f
+offer_pay | f | f | f | f
+crew_invoices | f | f | f | f
+labor_roster | f | f | f | f

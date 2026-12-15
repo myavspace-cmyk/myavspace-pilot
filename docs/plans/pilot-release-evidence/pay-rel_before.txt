@@ -1,0 +1,11 @@
+account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
+D admin                    5       5r/5n   -       -       2    2    n/a         
+D tech                     5       5r/5n   -       -       1    1    n/a         
+D tech (own in-house offer) 5       5r/5n   -       -       1    1    n/a         
+D tech + E admin           6       5r/5n   1r/1n   -       0    0    n/a         
+D labor coordinator        5       5r/5n   -       -       2    2    n/a         
+planner                    0       -       -       -       0    0    n/a         
+E admin                    1       -       1r/1n   -       0    0    n/a         
+B labor-co admin           1       -       -       1r/1n   1    1    n/a         
+B labor staff (no dept yet) 1       -       -       1r/1n   1    1    n/a         
+freelancer (B, E roster)   2       -       -       -       1    1    n/a         

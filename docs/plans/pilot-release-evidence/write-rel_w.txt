@@ -1,0 +1,43 @@
+--- office staff keep working (run first)
+labor-dept staff sends a quote (show 3):  ALLOWED
+planner asks for changes (notifies production): ALLOWED
+   notified -> admin: 1, labor-dept: 1, tech: 0, emails queued for tech: 3
+admin marks deposit paid:                 ALLOWED
+--- tech on a show with no approved quote (no business rule in the way)
+tech save_quote (show 3):  REFUSED: Only the production company's office staff can write quotes
+--- activity log entries about quotes/invoices/change pricing on show 1
+booked freelancer: 0, labor provider: 0, tech: 0, planner: 6
+   ...staffing activity still visible to them: freelancer 1, provider 1
+--- grants table
+tech inserts own grant row:   REFUSED: permission denied for table finance_access_grants
+--- tech, direct RPC calls (bypassing the app)
+save_quote:            REFUSED: Only the production company's office staff can write quotes
+save_invoice (send):   REFUSED: Only the production company's office staff can write invoices
+set_invoice_status:    REFUSED: Only the production company's office staff can update invoices
+propose_change:        REFUSED: Only the production company's office staff can prepare a change
+add_change_position:   REFUSED: Only the production company's office staff can add positions
+respond_quote_request: REFUSED: Only the company asked can answer this request
+--- tech, direct table writes
+insert quotes:         REFUSED: permission denied for table quotes
+update invoices:       REFUSED: permission denied for table invoices
+--- self-granting finance access
+set_finance_access(self):          REFUSED: Only a company admin can change this
+update own memberships row (role):  REFUSED: permission denied for table memberships
+read grants table as tech:          0
+insert finance_access_log:          REFUSED: permission denied for table finance_access_log
+labor-dept staff grants tech:       REFUSED: Only a company admin can change this
+rival-company admin (dual) grants:  REFUSED: Only a company admin can change this
+admin grants without reason:        REFUSED: Give a reason for this change
+admin grants own access:            REFUSED: You can't change your own access
+--- authorized tech (admin grants tech 2 with a reason)
+grant:                 ALLOWED
+reads quotes:          2 (drafts incl.), event_money: 1000.00
+save_invoice:          REFUSED: Only the production company's office staff can write invoices
+set_invoice_status:    REFUSED: Only the production company's office staff can update invoices
+propose_change:        REFUSED: Only the production company's office staff can prepare a change
+quote requests:        0 (company-wide lists stay office-only)
+revoke:                ALLOWED
+after revoke reads:    0
+log (admin view):      grant:Prepares bids | revoke:No longer bidding
+log (tech view):       0
+colleague reads grants: 0 (after revoke: none to see anyway)

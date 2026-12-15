@@ -1,0 +1,11 @@
+account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
+D admin                    denied  5r/5n   -       -       2    2    none        
+D tech                     denied  1r/0n   -       -       1    1    42.00       
+D tech (own in-house offer) denied  1r/0n   -       -       1    1    43.00       
+D tech + E admin           denied  1r/0n   1r/1n   -       0    0    46.00       
+D labor coordinator        denied  5r/5n   -       -       2    2    48.00       
+planner                    denied  -       -       -       0    0    none        
+E admin                    denied  -       1r/1n   -       0    0    none        
+B labor-co admin           denied  -       -       1r/1n   1    1    none        
+B labor staff (no dept yet) denied  -       -       1r/1n   1    1    none        
+freelancer (B, E roster)   denied  -       -       -       1    1    70.00,50.00 

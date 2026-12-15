@@ -1,0 +1,19 @@
+FAIL admin_campaign_save(p_id) in app/admin/ads/actions.ts: 0 matching functions
+FAIL admin_comm_save(p_id) in app/admin/comms/actions.ts: 0 matching functions
+FAIL admin_comm_template_save(p_id) in app/admin/comms/actions.ts: 0 matching functions
+FAIL admin_feature_save(p_key) in app/admin/features/actions.ts: 0 matching functions
+FAIL admin_landing_save() in app/admin/content/landing/actions.ts: 0 matching functions
+FAIL admin_platform_save() in app/admin/settings/actions.ts: 0 matching functions
+FAIL admin_profile_config_save() in app/admin/profiles/actions.ts: 0 matching functions
+FAIL admin_profile_set(p_reason,p_user) in app/admin/profiles/actions.ts: 0 matching functions
+FAIL create_brief(p_city,p_deadline,p_end,p_headcount,p_needs,p_note,p_orgs,p_start,p_time_zone,p_title,p_venue) in app/find-av/actions.ts: 0 matching functions
+FAIL crew_review_save(p_offer) in app/pro/actions.ts: 0 matching functions
+FAIL event_readiness(p_event) in app/events/[id]/page.tsx: 0 matching functions
+FAIL pro_experience_save(p_id) in app/pro/actions.ts: 0 matching functions
+FAIL pro_portfolio_save(p_id) in app/pro/actions.ts: 0 matching functions
+FAIL pro_set_privacy() in app/pro/actions.ts: 0 matching functions
+FAIL pro_update() in app/pro/actions.ts: 0 matching functions
+FAIL sees_client_finance(p_event) in lib/finance-access.ts: 0 matching functions
+FAIL set_brief_time_zone(p_brief,p_time_zone) in app/requests/actions.ts: 0 matching functions
+FAIL set_org_branding(p_clear_logo,p_color,p_logo_path,p_org,p_slogan) in app/team/branding-actions.ts: 0 matching functions
+rel_before: 443 distinct app calls, 425 resolve to exactly one function, 18 fail

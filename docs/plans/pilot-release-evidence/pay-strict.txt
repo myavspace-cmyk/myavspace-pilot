@@ -1,0 +1,54 @@
+account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
+D admin                    denied  5r/5n   -       -       2    2    none        
+D tech                     denied  1r/0n   -       -       1    1    42.00       
+D tech (own in-house offer) denied  1r/0n   -       -       1    1    43.00       
+D tech + E admin           denied  1r/0n   1r/1n   -       0    0    46.00       
+D labor coordinator        denied  5r/5n   -       -       2    2    48.00       
+planner                    denied  -       -       -       0    0    none        
+E admin                    denied  -       1r/1n   -       0    0    none        
+B labor-co admin           denied  -       -       1r/1n   1    1    none        
+B labor staff (no dept yet) denied  -       -       1r/1n   1    1    none        
+freelancer (B, E roster)   denied  -       -       -       1    1    70.00,50.00 
+
+== payroll authorization
+tech grants self:        ERROR Only a company admin can change payroll access
+non-admin grants other:  ERROR Only a company admin can change payroll access
+admin, no reason:        ERROR Give a reason
+admin grants outsider:   ERROR That person isn't on your team
+direct insert grant:     ERROR permission denied for table payroll_access_grants
+direct insert log:       ERROR permission denied for table payroll_access_log
+self-promote to labor:   ERROR permission denied for table memberships
+rival admin grants in D: ERROR Only a company admin can change payroll access
+admin grants D tech 03:   ok
+E admin grants 06 in E:  (06 is already E admin)
+account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
+03 with D payroll          denied  5r/0n   -       -       2    2    43.00       
+02 (no grant)              denied  1r/0n   -       -       1    1    42.00       
+03 sees grants/log:      1/0   admin: 1/1   tech 02: 0/0
+03 marks invoice paid:   ERROR Only the labor company can record payment
+03 grants 02 onward:     ERROR Only a company admin can change payroll access
+admin revokes 03:         ok
+account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
+03 after revoke            denied  1r/0n   -       -       1    1    43.00       
+account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
+03 granted, left company   denied  -       -       -       1    1    43.00       
+log entries:             true:Runs weekly payroll | false:Role ended | true:Back on payroll
+
+== labor company B: the same rule as production
+account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
+B admin                    denied  -       -       1r/1n   1    1    none        
+B staff (pre-existing)     denied  -       -       1r/1n   1    1    none        
+11 department after 0b:   labor
+12 joins B after 0b, dept: labor
+B admin sets warehouse:   ERROR That department isn't available for this company
+B admin removes 11 from labor:  ok
+account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
+B staff, no department     denied  -       -       0r/0n   0    0    none        
+11 marks invoice paid:    ERROR Only the labor company can record payment
+11 still books crew:      staffing visible 1, labor_crew rows 1
+B admin grants 11 payroll:  ok
+account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
+B staff + payroll grant    denied  -       -       1r/0n   1    1    none        
+B admin restores 11 labor:  ok
+account                    direct  crew_D  crew_E  crew_B  pay  inv  own_rate    
+B staff back in labor      denied  -       -       1r/1n   1    1    none        

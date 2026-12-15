@@ -1,0 +1,14 @@
+finance_access_grants | t | 1
+finance_access_log | t | 1
+payroll_access_grants | t | 1
+payroll_access_log | t | 1
+org_branding | t | 1
+quote_requests | t | 1
+offer_pay | t | 1
+activity | t | 1
+quotes | t | 1
+change_revisions | t | 1
+quote_revisions | t | 1
+invoices | t | 1
+crew_invoices | t | 1
+labor_roster | t | 1
