@@ -43,21 +43,48 @@ Platform administrators ("MAVS Admins") are separate from company admins inside 
 - Turn on leaked-password protection in Supabase Auth (Dashboard → Authentication → Settings).
 
 ## Content security policy (MAVS_CSP)
-- **Code:** `src/lib/csp.ts` (policy and report sanitizer), `src/proxy.ts` (per-request nonce and headers), `src/app/api/csp-report` (violation reports).
-- **Setting:** `MAVS_CSP` is `off` (default), `report-only` or `enforce`. Changing it is a deployment configuration change and needs owner approval.
-- **Policy:**
-  - scripts: `'self'` plus a per-request nonce and `'strict-dynamic'`, with no `unsafe-inline` (`unsafe-eval` in local development only);
-  - styles: `'unsafe-inline'`, because React style attributes can't carry a nonce;
-  - images and media: any https (advertiser creatives);
-  - connections: self and the Supabase project;
-  - frames: YouTube-nocookie and Vimeo;
-  - `object-src 'none'`, `frame-ancestors 'none'`, `base-uri` and `form-action` self.
-- **Reports:** reduced to directive, blocked origin, page path and disposition, and logged. Query strings, fragments and samples are dropped; nothing is stored.
-- **Rollout:**
-  1. `report-only` on a Preview deployment: sign in as each role and walk the main pages.
-  2. `report-only` in Production for about a week, reviewing `[csp]` runtime log lines.
-  3. Fix or allow-list what's legitimate.
-  4. `enforce` on Preview, then Production.
+- **Code:** `src/lib/csp.ts` (policy, report sanitizer, limits), `src/proxy.ts` (per-request nonce and headers), `src/app/api/csp-report` (violation reports), `tests/browser/csp-check.mjs` (browser verification).
+- **Settings:**
+  - `MAVS_CSP`: `off` (default), `report-only` or `enforce`.
+  - `MAVS_CSP_MEDIA_HOSTS`: optional comma-separated list of exact https origins for advertiser media.
 
-  Offline show-day access (#57) is not activated until the policy is enforced.
-- **Check in step 1:** that Next.js applies the nonce to its scripts in report-only mode (the nonce is passed on the request headers). Statically rendered pages can't carry a per-request nonce, so any static route will show up in the reports and must be made dynamic before enforcement.
+  Changing either is a deployment configuration change and needs owner approval.
+
+### Policy and documented exceptions
+| Directive | Sources | Why |
+|---|---|---|
+| script-src | `'self'`, per-request nonce, `'strict-dynamic'` (`'unsafe-eval'` in local development only) | Next.js 16.4.6 reads the nonce from the `Content-Security-Policy` request header, falling back to `-Report-Only` (`get-script-nonce-from-header.tsx`, verified at the source), and nonces its scripts. All 109 routes are dynamic (CI build output), so every page gets a fresh nonce. |
+| style-src | `'self'`, **`'unsafe-inline'`**, fonts.googleapis.com | **Exception:** about 930 React `style` attributes can't carry a nonce. Removing it needs a refactor to CSS classes (backlog). Lower risk than script injection. |
+| font-src | `'self'`, fonts.gstatic.com, `data:` | Google Fonts in the root layout and sign-in pages |
+| img-src | `'self'`, `data:`, `blob:`, the Supabase project, approved media hosts | Uploads and signed/public storage URLs live on the Supabase project. `data:` is for the MFA QR code; `blob:` for upload previews. **No blanket `https:`**: no stored creative or site image uses an outside host (checked read-only, 2026-12-14). |
+| media-src | `'self'`, `blob:`, the Supabase project, approved media hosts | Uploaded ad and portfolio videos |
+| connect-src | `'self'`, the Supabase project (https and wss) | Browser uploads to storage; auth |
+| frame-src | youtube-nocookie.com, player.vimeo.com | Study-guide video embeds |
+| form-action | `'self'`, the Supabase project, accounts.google.com, appleid.apple.com, login.microsoftonline.com, login.live.com | **Exception:** OAuth sign-in posts to the app, which redirects to Supabase and then the provider. Chrome checks every redirect hop of a form submission. Keep in sync with `src/lib/auth-providers.ts` (a test fails if that provider list changes). |
+| object-src, frame-ancestors | `'none'` | — |
+| base-uri | `'self'` | — |
+
+**Ad creatives:** while the policy is on, saving a campaign whose logo, image or video URL isn't from storage or an approved host is refused with an explanation, because members' browsers would block it. Uploading always works. There is no check while the policy is off.
+
+### Violation reports (`/api/csp-report`, public by necessity)
+- Ignored while off. POST only; content-type checked. Over 16 KB is refused, by `Content-Length` and while streaming (413).
+- Rate limits per server instance: 10 reports per client per minute and 300 overall. Excess is dropped, and the dropped count is logged at most once a minute. Clients are identified by a hash of the IP, which is never logged.
+- Each distinct violation is logged once per 10 minutes, as a single JSON line: directive, blocked origin, redacted page path and disposition.
+- Redaction: query strings and fragments are dropped. Path identifiers (UUIDs, tokens, emails, long numbers, profile and invite slugs) become `:id`, `:token`, `:email`, `:n` and `:slug`; anything unusual becomes `:x`. Control characters are removed, so there's no log injection. Samples and raw bodies are never kept. Nothing is stored.
+
+### Rollout
+1. Preview with `report-only`: run `tests/browser/csp-check.mjs` with `EXPECT=report-only`, signed out and signed in (planner, production, labor, freelancer, admin sign-in page, an upload page, a page with fonts, a study guide with a video).
+2. Preview with `enforce`: the same script with `EXPECT=enforce`. Also exercise the real flows: email sign-in, OAuth start, sign-up, an upload, and a study-guide video. Every page must pass: no violations, every script nonced, fonts loaded.
+3. Production with `report-only` for about a week. Review the `{"csp":"violation"}` runtime log lines and fix or document each.
+4. Production with `enforce`. Offline show-day access (#57) is not activated before this step.
+
+### Rollback
+- Set `MAVS_CSP=off` (or back to `report-only`) and redeploy. Alternatively, use Vercel's instant rollback to the previous deployment.
+- No data changes are involved. The report endpoint goes inert when off.
+- In `enforce` mode, if a page breaks: go back to `report-only` first (nothing is blocked), then fix.
+
+### Performance
+- Per request: one `randomUUID` plus base64, and a policy header of about 700 bytes on HTML responses.
+- No rendering-mode change: every route is already dynamic (the root layout reads the theme cookie), so the nonce doesn't disable any static caching.
+- Static assets (`/_next/static`) are outside the proxy matcher and unaffected.
+- Report traffic is bounded by the per-instance limits above. Browsers send reports asynchronously, off the page's critical path.

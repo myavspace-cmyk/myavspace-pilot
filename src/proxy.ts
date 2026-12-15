@@ -1,6 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { buildCsp, cspHeaderName, cspMode, CSP_REPORT_PATH } from "@/lib/csp";
+import { buildCsp, cspHeaderName, cspMode, parseMediaHosts, CSP_REPORT_PATH } from "@/lib/csp";
 
 const PUBLIC = ["/login", "/auth/", "/signup", "/mavs-admin/login", "/mavs-admin/accept", "/legal", "/p/", "/maintenance", "/unsubscribe", "/api/unsubscribe", "/forgot-password", "/pro/", CSP_REPORT_PATH];
 
@@ -8,7 +8,7 @@ export async function proxy(request: NextRequest) {
   // Content security policy (off unless MAVS_CSP is set): a fresh nonce per request, passed to Next.js on the request
   // headers so it nonces its own scripts, and sent to the browser on the response.
   const csp = cspHeaderName(cspMode());
-  const policy = csp ? buildCsp(btoa(crypto.randomUUID()), { supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, dev: process.env.NODE_ENV === "development" }) : null;
+  const policy = csp ? buildCsp(btoa(crypto.randomUUID()), { supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, dev: process.env.NODE_ENV === "development", mediaHosts: parseMediaHosts() }) : null;
   const pass = () => {
     if (!csp || !policy) return NextResponse.next({ request });
     const headers = new Headers(request.headers); headers.set(csp, policy);
