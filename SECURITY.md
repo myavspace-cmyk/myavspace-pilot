@@ -41,3 +41,23 @@ Platform administrators ("MAVS Admins") are separate from company admins inside 
 - The idle lock is enforced on each admin request and by the page timer. An already-loaded admin page stays visible until the timer fires.
 - The Supabase project owner (dashboard and database owner) sits outside the app's controls by design. Keep that login to the fewest people, with 2FA on.
 - Turn on leaked-password protection in Supabase Auth (Dashboard → Authentication → Settings).
+
+## Content security policy (MAVS_CSP)
+- **Code:** `src/lib/csp.ts` (policy and report sanitizer), `src/proxy.ts` (per-request nonce and headers), `src/app/api/csp-report` (violation reports).
+- **Setting:** `MAVS_CSP` is `off` (default), `report-only` or `enforce`. Changing it is a deployment configuration change and needs owner approval.
+- **Policy:**
+  - scripts: `'self'` plus a per-request nonce and `'strict-dynamic'`, with no `unsafe-inline` (`unsafe-eval` in local development only);
+  - styles: `'unsafe-inline'`, because React style attributes can't carry a nonce;
+  - images and media: any https (advertiser creatives);
+  - connections: self and the Supabase project;
+  - frames: YouTube-nocookie and Vimeo;
+  - `object-src 'none'`, `frame-ancestors 'none'`, `base-uri` and `form-action` self.
+- **Reports:** reduced to directive, blocked origin, page path and disposition, and logged. Query strings, fragments and samples are dropped; nothing is stored.
+- **Rollout:**
+  1. `report-only` on a Preview deployment: sign in as each role and walk the main pages.
+  2. `report-only` in Production for about a week, reviewing `[csp]` runtime log lines.
+  3. Fix or allow-list what's legitimate.
+  4. `enforce` on Preview, then Production.
+
+  Offline show-day access (#57) is not activated until the policy is enforced.
+- **Check in step 1:** that Next.js applies the nonce to its scripts in report-only mode (the nonce is passed on the request headers). Statically rendered pages can't carry a per-request nonce, so any static route will show up in the reports and must be made dynamic before enforcement.
