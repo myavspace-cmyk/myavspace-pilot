@@ -1,6 +1,6 @@
 # Secure offline show-day access: security design
 
-**Status:** design for security review. **No code.** Nothing is built until this design is approved. When it is built, it ships disabled behind the `offline_showday` switch.
+**Status:** product decisions approved by the owner (#12, comment 7718997804, 2026-12-15). Security review is still required before any build is activated. **No code yet.** When it is built, it ships disabled behind the `offline_showday` switch. Offline use is **not activated** until the CSP is enforced and the security review has passed.
 
 ## Problem
 Venues often lose signal: basements, ballrooms, loading docks. Crew and coordinators then can't open their call time, room or roster. Today every page is server-rendered and needs a connection. There is no service worker, manifest or offline cache.
@@ -8,7 +8,7 @@ Venues often lose signal: basements, ballrooms, loading docks. Crew and coordina
 ## Scope of version 1: read-only, minimal, short-lived
 - **What works offline:** the person's own show-day snapshot for today and tomorrow, cached while online.
 - **Writes:** none offline. Check-in while offline uses the existing paper sign-in path: the coordinator records times on paper, then enters them with `correct_attendance(p_paper)`, which is already audited.
-- **Out of scope for v1:** an offline write queue (check-ins, hours, gear status). It needs conflict rules and a separate review.
+- **Out of scope for v1:** an offline write queue (check-ins, hours, gear status). **Approved for later development:** offline check-in and check-out, keeping the paper backup. It needs conflict rules and its own security review before any build.
 
 ## What a snapshot contains, by role (data minimization)
 The snapshot is built server-side by the same RPCs and RLS as the pages. It is JSON, never cached HTML.
@@ -16,9 +16,15 @@ The snapshot is built server-side by the same RPCs and RLS as the pages. It is J
 | Role | Included | Excluded |
 |---|---|---|
 | Freelancer / in-house tech | their own calls (show, venue, date, call time, hours, position, call location, room); the show's production contact name | pay, other crew's names and contacts, quotes and invoices, notes |
-| Labor coordinator (outside company) | their own company's crew for the day: name, position, call time, room, check-in state at snapshot time | phone numbers (see decision 1), pay, other companies' crew |
-| Production office staff | day roster (names, positions, call times, rooms, check-in state), open positions; gear pull list summary with gear access | phone numbers (decision 1), pay, quotes and invoices, internal notes |
+| Labor coordinator (outside company) | their own company's crew for the day: name, position, call time, room, check-in state at snapshot time; **phone numbers of that crew only** (24-hour limit, below) | pay, other companies' crew and their phones |
+| Production office staff | day roster (names, positions, call times, rooms, check-in state), open positions; gear pull list summary with gear access. **Production leads** (labor coordinators, and the lead of a check-in scope) also get phone numbers of the crew assigned to them (24-hour limit, below) | phones for anyone else, crew outside the lead's scope, pay, quotes and invoices, internal notes |
 | Planner | none in v1 (no show-day page today) | — |
+
+## Crew phone numbers offline (owner decision, approved)
+- **Who:** authorized labor coordinators and production leads only (`is_labor_coordinator`, or `lead_user` of a check-in scope from `checkin_scopes`). Office staff who are neither, crew members and planners never get phones offline.
+- **Whose numbers:** only crew assigned to that person (their company's crew, or their check-in scope) for the snapshot's day. They come from the existing `event_crew_contacts` RPC (already permission-checked) and are then filtered to the viewer's scope server-side. Phones are never filtered on the device.
+- **Limit:** phone numbers carry their own expiry, at most **24 hours** after download (shorter than the rest of the snapshot). After that they are deleted from the snapshot while the rest stays until its own expiry.
+- **Audit:** the snapshot download log records whether phone numbers were included and how many.
 
 ## Threats and controls
 
@@ -35,7 +41,7 @@ The snapshot is built server-side by the same RPCs and RLS as the pages. It is J
 | Session token theft from offline storage | No tokens are stored by the offline feature. Supabase session handling is unchanged. The offline page needs no network auth to display; it never calls the API while offline. | — |
 
 ## Expiry
-- A snapshot expires at the earlier of: end of the show day + 12 hours, or 48 hours after download. Expired snapshots are deleted, not shown.
+- **Approved by the owner:** a snapshot expires at the earlier of end of the show day + 12 hours, or 48 hours after download. Phone numbers expire sooner, at most 24 hours after download. Expired data is deleted, not shown.
 - The device clock is not trusted alone. The expiry is also checked against the server time recorded at download plus elapsed monotonic time where available. If the two disagree, the earlier expiry wins.
 
 ## Build outline (after approval)
@@ -48,6 +54,7 @@ The snapshot is built server-side by the same RPCs and RLS as the pages. It is J
 ## Verification
 - **E2E (isolated stack, #49):**
   - each role's snapshot contains exactly the allowed fields (a denylist test for pay, phones and other companies);
+  - phone numbers appear only for coordinators and leads, only for their assigned crew, and are gone after 24 hours;
   - revoked access is wiped on reconnect;
   - expired snapshots are not shown;
   - sign-out and account switch wipe.
@@ -57,7 +64,9 @@ The snapshot is built server-side by the same RPCs and RLS as the pages. It is J
   - no authenticated HTML ends up in Cache Storage.
 - **Manual device check:** iOS Safari, Android Chrome, add to home screen.
 
-## Decisions for the owner
-1. **Phone numbers offline for coordinators:** useful on site, but personal data on devices. Options: exclude them (default); include them for production and labor coordinators only, with 24-hour expiry; or ask each crew member's consent.
-2. **Expiry values:** 12 hours after the show day and a 48-hour cap. Confirm or change.
-3. **Offline check-in queue (v2):** pursue later with its own review, or keep paper sign-in as the offline path?
+## Owner decisions (approved 2026-12-15, #12 comment 7718997804)
+1. **Crew phone numbers:** authorized coordinators and production leads only, scoped to their assigned crew, 24 hours maximum (section above).
+2. **Expiry:** 12 hours after the show day, 48 hours maximum after download.
+3. **Attendance:** offline check-in and check-out to be developed later, keeping the paper backup, under a separate security review. Version 1 stays read-only.
+
+These are product approvals only. Activation needs the CSP enforced, this design's security review passed, the build reviewed, and separate owner authorization. No production changes are authorized by these decisions.
