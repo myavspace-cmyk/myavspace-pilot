@@ -19,6 +19,9 @@ Accepted by the project director as a temporary implementation (#12, 2026-12-14)
 | `planner_readiness` | #50 | Planner gear readiness (counts only) in the tracker | The `event_readiness()` call; while that function doesn't exist the planner view is unchanged | — | `show_progress`; proposed `event_readiness()` (review package) |
 | `check_tasks` | #53 | "Add as task" on labor and gear checks (existing `save_task`) | The button and its server action (refused when off) | Wrap verification is part of `consistency_checks` | `consistency_checks` |
 | `offline_showday` | #59 | Offline show-day copies (phase 1, read-only) | The `/api/offline/*` endpoints (404 when off) and the "Save for offline" buttons. **Also requires `MAVS_CSP=enforce`**: either missing means off. | Device cleanup: when off, every page purges any offline data, shell caches and worker from the device | #58 enforced |
+| `access_admin` | #64 (stacked on #62) | Finance and pay access screens: grant and revoke with reasons, change history | `/team/access` (404 when off) and its Team link and actions | — | Migrations 0 and 0b applied |
+| `venue_time_zones` | #65 | Venue time zone picker in the planner flow; award asks for a zone first | The picker, the award prompt and their reads | — | Database stage 1 applied |
+| `company_branding` | #74 | Company logo, name, slogan and colour for company members; settings for company admins. **Standard feature, not a paid add-on: the switch is a rollout control only.** | The branded header, brand CSS and the Team branding settings | MyAVSpace branding for freelancers, multi-company members and the MAVS Admin area; watermark only on Home; semantic colours | Its migration for logos and settings (without it: company name with MyAVSpace colours) |
 
 The same `src/lib/flags.ts` is in each PR. The files are identical, so they merge cleanly whatever the order. When a new key is added, the union of keys is kept.
 
