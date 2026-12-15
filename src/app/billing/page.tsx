@@ -2,6 +2,7 @@ import Link from "next/link";
 import Shell, { Chip, fmtDate, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
+import { orgFinanceAccess } from "@/lib/finance-access";
 import CrewInvoice, { type CrewInv } from "@/app/invoices/CrewInvoice";
 import { markCrewPaid } from "@/app/invoices/actions";
 import LaborInvoice, { type LaborInv } from "./LaborInvoice";
@@ -19,8 +20,12 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
   const prodHandles = prod ? (await s.supabase.rpc("handles_crew", { p_org: prod.org_id })).data === true : false;
   const labor = outside ?? (prodHandles ? prod : undefined);
   const canPay = outside ? outside.role === "admin" : prodHandles;
-  const { data } = await s.supabase.from("invoices").select("id, number, kind, total, status, due_date, event_id, events(name)").neq("status", "void").order("created_at", { ascending: false }).limit(100);
-  const rows = (data ?? []) as unknown as Row[];
+  // Client invoices: never shown from shows run by a production company where this person is an in-house technician
+  // (dual-role people keep the invoices of their other roles, e.g. as a planner). Fails closed.
+  const techAt = new Set<string>();
+  for (const m of s.memberships.filter((x) => x.orgs?.kind === "production")) { const a = await orgFinanceAccess(s.supabase, m.org_id); if (!a.read) techAt.add(m.org_id); }
+  const { data } = await s.supabase.from("invoices").select("id, number, kind, total, status, due_date, event_id, events(name, production_org)").neq("status", "void").order("created_at", { ascending: false }).limit(100);
+  const rows = ((data ?? []) as unknown as (Row & { events: { name: string; production_org?: string } | null })[]).filter((r) => !r.events?.production_org || !techAt.has(r.events.production_org));
   const crew = labor ? ((await s.supabase.from("crew_invoices").select("id, number, user_id, lines, total, notes, status, paid_note, created_at, paid_at").eq("labor_org", labor.org_id).neq("status", "void").order("created_at", { ascending: false })).data ?? []) as unknown as (CrewInv & { user_id: string })[] : [];
   const { data: senders } = labor && crew.length ? await s.supabase.rpc("crew_invoice_senders", { p_org: labor.org_id }) : { data: [] };
   const sname = new Map(((senders ?? []) as { user_id: string; full_name: string }[]).map((p) => [p.user_id, p.full_name]));

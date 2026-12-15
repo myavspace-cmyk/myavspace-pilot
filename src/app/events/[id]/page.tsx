@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import Shell, { Chip, fmtDate, fmtTime, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
+import { clientFinanceAccess } from "@/lib/finance-access";
 import CheckIn from "./CheckIn";
 import Changes, { changeTotals } from "./Changes";
 import PositionRequestForm from "./PositionRequestForm";
@@ -44,8 +45,11 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const isCoord = !!myMem && (myMem.role === "admin" || myMem.department === "labor");
   const crewOrgs = role === "labor" ? s.memberships.filter((m) => m.orgs.kind === "labor").map((m) => m.org_id) : isCoord ? [prodOrg] : [];
 
+  // Client financials (quotes, change-order prices, totals): not for in-house technicians unless authorized. Fails closed.
+  const fin = await clientFinanceAccess(sb, id, role, prodOrg);
   const [quotes, reqs, offers, worked, roster, contacts, files, labor, crew, activity, tech] = await Promise.all([
-    sb.from("quotes").select("id, title, amount, status, approved_at, number, rev").eq("event_id", id).order("created_at"),
+    fin.read ? sb.from("quotes").select("id, title, amount, status, approved_at, number, rev").eq("event_id", id).order("created_at")
+      : Promise.resolve({ data: [] as { id: string; title: string; amount: number; status: string; approved_at: string | null; number: string | null; rev: number }[], error: null }),
     sb.from("staffing_requests").select("id, position, work_date, call_time, hours, headcount, status, labor_org, change_id, returned_by_org, returned_note, position_id, min_level, req_skills, req_certs, assignment_type, room, extra_responsibilities, av_positions(overview, qualification_required, qualification_note)").eq("event_id", id).order("work_date").order("call_time"),
     sb.from("offers").select("id, request_id, freelancer_id, status, call_time, hours, location, change_pending, replaces, offer_pay(pay_rate)").eq("event_id", id),
     role === "production" || role === "labor" ? sb.from("worked_hours").select("offer_id, time_in, time_out, break_min, hours, note, status, review_note").eq("event_id", id) : Promise.resolve({ data: [] as Hours[] }),
@@ -104,7 +108,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const teamOf = new Map(rosterRows.map((x) => [x.offer_id, x.team]));
   const approved = (quotes.data ?? []).some((q) => q.status === "approved");
   const offerList = (offers.data ?? []) as unknown as Offer[];
-  const totals = role === "planner" || role === "production" ? await changeTotals(sb, id) : { approved: 0, count: 0 };
+  const totals = fin.read ? await changeTotals(sb, id) : { approved: 0, count: 0 };
   const original = (quotes.data ?? []).filter((q) => q.status === "approved").reduce((a, q) => a + Number(q.amount), 0);
   // Gear list card for production office staff (warehouse manager and admins edit on the gear page).
   const { data: seesGear } = role === "production" && !isTech ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false };
@@ -152,7 +156,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
 
       <div className="grid g2">
         <div className="grid" style={{ alignContent: "start" }}>
-          {(role === "planner" || role === "production") && (
+          {fin.read && (
             <section className="box">
               <div className="bh"><h2>Quote</h2></div>
               {(quotes.data ?? []).map((q) => (
@@ -193,7 +197,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               <p style={{ marginTop: 10 }}><Link href={`/events/${id}/gear`} className="btn sm" data-testid="open-gear">Open gear list</Link></p>
             </section>
           )}
-          <Changes id={id} sb={sb} role={role ?? ""} approved={approved} startDate={e.start_date} endDate={e.end_date} positions={reqList} />
+          {fin.read && <Changes id={id} sb={sb} role={role === "production" && !fin.write ? "production-readonly" : role ?? ""} approved={approved} startDate={e.start_date} endDate={e.end_date} positions={reqList} />}
 
           {role !== "freelancer" && (
             <section className="box">

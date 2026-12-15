@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Chip, fmtDate, fmtTime, money } from "@/app/Shell";
+import { featureOn } from "@/lib/flags";
+import { revisionDiff } from "@/lib/change-reconcile";
 import { addChangePosition, proposeChange, requestChange, respondChange } from "./actions";
 
 type CR = { id: string; title: string; details: string | null; status: string; created_at: string; decision_note: string | null };
@@ -18,14 +20,19 @@ export async function changeTotals(sb: SupabaseClient, id: string) {
 }
 
 export default async function Changes({ id, sb, role, approved, startDate, endDate, positions }: { id: string; sb: SupabaseClient; role: string; approved: boolean; startDate: string; endDate: string; positions: Pos[] }) {
-  if (role !== "planner" && role !== "production") return null;
-  const { data: crData } = await sb.from("change_requests").select("id, title, details, status, created_at, decision_note").eq("event_id", id).order("created_at", { ascending: false });
+  if (role !== "planner" && role !== "production" && role !== "production-readonly") return null;
+  if (role === "production-readonly") role = "viewer";   // an authorized in-house tech: sees prices, no forms, no internal notes
+  const { data: crData, error: crErr } = await sb.from("change_requests").select("id, title, details, status, created_at, decision_note").eq("event_id", id).order("created_at", { ascending: false });
   const crs = (crData ?? []) as CR[];
-  const { data: revData } = crs.length ? await sb.from("change_revisions").select("id, change_id, rev_no, lines, subtotal, tax_rate, total, crew_need, impact, created_at").eq("event_id", id).order("rev_no", { ascending: false }) : { data: [] };
+  const { data: revData, error: revErr } = crs.length ? await sb.from("change_revisions").select("id, change_id, rev_no, lines, subtotal, tax_rate, total, crew_need, impact, created_at").eq("event_id", id).order("rev_no", { ascending: false }) : { data: [], error: null };
   const revs = (revData ?? []) as Rev[];
   const { data: noteData } = role === "production" && revs.length ? await sb.from("change_notes").select("revision_id, note").eq("event_id", id) : { data: [] };
   const notes = new Map(((noteData ?? []) as { revision_id: string; note: string }[]).map((n) => [n.revision_id, n.note]));
 
+  // A failed read must never look like "No change requests yet" or a revision without its price.
+  if (crErr || revErr) return (
+    <section className="box" data-testid="changes-box"><div className="bh"><h2>Change requests</h2></div>
+      <div className="flash err small" role="alert" data-testid="changes-error">Couldn&apos;t load change requests. Refresh the page to try again.</div></section>);
   return (
     <section className="box" data-testid="changes-box">
       <div className="bh"><h2>Change requests</h2></div>
@@ -52,6 +59,18 @@ export default async function Changes({ id, sb, role, approved, startDate, endDa
             {c.decision_note && c.status === "revisions" && <p className="flash err small" style={{ marginTop: 6 }}>Planner asked: {c.decision_note}</p>}
             {r && (
               <div style={{ marginTop: 8 }} data-testid="revision">
+                {featureOn("change_reconciliation") && mine[1] && (() => {
+                  // What changed since the previous revision (ships disabled: change_reconciliation).
+                  const d = revisionDiff(mine[1], r);
+                  return (<details className="small" style={{ marginBottom: 6 }} data-testid="revision-diff">
+                    <summary>Changes from revision {mine[1].rev_no}: {d.totalDelta === 0 ? "same total" : `${d.totalDelta > 0 ? "+" : "−"}${money(Math.abs(d.totalDelta))}`}</summary>
+                    {d.lines.length === 0 ? <p className="mut" style={{ margin: "4px 0" }}>No line changes (tax, crew need or impact may differ).</p> : (
+                      <ul style={{ margin: "4px 0", paddingLeft: 18 }}>{d.lines.map((l, i) => <li key={i} data-kind={l.kind}>
+                        {l.kind === "added" ? `Added: ${l.label} (${l.after!.qty} × ${money(l.after!.rate)})`
+                          : l.kind === "removed" ? `Removed: ${l.label}` : `Changed: ${l.label} ${l.before!.qty} × ${money(l.before!.rate)} → ${l.after!.qty} × ${money(l.after!.rate)}`}
+                        {" "}({l.amountDelta >= 0 ? "+" : "−"}{money(Math.abs(l.amountDelta))})</li>)}</ul>)}
+                  </details>);
+                })()}
                 <div className="small mut">Revision {r.rev_no}{mine.length > 1 ? ` (replaces revision ${r.rev_no - 1})` : ""} · {fmtDate(r.created_at.slice(0, 10))}</div>
                 <table className="stack" style={{ marginTop: 4 }}><thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Price</th><th className="num">Amount</th></tr></thead>
                   <tbody>{r.lines.map((l, i) => <tr key={i}><td data-l="Item">{l.label}</td><td data-l="Qty" className="num">{l.qty}</td><td data-l="Price" className="num">{money(l.rate)}</td><td data-l="Amount" className="num">{money(l.qty * l.rate)}</td></tr>)}</tbody></table>
