@@ -372,6 +372,8 @@ test("landing_vision off: today's landing page, none of the vision sections or t
     for (const id of ["lp-positioning", "lp-connected", "lp-pillar", "lp-join-path", "lp-challenge", "lp-future", "lp-future-item"]) assert.equal(count(h, id), 0, id);
     for (const sec of ["connected", "pillars", "different", "future", "commitment"]) assert.doesNotMatch(h, new RegExp(`id="${sec}"`), sec);
     assert.doesNotMatch(h, /href="#future"/);
-    assert.match(h, /data-testid="lp-join"/); assert.match(h, /data-testid="lp-login"/); assert.equal(count(h, "lp-role"), 8);
+    assert.match(h, /data-testid="lp-join"/); assert.match(h, /data-testid="lp-login"/);
+    assert.equal(count(h, "lp-role"), 6, "today's six account types"); assert.doesNotMatch(h, /data-role="warehouse"|data-role="rental"/);
+    assert.match(text(h), /From the first quote to the final strike/, "today's workflow copy");
   } finally { if (prev === undefined) delete process.env.MAVS_FEATURES; else process.env.MAVS_FEATURES = prev; }
 });

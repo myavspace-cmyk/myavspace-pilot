@@ -1,3 +1,4 @@
+import { featureOn } from "@/lib/flags";
 // Shape of the public landing page content (MAVS Admin > Content Management > Landing page).
 export type Category = { key: string; title: string; desc: string; icon: string; image: string; image_alt: string; link: string; show: boolean };
 export type LandingContent = {
@@ -122,6 +123,32 @@ export const PLATFORM_DEFAULT: Platform = {
     { title: "Grow", body: "Notes, skills and relationships carry over to the next show." },  ] },
 };
 
+// Today's defaults (landing_vision off). Kept verbatim from main so switching off restores the current page exactly.
+export const PLATFORM_DEFAULT_CURRENT: Platform = {
+  pilot: { show: true, text: "MyAVSpace is in a limited pilot. Billing is off: nobody is charged and no payments run through MyAVSpace. Joining doesn't guarantee work, and every company, person and show in the pilot is fictional." },
+  roles: { show: true, title: "Built for every team on the show", subtitle: "Six kinds of accounts, one shared show. Each team sees what it needs and nothing it shouldn't.", cards: [
+    { key: "planner", title: "Event planners", who: "Agencies and in-house teams who plan meetings, conferences and live events.", show: true,
+      benefits: ["Send briefs and compare quotes from production companies", "Approve quotes and track changes", "See the show schedule as it's staffed", "Share documents and files on one show page", "Work with your production partner in one place"], planned: [] },
+    { key: "production", title: "AV production companies", who: "Companies that design, staff and run the show.", show: true,
+      benefits: ["Answer planner requests and send quotes", "Run show schedules and day-of sheets", "Build gear lists and spot warehouse shortages", "Request crew by position, room and call time", "Assign checklists to your project managers"], planned: ["Client directory"] },
+    { key: "labor_dept", title: "Labor departments", who: "The crew desk inside a production company. Joins by invitation from the company.", show: true,
+      benefits: ["Receive staffing requests from your producers", "Coordinate in-house and freelance crew", "Send offers and track confirmations", "Review and approve worked hours"], planned: [] },
+    { key: "labor_provider", title: "Labor providers", who: "Companies that supply crew to production companies.", show: true,
+      benefits: ["Keep your crew roster in one place", "Receive work routed by production companies", "Post open shifts as gigs", "Send offers and run the crew schedule", "Track hours for billing"], planned: [] },
+    { key: "freelancer", title: "Freelance technicians", who: "Independent AV crew who work for labor providers.", show: true,
+      benefits: ["Find open gigs and apply", "Answer booking offers and call changes", "Keep your profile and availability current", "Log hours and send invoices", "Prove your skills with quizzes and evaluations"], planned: [] },
+    { key: "internal", title: "In-house staff", who: "Employees and technicians of a production company. Join by invitation from the company.", show: true,
+      benefits: ["See your assignments and schedule", "Open show sheets and documents", "Get updates when calls change", "Record hours and look back at past shows"], planned: [] },
+  ] },
+  workflow: { show: true, title: "From the first quote to the final strike", subtitle: "One show moves through every team, and everyone works from the same details.", note: "Every path is flexible: a production company can staff a show with its own crew, use its labor department, or route it to a labor provider.", steps: [
+    { title: "Planner", body: "Sends a brief, compares quotes and approves one." },
+    { title: "Production company", body: "Builds the gear list, schedule and staffing plan." },
+    { title: "Labor department, provider or internal team", body: "Finds crew and sends booking offers." },
+    { title: "Crew", body: "Confirms the call, works the show and logs hours." },
+    { title: "Completion", body: "Hours approved, invoices recorded, notes kept for next time." },
+  ] },
+};
+
 const str = (v: unknown, max: number, d = "") => (typeof v === "string" ? v.slice(0, max) : d);
 const strs = (v: unknown, n: number, max: number) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x.trim()).slice(0, n).map((x) => x.slice(0, max)) : []);
 const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
@@ -129,7 +156,7 @@ const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
 /** The platform sections of a landing document, filled from the defaults and clamped to safe sizes. Text is plain
  *  (rendered as text, never HTML). The six account types always appear in the same order; extra keys are ignored. */
 export function platformOf(c: Partial<Record<keyof Platform, unknown>>): Platform {
-  const D = PLATFORM_DEFAULT;
+  const D = featureOn("landing_vision") ? PLATFORM_DEFAULT : PLATFORM_DEFAULT_CURRENT;
   const p = (c.pilot ?? {}) as Partial<Platform["pilot"]>;
   const r = (c.roles ?? {}) as Partial<Platform["roles"]>;
   const w = (c.workflow ?? {}) as Partial<Platform["workflow"]>;
