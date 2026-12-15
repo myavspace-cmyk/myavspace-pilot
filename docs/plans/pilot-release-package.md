@@ -77,7 +77,7 @@ No production merge or deploy happens until all of these hold:
    - code-owner approvals cover all 17 heads.
 2. **Preparation (founder):**
    - confirm a point-in-time restore point;
-   - confirm Supabase → Project Settings → Integrations → GitHub has "Deploy to production" **off** or is not connected (security packet, section 7);
+   - Supabase GitHub integration: **passed**. The founder confirmed on 2026-12-15 that GitHub is not connected (register, preconditions). Re-check on release day that it is still disconnected; it stays disconnected;
    - re-read the D2/D3 preflight hashes (read-only);
    - re-check the event and open-brief lists against the D5 mapping (read-only).
 3. **D1** (#48 migration). The deployed app doesn't call it yet.
@@ -141,5 +141,4 @@ Exposure is measured at the database: what each account can read with its own si
    - activation of `e2e.yml` (separate);
    - code-owner approvals;
    - database approvals D1–D5;
-   - the Supabase "Deploy to production" confirmation;
    - delete the leftover Preview variable `MAVS_CSP=report-only` on `claude/csp-report-only`.

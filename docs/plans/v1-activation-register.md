@@ -1,8 +1,17 @@
-# V1 feature activation register (2026-12-15, rev 3; follows the V5 release package)
+# V1 feature activation register (2026-12-15, rev 4; follows the V5 release package)
 
 Each feature moves left to right through five gates. Each gate is a separate approval; nothing is ticked on someone's word without evidence.
 
 **Before any production deployment:** a clean E2E run (V5 package, section 2) is required.
+
+## Release preconditions
+| Check | Status | Evidence |
+|---|---|---|
+| Merging migration files can't trigger production migrations (Supabase GitHub integration) | ✅ **Passed** 2026-12-15 | **Founder confirmation** (#12, 18:02): verified in the Supabase Integrations dashboard on the main branch; GitHub is **not connected** to the project. **Supporting evidence:** #55's 72 files equal production's 72 versions; 40 merged files were never auto-applied; no Supabase checks or bots; no repository step applies migrations (security packet, section 7). **Standing rule:** GitHub stays disconnected; every production migration needs separate founder approval. |
+| Clean E2E run on the release candidate | ☐ | V5, section 2 |
+| Independent security review of D1–D5 (incl. #62 `b3ecd32`) | ☐ (with ChatGPT) | Security packet, sections 8–9 |
+| Code-owner approvals for the 17 heads | ☐ | `release/approved-heads.txt` |
+| Point-in-time restore point confirmed (release day) | ☐ | Founder |
 
 | Gate | Meaning | Evidence |
 |---|---|---|

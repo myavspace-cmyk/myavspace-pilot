@@ -87,7 +87,7 @@ Exposure is measured at the database: what each account can read through the API
   - **History shows none:** main already holds 40 migration files whose versions are **not** in production's history. They were merged from Dec 6 onward and never applied. Any automatic "deploy to production on merge" would have applied them or recorded them.
   - **No GitHub signal:** no Supabase check runs or bot comments appear on any PR or commit, including PRs that touch `supabase/`.
   - **Nothing in the repository applies migrations:** no workflow runs migrations; Vercel builds with `next build`; `vercel.json` has no database step.
-- **One residual check for the founder (one click):** Supabase shows a default branch record (created Dec 4), so branching was enabled once. Supabase dashboard → Project Settings → Integrations → GitHub: confirm the repository is not connected, or that "Deploy to production" is off. This setting can't be read with the tools here.
+- **Founder confirmation (2026-12-15 18:02), check passed:** the Supabase Integrations dashboard on the main branch shows GitHub is **not connected** to the project, so a merge can't trigger a migration. GitHub stays disconnected, and every production migration needs separate founder approval.
 
 ## 8. Addendum (2026-12-15, rev 2): fresh review requested
 | Change | Evidence |
