@@ -13,6 +13,7 @@ Accepted by the project director as a temporary implementation (#12, 2026-12-14)
 | `pay_transparency` | #52 | Pay rate and per-call estimate on the freelancer home | Pay lines and the estimate note on the freelancer home | Fixes to the Schedule and show page: no "$0" for hidden or missing pay; "—" when no rates; estimate caveat | — |
 | `change_approvals` | #54 | Phone-first approvals page for planners | `/approvals` (404 when off), its action, and the home "Review change" link target | Fix: the show page's Change requests box shows an error instead of "No change requests yet" when reads fail | — |
 | `room_details` | #56 | Rooms panel: crew by room from existing position data | The rooms panel on the show page | — | — |
+| `booking_protection` | #60 | Freelancer clash warnings before answering an offer; "not booked until you confirm"; offer age | The warnings on the freelancer home and schedule, and the availability read | — | — |
 | `offline_showday` | #59 | Offline show-day copies (phase 1, read-only) | The `/api/offline/*` endpoints (404 when off) and the "Save for offline" buttons. **Also requires `MAVS_CSP=enforce`**: either missing means off. | Device cleanup: when off, every page purges any offline data, shell caches and worker from the device | #58 enforced |
 
 The same `src/lib/flags.ts` is in each PR. The files are identical, so they merge cleanly whatever the order. When a new key is added, the union of keys is kept.

@@ -298,6 +298,9 @@ These four tracks organise planning. They don't replace the existing engineering
 - Payment processing stays **disabled**.
 - No provider (Stripe, Adyen or other) is integrated until a separate financial architecture and provider decision is approved.
 - There are no live transactions, financial commitments or payouts.
+## Audit before the next cycle (2026-12-15)
+What already exists for booking protection, change orders, professional profiles and connected operations, where the gaps are, and what can be done without database changes: [audit-2026-12-15.md](audit-2026-12-15.md).
+
 ## Feature switches
 New features ship disabled behind temporary code-level switches (`MAVS_FEATURES`). Purpose, dependencies, activation procedure and the plan to move them into the admin feature-management system: [feature-switches.md](feature-switches.md).
 
