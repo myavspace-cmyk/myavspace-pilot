@@ -96,3 +96,17 @@ Exposure is measured at the database: what each account can read through the API
 | **#48 show-notes guard** (additive: one SECURITY DEFINER function, `search_path=""`, no anon execute) | Its own concurrency suite: 22/22 (Postgres 16). Applied before 0, 0b and branding in the V1 chain. Finance reads unchanged. |
 | **Stage 1 time zones** (with #48, 0, 0b and branding already applied) | Every event and open brief has a zone. The pilot's 7 events and 1 open brief equal the reviewed mapping (read-only, re-checked today); Cedar Point Gala is America/Denver. Planner checks are in `stage1-zone.txt`: a brief without a zone can't be awarded; only the planner can set the zone; invalid and blank zones are refused; an event can't lose its zone. The write and finance read suites are unchanged with stage 1. |
 | **Whole V1 chain** (#48 → 0 → 0b → branding → stage 1) | Every SECURITY DEFINER function in the schema has `search_path=""` (0 exceptions). Branding 52/52 on the chain (`branding-v1.txt`). The release tree's RPC calls all resolve except main's 13 known checker false positives and the switch-gated `event_readiness` (`rpccompat-v1-full-chain.txt`). |
+
+## 9. Whole-sequence audit, D1–D5 (2026-12-15)
+**Functions:** comparing today's full schema with the full V1 chain (`v1-function-audit.txt`):
+- the sequence adds 17 functions and replaces `create_brief`'s signature;
+- **SECURITY DEFINER functions executable by anon: 17 before, 17 after, 0 new.**
+
+**Finding (low), fixed in the stage 1 draft (#46):** two stage 1 helpers kept Postgres's default PUBLIC execute.
+- `call_span` (a pure time calculation; anon would still have failed on `local_instants`): now revoked from public and anon, granted to `authenticated` only.
+- `trg_valid_time_zone` (trigger only): revoked from everyone.
+- **Retested:** invalid zones are still refused when a planner saves (the trigger fires under `authenticated`); anon gets "permission denied"; finance reads and the write suite on the hardened chain are identical to the approved results.
+
+**Requested from ChatGPT:**
+1. Fresh review of #62 `b3ecd32`. Its only change since the reviewed `f38f9c6` is the strict-order block in 0b's preflight, plus documentation.
+2. Review of D1–D5 as one sequence, using sections 1–9.

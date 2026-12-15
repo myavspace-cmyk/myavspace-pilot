@@ -1,0 +1,23 @@
+# Functions added by the V1 sequence D1-D5 (seeded full schema -> v1)
+assert_local_time(p_date date, p_call time without time zone, p_tz text)
+call_span(p_date date, p_call time without time zone, p_hours numeric, p_tz text, p_fold text)
+create_brief(p_title text, p_venue text, p_city text, p_start date, p_end date, p_headcount integer, p_needs text[], p_deadline date, p_orgs uuid[], p_note text, p_time_zone text)
+is_inhouse_tech_user(p_org uuid, p_user uuid)
+local_instants(p_date date, p_call time without time zone, p_tz text)
+my_roster_terms()
+save_show_note_checked(p_event uuid, p_well text, p_improve text, p_remember text, p_shared boolean, p_was timestamp with time zone)
+sees_client_finance(p_event uuid)
+sees_crew_pay(p_org uuid)
+sees_roster_notes(p_org uuid)
+set_brief_time_zone(p_brief uuid, p_time_zone text)
+set_finance_access(p_org uuid, p_user uuid, p_on boolean, p_reason text)
+set_org_branding(p_org uuid, p_color text, p_slogan text, p_logo_path text, p_clear_logo boolean)
+set_payroll_access(p_org uuid, p_user uuid, p_on boolean, p_reason text)
+trg_membership_labor_default()
+trg_valid_time_zone()
+writes_client_finance(p_event uuid)
+
+# Replaced signature
+create_brief(p_title text, p_venue text, p_city text, p_start date, p_end date, p_headcount integer, p_needs text[], p_deadline date, p_orgs uuid[], p_note text)
+
+# SECURITY DEFINER functions executable by anon: before 17, after 17; new: 0

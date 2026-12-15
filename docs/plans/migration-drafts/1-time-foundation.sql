@@ -52,7 +52,9 @@ language sql stable set search_path = '' as $$
     else tstzrange(c.a[1], c.a[cardinality(c.a)] + c.d, '[)') end from c $$;   -- a gap (empty array) gives an unbounded range: blocks, never misses
 
 revoke execute on function public.local_instants(date, time, text), public.assert_local_time(date, time, text) from public, anon;
+revoke execute on function public.call_span(date, time, numeric, text, text) from public, anon;   -- least privilege (V1 review)
 grant execute on function public.call_span(date, time, numeric, text, text) to authenticated;
+revoke execute on function public.trg_valid_time_zone() from public, anon, authenticated;            -- trigger only
 
 -- Backfill from the reviewed mapping (_tz_mapping, loaded in the same transaction), then the preflight.
 update public.events e set time_zone = m.time_zone from _tz_mapping m where m.event_id = e.id;
