@@ -61,3 +61,16 @@ These match today's row-level security (quotes and invoices; `labor_bill_rates` 
 - Same audiences as `change_requests` and `change_revisions` today. Writes go only through RPCs.
 - Isolated rebuild (#49) with RLS tests.
 - Concurrency tests: two approvers racing, and an approver whose limit changes during approval.
+
+## Approved decisions (owner, #12 7722109781): what changes here
+- **Financial integrity is migration 3** in the approved order: `finance-integrity.draft.sql` (#46).
+  - Client invoices: a cap of quote + latest approved change revisions under a per-show lock; one live final per show; deposits and installments count toward the cap.
+  - **Credit notes:** negative, against one sent or paid invoice of the same show, never more than it.
+  - **Corrections:** a sent invoice is voided and reissued; a paid one gets a credit note.
+  - **Labor invoices:** one live invoice per shift (the double-billing race reproduced and fixed).
+  - Append-only adjustment history.
+  - Verified locally in 20 scenarios; isolated tests in `finance-integrity.e2e.mjs` (#49).
+- **Financial privacy (migration 0, draft PR #62):** in-house techs get no client financials unless authorized.
+  - This PR's ledgers already exclude them: production costs need `is_labor_coordinator`, and crew pay needs a labor-company admin.
+  - With #62 the money page returns 404 for techs, so the hours panel isn't reachable either.
+  - **Merge note:** #61 and #62 both edit `money/page.tsx`. Whichever merges second needs a small rebase (keep #62's access check, then #61's panels).
