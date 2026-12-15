@@ -56,3 +56,50 @@ test("gated, production only, read-only, fails closed; diff gated", () => {
   assert.match(readFileSync("src/app/events/[id]/Changes.tsx", "utf8"), /\{featureOn\("change_reconciliation"\) && mine\[1\] && \(\(\) => \{/);
   assert.doesNotMatch(readFileSync("src/lib/change-reconcile.ts", "utf8"), /\.(insert|update|upsert|delete|rpc)\(/);
 });
+
+import { productionCosts, laborInvoiceComparison, compensationLedger } from "../../src/lib/change-reconcile.ts";
+test("ledger 2: booked rentals only; unpriced counted not zeroed; hidden labor invoices reported as unknown", () => {
+  const rentals = [{ status: "accepted", quote_total: 1200 }, { status: "returned", quote_total: 300.5 }, { status: "delivered", quote_total: null },
+    { status: "quoted", quote_total: 999 }, { status: "declined", quote_total: 50 }];
+  const inv = [{ id: "a", number: "LI-1", status: "sent", total: 1000, lines: [] }, { id: "b", number: "LI-2", status: "paid", total: 400, lines: [] },
+    { id: "c", number: "LI-3", status: "void", total: 9999, lines: [] }];
+  assert.deepEqual(productionCosts({ rentals, laborInvoices: inv }),
+    { rentals: 1500.5, rentalsBooked: 3, rentalsUnpriced: 1, labor: 1400, laborOpen: 1000, known: 2900.5, complete: false });
+  const hidden = productionCosts({ rentals: [], laborInvoices: null });
+  assert.equal(hidden.labor, null); assert.equal(hidden.complete, false);
+});
+test("ledger 3: billed vs worked now vs client-approved; minimum call, corrections after billing, duplicates, voids ignored", () => {
+  const h = { reqs: [{ id: "r1", hours: 10, change_id: null }, { id: "r2", hours: 8, change_id: "c1" }, { id: "r3", hours: 6, change_id: "c9" }],
+    offers: [{ id: "o1", request_id: "r1", status: "confirmed", hours: 12, confirmed_hours: 12 }, { id: "o2", request_id: "r2", status: "confirmed", hours: 8, confirmed_hours: 8 },
+      { id: "o3", request_id: "r3", status: "confirmed", hours: 6, confirmed_hours: 6 }, { id: "o4", request_id: "r1", status: "confirmed", hours: 3, confirmed_hours: 3 }],
+    worked: [{ offer_id: "o1", hours: 12, status: "approved" }, { offer_id: "o2", hours: 7, status: "approved" }, { offer_id: "o3", hours: 6, status: "correction" },
+      { offer_id: "o4", hours: 3, status: "approved" }],
+    approvedChanges: new Set(["c1"]) };
+  const inv = [
+    { id: "a", number: "LI-1", status: "sent", total: 0, lines: [{ offer_id: "o1", hours: 12, qty: 12, amount: 0 }, { offer_id: "o2", hours: 8, qty: 8, amount: 0 }, { amount: 40 }] },
+    { id: "b", number: "LI-2", status: "paid", total: 0, lines: [{ offer_id: "o3", hours: 6, qty: 6, amount: 0 }, { offer_id: "o4", hours: 3, qty: 5, amount: 0 }] },
+    { id: "c", number: "LI-3", status: "sent", total: 0, lines: [{ offer_id: "o1", hours: 12, qty: 12, amount: 0 }] },
+    { id: "d", number: "LI-4", status: "void", total: 0, lines: [{ offer_id: "o2", hours: 8, qty: 8, amount: 0 }] }];
+  const r = laborInvoiceComparison(h, inv);
+  // o1 12 > 10 approved (+2, twice: LI-1 and duplicate LI-3), o3 6 on a declined change (+6), o4 5 of 10 ok
+  assert.deepEqual(r, { shifts: 5, billedHours: 43, minimumHours: 2, beyondClient: 10, notApprovedNow: ["LI-2"], changedSince: ["LI-1"],
+    duplicate: ["LI-1 + LI-3"], unknownShift: [] });
+});
+test("ledger 4: billed for crew vs crew pay (hour and day rates); missing pay counted, not zero; extras separate", () => {
+  const r = compensationLedger({
+    invoices: [{ id: "a", number: "LI-1", status: "sent", total: 0, lines: [{ offer_id: "o1", hours: 10, qty: 10, amount: 650 }, { offer_id: "o2", hours: 8, qty: 8, amount: 520 },
+      { offer_id: "o3", hours: 4, qty: 4, amount: 260 }, { amount: 40 }] }, { id: "v", number: "LI-9", status: "void", total: 0, lines: [{ offer_id: "o1", amount: 999 }] }],
+    pay: [{ offer_id: "o1", pay_rate: 45, pay_unit: "hour" }, { offer_id: "o2", pay_rate: 350, pay_unit: "day" }, { offer_id: "o3", pay_rate: 40, pay_unit: "week" }],
+    worked: [{ offer_id: "o1", hours: 10, status: "approved" }, { offer_id: "o2", hours: 8, status: "approved" }],
+    unbilled: [{ hours: 6 }, { hours: 2.5 }] });
+  assert.deepEqual(r, { billed: 1470, billedCrew: 1170, crewPay: 800, difference: 370, otherCharges: 40, shifts: 3, noPay: 1, unbilledShifts: 2, unbilledHours: 8.5 });
+});
+test("ledger gating: costs need the switch + labor coordinator; crew-pay ledger needs the switch + labor admin; planners never", () => {
+  const money = readFileSync("src/app/events/[id]/money/page.tsx", "utf8"), bill = readFileSync("src/app/events/[id]/bill/page.tsx", "utf8");
+  assert.match(money, /const reconOn = prod && featureOn\("change_reconciliation"\)/);
+  assert.match(money, /reconOn && !reconErr && ev\?\.production_org \? await sb\.rpc\("is_labor_coordinator"/);
+  assert.match(money, /const costs = coord && !costErr \?/);
+  assert.doesNotMatch(money, /offer_pay/, "production never reads technician pay");
+  assert.match(bill, /featureOn\("change_reconciliation"\) \? labs\.filter\(\(l\) => l\.role === "admin"\)/);
+  assert.match(bill, /data-testid="comp-error"/);
+});

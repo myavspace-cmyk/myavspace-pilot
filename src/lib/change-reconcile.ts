@@ -68,3 +68,86 @@ export function hoursReconciliation(i: HoursInput): HoursRecon {
   return { bookedCrew: n, scheduled: r1(scheduled), clientApproved: r1(clientApproved), coveredByChanges: r1(covered), callChangeExtra: r1(callChangeExtra),
     booked: r1(booked), workedApproved: r1(workedApproved), workedPending: r1(workedPending), workedReturned: r1(workedReturned), beyondBooked: r1(beyond), missing };
 }
+
+// ---- Ledgers (four, never mixed; each shown only to its owner) -------------------------------------------------------
+// 1 client revenue (planner + production): quote + approved changes, invoiced, paid (event_money, already shown).
+// 2 production costs (production only): accepted rentals + labor invoices received.
+// 3 labor-invoice comparison (production labor coordinators only, the only people RLS lets read labor invoices).
+// 4 technician compensation (the labor company's admins only, never production or planner).
+const c2 = (n: number) => Math.round(n * 100) / 100;
+const BOOKED_RENTAL = ["accepted", "delivered", "returned"];
+export type RentalIn = { status: string; quote_total: number | null };
+export type InvLine = { offer_id?: string; hours?: number; qty?: number; amount?: number };
+export type LaborInvIn = { id: string; number: string; status: string; total: number; lines: InvLine[] };
+
+/** Ledger 2. `laborInvoices` is null when the viewer can't read labor invoices (not a labor coordinator): reported as
+ *  hidden, never as $0. Rentals without a price are counted, not valued at zero. */
+export function productionCosts(i: { rentals: RentalIn[]; laborInvoices: LaborInvIn[] | null }) {
+  let rentals = 0, rentalsBooked = 0, rentalsUnpriced = 0;
+  for (const r of i.rentals) {
+    if (!BOOKED_RENTAL.includes(r.status)) continue;
+    rentalsBooked++;
+    if (r.quote_total == null) rentalsUnpriced++; else rentals += Number(r.quote_total);
+  }
+  const live = i.laborInvoices?.filter((v) => v.status !== "void") ?? null;
+  const labor = live ? live.reduce((s, v) => s + Number(v.total), 0) : null;
+  const laborOpen = live ? live.filter((v) => v.status === "sent").reduce((s, v) => s + Number(v.total), 0) : null;
+  return { rentals: c2(rentals), rentalsBooked, rentalsUnpriced, labor: labor == null ? null : c2(labor), laborOpen: laborOpen == null ? null : c2(laborOpen),
+    known: c2(rentals + (labor ?? 0)), complete: rentalsUnpriced === 0 && labor != null };
+}
+
+/** Ledger 3. Labor invoices vs the hours behind them. Per billed shift: the hours billed, the hours the labor company
+ *  approved as worked NOW, and the hours the client approved for that position. Flags, never auto-corrects. */
+export function laborInvoiceComparison(h: HoursInput, invoices: LaborInvIn[]) {
+  const req = new Map(h.reqs.map((r) => [r.id, r]));
+  const off = new Map(h.offers.map((o) => [o.id, o]));
+  const worked = new Map<string, number>();
+  for (const w of h.worked) if (w.status === "approved") worked.set(w.offer_id, (worked.get(w.offer_id) ?? 0) + (Number(w.hours) || 0));
+  const seen = new Map<string, string>();
+  let billedHours = 0, beyondClient = 0, minimumHours = 0, shifts = 0;
+  const notApprovedNow: string[] = [], changedSince: string[] = [], duplicate: string[] = [], unknownShift: string[] = [];
+  for (const v of invoices) {
+    if (v.status === "void") continue;
+    for (const l of v.lines ?? []) {
+      if (!l.offer_id) continue;                                   // extra charges (parking etc.) aren't hours
+      shifts++;
+      const q = Number(l.qty) || 0, billedWorked = Number(l.hours) || 0; billedHours += q;
+      if (q > billedWorked) minimumHours += q - billedWorked;      // minimum call applied by the labor company
+      if (seen.has(l.offer_id)) duplicate.push(`${seen.get(l.offer_id)} + ${v.number}`); else seen.set(l.offer_id, v.number);
+      const now = worked.get(l.offer_id);
+      if (now === undefined) notApprovedNow.push(v.number);
+      else if (Math.abs(now - billedWorked) > 0.01) changedSince.push(v.number);
+      const o = off.get(l.offer_id), r = o && req.get(o.request_id);
+      if (!o || !r) { unknownShift.push(v.number); continue; }
+      const approvedScope = !r.change_id || h.approvedChanges.has(r.change_id);
+      const covered = approvedScope ? Number(r.hours) || 0 : 0;
+      if (q > covered) beyondClient += q - covered;
+    }
+  }
+  const u = (a: string[]) => [...new Set(a)];
+  return { shifts, billedHours: r1(billedHours), minimumHours: r1(minimumHours), beyondClient: r1(beyondClient),
+    notApprovedNow: u(notApprovedNow), changedSince: u(changedSince), duplicate: u(duplicate), unknownShift: u(unknownShift) };
+}
+
+/** Ledger 4 (labor company admins only). What the company billed production for its crew vs what it owes the crew at
+ *  the offer's pay rate. Shifts without a readable pay rate are counted and left out of the difference, never as $0. */
+export function compensationLedger(i: { invoices: LaborInvIn[]; pay: { offer_id: string; pay_rate: number; pay_unit: string }[];
+  worked: { offer_id: string; hours: number | null; status: string }[]; unbilled: { hours: number }[] }) {
+  const pay = new Map(i.pay.map((p) => [p.offer_id, p]));
+  const worked = new Map<string, number>();
+  for (const w of i.worked) if (w.status === "approved") worked.set(w.offer_id, (worked.get(w.offer_id) ?? 0) + (Number(w.hours) || 0));
+  let billed = 0, billedCrew = 0, crewPay = 0, other = 0, noPay = 0, shifts = 0;
+  for (const v of i.invoices) {
+    if (v.status === "void") continue;
+    for (const l of v.lines ?? []) {
+      const a = Number(l.amount) || 0; billed += a;
+      if (!l.offer_id) { other += a; continue; }
+      shifts++;
+      const p = pay.get(l.offer_id), h = worked.get(l.offer_id) ?? Number(l.hours) ?? 0;
+      if (!p || !(Number(p.pay_rate) > 0) || (p.pay_unit !== "hour" && p.pay_unit !== "day")) { noPay++; continue; }
+      billedCrew += a; crewPay += p.pay_unit === "day" ? Number(p.pay_rate) : Number(p.pay_rate) * h;
+    }
+  }
+  return { billed: c2(billed), billedCrew: c2(billedCrew), crewPay: c2(crewPay), difference: c2(billedCrew - crewPay), otherCharges: c2(other),
+    shifts, noPay, unbilledShifts: i.unbilled.length, unbilledHours: r1(i.unbilled.reduce((s, u) => s + (Number(u.hours) || 0), 0)) };
+}
