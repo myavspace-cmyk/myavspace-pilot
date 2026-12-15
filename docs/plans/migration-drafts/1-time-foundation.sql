@@ -75,9 +75,11 @@ revoke execute on function public.set_brief_time_zone(uuid, text) from public, a
 grant execute on function public.set_brief_time_zone(uuid, text) to authenticated;
 
 
--- create_brief gains a required time zone (signature change: the old 10-argument version is dropped; the app sends it).
+-- create_brief gains an optional time zone. TRANSITION-SAFE: the old 10-argument version is dropped, and the new one
+-- defaults p_time_zone to null, so today's app (10 named arguments) keeps working against this database. A brief
+-- without a zone can't be awarded (select_quote_request refuses) until the planner sets it: no Chicago default.
 drop function public.create_brief(text, text, text, date, date, integer, text[], date, uuid[], text);
-CREATE OR REPLACE FUNCTION public.create_brief(p_title text, p_venue text, p_city text, p_start date, p_end date, p_headcount integer, p_needs text[], p_deadline date, p_orgs uuid[], p_note text, p_time_zone text)
+CREATE OR REPLACE FUNCTION public.create_brief(p_title text, p_venue text, p_city text, p_start date, p_end date, p_headcount integer, p_needs text[], p_deadline date, p_orgs uuid[], p_note text, p_time_zone text default null)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -91,10 +93,9 @@ begin
   if p_start is null or p_end is null or p_end < p_start then raise exception 'Check the event dates'; end if;
   if p_start < public.pilot_today() then raise exception 'The event can''t start in the past'; end if;
   if coalesce(array_length(p_orgs, 1), 0) = 0 then raise exception 'Pick at least one company to ask'; end if;
-  if coalesce(trim(p_time_zone), '') = '' then raise exception 'Pick the venue time zone'; end if;
   insert into public.briefs (planner_org, title, venue, city, start_date, end_date, headcount, needs, deadline, created_by, time_zone)
   values (porg, left(trim(p_title), 120), nullif(trim(p_venue), ''), nullif(trim(p_city), ''), p_start, p_end, p_headcount,
-    coalesce(p_needs, '{}'), p_deadline, auth.uid(), trim(p_time_zone)) returning id into bid;
+    coalesce(p_needs, '{}'), p_deadline, auth.uid(), nullif(trim(p_time_zone), '')) returning id into bid;
   foreach o in array p_orgs loop
     if exists (select 1 from public.orgs where id = o and kind = 'production' and listed) then
       insert into public.quote_requests (brief_id, production_org, note) values (bid, o, nullif(left(trim(p_note), 1000), '')) on conflict do nothing;

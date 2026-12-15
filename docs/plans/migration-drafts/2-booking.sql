@@ -3,7 +3,7 @@
 -- REQUIRES SEPARATE APPROVAL before it can run anywhere real: installing btree_gist (architecture approved, installation not).
 -- Cancellation fees: NOT included. Policies carry no fee values ("pending-approval"); nothing computes or charges a fee.
 
-create extension if not exists btree_gist;   -- APPROVAL REQUIRED (installation). Free; Supabase-supported (pilot: 1.7 available).
+create extension if not exists btree_gist with schema extensions;   -- APPROVAL REQUIRED (installation). Free; Supabase-supported (pilot: 1.7 available). In the extensions schema, not public (Supabase advisor rule).
 
 -- Offer expiry windows: platform defaults (approved) + per-company overrides within bounds.
 create table public.platform_offer_expiry (
