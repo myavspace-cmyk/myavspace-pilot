@@ -92,14 +92,15 @@ export default async function MoneyPage({ params, searchParams }: { params: Prom
           <div className="bh"><h2 id="recon-h">Crew hours vs billing</h2><span className="small mut">Production only · nothing is priced automatically</span></div>
           <div className="kv small">
             <span className="mut">Booked crew</span><span>{recon.bookedCrew}</span>
-            <span className="mut">Hours as requested</span><span>{recon.scheduled} h</span>
+            <span className="mut">Client-approved billable hours</span><span data-testid="recon-client">{recon.clientApproved} h{recon.coveredByChanges > 0 ? ` (incl. ${recon.coveredByChanges} h from approved change orders)` : ""}</span>
             <span className="mut">Hours booked now</span><span>{recon.booked} h</span>
-            {recon.coveredByChanges > 0 && <><span className="mut">On positions from approved changes</span><span>{recon.coveredByChanges} h (already priced)</span></>}
-            <span className="mut">Approved worked hours</span><span>{recon.workedApproved} h{recon.workedPending > 0 ? ` · ${recon.workedPending} h waiting for review` : ""}</span>
+            <span className="mut">Worked hours approved by the crew&apos;s company</span><span data-testid="recon-worked">{recon.workedApproved} h{recon.workedPending > 0 ? ` · ${recon.workedPending} h waiting for review` : ""}{recon.workedReturned > 0 ? ` · ${recon.workedReturned} h sent back for correction` : ""}</span>
           </div>
-          {(recon.callChangeExtra > 0 || recon.beyondBooked > 0) && <ul className="flash err small" role="status" data-testid="recon-flags" style={{ margin: "8px 0 0", paddingLeft: 18 }}>
-            {recon.callChangeExtra > 0 && <li data-testid="recon-callchange">{recon.callChangeExtra} h added by call changes are not covered by an approved change order. Ask the planner to request a change, or include them in the final invoice.</li>}
-            {recon.beyondBooked > 0 && <li data-testid="recon-beyond">{recon.beyondBooked} h of approved worked hours go beyond what was booked.</li>}
+          <p className="small mut" style={{ margin: "6px 0 0" }}>Worked hours approved by the crew&apos;s company are the basis for crew pay. They are not client approval: only the quote and approved change orders are.</p>
+          {(recon.callChangeExtra > 0 || recon.beyondBooked > 0 || recon.missing > 0) && <ul className="flash err small" role="status" data-testid="recon-flags" style={{ margin: "8px 0 0", paddingLeft: 18 }}>
+            {recon.callChangeExtra > 0 && <li data-testid="recon-callchange">{recon.callChangeExtra} h added by call changes have not been approved by the client. They can be billed to the client only after the planner approves a change order for them.</li>}
+            {recon.beyondBooked > 0 && <li data-testid="recon-beyond">{recon.beyondBooked} h of worked hours go beyond what was booked. Not client-approved.</li>}
+            {recon.missing > 0 && <li data-testid="recon-missing">{recon.missing} booking{recon.missing === 1 ? "" : "s"} couldn&apos;t be matched to a position and {recon.missing === 1 ? "is" : "are"} left out of these totals.</li>}
           </ul>}
         </section>)}
       <div className="grid g2">

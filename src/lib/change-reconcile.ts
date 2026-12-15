@@ -25,34 +25,46 @@ export type HoursInput = {
   approvedChanges: Set<string>;
 };
 export type HoursRecon = {
-  bookedCrew: number;          // confirmed bookings
-  scheduled: number;           // their hours as the positions were requested
-  callChangeExtra: number;     // added by accepted call changes on positions NOT created by an approved change order
-  coveredByChanges: number;    // hours on positions created by approved change orders (already priced)
-  booked: number;              // hours actually booked now (after call changes)
-  workedApproved: number; workedPending: number;
-  beyondBooked: number;        // approved worked hours above what was booked (offers with approved hours only)
+  bookedCrew: number;          // confirmed bookings with a readable position
+  scheduled: number;           // hours as the positions were requested (quote scope or change-order scope)
+  clientApproved: number;      // billable hours the CLIENT approved: requested hours of positions in the approved quote
+                               // scope, plus requested hours of positions created by approved change orders (each counted once)
+  coveredByChanges: number;    // the part of clientApproved that comes from approved change orders
+  callChangeExtra: number;     // hours added by call changes beyond the requested hours, on ANY position: not client-approved
+  booked: number;              // hours booked now (after call changes)
+  workedApproved: number;      // hours the crew's company approved as worked (technician pay basis, not client billing)
+  workedPending: number; workedReturned: number;
+  beyondBooked: number;        // company-approved worked hours above what was booked
+  missing: number;             // confirmed bookings whose position couldn't be read (excluded, reported)
 };
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
-/** Crew hours: as requested, as booked after call changes, as worked. Production only (RLS: call changes and hours). */
+/** Crew hours for production. Three different things, never mixed:
+ *  - client-approved billable hours (quote scope + approved change orders), which the client can be invoiced for;
+ *  - booked hours, which can exceed that through call changes (needs client approval first);
+ *  - worked hours approved by the crew's company, which drive technician pay, not client billing.
+ *  A change-order position is covered only for the hours the change priced; call-change hours on it are extra. */
 export function hoursReconciliation(i: HoursInput): HoursRecon {
   const req = new Map(i.reqs.map((r) => [r.id, r]));
-  let scheduled = 0, booked = 0, callChangeExtra = 0, covered = 0, n = 0;
+  let scheduled = 0, booked = 0, callChangeExtra = 0, covered = 0, clientApproved = 0, n = 0, missing = 0;
   const bookedBy = new Map<string, number>();
   for (const o of i.offers) {
-    if (o.status !== "confirmed") continue; const r = req.get(o.request_id); if (!r) continue;
+    if (o.status !== "confirmed") continue;
+    const r = req.get(o.request_id); if (!r) { missing++; continue; }
     const planned = Number(r.hours) || 0, now = Number(o.confirmed_hours ?? o.hours ?? r.hours) || 0;
     n++; scheduled += planned; booked += now; bookedBy.set(o.id, now);
-    if (r.change_id && i.approvedChanges.has(r.change_id)) covered += now;
-    else if (now > planned) callChangeExtra += now - planned;
+    const fromChange = !!r.change_id;
+    const approvedScope = !fromChange || i.approvedChanges.has(r.change_id!);   // declined/pending change positions aren't client-approved
+    if (approvedScope) { clientApproved += planned; if (fromChange) covered += planned; }
+    if (now > planned) callChangeExtra += now - planned;
   }
-  let workedApproved = 0, workedPending = 0, beyond = 0;
+  let workedApproved = 0, workedPending = 0, workedReturned = 0, beyond = 0;
   for (const w of i.worked) {
     const h = Number(w.hours) || 0;
     if (w.status === "approved") { workedApproved += h; const b = bookedBy.get(w.offer_id); if (b !== undefined && h > b) beyond += h - b; }
     else if (w.status === "submitted") workedPending += h;
+    else if (w.status === "correction") workedReturned += h;
   }
-  return { bookedCrew: n, scheduled: r1(scheduled), callChangeExtra: r1(callChangeExtra), coveredByChanges: r1(covered), booked: r1(booked),
-    workedApproved: r1(workedApproved), workedPending: r1(workedPending), beyondBooked: r1(beyond) };
+  return { bookedCrew: n, scheduled: r1(scheduled), clientApproved: r1(clientApproved), coveredByChanges: r1(covered), callChangeExtra: r1(callChangeExtra),
+    booked: r1(booked), workedApproved: r1(workedApproved), workedPending: r1(workedPending), workedReturned: r1(workedReturned), beyondBooked: r1(beyond), missing };
 }
