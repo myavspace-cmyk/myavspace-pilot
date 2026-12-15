@@ -274,6 +274,9 @@ These four tracks organise planning. They don't replace the existing engineering
 - Payment processing stays **disabled**.
 - No provider (Stripe, Adyen or other) is integrated until a separate financial architecture and provider decision is approved.
 - There are no live transactions, financial commitments or payouts.
+## Feature switches
+New features ship disabled behind temporary code-level switches (`MAVS_FEATURES`). Purpose, dependencies, activation procedure and the plan to move them into the admin feature-management system: [feature-switches.md](feature-switches.md).
+
 ## Rules for keeping this register
 
 - An item moves to **Built and verified** only with a server action or database function, its flag on, and a test. A page existing is not enough.
