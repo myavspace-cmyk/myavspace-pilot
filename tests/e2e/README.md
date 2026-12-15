@@ -58,3 +58,13 @@ Skipped until the reviewed booking-protection migration (#60 proposal) is applie
 - the accepted-terms snapshot, with fees `pending-approval`.
 
 They use fictional data only, on the loopback stack only. They never run against the pilot.
+
+## Cross-company permissions (`cross-company.e2e.mjs`)
+These tests run against **today's** schema. They set up one show (production, planner, outside labor, a rental vendor) and check, for each of 10 roles, who can read offers, technician pay, worked hours, labor invoices, client invoices, rental offers, gear sections and the event itself. They also check that no company can write another company's financial rows, and that another production company can't invoice, bill labor or change calls on the show.
+- They pin current behaviour, so a migration that widens access fails.
+- One pre-existing gap is pinned on purpose: in-house techs can read client invoices.
+- The desired rule is a skipped test, pending owner approval.
+
+## Gear drafting (`gear-drafting.e2e.mjs`)
+- **Runs now:** an approved quote can't be edited through the app, and defect A is recorded (it flips when the fix is in).
+- **With `GEAR_FIX=1`:** discount and credit lines get no sections, line numbers are kept, and the database refuses changes to an approved quote.
