@@ -165,7 +165,6 @@ on conflict do nothing;
 update public.staffing_requests s set room_id = r.id from public.rooms r
 where r.event_id = s.event_id and lower(trim(r.name)) = lower(trim(s.room)) and s.room_id is null;
 
-commit;
 
 -- ROLLBACK (draft):
 -- begin;
@@ -176,3 +175,6 @@ commit;
 -- alter table public.change_requests drop column ros_item_id; alter table public.events drop column ros_access_hours;
 -- drop table public.ros_cues; drop table public.ros_items; drop table public.rooms;
 -- commit;
+
+-- Executable version (with the remaining RPCs and the position-room trigger), verified on the full schema:
+-- docs/plans/migration-drafts/5-rooms.sql in PR #46.
