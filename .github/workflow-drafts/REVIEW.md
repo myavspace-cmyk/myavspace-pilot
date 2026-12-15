@@ -1,0 +1,34 @@
+# Activating the E2E workflow: reviewer steps (stays INACTIVE until the owner approves)
+
+## 1. Fill the seven image digests
+**File to update:** `.github/workflow-drafts/supabase-images.lock`. Replace each `PENDING` with the digest printed for that line, without the quotes.
+
+**Run on any machine with Docker** (read-only registry lookups; nothing is pulled or started):
+```sh
+for ref in postgres:17.11.0.006 kong:2.8.1 gotrue:v2.197.0 postgrest:v16.5 storage-api:v1.84.19 realtime:v2.147.1 edge-runtime:v1.77.8; do
+  printf '%-28s ' "$ref"; docker buildx imagetools inspect "public.ecr.aws/supabase/$ref" --format '{{json .Manifest.Digest}}'
+done
+```
+**Check before committing:** `node tests/integration/image-lock.mjs check .github/workflow-drafts/supabase-images.lock` should print `Image lock complete: 7 images`. It refuses anything pending, malformed, duplicated or unexpected.
+
+## 2. Security review of `e2e.yml` (done 2026-12-14)
+| Check | Result |
+|---|---|
+| Active? | No. It lives in `workflow-drafts/`, which GitHub never runs. Even once moved, the only trigger is `workflow_dispatch` until triggers are approved. |
+| Token permissions | `contents: read` only. Checkout uses `persist-credentials: false`. |
+| Secrets | None referenced. The stack's keys are generated locally per run and masked. No production URL or key appears anywhere. |
+| Isolation from production | The app is built against `127.0.0.1` and the local stack only. The pilot project id never appears. Billing is forced off. |
+| Supply chain | Actions pinned to commit SHAs and re-verified against their tags. Supabase CLI pinned by SHA-256 and cross-checked. Images pulled by digest, then every container registry is blocked before anything starts. Container set verified exactly. |
+| Runtime limits | Preflight 5 min, E2E 40 min. `concurrency` cancels superseded runs. |
+| Cost | $0: a standard GitHub-hosted runner on a public repository. Larger runners are explicitly forbidden in a comment. Failure screenshots only, kept 7 days. |
+| Cleanup | Only this run's uniquely named stack is stopped and deleted. |
+| Fork pull requests (future trigger) | Safe as written: no secrets and a read-only token. **Never** use `pull_request_target`. |
+| Residual risks | `npm ci` runs dependency install scripts (no secrets exist to steal). `edge-runtime` is pulled but not started, adding about 1 minute; kept so the lock matches the CLI's image set. |
+
+## 3. Activation, when approved (not now)
+Moving the file is a separate, owner-approved change:
+1. `git mv .github/workflow-drafts/e2e.yml .github/workflows/e2e.yml`.
+2. Run it once with `workflow_dispatch`.
+3. Only then propose `pull_request` triggers and the nightly run.
+
+**Does not change:** required checks and branch protection.
