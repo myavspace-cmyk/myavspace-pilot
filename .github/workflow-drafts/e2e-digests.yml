@@ -1,20 +1,27 @@
 # Read-only: resolves the seven Supabase image digests for .github/workflow-drafts/supabase-images.lock by TWO methods
 # (docker buildx imagetools inspect, and the registry's own HTTP API) on a standard GitHub-hosted runner.
 # Nothing is checked out, pulled, started or written. No secrets; read-only token; $0 (public repository).
-# Founder approval 2026-12-15 17:53 (#12), subject to independent review of this exact file. Runs only for the
-# pull request of the test-only branch claude/e2e-live (#75 + #49). Status and procedure: REVIEW.md section 0.
+# Founder approval 2026-12-15 17:53 (#12), subject to independent review of this exact file (corrections per ChatGPT
+# review 7754978808). ONE run: only when the draft test-only PR claude/e2e-live -> claude/pilot-release-1, from THIS
+# repository, is opened. No synchronize or reopened runs. Procedure: REVIEW.md section 0.
 name: E2E image digests (read-only)
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened]
+    branches: [claude/pilot-release-1]
 permissions:
   contents: read
 concurrency:
-  group: e2e-digests-${{ github.head_ref }}
-  cancel-in-progress: true
+  group: e2e-digests
+  cancel-in-progress: false
 jobs:
   digests:
-    if: github.head_ref == 'claude/e2e-live'
+    # Same repository (not a fork), the approved test-only head branch, the approved base, and a draft PR only.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'claude/e2e-live' &&
+      github.event.pull_request.base.ref == 'claude/pilot-release-1' &&
+      github.event.pull_request.draft == true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -11,13 +11,17 @@
 | No spending | Standard GitHub-hosted runner on a public repository: $0. 5-minute timeout. One run. |
 | No production or database changes | No Supabase, Vercel or pilot access; nothing is pulled, started or deployed. |
 
-**On approval:**
-1. Create `claude/e2e-live` from #75 + #49.
-2. Copy this file **byte for byte** to `.github/workflows/e2e-digests.yml` on that branch only. Its git blob hash must equal the one ChatGPT reviewed.
-3. Open the draft PR, and read the one run's log.
-4. Fill `supabase-images.lock` from the MATCH lines.
-5. Independent verification: a different person on a different machine runs `tests/integration/verify-digests.sh` (section 1b).
-6. Delete the test branch and its PR.
+**One-run procedure** (only after ChatGPT approves this exact blob):
+1. **Build the branch:** create `claude/e2e-live` from #75's head plus #49 and #46. Its **only** difference under `.github/workflows/` from the base `claude/pilot-release-1` is this file, added byte for byte (same git blob SHA).
+2. **Verify before pushing:**
+   - `git diff --name-status claude/pilot-release-1 claude/e2e-live -- .github/workflows` shows exactly `A .github/workflows/e2e-digests.yml`;
+   - `git hash-object` equals the reviewed blob.
+3. **Push once** and open **one draft PR**, `claude/e2e-live` → `claude/pilot-release-1` (never main). The `opened` event is the only trigger. No further pushes, no reopen, and no "re-run" from the Actions page. Any rerun needs a new review and approval.
+4. **Read the run log:** seven `DIGEST MATCH` lines, or a failure, which is reported, not retried.
+5. **Close the PR and delete the branch**, the same day, whatever the result.
+6. **Fill `supabase-images.lock` in #49** from the MATCH lines. A different person on a different machine then runs `tests/integration/verify-digests.sh` (section 1b).
+
+**Cost and scope:** one standard GitHub-hosted job on a public repository ($0, 5-minute cap), read-only token, no secrets, no Supabase, Vercel or pilot access, nothing pulled, started or written. The PR also triggers the repository's existing CI workflows, as every PR does; no other workflow is added or changed.
 
 `e2e.yml` itself is then proposed for its own activation approval (section 3).
 
