@@ -62,19 +62,23 @@ A clarification of amendment 2. Until this is merged, the existing rules stay in
   - It never infers that Claude's historical dispatch ledger has been cleared.
   - Claude dispatch stays paused until its own existing ledger controls are verified.
 - **What the director records on #12 before each handoff,** in one reservation comment carrying `<!-- codex-task:v1 -->` and `<!-- no-claude -->`:
-  1. **Reservation ID:** a unique, single-use task and reservation ID that has never appeared on #12. It is never reused, even after cancellation.
-  2. **Assignment:** the amendment 2 fields (owner, pinned base SHA, exact allowed paths, dependencies, acceptance tests).
+  1. **Reservation ID:** a reservation ID separate from the task ID. The task ID may already appear in proposals and reviews. The reservation ID must never have been issued for any earlier reservation; it is issued once and never reused, even after cancellation.
+  2. **Assignment:** the task ID and the amendment 2 fields (owner, pinned base SHA, exact allowed paths, dependencies, acceptance tests).
   3. **Live stop status:** checked at the time of the handoff, with the time recorded.
-     - No project-wide owner stop and no Codex stop is recorded on #12.
-     - For awareness only, the newest Claude status shows `stop-0`. Reading it neither uses nor authorizes a Claude dispatch.
-  4. **Fresh public ownership check:** no active Claude or Codex reservation on #12 is still open (one active implementation reservation across both agents), and no open PR, draft or branch owns any of the allowed paths. A new `codex/` branch name that doesn't exist on the remote yet.
+     - No project-wide owner stop and no Codex stop is recorded on #12. An actual project-wide stop always blocks the handoff.
+     - The newest Claude status (for example `stop-0`) may be noted for awareness only. It is not an authorization dependency for manual Codex work, reading it neither uses nor authorizes a Claude dispatch, and Claude dispatch stays paused as stated above.
+  4. **Fresh public ownership check:**
+     - No other active Claude or Codex reservation on #12 is still open (one active implementation reservation across both agents).
+     - Every open PR, draft or branch that touches an allowed path is listed with a linked disposition. It is either the **reviewed pinned source** of the task (for example #62 at its pinned SHA for D2/D3), or an **inactive overlapping draft** that the director has explicitly reconciled, with no active owner. Neither kind of branch is edited.
+     - Any other overlap, or any active or conflicting ownership, blocks the handoff.
+     - The new `codex/` branch name must not exist on the remote yet.
   5. **Owner attestation:** the owner states explicitly, on #12 or in the director's chat with the owner (recorded verbatim on #12), that no private, unrecorded implementation by any agent is in progress. This is an attestation, not proof of history.
   6. **Director reconciliation:** every earlier reservation and claim on #12 is closed as completed, cancelled or released, with links. Anything unresolved is listed.
 - **Unknown or conflicting means stop.** No handoff if any of the following is unknown, conflicting or unresolved:
   - stop status;
   - an earlier reservation or claim;
   - the owner attestation;
-  - path or branch ownership.
+  - path or branch ownership without a linked disposition under check 4.
   Record the blocker instead.
 - **Release.** A reservation ends only with a #12 comment that quotes its ID and records completion (draft PR head and tests) or cancellation. A new task needs a new ID and fresh checks 3–6.
 - **Unchanged:**
