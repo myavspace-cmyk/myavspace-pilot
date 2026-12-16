@@ -14,8 +14,11 @@ export const ROLES = {
   laborDept:      { org: "production",  role: "member", dept: "labor" },
   warehouse:      { org: "production",  role: "member", dept: "warehouse" },
   inhouseTech:    { org: "production",  role: "member", staff: true },
+  coworker:       { org: "production",  role: "member", staff: true },
   otherProduction:{ org: "production2", role: "admin" },
   laborProvider:  { org: "labor",       role: "admin" },
+  laborCoordinator: { org: "labor",     role: "member", dept: "labor" },
+  laborOffice:    { org: "labor",       role: "member", dept: null },
   vendorAdmin:    { org: "vendor",      role: "admin" },
   freelancer:     { freelancerOf: "labor" },
   freelancer2:    { freelancerOf: "labor" },
@@ -43,7 +46,7 @@ export async function seed() {
     ids[k] = data.user.id;
   }
   for (const [k, r] of Object.entries(ROLES)) {
-    if (r.dept) must(await admin.from("memberships").update({ department: r.dept }).eq("org_id", ORG[r.org]).eq("user_id", ids[k]), `dept ${k}`);
+    if ("dept" in r) must(await admin.from("memberships").update({ department: r.dept }).eq("org_id", ORG[r.org]).eq("user_id", ids[k]), `dept ${k}`);
     if (r.staff) must(await admin.from("labor_roster").insert({ labor_org: ORG[r.org], user_id: ids[k], staff: true, rate_unit: "hour" }), `staff ${k}`);
   }
   must(await admin.from("events").insert(await withTz(admin, [
