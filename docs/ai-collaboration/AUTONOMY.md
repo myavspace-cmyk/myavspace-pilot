@@ -52,3 +52,36 @@ Require owner approval for production merges/releases, production database chang
 - Director verifies full diff against reserved paths, actual test evidence, base/head, security impact and integration before accepting. Draft PR only; at most two correction rounds, then escalate. No dependent work until required tests and independent review pass. Never claim unrun tests passed.
 - Owner may stop Codex at any time by cancelling its session or recording a stop on #12; director checks stop and reservations before each handoff. Unknown status means no handoff. Existing Claude stops remain unchanged; a project-wide owner stop halts both. No automated Codex bridge until a separate reviewed and owner-approved security amendment establishes enforceable identity, deduplication, quota and stop controls.
 - All production merges, deployments, activation, any database change, spending and security changes remain separately owner-approved. This amendment itself does not authorize those actions.
+
+## Proposed amendment 2a: manual Codex reservations (owner-approved proposal, #12 7775554083; effective only after independent review and owner merge)
+A clarification of amendment 2. Until this is merged, the existing rules stay in effect.
+
+- **Scope.** This applies only to Codex sessions that the owner starts manually under amendment 2. It changes no other rule.
+- **Separate from Claude's dispatch controls.** Claude's dispatch controls (the bridge status artifact, `verify.py` and the "each status authorises at most one dispatch" rule in `docs/bridge/STATUS.md`) govern Claude bridge dispatch only.
+  - A manual Codex reservation never consumes, reuses or marks a Claude status run.
+  - It never infers that Claude's historical dispatch ledger has been cleared.
+  - Claude dispatch stays paused until its own existing ledger controls are verified.
+- **What the director records on #12 before each handoff,** in one reservation comment carrying `<!-- codex-task:v1 -->` and `<!-- no-claude -->`:
+  1. **Reservation ID:** a unique, single-use task and reservation ID that has never appeared on #12. It is never reused, even after cancellation.
+  2. **Assignment:** the amendment 2 fields (owner, pinned base SHA, exact allowed paths, dependencies, acceptance tests).
+  3. **Live stop status:** checked at the time of the handoff, with the time recorded.
+     - No project-wide owner stop and no Codex stop is recorded on #12.
+     - For awareness only, the newest Claude status shows `stop-0`. Reading it neither uses nor authorizes a Claude dispatch.
+  4. **Fresh public ownership check:** no active Claude or Codex reservation on #12 is still open (one active implementation reservation across both agents), and no open PR, draft or branch owns any of the allowed paths. A new `codex/` branch name that doesn't exist on the remote yet.
+  5. **Owner attestation:** the owner states explicitly, on #12 or in the director's chat with the owner (recorded verbatim on #12), that no private, unrecorded implementation by any agent is in progress. This is an attestation, not proof of history.
+  6. **Director reconciliation:** every earlier reservation and claim on #12 is closed as completed, cancelled or released, with links. Anything unresolved is listed.
+- **Unknown or conflicting means stop.** No handoff if any of the following is unknown, conflicting or unresolved:
+  - stop status;
+  - an earlier reservation or claim;
+  - the owner attestation;
+  - path or branch ownership.
+  Record the blocker instead.
+- **Release.** A reservation ends only with a #12 comment that quotes its ID and records completion (draft PR head and tests) or cancellation. A new task needs a new ID and fresh checks 3–6.
+- **Unchanged:**
+  - exclusive task ownership and the one-active-task limit;
+  - emergency stops (Claude stops, Codex stop, project-wide stop);
+  - protected paths, workflows, database files, migrations, credentials and security controls stay out of autonomous scope;
+  - independent non-author security review;
+  - quota limits;
+  - draft PRs only;
+  - every production, database, activation, spending and security approval.
