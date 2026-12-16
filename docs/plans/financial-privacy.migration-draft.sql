@@ -43,12 +43,13 @@ end $pre$;
 -- 1. Separate, read-only authorization, in its own table: readable only by the person and their company's admins,
 --    writable by no user (memberships has a table-wide SELECT grant, so a column there would be visible to colleagues).
 create table public.finance_access_grants (
-  org_id uuid not null references public.orgs(id) on delete cascade,
-  user_id uuid not null references auth.users(id) on delete cascade,
+  org_id uuid not null,
+  user_id uuid not null,
   granted_by uuid not null default auth.uid(),
   reason text not null check (length(reason) between 1 and 500),
   granted_at timestamptz not null default now(),
-  primary key (org_id, user_id));
+  primary key (org_id, user_id),
+  foreign key (org_id, user_id) references public.memberships(org_id, user_id) on delete cascade);
 alter table public.finance_access_grants enable row level security;
 revoke all on public.finance_access_grants from anon, authenticated;
 grant select on public.finance_access_grants to authenticated;
@@ -57,12 +58,44 @@ create policy finance_access_grants_select on public.finance_access_grants for s
 
 create table public.finance_access_log (
   id bigint generated always as identity primary key,
-  org_id uuid not null references public.orgs(id) on delete cascade,
-  user_id uuid not null references auth.users(id) on delete cascade,
+  org_id uuid not null references public.orgs(id) on delete no action,
+  user_id uuid not null references auth.users(id) on delete no action,
   granted boolean not null,
   actor uuid not null default auth.uid(),
   reason text check (reason is null or length(reason) <= 500),
   at timestamptz not null default now());
+-- Keep evidence across membership exits. Parent deletion must respect retained history.
+create index finance_access_log_org_idx on public.finance_access_log(org_id);
+create index finance_access_log_user_idx on public.finance_access_log(user_id);
+create index finance_access_grants_user_idx on public.finance_access_grants(user_id);
+
+-- Only a trusted gateway may supply claims. Never infer an actor from the grant.
+create function public.end_finance_access() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  removed record;
+  initiator uuid;
+begin
+  for removed in
+    delete from public.finance_access_grants
+    where org_id = old.org_id and user_id = old.user_id returning org_id, user_id
+  loop
+    initiator := auth.uid();
+    if initiator is null or auth.jwt()->>'role' is distinct from 'authenticated'
+       or auth.jwt()->>'sub' is distinct from initiator::text
+       or not exists (select from auth.users where id = initiator) then
+      raise exception 'AUDIT: grant-bearing exit requires a signed-in actor';
+    end if;
+    insert into public.finance_access_log (org_id, user_id, granted, actor, reason)
+    values (removed.org_id, removed.user_id, false, initiator, 'system: membership ended');
+    if not found then raise exception 'AUDIT: exit was not recorded'; end if;
+  end loop;
+  return old;
+end $$;
+revoke execute on function public.end_finance_access() from public, anon, authenticated, service_role;
+create trigger end_finance_access before delete on public.memberships
+  for each row execute function public.end_finance_access();
+
 alter table public.finance_access_log enable row level security;
 revoke all on public.finance_access_log from anon, authenticated;
 grant select on public.finance_access_log to authenticated;
@@ -74,25 +107,52 @@ language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.labor_roster r where r.labor_org = p_org and r.user_id = p_user and r.staff)
      and not exists (select 1 from public.memberships m where m.org_id = p_org and m.user_id = p_user and (m.role = 'admin' or m.department = 'labor'))
 $$;
-revoke execute on function public.is_inhouse_tech_user(uuid, uuid) from public, anon, authenticated;
+revoke execute on function public.is_inhouse_tech_user(uuid, uuid) from public, anon, authenticated, service_role;
 
 create or replace function public.set_finance_access(p_org uuid, p_user uuid, p_on boolean, p_reason text) returns void
 language plpgsql security definer set search_path = '' as $$
+declare
+  locked record;
+  caller uuid := auth.uid();
+  authorized boolean := false;
+  target_locked boolean := false;
 begin
+  -- Use only tuples returned by this single locking snapshot. A second lookup
+  -- could silently substitute a rejoined membership after waiting for DELETE.
   if not public.is_org_admin(p_org) then raise exception 'Only a company admin can change this'; end if;
+  for locked in
+    select m.user_id, m.role from public.memberships m
+    where m.org_id = p_org and m.user_id in (caller, p_user)
+    order by m.user_id for update
+  loop
+    if locked.user_id = caller then authorized := locked.role = 'admin'; end if;
+    if locked.user_id = p_user then target_locked := true; end if;
+  end loop;
+  if not authorized then raise exception 'Only a company admin can change this'; end if;
   if p_user = auth.uid() then raise exception 'You can''t change your own access'; end if;
   if coalesce(trim(p_reason), '') = '' then raise exception 'Give a reason for this change'; end if;
-  if not exists (select 1 from public.memberships where org_id = p_org and user_id = p_user) then raise exception 'Not a member of this company'; end if;
+  if p_on is null then raise exception 'Specify grant or revoke'; end if;
   if p_on then
-    insert into public.finance_access_grants (org_id, user_id, reason) values (p_org, p_user, left(trim(p_reason), 500))
-    on conflict (org_id, user_id) do update set reason = excluded.reason, granted_by = auth.uid(), granted_at = now();
+    if not target_locked then raise exception 'Not a member of this company'; end if;
+    insert into public.finance_access_grants (org_id, user_id, reason)
+    values (p_org, p_user, left(trim(p_reason), 500))
+    on conflict (org_id, user_id) do update
+      set reason = excluded.reason, granted_by = caller, granted_at = now();
+    insert into public.finance_access_log (org_id, user_id, granted, actor, reason)
+    values (p_org, p_user, true, caller, left(trim(p_reason), 500));
   else
-    delete from public.finance_access_grants where org_id = p_org and user_id = p_user;
+    if not target_locked then raise exception 'This person has no finance access to remove'; end if;
+    with removed as (
+      delete from public.finance_access_grants where org_id = p_org and user_id = p_user
+      returning org_id, user_id
+    )
+    insert into public.finance_access_log (org_id, user_id, granted, actor, reason)
+    select org_id, user_id, false, caller, left(trim(p_reason), 500) from removed;
     if not found then raise exception 'This person has no finance access to remove'; end if;
   end if;
-  insert into public.finance_access_log (org_id, user_id, granted, reason) values (p_org, p_user, p_on, left(trim(p_reason), 500));
+  if not found then raise exception 'AUDIT: grant was not recorded'; end if;
 end $$;
-revoke execute on function public.set_finance_access(uuid, uuid, boolean, text) from public, anon;
+revoke execute on function public.set_finance_access(uuid, uuid, boolean, text) from public, anon, service_role;
 grant execute on function public.set_finance_access(uuid, uuid, boolean, text) to authenticated;
 
 -- 2. One rule for reading client financials, one for writing. Authorized techs: read only, never write.
@@ -110,7 +170,7 @@ language sql stable security definer set search_path = '' as $$
   select coalesce((select public.event_role(e.id) = 'production' and not public.is_inhouse_tech(e.production_org)
   from public.events e where e.id = p_event), false)
 $$;
-revoke execute on function public.sees_client_finance(uuid), public.writes_client_finance(uuid) from public, anon;
+revoke execute on function public.sees_client_finance(uuid), public.writes_client_finance(uuid) from public, anon, service_role;
 grant execute on function public.sees_client_finance(uuid), public.writes_client_finance(uuid) to authenticated;
 
 -- 3. RLS. Same audiences as before, minus in-house techs (unless authorized, read-only). Planners keep "no drafts".
