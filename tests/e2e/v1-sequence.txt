@@ -1,0 +1,9 @@
+# V1 database sequence, in release order (pilot-release-package V5). Applied by apply-sequence.sh on the THROWAWAY
+# stack only, after the schema-parity check, so E2E runs against the database as it will be after the release.
+# Lines: <file path, relative to the repository root>. Files under supabase/migrations listed here are moved aside
+# before `supabase start` (they are not in production yet) and applied here in this order instead.
+supabase/migrations/20261213160000_show_note_checked_save.sql
+docs/plans/financial-privacy.migration-draft.sql
+docs/plans/crew-compensation-privacy.migration-draft.sql
+docs/plans/company-branding.migration-draft.sql
+docs/plans/migration-drafts/1-time-foundation.pilot-mapping.sql + docs/plans/migration-drafts/1-time-foundation.sql
