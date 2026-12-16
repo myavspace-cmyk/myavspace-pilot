@@ -99,6 +99,9 @@ create trigger end_finance_access before delete on public.memberships
 alter table public.finance_access_log enable row level security;
 revoke all on public.finance_access_log from anon, authenticated;
 grant select on public.finance_access_log to authenticated;
+revoke all on public.finance_access_grants, public.finance_access_log from service_role;
+grant select on public.finance_access_grants, public.finance_access_log to service_role;
+revoke all on sequence public.finance_access_log_id_seq from anon, authenticated, service_role;
 create policy finance_access_log_select on public.finance_access_log for select to authenticated using (public.is_org_admin(org_id));
 
 -- Per-recipient check (is_inhouse_tech() only looks at the caller): staff on the roster who aren't admins or labor dept.

@@ -45,10 +45,12 @@ begin
     raise exception 'PREFLIGHT: review existing labor designations before proceeding';
   end if;
 
-  -- Independently rebuilt twice on PG16 (#49 1ba62b1 + D1 ccb4e80 + D2 a81e852).
-  -- Never derive expected keys from the installation being checked.
-  if current_setting('server_version_num')::int / 10000 not in (16,17) then
-    raise exception 'PREFLIGHT: unreviewed PostgreSQL major version';
+  -- #49 1ba62b1 + D1 ccb4e80 + corrected D2. Two isolated PG17.12 builds.
+  -- SHA-256 of key|md5 rows in C order, LF terminated. Never learn from the target.
+  -- PG17.12 (731 keys) d8ea7dea84f69f0e047d4ba47f1002ab23f573622a25364196253aea0a20155b
+  -- PG16.16 (695 keys) 80e7f37a964cbb0911bb4e8c585657b4995aa3a033a20d20488aada86a0db029
+  if current_setting('server_version_num')::int not in (160016, 170012) then
+    raise exception 'PREFLIGHT: unreviewed PostgreSQL version';
   end if;
   with names(sig) as (values ('action_items()'),('add_change_position(uuid,text,date,time without time zone,numeric,integer)'),
     ('event_money(uuid)'),('notify_org(uuid,uuid,text,text,text)'),('propose_change(uuid,jsonb,numeric,text,text,text)'),
@@ -87,8 +89,7 @@ begin
     union all select 'pol:'||t||'.'||p.polname, p.polcmd::text||'|perm='||p.polpermissive||'|roles='||(select string_agg(coalesce(pg_get_userbyid(x),'public'),',' order by coalesce(pg_get_userbyid(x),'public')) from unnest(p.polroles) x)
        ||'|using='||coalesce(pg_get_expr(p.polqual,p.polrelid),'')||'|check='||coalesce(pg_get_expr(p.polwithcheck,p.polrelid),'') from tbl join pg_policy p on p.polrelid=to_regclass(t)
     union all select 'tpriv:'||t||':'||r, (select string_agg(p||'='||has_table_privilege(r, to_regclass(t), p), ',' order by p) from privs) from tbl, roles where to_regclass(t) is not null
-    -- Never infer PG17 MAINTAIN rights from PG16. These additional keys
-    -- intentionally block PG17 until independently pinned on the cleared image.
+    -- PG17 adds four effective MAINTAIN checks per table.
     union all select 'maintain:'||t||':'||r, has_table_privilege(r,to_regclass(t),'MAINTAIN')::text
       from tbl, roles where current_setting('server_version_num')::int >= 170000
     union all select 'cpriv:'||t||'.'||a.attname||':'||r, has_column_privilege(r, a.attrelid, a.attnum, 'SELECT')::text||has_column_privilege(r, a.attrelid, a.attnum, 'INSERT')::text||has_column_privilege(r, a.attrelid, a.attnum, 'UPDATE')::text||has_column_privilege(r,a.attrelid,a.attnum,'REFERENCES')::text
@@ -305,51 +306,51 @@ begin
     ('cpriv:public.finance_access_grants.granted_at:anon', '025cdd193af17d9f4106699b053e0ebb'),
     ('cpriv:public.finance_access_grants.granted_at:authenticated', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_grants.granted_at:public', '025cdd193af17d9f4106699b053e0ebb'),
-    ('cpriv:public.finance_access_grants.granted_at:service_role', '81f8bde6591eda6db4eb6db599ce1f80'),
+    ('cpriv:public.finance_access_grants.granted_at:service_role', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_grants.granted_by:anon', '025cdd193af17d9f4106699b053e0ebb'),
     ('cpriv:public.finance_access_grants.granted_by:authenticated', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_grants.granted_by:public', '025cdd193af17d9f4106699b053e0ebb'),
-    ('cpriv:public.finance_access_grants.granted_by:service_role', '81f8bde6591eda6db4eb6db599ce1f80'),
+    ('cpriv:public.finance_access_grants.granted_by:service_role', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_grants.org_id:anon', '025cdd193af17d9f4106699b053e0ebb'),
     ('cpriv:public.finance_access_grants.org_id:authenticated', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_grants.org_id:public', '025cdd193af17d9f4106699b053e0ebb'),
-    ('cpriv:public.finance_access_grants.org_id:service_role', '81f8bde6591eda6db4eb6db599ce1f80'),
+    ('cpriv:public.finance_access_grants.org_id:service_role', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_grants.reason:anon', '025cdd193af17d9f4106699b053e0ebb'),
     ('cpriv:public.finance_access_grants.reason:authenticated', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_grants.reason:public', '025cdd193af17d9f4106699b053e0ebb'),
-    ('cpriv:public.finance_access_grants.reason:service_role', '81f8bde6591eda6db4eb6db599ce1f80'),
+    ('cpriv:public.finance_access_grants.reason:service_role', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_grants.user_id:anon', '025cdd193af17d9f4106699b053e0ebb'),
     ('cpriv:public.finance_access_grants.user_id:authenticated', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_grants.user_id:public', '025cdd193af17d9f4106699b053e0ebb'),
-    ('cpriv:public.finance_access_grants.user_id:service_role', '81f8bde6591eda6db4eb6db599ce1f80'),
+    ('cpriv:public.finance_access_grants.user_id:service_role', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_log.actor:anon', '025cdd193af17d9f4106699b053e0ebb'),
     ('cpriv:public.finance_access_log.actor:authenticated', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_log.actor:public', '025cdd193af17d9f4106699b053e0ebb'),
-    ('cpriv:public.finance_access_log.actor:service_role', '81f8bde6591eda6db4eb6db599ce1f80'),
+    ('cpriv:public.finance_access_log.actor:service_role', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_log.at:anon', '025cdd193af17d9f4106699b053e0ebb'),
     ('cpriv:public.finance_access_log.at:authenticated', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_log.at:public', '025cdd193af17d9f4106699b053e0ebb'),
-    ('cpriv:public.finance_access_log.at:service_role', '81f8bde6591eda6db4eb6db599ce1f80'),
+    ('cpriv:public.finance_access_log.at:service_role', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_log.granted:anon', '025cdd193af17d9f4106699b053e0ebb'),
     ('cpriv:public.finance_access_log.granted:authenticated', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_log.granted:public', '025cdd193af17d9f4106699b053e0ebb'),
-    ('cpriv:public.finance_access_log.granted:service_role', '81f8bde6591eda6db4eb6db599ce1f80'),
+    ('cpriv:public.finance_access_log.granted:service_role', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_log.id:anon', '025cdd193af17d9f4106699b053e0ebb'),
     ('cpriv:public.finance_access_log.id:authenticated', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_log.id:public', '025cdd193af17d9f4106699b053e0ebb'),
-    ('cpriv:public.finance_access_log.id:service_role', '81f8bde6591eda6db4eb6db599ce1f80'),
+    ('cpriv:public.finance_access_log.id:service_role', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_log.org_id:anon', '025cdd193af17d9f4106699b053e0ebb'),
     ('cpriv:public.finance_access_log.org_id:authenticated', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_log.org_id:public', '025cdd193af17d9f4106699b053e0ebb'),
-    ('cpriv:public.finance_access_log.org_id:service_role', '81f8bde6591eda6db4eb6db599ce1f80'),
+    ('cpriv:public.finance_access_log.org_id:service_role', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_log.reason:anon', '025cdd193af17d9f4106699b053e0ebb'),
     ('cpriv:public.finance_access_log.reason:authenticated', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_log.reason:public', '025cdd193af17d9f4106699b053e0ebb'),
-    ('cpriv:public.finance_access_log.reason:service_role', '81f8bde6591eda6db4eb6db599ce1f80'),
+    ('cpriv:public.finance_access_log.reason:service_role', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_log.user_id:anon', '025cdd193af17d9f4106699b053e0ebb'),
     ('cpriv:public.finance_access_log.user_id:authenticated', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.finance_access_log.user_id:public', '025cdd193af17d9f4106699b053e0ebb'),
-    ('cpriv:public.finance_access_log.user_id:service_role', '81f8bde6591eda6db4eb6db599ce1f80'),
+    ('cpriv:public.finance_access_log.user_id:service_role', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.invoices.created_at:anon', '025cdd193af17d9f4106699b053e0ebb'),
     ('cpriv:public.invoices.created_at:authenticated', 'fa668be8e9eab48271064ab2b68ae963'),
     ('cpriv:public.invoices.created_at:public', '025cdd193af17d9f4106699b053e0ebb'),
@@ -723,6 +724,42 @@ begin
     ('idx:public.quotes.quotes_created_by_idx', '3a98c7477e19ef3296b1bcb02431c126'),
     ('idx:public.quotes.quotes_event_id_idx', 'eac7c86deb00fd624371584aeee88d05'),
     ('idx:public.quotes.quotes_pkey', '03c8f2479dfa49d704027c6daa367201'),
+    ('maintain:public.activity:anon', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.activity:authenticated', 'b326b5062b2f0e69046810717534cb09'),
+    ('maintain:public.activity:public', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.activity:service_role', 'b326b5062b2f0e69046810717534cb09'),
+    ('maintain:public.change_revisions:anon', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.change_revisions:authenticated', 'b326b5062b2f0e69046810717534cb09'),
+    ('maintain:public.change_revisions:public', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.change_revisions:service_role', 'b326b5062b2f0e69046810717534cb09'),
+    ('maintain:public.finance_access_grants:anon', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.finance_access_grants:authenticated', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.finance_access_grants:public', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.finance_access_grants:service_role', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.finance_access_log:anon', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.finance_access_log:authenticated', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.finance_access_log:public', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.finance_access_log:service_role', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.invoices:anon', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.invoices:authenticated', 'b326b5062b2f0e69046810717534cb09'),
+    ('maintain:public.invoices:public', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.invoices:service_role', 'b326b5062b2f0e69046810717534cb09'),
+    ('maintain:public.memberships:anon', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.memberships:authenticated', 'b326b5062b2f0e69046810717534cb09'),
+    ('maintain:public.memberships:public', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.memberships:service_role', 'b326b5062b2f0e69046810717534cb09'),
+    ('maintain:public.quote_requests:anon', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.quote_requests:authenticated', 'b326b5062b2f0e69046810717534cb09'),
+    ('maintain:public.quote_requests:public', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.quote_requests:service_role', 'b326b5062b2f0e69046810717534cb09'),
+    ('maintain:public.quote_revisions:anon', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.quote_revisions:authenticated', 'b326b5062b2f0e69046810717534cb09'),
+    ('maintain:public.quote_revisions:public', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.quote_revisions:service_role', 'b326b5062b2f0e69046810717534cb09'),
+    ('maintain:public.quotes:anon', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.quotes:authenticated', 'b326b5062b2f0e69046810717534cb09'),
+    ('maintain:public.quotes:public', '68934a3e9455fa72420237eb05902327'),
+    ('maintain:public.quotes:service_role', 'b326b5062b2f0e69046810717534cb09'),
     ('pol:public.activity.activity_select', 'c789f3838fc9150303bf49e2ef4ad5a8'),
     ('pol:public.change_revisions.change_revisions_select', '658ae9ee5c236c4723a68379939e39c8'),
     ('pol:public.finance_access_grants.finance_access_grants_select', 'f485e699c35864a546a0e2eea33c2226'),
@@ -736,10 +773,10 @@ begin
     ('seq:activity_id_seq:authenticated', 'f4f5ed682ad64e233084702083cbf853'),
     ('seq:activity_id_seq:public', 'a7cff1605702dc2da6939a7ff5d69274'),
     ('seq:activity_id_seq:service_role', 'f4f5ed682ad64e233084702083cbf853'),
-    ('seq:finance_access_log_id_seq:anon', 'f4f5ed682ad64e233084702083cbf853'),
-    ('seq:finance_access_log_id_seq:authenticated', 'f4f5ed682ad64e233084702083cbf853'),
+    ('seq:finance_access_log_id_seq:anon', 'a7cff1605702dc2da6939a7ff5d69274'),
+    ('seq:finance_access_log_id_seq:authenticated', 'a7cff1605702dc2da6939a7ff5d69274'),
     ('seq:finance_access_log_id_seq:public', 'a7cff1605702dc2da6939a7ff5d69274'),
-    ('seq:finance_access_log_id_seq:service_role', 'f4f5ed682ad64e233084702083cbf853'),
+    ('seq:finance_access_log_id_seq:service_role', 'a7cff1605702dc2da6939a7ff5d69274'),
     ('seqdef:public.activity.activity_id_seq', '354b5e2938b464a57b414391db328878'),
     ('seqdef:public.finance_access_log.finance_access_log_id_seq', '354b5e2938b464a57b414391db328878'),
     ('tbl:public.activity', '1022f04918e3050ccfc9d18c3638e9a3'),
@@ -762,11 +799,11 @@ begin
     ('tpriv:public.finance_access_grants:anon', '53038d35c285c7bbe6324becbcd68795'),
     ('tpriv:public.finance_access_grants:authenticated', 'cbe1e6967fb091a4cd7744e9c60ea256'),
     ('tpriv:public.finance_access_grants:public', '53038d35c285c7bbe6324becbcd68795'),
-    ('tpriv:public.finance_access_grants:service_role', '695a26397a7f9eef0dcff098e641c442'),
+    ('tpriv:public.finance_access_grants:service_role', 'cbe1e6967fb091a4cd7744e9c60ea256'),
     ('tpriv:public.finance_access_log:anon', '53038d35c285c7bbe6324becbcd68795'),
     ('tpriv:public.finance_access_log:authenticated', 'cbe1e6967fb091a4cd7744e9c60ea256'),
     ('tpriv:public.finance_access_log:public', '53038d35c285c7bbe6324becbcd68795'),
-    ('tpriv:public.finance_access_log:service_role', '695a26397a7f9eef0dcff098e641c442'),
+    ('tpriv:public.finance_access_log:service_role', 'cbe1e6967fb091a4cd7744e9c60ea256'),
     ('tpriv:public.invoices:anon', '53038d35c285c7bbe6324becbcd68795'),
     ('tpriv:public.invoices:authenticated', 'cbe1e6967fb091a4cd7744e9c60ea256'),
     ('tpriv:public.invoices:public', '53038d35c285c7bbe6324becbcd68795'),
@@ -798,6 +835,7 @@ begin
   ),
   inventory as (
     select k, digest, true as reference from expected
+    where current_setting('server_version_num')::int = 170012 or k not like 'maintain:%'
     union all select k, md5(v), false from rows
   ),
   mismatches as (
@@ -896,6 +934,9 @@ create trigger end_payroll_access before delete on public.memberships
 alter table public.payroll_access_log enable row level security;
 revoke all on public.payroll_access_log from anon, authenticated;
 grant select on public.payroll_access_log to authenticated;
+revoke all on public.payroll_access_grants, public.payroll_access_log from service_role;
+grant select on public.payroll_access_grants, public.payroll_access_log to service_role;
+revoke all on sequence public.payroll_access_log_id_seq from anon, authenticated, service_role;
 create policy payroll_access_log_select on public.payroll_access_log for select to authenticated using (public.is_org_admin(org_id));
 
 -- Admin-only, reason required, never oneself, only for current members. Revoking deletes the grant at once.
