@@ -14,3 +14,7 @@ Task / owner / priority / objective / scope / references / acceptance tests / ap
 
 ## Completion format
 Task / status / changed files / test results / blockers / PR or research link / next action / measured usage if available.
+
+
+## Proposed Codex handoff supplement (effective only with approved AUTONOMY amendment 2)
+Use existing handoff and completion formats. Add agent=Codex, unique task ID, exact pinned base SHA, exact allowed paths, reservation reference, stop status and zero-skip acceptance criteria where applicable. Include `<!-- codex-task:v1 -->` and `<!-- no-claude -->` in tracking comments; neither launches Codex. Owner starts the session manually. Never use the Claude trigger marker. One active implementation reservation across agents initially; no overlapping paths or branch ownership. Report actual tests, skipped tests, failures, changed paths, draft PR head and usage if measured. Stop on scope ambiguity, protected files, quota exhaustion or unknown reservation state. No new spending. Director independently verifies before releasing reservation or assigning dependent work.
