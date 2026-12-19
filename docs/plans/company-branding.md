@@ -102,9 +102,17 @@ Files:
   direct-write negative controls. Compound checks compare booleans in SQL and expect `yes` (MAVS-V1-D4-HARNESS-003,
   after the first PostgreSQL 16.15 run failed only on `true`/`t` formatting); 59 checks. **Not yet accepted at runtime**;
   each run needs separate authorization;
-- `company-branding.seeded-snapshot.sh`: read-only, deterministic snapshots of the #49 `seeded` database (fixed
-  `pg_dump` restrict key, plus per-table row counts and hashes) taken before and after a run. `compare` keeps both and
-  writes a diff if they differ. A runtime run is accepted only if `seeded` is UNCHANGED.
+- `company-branding.seeded-snapshot.sh`: read-only, deterministic, **fail-closed** snapshots of the #49 `seeded`
+  database taken before and after a run (MAVS-V1-D4-HARNESS-004). Each snapshot is four files: the raw dump (comments
+  included, fixed restrict key), the dump with only its `\restrict` lines normalised, per-table row counts and hashes,
+  and a completion marker written last with the hashes of the other three.
+  - `take` checks every step: pg_dump's header and "dump complete" trailer, normalisation that changes nothing else,
+    a well-formed table file. Only then does it publish. On failure or interruption nothing is left under the snapshot
+    names, and the evidence is kept as `seeded.<label>.FAILED-…`.
+  - `compare` accepts only complete snapshots matching their markers. It needs a checked `cmp` and valid SHA-256
+    digests to agree. Exit 0 UNCHANGED, 1 CHANGED (both kept, `seeded.diff` written), 2 refused or error.
+  - One take or compare at a time per directory (a lock); nothing is ever overwritten.
+  - A runtime run is accepted only with `compare` exit 0.
 
 **What the migration adds:**
 

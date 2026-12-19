@@ -1,38 +1,116 @@
 #!/bin/sh
-# Company branding D4: deterministic, comparable snapshots of the #49 harness database "seeded" (MAVS-V1-D4-HARNESS-003),
-# taken before and after an isolation-harness run to show that the run left "seeded" unchanged. Read-only; never the
-# pilot. NOT YET RUN: running it needs separate authorization (it is part of a runtime reservation).
+# Company branding D4: deterministic, comparable, FAIL-CLOSED snapshots of the #49 harness database "seeded"
+# (MAVS-V1-D4-HARNESS-003, hardened by MAVS-V1-D4-HARNESS-004). They are taken before and after an isolation-harness run
+# to show the run left "seeded" unchanged. Read-only; never the pilot. NOT YET RUN: running it needs separate authorization
+# (it is part of a runtime reservation).
 #   sh company-branding.seeded-snapshot.sh take before <dir>     # before the scratch copy is made
 #   sh company-branding.seeded-snapshot.sh take after  <dir>     # after the harness has finished
-#   sh company-branding.seeded-snapshot.sh compare <dir>         # exit 0 UNCHANGED, 1 CHANGED, 2 refused
-# Each snapshot is two files, both kept, never overwritten and never deleted by this script:
-#   seeded.<label>.dump.sql    pg_dump --no-comments with a FIXED \restrict key (pg_dump 16.10+/17.6+ otherwise writes a
-#                              random key on every run, so two dumps of an unchanged database differ); any
-#                              \restrict/\unrestrict line is also normalised, so older or newer pg_dump compare equally;
-#   seeded.<label>.tables.txt  one line per table: schema.table|row count|md5 of its rows in a fixed order.
-# compare reports both, and on any difference writes seeded.diff (unified diffs of both files) beside them.
-# Safety: fixed database "seeded" through the local Unix socket /tmp, port 5499, user postgres, no psqlrc; PG*
-# variables cleared; every session is read-only (default_transaction_read_only=on).
+#   sh company-branding.seeded-snapshot.sh compare <dir>
+# Exit codes: take 0 = complete snapshot published; compare 0 = SEEDED: UNCHANGED, 1 = SEEDED: CHANGED (diff kept);
+# 2 = REFUSED or ERROR (never reported as unchanged or changed); 4 = interrupted.
+# A snapshot <label> is four files, never overwritten and never deleted by this script:
+#   seeded.<label>.raw.sql     pg_dump exactly as written (comments included; fixed \restrict key, MAVS key below);
+#   seeded.<label>.dump.sql    the raw dump with only its \restrict/\unrestrict lines normalised, so dumps from pg_dump
+#                              versions that write a random key on every run (16.10+/17.6+) still compare;
+#   seeded.<label>.tables.txt  one line per table: schema.table|row count|md5 of its rows in a fixed order;
+#   seeded.<label>.complete    written LAST: label, UTC time and the SHA-256 of the other three files.
+# Fail-closed rules:
+#  * take works in a private staging directory; every command's status is checked. The dump must start with pg_dump's
+#    header and end with its "dump complete" trailer. Normalisation may change only the \restrict/\unrestrict lines.
+#    The table file must be non-empty and well-formed. Only then are the files moved into place, the marker last.
+#    On any failure or interruption nothing stays under the snapshot names: the staging directory, plus anything already
+#    moved, is kept as seeded.<label>.FAILED-<time>-<pid> for diagnosis.
+#  * compare accepts only complete snapshots: regular, non-symlink, non-empty files, a valid marker whose hashes match.
+#    Every hash must succeed and be a full 64-hex digest. Equality needs both a checked byte comparison (cmp) and equal
+#    hashes; any disagreement or tool failure is an ERROR.
+#  * one take or compare at a time per directory (an atomic mkdir lock); a second attempt is refused. A lock left by a
+#    killed run is not removed automatically: an operator must inspect it and remove it.
+#  * existing names are refused, including dangling symlinks.
+# Safety: fixed database "seeded" through the local Unix socket /tmp, port 5499, user postgres, no psqlrc. PG* variables
+# are cleared, and every session is read-only (default_transaction_read_only=on).
 set -u
 LC_ALL=C; export LC_ALL
 unset PGHOST PGHOSTADDR PGPORT PGDATABASE PGUSER PGPASSWORD PGPASSFILE PGSERVICE PGSERVICEFILE PGOPTIONS PGSSLMODE \
   PGSSLROOTCERT PGTARGETSESSIONATTRS PGAPPNAME PGCONNECT_TIMEOUT PGARGS PSQLRC
 PGCONNECT_TIMEOUT=5; PGOPTIONS='-c default_transaction_read_only=on'; export PGCONNECT_TIMEOUT PGOPTIONS
 KEY=mavsd4seededsnapshot
+TRAILER='-- PostgreSQL database dump complete'; HEADER='-- PostgreSQL database dump'
+TABLE_LINE='^[^|]+\.[^|]+\|(0\|empty|[1-9][0-9]*\|[0-9a-f]{32})$'
+OUT=; LOCK=; STAGE=; LABEL=; PUBLISHED=; DONE=0
+
 refuse() { echo "REFUSED: $1" >&2; exit 2; }
+die() { echo "ERROR: $1" >&2; exit 2; }
+present() { [ -e "$1" ] || [ -L "$1" ]; }                       # true for any existing name, dangling symlinks included
 dir_ok() { [ -d "$1" ] && [ ! -L "$1" ] || refuse "not a directory (or a symlink): $1"; }
+file_ok() { [ -f "$1" ] && [ ! -L "$1" ] && [ -s "$1" ] || refuse "not a complete snapshot file (missing, empty, symlink or not a regular file): $1"; }
+# hash <file>: sets H to the file's SHA-256, or stops with an ERROR (failed or missing tool, malformed output)
+hash() {
+  H=$(sha256sum < "$1") || die "sha256sum failed for $1"
+  H=${H%%[!0-9a-f]*}
+  [ ${#H} -eq 64 ] || die "sha256sum gave no valid digest for $1"
+}
+# same <a> <b>: sets SAME=yes/no from a checked cmp and checked hashes, which must agree
+same() {
+  cmp -s "$1" "$2"; c=$?
+  hash "$1"; ha=$H; hash "$2"; hb=$H
+  case $c in
+    0) [ "$ha" = "$hb" ] || die "cmp says equal but hashes differ: $1 $2"; SAME=yes ;;
+    1) [ "$ha" != "$hb" ] || die "cmp says different but hashes are equal: $1 $2"; SAME=no ;;
+    *) die "cmp failed ($c): $1 $2" ;;
+  esac
+}
+# dump_ok <file>: pg_dump's header first and its trailer last; after the trailer only "--", blank lines and \unrestrict
+dump_ok() {
+  n=$(grep -c -x -e "$TRAILER" "$1"); [ "$n" = 1 ] || refuse "dump has $n \"dump complete\" trailer lines (need exactly 1): $1"
+  first=$(grep -v -x -e '--' -e '' "$1" | head -n 1); [ "$first" = "$HEADER" ] || refuse "dump does not start with pg_dump's header: $1"
+  last=$(grep -v -x -e '--' -e '' -e '\\unrestrict .*' "$1" | tail -n 1); [ "$last" = "$TRAILER" ] || refuse "dump does not end with pg_dump's trailer (truncated or appended?): $1"
+}
+tables_ok() {
+  file_ok "$1"
+  bad=$(grep -E -c -v -e "$TABLE_LINE" "$1"); st=$?
+  [ "$st" -le 1 ] || die "could not read the table fingerprint: $1"
+  [ "$bad" = 0 ] || refuse "table fingerprint has $bad malformed line(s): $1"
+}
+lock() {
+  OUT=$1; dir_ok "$OUT"
+  mkdir "$OUT/.seeded-snapshot.lock" 2>/dev/null || refuse "another take or compare holds $OUT/.seeded-snapshot.lock (a killed run leaves it: inspect, then remove it by hand)"
+  LOCK="$OUT/.seeded-snapshot.lock"; echo "$$ $(date -u +%FT%TZ) $*" > "$LOCK/owner" || die "could not write the lock owner"
+}
+finish() {
+  rc=$?
+  if [ -n "$STAGE" ] && [ "$DONE" != 1 ]; then
+    for f in $PUBLISHED; do [ -e "$OUT/$f" ] && mv "$OUT/$f" "$STAGE/${f#seeded.$LABEL.}"; done
+    kept="$OUT/seeded.$LABEL.FAILED-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+    if mv "$STAGE" "$kept" 2>/dev/null; then echo "INCOMPLETE: nothing published as seeded.$LABEL; evidence kept in $kept" >&2
+    else echo "INCOMPLETE: nothing published as seeded.$LABEL; evidence left in $STAGE" >&2; fi
+    [ "$rc" = 0 ] && rc=2
+  fi
+  if [ -n "$LOCK" ]; then rm -f "$LOCK/owner"; rmdir "$LOCK" 2>/dev/null; fi
+  exit "$rc"
+}
+trap finish EXIT
+trap 'echo "INTERRUPTED" >&2; exit 4' HUP INT TERM
 
 take() {
-  label=$1; out=$2; dir_ok "$out"
-  case "$label" in before|after) ;; *) refuse "label must be before or after, got: $label" ;; esac
-  d="$out/seeded.$label.dump.sql"; t="$out/seeded.$label.tables.txt"
-  [ -e "$d" ] || [ -e "$t" ] && refuse "a $label snapshot already exists in $out (kept; not overwritten)"
-  pg_dump -h /tmp -p 5499 -U postgres -d seeded --no-comments --restrict-key="$KEY" > "$d.part" 2> "$out/seeded.$label.err" \
-    || refuse "pg_dump failed (see $out/seeded.$label.err)"
-  sed -e "s/^\\\\restrict .*/\\\\restrict (normalised)/" -e "s/^\\\\unrestrict .*/\\\\unrestrict (normalised)/" "$d.part" > "$d" \
-    && rm -f "$d.part"
-  psql -X -h /tmp -p 5499 -U postgres -d seeded -At -v ON_ERROR_STOP=1 > "$t" 2>> "$out/seeded.$label.err" <<'SQL' \
-    || refuse "table fingerprint failed (see $out/seeded.$label.err)"
+  LABEL=$1
+  case "$LABEL" in before|after) ;; *) refuse "label must be before or after, got: $LABEL" ;; esac
+  lock "$2" take "$LABEL"
+  for k in raw.sql dump.sql tables.txt complete; do present "$OUT/seeded.$LABEL.$k" && refuse "seeded.$LABEL.$k already exists in $OUT (kept; not overwritten)"; done
+  STAGE=$(mktemp -d "$OUT/.staging-$LABEL-XXXXXX") && [ -d "$STAGE" ] || die "could not create a staging directory"
+  pg_dump -h /tmp -p 5499 -U postgres -d seeded --restrict-key="$KEY" > "$STAGE/raw.sql" 2> "$STAGE/pg_dump.err" \
+    || die "pg_dump failed (see $STAGE/pg_dump.err)"
+  file_ok "$STAGE/raw.sql"; dump_ok "$STAGE/raw.sql"
+  sed -e 's/^\\restrict .*/\\restrict (normalised)/' -e 's/^\\unrestrict .*/\\unrestrict (normalised)/' "$STAGE/raw.sql" > "$STAGE/dump.sql" \
+    || die "normalisation (sed) failed"
+  file_ok "$STAGE/dump.sql"; dump_ok "$STAGE/dump.sql"
+  a=$(wc -l < "$STAGE/raw.sql") && b=$(wc -l < "$STAGE/dump.sql") || die "could not count lines"
+  [ "$a" = "$b" ] || refuse "normalisation changed the line count ($a -> $b)"
+  grep -v -e '^\\restrict ' -e '^\\unrestrict ' "$STAGE/raw.sql" > "$STAGE/.raw.rest"; [ $? -le 1 ] || die "grep failed"
+  grep -v -e '^\\restrict ' -e '^\\unrestrict ' "$STAGE/dump.sql" > "$STAGE/.dump.rest"; [ $? -le 1 ] || die "grep failed"
+  same "$STAGE/.raw.rest" "$STAGE/.dump.rest"; [ "$SAME" = yes ] || refuse "normalisation changed lines other than \\restrict/\\unrestrict"
+  rm -f "$STAGE/.raw.rest" "$STAGE/.dump.rest"
+  psql -X -h /tmp -p 5499 -U postgres -d seeded -At -v ON_ERROR_STOP=1 > "$STAGE/tables.txt" 2> "$STAGE/psql.err" <<'SQL' \
+    || die "table fingerprint failed (see $STAGE/psql.err)"
 select format('select %L || ''|'' || count(*) || ''|'' || coalesce(md5(string_agg(t::text, E''\n'' order by t::text)), ''empty'') from %I.%I t',
               n.nspname || '.' || c.relname, n.nspname, c.relname)
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -40,22 +118,52 @@ where c.relkind in ('r', 'p') and n.nspname not in ('pg_catalog', 'information_s
 order by n.nspname, c.relname
 \gexec
 SQL
-  [ -s "$t" ] || refuse "empty table fingerprint"
-  echo "SNAPSHOT $label: dump $(sha256sum < "$d" | cut -c1-64), tables $(sha256sum < "$t" | cut -c1-64) ($(wc -l < "$t" | tr -d ' ') tables)"
+  tables_ok "$STAGE/tables.txt"
+  hash "$STAGE/raw.sql"; hr=$H; hash "$STAGE/dump.sql"; hd=$H; hash "$STAGE/tables.txt"; ht=$H
+  printf 'label %s\ntime %s\nraw %s\ndump %s\ntables %s\n' "$LABEL" "$(date -u +%FT%TZ)" "$hr" "$hd" "$ht" > "$STAGE/complete" \
+    && [ -s "$STAGE/complete" ] || die "could not write the completion marker"
+  for k in raw.sql dump.sql tables.txt complete; do                        # the marker is moved last
+    PUBLISHED="$PUBLISHED seeded.$LABEL.$k"                               # recorded first: an interrupt during the
+    mv "$STAGE/$k" "$OUT/seeded.$LABEL.$k" || die "could not publish seeded.$LABEL.$k"   # move still takes it back
+  done
+  DONE=1
+  rm -f "$STAGE/pg_dump.err" "$STAGE/psql.err"; rmdir "$STAGE" 2>/dev/null; STAGE=
+  echo "SNAPSHOT $LABEL: raw $hr, dump $hd, tables $ht ($(wc -l < "$OUT/seeded.$LABEL.tables.txt" | tr -d ' ') tables)"
+}
+
+# check <label>: every file complete and matching its marker
+check() {
+  l=$1
+  for k in raw.sql dump.sql tables.txt complete; do file_ok "$OUT/seeded.$l.$k"; done
+  m="$OUT/seeded.$l.complete"
+  [ "$(wc -l < "$m" | tr -d ' ')" = 5 ] && [ "$(sed -n 1p "$m")" = "label $l" ] || refuse "malformed completion marker: $m"
+  for k in raw dump tables; do
+    want=$(sed -n "s/^$k \([0-9a-f]\{64\}\)\$/\1/p" "$m")
+    [ ${#want} -eq 64 ] || refuse "completion marker has no valid $k hash: $m"
+    case $k in raw|dump) f="$OUT/seeded.$l.$k.sql" ;; tables) f="$OUT/seeded.$l.tables.txt" ;; esac
+    hash "$f"; [ "$H" = "$want" ] || refuse "$f does not match its completion marker (changed after capture?)"
+  done
+  dump_ok "$OUT/seeded.$l.raw.sql"; dump_ok "$OUT/seeded.$l.dump.sql"; tables_ok "$OUT/seeded.$l.tables.txt"
 }
 
 compare() {
-  out=$1; dir_ok "$out"
-  for l in before after; do for k in dump.sql tables.txt; do [ -f "$out/seeded.$l.$k" ] || refuse "missing seeded.$l.$k in $out"; done; done
+  lock "$1" compare
+  check before; check after
   changed=0
   for k in dump.sql tables.txt; do
-    a=$(sha256sum < "$out/seeded.before.$k" | cut -c1-64); b=$(sha256sum < "$out/seeded.after.$k" | cut -c1-64)
-    if [ "$a" = "$b" ]; then echo "SAME    $k $a"; else echo "DIFFERS $k before $a after $b"; changed=1; fi
+    same "$OUT/seeded.before.$k" "$OUT/seeded.after.$k"
+    hash "$OUT/seeded.before.$k"; a=$H; hash "$OUT/seeded.after.$k"; b=$H
+    if [ "$SAME" = yes ]; then echo "SAME    $k $a"; else echo "DIFFERS $k before $a after $b"; changed=1; fi
   done
   if [ "$changed" = 0 ]; then echo "SEEDED: UNCHANGED"; exit 0; fi
-  [ -e "$out/seeded.diff" ] && refuse "seeded.diff already exists in $out (kept; not overwritten)"
-  { diff -u "$out/seeded.before.tables.txt" "$out/seeded.after.tables.txt"; diff -u "$out/seeded.before.dump.sql" "$out/seeded.after.dump.sql"; } > "$out/seeded.diff"
-  echo "SEEDED: CHANGED (both snapshots kept; differences in $out/seeded.diff)"; exit 1
+  present "$OUT/seeded.diff" && refuse "seeded.diff already exists in $OUT (kept; not overwritten)"
+  present "$OUT/.seeded.diff.part" && refuse ".seeded.diff.part already exists in $OUT"
+  diff -u "$OUT/seeded.before.tables.txt" "$OUT/seeded.after.tables.txt" > "$OUT/.seeded.diff.part"; d1=$?
+  diff -u "$OUT/seeded.before.dump.sql" "$OUT/seeded.after.dump.sql" >> "$OUT/.seeded.diff.part"; d2=$?
+  [ "$d1" -le 1 ] && [ "$d2" -le 1 ] || die "diff failed ($d1/$d2); partial output left in $OUT/.seeded.diff.part"
+  [ -s "$OUT/.seeded.diff.part" ] || die "differences found but the diff is empty"
+  mv "$OUT/.seeded.diff.part" "$OUT/seeded.diff" || die "could not publish seeded.diff"
+  echo "SEEDED: CHANGED (both snapshots kept; differences in $OUT/seeded.diff)"; exit 1
 }
 
 case "${1:-}" in
