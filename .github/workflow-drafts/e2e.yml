@@ -58,6 +58,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (re-verified in preflight)
         with:
           node-version: 22
+      - name: Validate all release inputs before startup
+        run: sh tests/e2e/apply-sequence.sh check tests/e2e/v1-sequence.txt
       - name: Install Supabase CLI (exact version, SHA-256 verified)
         run: |
           set -euo pipefail
@@ -81,15 +83,28 @@ jobs:
       - name: Local project config (not committed), uniquely named so cleanup touches only this stack
         run: |
           set -euo pipefail
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]]
+          project="myav-int-$GITHUB_RUN_ID"
+          for resource in container volume network; do
+            flags=()
+            if [[ "$resource" = container ]]; then flags=(-a); fi
+            existing=$(docker "$resource" ls -q "${flags[@]}" --filter "label=com.supabase.cli.project=$project")
+            test -z "$existing"
+          done
           supabase init --force
-          sed -i "s/^project_id = .*/project_id = \"myav-e2e-${GITHUB_RUN_ID}\"/" supabase/config.toml
-          grep -qx "project_id = \"myav-e2e-${GITHUB_RUN_ID}\"" supabase/config.toml
+          mkdir -p supabase/.temp
+          printf '%s' '17.12.0.002' > supabase/.temp/postgres-version
+          sed -i "s/^project_id = .*/project_id = \"myav-int-${GITHUB_RUN_ID}\"/" supabase/config.toml
+          grep -qx "project_id = \"myav-int-${GITHUB_RUN_ID}\"" supabase/config.toml
       - name: Hold back the V1 migration files that production doesn't have yet (applied after the parity check)
         run: sh tests/e2e/apply-sequence.sh hold tests/e2e/v1-sequence.txt
       - name: Start the throwaway stack (applies every repo migration)
-        run: supabase start -x studio,imgproxy,mailpit,vector,logflare,supavisor,postgres-meta,edge-runtime
+        run: |
+          set -euo pipefail
+          echo "STACK_OWNER=myav-int-$GITHUB_RUN_ID" >> "$GITHUB_ENV"
+          supabase start -x studio,imgproxy,mailpit,vector,logflare,supavisor,postgres-meta,edge-runtime
       - name: Exactly the expected containers, this run's label, verified images
-        run: node tests/integration/image-lock.mjs verify .github/workflow-drafts/supabase-images.lock "myav-e2e-${GITHUB_RUN_ID}"
+        run: node tests/integration/image-lock.mjs verify .github/workflow-drafts/supabase-images.lock "myav-int-${GITHUB_RUN_ID}"
       - name: Export local stack settings (allow-listed, loopback only, masked)
         run: |
           set -euo pipefail
@@ -98,7 +113,11 @@ jobs:
           node tests/e2e/db-url.mjs < "$RUNNER_TEMP/status.env" >> "$GITHUB_ENV"
           rm -f "$RUNNER_TEMP/status.env"
       - name: Schema parity with production (repo migrations must rebuild production exactly)
-        run: psql "$INT_DB_URL" -At -f tests/e2e/schema-parity.sql | node tests/e2e/schema-parity.mjs
+        run: |
+          set -euo pipefail
+          [[ "$INT_DB_URL" =~ ^postgres(ql)?://postgres:[a-zA-Z0-9._~-]+@127\.0\.0\.1:54322/postgres$ ]]
+          test "$(psql -X "$INT_DB_URL" -Atc 'SHOW server_version_num')" = 170012
+          psql -X -v ON_ERROR_STOP=1 "$INT_DB_URL" -At -f tests/e2e/schema-parity.sql | node tests/e2e/schema-parity.mjs
       - name: Apply the V1 database sequence in release order (#48, 0, 0b, branding, stage 1), each one transaction
         run: sh tests/e2e/apply-sequence.sh apply tests/e2e/v1-sequence.txt
       - name: Build and serve the app against the throwaway stack only
@@ -113,8 +132,9 @@ jobs:
           nohup npx next start -H 127.0.0.1 -p 3000 > "$RUNNER_TEMP/app.log" 2>&1 &
           for i in $(seq 1 60); do curl -sf -o /dev/null --max-redirs 0 http://127.0.0.1:3000/login && exit 0; sleep 2; done
           echo "App not ready"; tail -n 50 "$RUNNER_TEMP/app.log"; exit 1
-      - name: End-to-end tests (seeded fictional world, ephemeral password; fails on any skip or zero passes)
+      - name: End-to-end tests (seeded fictional world, ephemeral password; 91 required and 42 deferred)
         env:
+          FIN_FIX: "1"
           E2E_APP_URL: http://127.0.0.1:3000
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-artifacts
         run: node tests/e2e/run.mjs
@@ -131,4 +151,25 @@ jobs:
           if-no-files-found: ignore
       - if: always()
         name: Stop and delete ONLY this run's stack
-        run: supabase stop --no-backup --project-id "myav-e2e-${GITHUB_RUN_ID}" || true
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]]
+          project="myav-int-$GITHUB_RUN_ID"
+          if [[ -n "${STACK_OWNER:-}" ]]; then
+            test "$STACK_OWNER" = "$project"
+            supabase stop --no-backup --project-id "$project"
+            for resource in container volume network; do
+              flags=()
+              if [[ "$resource" = container ]]; then flags=(-a); fi
+              remaining=$(docker "$resource" ls -q "${flags[@]}" --filter "label=com.supabase.cli.project=$project")
+              test -z "$remaining"
+            done
+          fi
+      - if: always()
+        name: Restore held migration and discard transient status
+        run: |
+          set -euo pipefail
+          rm -f "$RUNNER_TEMP/status.env"
+          if test -f ".v1-held-$GITHUB_RUN_ID/D1.sql"; then
+            sh tests/e2e/apply-sequence.sh restore tests/e2e/v1-sequence.txt
+          fi

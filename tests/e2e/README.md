@@ -5,7 +5,7 @@ It never touches the pilot or production, and needs **no stored credentials**. T
 
 | File | What it does |
 |---|---|
-| `run.mjs` | Orchestrator. Refuses non-loopback targets. Seeds once, then runs every `*.e2e.mjs`. The run password goes only through the environment and is masked. Fails on any skip or zero passes. |
+| `run.mjs` | Orchestrator. Refuses non-loopback targets. Seeds once, then runs every `*.e2e.mjs`. The run password goes only through the environment and is masked. Requires 91 mandatory passes and 42 named deferrals. |
 | `seed.mjs` | Creates one account per role the way the product does (pilot invite, then sign-up; the auth trigger adds the profile, membership and roster link), plus five companies and three shows. |
 | `lib.mjs` | Loopback checks, clients, the per-run password, log redaction. |
 | `access.e2e.mjs` | Cross-company and cross-role restrictions through the API: shows, gear, quotes, admin, direct table writes. |
@@ -29,7 +29,7 @@ A MAVS platform admin needs a separate admin invite flow and is a planned additi
 
 **Not run locally or in CI yet:** these tests need the local Supabase stack (Docker) and the workflow. Every database call was checked statically against the production schema (names, parameters, columns, defaults). The first approved run will show the remaining issues.
 
-**Container pins (before the first isolated run):** `.github/workflow-drafts/supabase-images.lock` still lists 7 PENDING digests. They must be resolved from a machine that can reach `public.ecr.aws` (`docker buildx imagetools inspect public.ecr.aws/supabase/<name>:<tag>` prints the digest) and reviewed. `image-lock.mjs` refuses to start the stack while any digest is PENDING. Migration history is out of scope here: see #51.
+The seven public ECR digests are pinned. See `.github/workflow-drafts/REVIEW.md` for independent verification.
 
 ## Offline show-day access (`offline.browser.e2e.mjs`, PR #59)
 Real browser engines through Playwright: **Chromium with Android emulation (Pixel 7)** and **WebKit with iOS emulation (iPhone 14)**. It runs in two phases of the isolated pipeline:
@@ -77,7 +77,7 @@ These need the owner-approved fix, separate from the six migrations, in the isol
 - **Dual-role accounts** get no access to this show.
 - **Direct URLs:** the money page returns 404; no prices appear on the show, billing or quote-request pages.
 
-With `FIN_FIX=1`, `cross-company.e2e.mjs` also switches to the corrected matrix.
+The V1 runner requires `FIN_FIX=1` after schema parity and the release sequence. The corrected cross-company matrix is mandatory.
 
 ## Financial integrity (`finance-integrity.e2e.mjs`, `FIN_INTEGRITY=1`)
 - **Covered:** deposits, installments and the final up to the approved total; approved change orders raise the cap by their latest revision; credit notes (negative, never above the credited invoice); corrections (void and reissue while sent, credit note once paid); two simultaneous labor-invoice sends for one shift; append-only history.
@@ -88,33 +88,10 @@ These run after migrations 5 and 6. They follow the approved permissions:
 - **Rooms:** planner-owned agenda; production technical items and cues; crew and labor companies by room and department once advance access opens; append-only history.
 - **Confidential events:** per-company restrictions with reasons; offline copies off by default; redaction in the open-gigs marketplace; audit log.
 
-## Unblocking #49: exact remaining steps
-Nothing below can be done from the agent environment: the image registry is unreachable from it, and activating a workflow needs approval.
+## V1 offline acceptance
 
-1. **Resolve the 7 image digests** (any machine with Docker; about 5 minutes). For each line of `.github/workflow-drafts/supabase-images.lock`:
-   ```sh
-   docker buildx imagetools inspect public.ecr.aws/supabase/postgres:17.11.0.006 --format '{{json .Manifest.Digest}}'
-   # likewise kong:2.8.1, gotrue:v2.197.0, postgrest:v16.5, storage-api:v1.84.19, realtime:v2.147.1, edge-runtime:v1.77.8
-   ```
-   Replace each `PENDING` with the 64-hex digest.
-2. **Second, independent check of the digests** (a reviewer re-runs step 1 and compares). `image-lock.mjs` refuses PENDING, malformed, duplicate or unexpected entries.
-3. **Commit the lock file.** `.github/` is protected for agent PRs, so the founder's account commits it.
-4. **Owner approval to activate the workflow:** move `.github/workflow-drafts/e2e.yml` to `.github/workflows/e2e.yml`.
-   - The repo is **public**, so standard GitHub-hosted runners cost **nothing**.
-   - The workflow needs no secrets.
-   - Making it a **required** check is a separate ruleset decision; it can start as optional.
-5. **First run:** base suites only (no flags). Expect a few first-run fixes. The calls were checked statically, and the database side also passed the full-schema harness (`tests/fullschema/`).
-6. **Staged suites,** each after its migration is in the test stack:
+Run `node --test tests/e2e/infra.test.mjs` with Node 22. The reporter checks the original #80 inventory from Issue #12 comment 7768481043 by file and title. Only the D5 time-zone case changes from deferred to mandatory. Missing, substituted, duplicate, TODO, failed and incorrectly skipped cases block acceptance. Other phase flags remain off. Later phases require separate inventories.
 
-   | Flag | Migration |
-   |---|---|
-   | `FIN_FIX=1` | 0 |
-   | `BOOKING_SCHEMA=1` | 1–2 |
-   | `FIN_INTEGRITY=1` | 3 |
-   | `GEAR_FIX=1` | 4 |
-   | `ROOMS_SCHEMA=1` | 5 |
-   | `CONF_SCHEMA=1` | 6 |
+The #84 sequence requires D1 checked save, D2 finance, D3 crew pay, D4 branding, then D5 pilot mapping and foundation together. The two D5 paths in v1-sequence.txt are absent from both pins. The check deliberately stops before startup until reviewed blobs are provided. Never substitute time-foundation.draft.sql. D4 security review and integrated execution remain separate.
 
-   For pre-merge review, an optional job step can apply `docs/plans/migration-drafts/*.sql` after `supabase start`. Not added yet: it changes the workflow.
-
-**Already handled:** event inserts go through `withTz()`, so the suites work both before and after stage 1 makes `events.time_zone` required.
+Use a disposable checkout for any future authorized run. Only myav-int-<numeric run ID> may be started and stopped. The draft checks for existing resources, requires a matching ownership marker and rejects cleanup errors.

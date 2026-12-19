@@ -30,7 +30,7 @@ jobs:
           set -euo pipefail
           ACCEPT='application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json'
           fail=0
-          for ref in postgres:17.11.0.006 kong:2.8.1 gotrue:v2.197.0 postgrest:v16.5 storage-api:v1.84.19 realtime:v2.147.1 edge-runtime:v1.77.8; do
+          for ref in postgres:17.12.0.002 kong:2.8.1 gotrue:v2.197.0 postgrest:v16.5 storage-api:v1.84.19 realtime:v2.147.1 edge-runtime:v1.77.8; do
             name=${ref%%:*}; tag=${ref#*:}
             a=$(docker buildx imagetools inspect "public.ecr.aws/supabase/$ref" --format '{{json .Manifest.Digest}}' | tr -d '"')
             tok=$(curl -fsS --proto '=https' "https://public.ecr.aws/token/?scope=repository:supabase/$name:pull" | sed -E 's/.*"token":"([^"]+)".*/\1/')
