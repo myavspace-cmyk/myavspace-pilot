@@ -1,0 +1,21 @@
+/* Production company pages (Production Company Experience, phase 2). Scoped to <main class="pd">, set by Shell for
+   production staff only. Colors stay the company theme's (--pri, --onpri, --card, --panel, --line, --ink, --mut): no
+   global theme change. Adds consistent 4px corners, headings, readable links, focus outlines and error states. */
+.pd{--pd-r:4px}
+.pd .box,.pd .empty,.pd .flash,.pd .chip,.pd .btn,.pd .stat,.pd .req,.pd .seg,.pd .seg a,.pd .tabs a,.pd input,.pd select,.pd textarea,
+.pd .evcard,.pd .app-row,.pd .hrow,.pd .pc-cell,.pd .pc-ev,.pd .calrow,.pd .acct-sum,.pd details.box,.pd .kv,.pd .sim-note,.pd .note,.pd .post,.pd .gig,.pd table,.pd fieldset{border-radius:var(--pd-r)!important}
+.pd .head h1,.pd .box>.bh h2,.pd section.box>h2{font-family:Merriweather,Georgia,serif}
+.pd .head h1{font-weight:900}
+.pd .bh{flex-wrap:wrap;row-gap:6px}
+/* Rows and buttons that are links read as text, not browser-blue underlines; hover and focus show the company color. */
+.pd a.hrow,.pd a.app-row,.pd a.btn:not(.pri),.pd a.evcard,.pd a.acct-sum{color:var(--ink);text-decoration:none}
+.pd a.hrow:hover b,.pd a.app-row:hover b,.pd a.evcard:hover h3{color:var(--pri);text-decoration:underline}
+.pd a.btn:not(.pri):hover{border-color:var(--pri);color:var(--pri)}
+:where(.pd) a:where(:not(.btn,.hrow,.app-row,.evcard,.acct-sum)){color:var(--pri)}
+.pd .tabs a.on{background:var(--pri);border-color:var(--pri);color:var(--onpri,#fff)}
+.pd .tabs a:not(.on):hover{border-color:var(--pri);color:var(--pri)}
+.pd a:focus-visible,.pd button:focus-visible,.pd summary:focus-visible,.pd input:focus-visible,.pd select:focus-visible,.pd textarea:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.pd .flash.err{border-left:4px solid currentColor}
+.pd table th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.pd .hrow>span:first-child,.pd .app-row>div{min-width:0;overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){.pd *{transition:none!important}}

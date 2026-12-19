@@ -4,6 +4,6 @@
 
 History was repaired on Dec 4, 2026: the six Master AV Position Directory changes (`av_*`) had been run directly and were recorded afterwards as versions 20261202050000 to 20261202055000, without re-running them.
 
-`20261204050000_security_and_fk_indexes.sql` is written but not yet applied.
+`20261204121908_security_and_fk_indexes.sql` is written but not yet applied.
 
 Pilot seed data (fictional): five companies (Harbor & Pine Events, Brightline Productions, MAVS Ventures, Coastline Crew Co, Summit Ridge Events), two shows (Northwind Partner Summit, Cedar Point Gala), and six test accounts on example.com addresses. Test account passwords are not stored in this repo. `seed-av-directory.sql` and `seed-av-links.sql` load the position directory data.

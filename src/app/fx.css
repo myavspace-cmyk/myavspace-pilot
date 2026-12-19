@@ -2,9 +2,9 @@
    Applied only when the page wraps its content in .fx (independent freelancers, the same gate as the freelancer home).
    Brand purple #8208C9 (dark-mode text #c48af0) with the app's theme variables; 4px corners; visible keyboard focus.
    Layout, data and actions are unchanged: this file only restyles what the pages already render. */
-.fx{--fx-p:#8208C9;--fx-p-h:#6e07ab;--fx-p-ink:#8208C9;--fx-p-soft:color-mix(in srgb,#8208C9 9%,transparent);--fx-r:4px}
-html:root[data-app-theme=dark] .fx{--fx-p-ink:#c48af0;--fx-p-soft:color-mix(in srgb,#8208C9 22%,transparent)}
-@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]) .fx{--fx-p-ink:#c48af0;--fx-p-soft:color-mix(in srgb,#8208C9 22%,transparent)}}
+.fx{--fx-p:var(--brand);--fx-p-h:#6e07ab;--fx-p-ink:var(--brand-ink);--fx-p-soft:color-mix(in srgb,var(--brand) 9%,transparent);--fx-r:4px}
+html:root[data-app-theme=dark] .fx{--fx-p-ink:#c48af0;--fx-p-soft:color-mix(in srgb,var(--brand) 22%,transparent)}
+@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]) .fx{--fx-p-ink:#c48af0;--fx-p-soft:color-mix(in srgb,var(--brand) 22%,transparent)}}
 
 .fx .head h1{font-family:Merriweather,Georgia,serif;font-weight:900}
 .fx .box,.fx .empty,.fx .flash,.fx .chip,.fx .btn,.fx .stat,.fx .req,.fx .seg,.fx .seg a,.fx input,.fx select,.fx textarea,

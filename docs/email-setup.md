@@ -53,4 +53,4 @@ Waiting emails older than their limit (3 days for work emails, 20 hours for remi
 ## Changing or removing
 - Edit subjects and text at MAVS Admin > Email. Security, service and transaction emails can't be switched off; reminders and announcements can.
 - To stop all sending at once: "Turn email off" on the same page. Emails then wait in the queue.
-- Rollback SQL: `supabase/rollback/20261208180000_email_notifications_rollback.sql` (run by hand; it drops objects).
+- Rollback SQL: `supabase/rollback/20261208161342_email_notifications_rollback.sql` (run by hand; it drops objects).

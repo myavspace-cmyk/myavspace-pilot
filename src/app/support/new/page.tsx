@@ -1,3 +1,5 @@
+import { companyStaff } from "@/lib/company-scope";
+import { showFreelancerHome } from "@/lib/freelancer-home";
 import Link from "next/link";
 import Shell from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -12,7 +14,7 @@ export default async function NewTicket({ searchParams }: { searchParams: Promis
   const type = sp.type && TARGET[sp.type] && sp.id && /^[0-9a-f-]{36}$/i.test(sp.id) ? sp.type : "";
   const back = `/support/new?${new URLSearchParams(Object.entries({ kind, type, id: type ? sp.id ?? "" : "" }).filter(([, x]) => x) as [string, string][])}`;
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/support" title="Support">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} fx={showFreelancerHome(s)} active="/support" title="Support">
       <div className="head"><div><h1>{kind === "report" && type ? `Report this ${TARGET[type]}` : kind === "appeal" && type ? `Appeal: your ${TARGET[type]}` : "New request"}</h1>
         <p className="sub">{type ? `We'll attach the ${TARGET[type]} you came from, so moderators can see exactly what you mean.` : "Tell us what's going on."}</p></div>
         <Link className="btn sm" href="/support">My requests</Link></div>

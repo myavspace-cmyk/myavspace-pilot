@@ -1,3 +1,4 @@
+import { companyStaff } from "@/lib/company-scope";
 import { loadPeoplePro, underName } from "@/lib/positions";
 import EvalBadge from "@/app/EvalBadge";
 import Link from "next/link";
@@ -5,12 +6,14 @@ import Shell, { Avatar } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { addToRoster } from "./actions";
+import { denyInhouseTech } from "@/lib/office-guard";
 
 type Hit = { user_id: string; full_name: string; role_title: string | null; city: string | null; skills: string[]; bio: string | null; on_my_roster: boolean };
 
 export default async function Find({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireUser();
+  await denyInhouseTech(s);
   const m = s.memberships[0];
   const allowed = m && (m.orgs.kind === "labor" || m.orgs.kind === "production");
   const canAdd = m?.orgs.kind === "labor" && m.role === "admin";
@@ -19,7 +22,7 @@ export default async function Find({ searchParams }: { searchParams: Promise<Rec
   const hits = (data ?? []) as Hit[];
   const pro = await loadPeoplePro(s.supabase, hits.map((h) => h.user_id));
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/find" title="Find freelancers">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/find" title="Find freelancers">
       <div className="head"><div><h1>Find freelancers</h1><p className="sub">Freelancers who chose to be findable. Contact details stay private until they&apos;re booked.</p></div></div>
       <Flash msg={sp.msg} err={sp.err ?? (error ? error.message : undefined)} />
       {!allowed ? <div className="empty">Freelancer search is for production and labor companies.</div> : <>
