@@ -109,7 +109,7 @@ test("every connection: local socket, fixed port and user, the validated name, n
 test("failed checks give a nonzero exit (every answer wrong)", () => {
   const dir = sandbox(), r = run(dir, [GOOD, MIG, RB]);
   assert.equal(r.code, 1);
-  assert.match(r.out, /^RESULT: FAIL pass=0 fail=58 expected=58$/m);
+  assert.match(r.out, /^RESULT: FAIL pass=0 fail=59 expected=59$/m);
   assert.doesNotMatch(r.out, /MISSING/);
 });
 
@@ -117,12 +117,12 @@ test("exit 0 only when all EXPECTED checks pass; a missing check is a failure", 
   const dir = sandbox();
   const all = run(dir, [GOOD, MIG, RB], {}, variant(ALWAYS_PASS));
   assert.equal(all.code, 0, all.out.slice(-300));
-  assert.match(all.out, /^RESULT: PASS pass=58 fail=0 expected=58$/m, "EXPECTED matches the checks in the script");
+  assert.match(all.out, /^RESULT: PASS pass=59 fail=0 expected=59$/m, "EXPECTED matches the checks in the script");
   const lines = all.out.split("\n").filter((l) => l.startsWith("PASS ")).length;
-  assert.equal(lines, 58);
+  assert.equal(lines, 59);
   for (const [why, cut] of [["one check removed", (s) => s.replace(/^chk "orgs unchanged throughout".*\n/m, "")], ["a loop shortened", (s) => s.replace('for r in anon authenticated service_role; do', "for r in anon authenticated; do")]]) {
     const r = run(dir, [GOOD, MIG, RB], {}, variant((s) => cut(ALWAYS_PASS(s))));
-    assert.equal(r.code, 1, why); assert.match(r.out, /^RESULT: FAIL pass=5[67] fail=0 expected=58$/m, why); assert.match(r.out, /^MISSING: [12] check\(s\) did not run$/m, why);
+    assert.equal(r.code, 1, why); assert.match(r.out, /^RESULT: FAIL pass=5[78] fail=0 expected=59$/m, why); assert.match(r.out, /^MISSING: [12] check\(s\) did not run$/m, why);
   }
 });
 
@@ -144,7 +144,7 @@ test("an interrupted run exits 4 and reports where it stopped", async () => {
   await new Promise((r) => setTimeout(r, 1500));
   process.kill(-child.pid, "SIGTERM");
   const code = await new Promise((r) => child.on("exit", (c, sig) => r(c ?? sig)));
-  assert.equal(code, 4); assert.match(out, /ABORTED: interrupted after pass=0 fail=0 expected=58/);
+  assert.equal(code, 4); assert.match(out, /ABORTED: interrupted after pass=0 fail=0 expected=59/);
 });
 
 test("the harness script itself: POSIX sh syntax, strict mode, no other way to a database", () => {
@@ -268,3 +268,39 @@ test("mutation tests: removing any of the four new safeguards is caught", () => 
   assert.notDeepEqual(r.leftover, [], "without the EXIT trap the copies are left behind");
 });
 
+
+// ---- MAVS-V1-D4-HARNESS-003: booleans compared in SQL; retained data and switch-off checked separately ----
+// Runtime run MAVS-V1-D4-RUNTIME-001 (PostgreSQL 16.15) failed three checks only because a boolean joined to text with ||
+// reads 'true'/'false' while the regexes expected psql's t/f display. This fake answers like a real server would for
+// those queries, to show the new checks accept only the explicit 'yes' and reject the old outputs.
+const NEW_CHECKS = ["settings carry no pixels", "cleared row is consistent", "re-apply kept every branding row", "re-apply leaves branding off"];
+function answering(answer) {
+  const dir = sandbox();
+  writeFileSync(join(dir, "bin/psql"), FAKE.replace('[ -f "$d/hang" ] && exec sleep 30', `case "$*" in *"then 'yes'"*) cat "$d/answer" ;; esac\n[ -f "$d/hang" ] && exec sleep 30`));
+  writeFileSync(join(dir, "answer"), answer);
+  return run(dir, [GOOD, MIG, RB]);
+}
+test("the three corrected checks and the split one pass on 'yes' only, and are the only checks that ask for it", () => {
+  const ok = answering("yes\n");
+  assert.equal(ok.code, 1, "the rest still fail against the fake");
+  assert.deepEqual(ok.out.split("\n").filter((l) => l.startsWith("PASS ")).map((l) => l.slice(5)), NEW_CHECKS);
+  assert.match(ok.out, /^RESULT: FAIL pass=4 fail=55 expected=59$/m);
+  for (const old of ["true 2\n", "true v3\n", "f8df7502dd878a9261d81c15de1641b9 false\n", "t\n", "true\n", "no: has_logo false v2\n", "yes extra\n", ""]) {
+    const r = answering(old);
+    assert.match(r.out, /^RESULT: FAIL pass=0 fail=59 expected=59$/m, JSON.stringify(old));
+  }
+});
+test("no check expects a boolean joined to text; the comparisons are explicit and guarded", () => {
+  const s = readFileSync(H, "utf8");
+  const chks = s.split("\n").map((l) => l.trim()).filter((l) => l.startsWith("chk \""));
+  assert.ok(chks.length >= 40, `found ${chks.length} chk lines`);
+  for (const l of chks) assert.doesNotMatch(l.split('" "')[1] ?? "", /^\^[tf] |[^|] [tf]\$$|^\^t v/, l.slice(0, 80));
+  for (const name of NEW_CHECKS) assert.match(s, new RegExp(`^chk "${name}" "\\^yes\\$" `, "m"), name);
+  assert.match(s, /then 'yes' else 'no: has_logo ' \|\| coalesce\(has_logo::text, 'null'\)/, "has_logo compared with is true");
+  assert.match(s, /case when has_logo is true and logo_version = 2 then 'yes'/);
+  assert.match(s, /case when logo_rgba is null and logo_width is null and logo_height is null and logo_version = 3 then 'yes'/);
+  assert.match(s, /case when '\$rows' ~ '\^\[0-9a-f\]\{32\}\$' and m = '\$rows' then 'yes'/, "data kept: md5 equal and the saved md5 is real");
+  assert.match(s, /case when count\(\*\) = 1 and bool_and\(enabled is false\) then 'yes'/, "off: exactly one switch row, false (not null)");
+  assert.doesNotMatch(s, /re-apply kept the data and stays off/);
+  assert.ok(s.indexOf('rows=$(q ') < s.indexOf('chk "rollback applies"'), "rows captured before the rollback");
+});

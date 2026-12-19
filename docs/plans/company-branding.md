@@ -99,7 +99,12 @@ Files:
 - `company-branding.migration-draft.sql`: one transaction, with preflight and post-check;
 - `company-branding.rollback-draft.sql`: contain, remove access, keep data, verify; repeatable;
 - `company-branding.isolation-tests.sh`: runtime checks for a disposable copy only (`mavs_d4_scratch_*` via the local socket, marked `mavs:disposable:d4`; anything else is refused before connecting; nonzero exit on any failed, missing or interrupted check), including direct-RPC and
-  direct-write negative controls. **Not yet run**; running it needs separate authorization.
+  direct-write negative controls. Compound checks compare booleans in SQL and expect `yes` (MAVS-V1-D4-HARNESS-003,
+  after the first PostgreSQL 16.15 run failed only on `true`/`t` formatting); 59 checks. **Not yet accepted at runtime**;
+  each run needs separate authorization;
+- `company-branding.seeded-snapshot.sh`: read-only, deterministic snapshots of the #49 `seeded` database (fixed
+  `pg_dump` restrict key, plus per-table row counts and hashes) taken before and after a run. `compare` keeps both and
+  writes a diff if they differ. A runtime run is accepted only if `seeded` is UNCHANGED.
 
 **What the migration adds:**
 

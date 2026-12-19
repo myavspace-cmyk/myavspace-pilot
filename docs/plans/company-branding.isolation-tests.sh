@@ -18,12 +18,16 @@
 #    marker, D4 not yet applied, the harness fixture company present); if any part fails it exits 3 before any write.
 # Result: one line per check, then "RESULT: PASS|FAIL pass=.. fail=.. expected=..". Exit 0 only when all EXPECTED checks
 # pass; 1 if any failed or any is missing; 4 if interrupted.
+# Booleans (MAVS-V1-D4-HARNESS-003): a boolean joined to text with || reads 'true'/'false', not psql's t/f display, so
+# compound checks compare in SQL and expect 'yes' (anything else prints 'no: <values>'). Retained data and switch-off
+# after re-apply are separate checks. The #49 "seeded" database is snapshotted before and after with
+# company-branding.seeded-snapshot.sh, outside this harness.
 set -u
 LC_ALL=C; export LC_ALL
 unset PGHOST PGHOSTADDR PGPORT PGDATABASE PGUSER PGPASSWORD PGPASSFILE PGSERVICE PGSERVICEFILE PGOPTIONS PGSSLMODE \
   PGSSLROOTCERT PGTARGETSESSIONATTRS PGAPPNAME PGCONNECT_TIMEOUT PGARGS AS FX PSQLRC
 PGCONNECT_TIMEOUT=5; export PGCONNECT_TIMEOUT
-EXPECTED=58
+EXPECTED=59
 # The approved drafts (#87 @ fa5b6a7; unchanged since 0336eea). tests/unit/company-branding.harness.test.mjs keeps these
 # equal to the committed files.
 MIG_SHA256=5339ee46b7c11398f59536858e7884cfc6ab6b0775b14212aef9930f7c29af01
@@ -137,7 +141,7 @@ chk "D technician reads D's logo" "^256x256 v2$" "$(logo 02)"
 chk "E admin reads nothing of D" "^none$" "$(logo 05)"
 chk "freelancer reads nothing" "^none$" "$(logo 10)"
 chk "revalidation with the current version sends no pixels" "^t$" "$(as_ "$(u 02)" "select logo_rgba is null from public.get_org_logo('$D', 2)")"
-chk "settings carry no pixels" "^t 2$" "$(as_ "$(u 02)" "select has_logo || ' ' || logo_version from public.get_org_branding('$D')")"
+chk "settings carry no pixels" "^yes$" "$(as_ "$(u 02)" "select case when has_logo is true and logo_version = 2 then 'yes' else 'no: has_logo ' || coalesce(has_logo::text, 'null') || ' v' || coalesce(logo_version::text, 'null') end from public.get_org_branding('$D')")"
 on false
 chk "switched off: the same member reads nothing at once" "^none$" "$(logo 02)"
 on true
@@ -158,7 +162,7 @@ chk "the first save of the race committed" "^saved v3\|?$" "$(cat "$TMP")"
 rm -f "$TMP"; TMP=
 chk "first save won, logo kept" "^#111111 3 256 v2$" "$(q -c "select primary_color || ' ' || version || ' ' || logo_width || ' v' || logo_version from public.org_branding where org_id = '$D'")"
 chk "clearing the logo bumps its version, all three cleared" "^saved v4$" "$(set_ 01 3 null null null true)"
-chk "cleared row is consistent" "^t v3$" "$(q -c "select (logo_rgba is null and logo_width is null and logo_height is null) || ' v' || logo_version from public.org_branding where org_id = '$D'")"
+chk "cleared row is consistent" "^yes$" "$(q -c "select case when logo_rgba is null and logo_width is null and logo_height is null and logo_version = 3 then 'yes' else 'no: cleared ' || (logo_rgba is null and logo_width is null and logo_height is null)::text || ' v' || coalesce(logo_version::text, 'null') end from public.org_branding where org_id = '$D'")"
 chk "a new logo never reuses a version" "^4x4 v4$" "$(set_ 01 4 "$(px 4 4)" 4 4 >/dev/null; q -c "select logo_width || 'x' || logo_height || ' v' || logo_version from public.org_branding where org_id = '$D'")"
 chk "no Storage objects exist for branding" "^0$" "$(q -c "select count(*) from storage.objects where bucket_id = 'org-logos'")"
 
@@ -172,6 +176,7 @@ chk "after rollback: readers are gone" "does not exist" "$(as_ "$(u 01)" "select
 chk "after rollback: no table access" "permission denied" "$(q -c "set role authenticated" -c "select count(*) from public.org_branding" 2>&1 | tail -1)"
 chk "second rollback also succeeds" "^COMMIT$" "$(q -v ON_ERROR_STOP=1 -f "$RB" 2>&1 | tail -1)"
 chk "re-apply after rollback" "^COMMIT$" "$(q -v ON_ERROR_STOP=1 -f "$MIG" 2>&1 | tail -1)"
-chk "re-apply kept the data and stays off" "^$rows f$" "$(q -c "select (select md5(string_agg(t::text, '|' order by org_id)) from public.org_branding t) || ' ' || (select enabled from public.org_branding_switch)")"
+chk "re-apply kept every branding row" "^yes$" "$(q -c "select case when '$rows' ~ '^[0-9a-f]{32}$' and m = '$rows' then 'yes' else 'no: ' || coalesce(m, 'null') || ' (before: $rows)' end from (select md5(string_agg(t::text, '|' order by org_id)) as m from public.org_branding t) s")"
+chk "re-apply leaves branding off" "^yes$" "$(q -c "select case when count(*) = 1 and bool_and(enabled is false) then 'yes' else 'no: ' || count(*) || ' switch row(s), enabled ' || coalesce(string_agg(coalesce(enabled::text, 'null'), ','), 'none') end from public.org_branding_switch")"
 chk "orgs unchanged throughout" "^$before$" "$(q -c "select md5(string_agg(t::text, '|' order by t::text)) from (select * from public.orgs) t")"
 finish
