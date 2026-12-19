@@ -1,8 +1,11 @@
 // Company branding D4: the fail-closed "seeded" snapshot script (MAVS-V1-D4-HARNESS-003, hardened by -004), offline.
 // The real docs/plans/company-branding.seeded-snapshot.sh runs with fake `pg_dump` and `psql` first on PATH. They record
 // every call and the environment they see, and answer from files this test controls. The fake pg_dump writes pg_dump's
-// real header and trailer layout, with a NEW random \restrict key on every call, as pg_dump 16.10+/17.6+ does without a
-// fixed key. Further fakes (sed, sha256sum, cmp, diff, mv) inject tool failures, interruptions and kills. No database.
+// real header and trailer layout and, like real pg_dump, uses the --restrict-key it is given. With "randomkey" it
+// ignores it and writes a NEW random key on every call, as pg_dump 16.10+/17.6+ does when no key is given.
+// MAVS-V1-D4-HARNESS-005: acceptance requires byte-identical RAW dumps and table fingerprints. The normalised dump is
+// diagnostic only. Further fakes (sed, sha256sum, cmp, diff, mv) inject tool failures, interruptions and kills.
+// No database.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync, spawn } from "node:child_process";
@@ -28,7 +31,8 @@ d=\${FAKE_DIR:?}
 [ -f "$d/dumpslow" ] && sleep 2
 [ -f "$d/dumpterm" ] && kill -TERM $PPID
 [ -f "$d/dumpfail" ] && { echo "pg_dump: error: connection to server failed" >&2; exit 1; }
-k=$(od -An -N8 -tx1 /dev/urandom | tr -d ' \\n')
+k=; for a in "$@"; do case $a in --restrict-key=*) k=\${a#--restrict-key=} ;; esac; done
+[ -f "$d/randomkey" ] && k=$(od -An -N8 -tx1 /dev/urandom | tr -d ' \\n')
 if [ -f "$d/dumpraw" ]; then sed "s/KEY/$k/g" "$d/dumpraw"; else
 printf -- '--\\n-- PostgreSQL database dump\\n--\\n\\n\\\\restrict %s\\n\\n-- Dumped from database version 16.15\\n-- Dumped by pg_dump version 16.15\\n\\nSET statement_timeout = 0;\\n\\n' "$k"
 cat "$d/data"
@@ -77,22 +81,73 @@ const refusedCompare = (dir, why, re = /^(REFUSED|ERROR): /m) => {
 const noLock = (dir) => assert.ok(!existsSync(join(out(dir), ".seeded-snapshot.lock")), "lock released");
 
 // ---------------- positive controls ----------------
-test("unchanged database: exit 0 UNCHANGED, although pg_dump writes a random \\restrict key on every call", () => {
+test("unchanged database, same fixed key: exit 0 UNCHANGED, gated on byte-identical raw dumps and tables", () => {
   const dir = sandbox(); both(dir);
   assert.deepEqual(names(dir), [...snapNames("after"), ...snapNames("before")].sort(), "exactly the four files per label; no staging left");
   const rb = readFileSync(join(out(dir), "seeded.before.raw.sql"), "utf8"), ra = readFileSync(join(out(dir), "seeded.after.raw.sql"), "utf8");
-  assert.notEqual(rb, ra, "the raw dumps differ only by their random key");
-  assert.match(rb, /^\\restrict [0-9a-f]{16}$/m, "raw dump kept as written");
+  assert.equal(rb, ra, "same pg_dump, same fixed key, same data: identical raw dumps");
+  assert.match(rb, /^\\restrict mavsd4seededsnapshot$/m, "raw dump kept as written, with the fixed key");
   const d = readFileSync(join(out(dir), "seeded.before.dump.sql"), "utf8");
   assert.match(d, /^\\restrict \(normalised\)$/m); assert.match(d, /^\\unrestrict \(normalised\)$/m);
   assert.match(d, /^COMMENT ON TABLE public\.orgs IS 'companies';$/m, "comments are part of the evidence");
   const m = readFileSync(join(out(dir), "seeded.before.complete"), "utf8");
   assert.match(m, /^label before\ntime \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\nraw [0-9a-f]{64}\ndump [0-9a-f]{64}\ntables [0-9a-f]{64}\n$/);
-  assert.equal(m.match(/^dump (.*)$/m)[1], sha(d));
+  assert.equal(m.match(/^dump (.*)$/m)[1], sha(d)); assert.equal(m.match(/^raw (.*)$/m)[1], sha(rb));
   const c = run(dir, ["compare", out(dir)]);
   assert.equal(c.code, 0, c.out + c.err); assert.match(c.out, /^SEEDED: UNCHANGED$/m);
-  assert.match(c.out, /^SAME {4}dump\.sql [0-9a-f]{64}$/m); assert.match(c.out, /^SAME {4}tables\.txt [0-9a-f]{64}$/m);
+  assert.match(c.out, /^SAME {4}raw\.sql [0-9a-f]{64}$/m); assert.match(c.out, /^SAME {4}tables\.txt [0-9a-f]{64}$/m);
+  assert.match(c.out, /^DIAGNOSTIC dump\.sql SAME \(normalised; not an acceptance criterion\)$/m);
+  assert.doesNotMatch(c.out, /^(SAME|DIFFERS) +dump\.sql/m, "the normalised dump is never an acceptance line");
   assert.ok(!existsSync(join(out(dir), "seeded.diff"))); noLock(dir);
+});
+
+// ---------------- MAVS-V1-D4-HARNESS-005: the raw gate (director's review 7871508977) ----------------
+const changedRawOnly = (why, before, after) => {
+  const dir = sandbox();
+  writeFileSync(join(dir, "dumpraw"), before); assert.equal(run(dir, ["take", "before", out(dir)]).code, 0, why);
+  writeFileSync(join(dir, "dumpraw"), after); assert.equal(run(dir, ["take", "after", out(dir)]).code, 0, why);
+  return dir;
+};
+test("a real change hidden from normalisation (\\restrict or \\unrestrict inside SQL text) is CHANGED, never UNCHANGED", () => {
+  const comment = (t) => realisticDump(BODY.replace("COMMENT ON TABLE public.orgs IS 'companies';", `COMMENT ON TABLE public.orgs IS 'line one\n\\restrict ${t}\n';`));
+  const fn = (t) => realisticDump(BODY + `\nCREATE FUNCTION public.note() RETURNS text LANGUAGE sql AS $$\nselect 'x'\n\\unrestrict ${t}\n$$;\n`);
+  for (const [why, b, a, re] of [
+    ["multiline COMMENT ON with a \\restrict line (the director's case)", comment("old description"), comment("new description"), /^\+\\restrict new description$/m],
+    ["function body with a \\unrestrict line", fn("old body"), fn("new body"), /^\+\\unrestrict new body$/m],
+  ]) {
+    const dir = changedRawOnly(why, b, a);
+    assert.equal(readFileSync(join(out(dir), "seeded.before.dump.sql"), "utf8"), readFileSync(join(out(dir), "seeded.after.dump.sql"), "utf8"), `${why}: normalised dumps are equal`);
+    const c = run(dir, ["compare", out(dir)]);
+    assert.equal(c.code, 1, `${why}: ${c.out}${c.err}`); assert.doesNotMatch(c.out, /UNCHANGED/, why);
+    assert.match(c.out, /^DIFFERS raw\.sql before [0-9a-f]{64} after [0-9a-f]{64}$/m, why);
+    assert.match(c.out, /^SAME {4}tables\.txt /m, why);
+    assert.match(c.out, /^DIAGNOSTIC dump\.sql SAME \(normalised; not an acceptance criterion\)$/m, `${why}: diagnosis says the difference vanishes after normalisation`);
+    assert.match(c.out, /^SEEDED: CHANGED /m, why);
+    const diff = readFileSync(join(out(dir), "seeded.diff"), "utf8");
+    assert.match(diff, /^--- .*seeded\.before\.raw\.sql/m, `${why}: raw diff kept`); assert.match(diff, re, why);
+    assert.deepEqual(names(dir), [...snapNames("after"), ...snapNames("before"), "seeded.diff"].sort(), `${why}: every file kept`);
+  }
+});
+
+test("a different \\restrict key between captures (pg_dump ignoring the fixed key) fails closed: CHANGED, not UNCHANGED", () => {
+  for (const which of ["both", "after only"]) {
+    const dir = sandbox();
+    if (which === "both") writeFileSync(join(dir, "randomkey"), "");
+    assert.equal(run(dir, ["take", "before", out(dir)]).code, 0);
+    writeFileSync(join(dir, "randomkey"), ""); assert.equal(run(dir, ["take", "after", out(dir)]).code, 0);
+    const c = run(dir, ["compare", out(dir)]);
+    assert.equal(c.code, 1, `${which}: ${c.out}${c.err}`); assert.doesNotMatch(c.out, /UNCHANGED/, which);
+    assert.match(c.out, /^DIFFERS raw\.sql /m); assert.match(c.out, /^SAME {4}tables\.txt /m);
+    assert.match(c.out, /^DIAGNOSTIC dump\.sql SAME /m, `${which}: diagnosis: only the key differs`);
+    assert.match(readFileSync(join(out(dir), "seeded.diff"), "utf8"), /^\+\\restrict [0-9a-f]{16}$/m);
+  }
+});
+
+test("the gate needs both: changed tables with identical raw dumps is CHANGED too", () => {
+  const dir = sandbox(); assert.equal(run(dir, ["take", "before", out(dir)]).code, 0);
+  writeFileSync(join(dir, "tables"), TABLES.replace("|11|", "|12|")); assert.equal(run(dir, ["take", "after", out(dir)]).code, 0);
+  const c = run(dir, ["compare", out(dir)]);
+  assert.equal(c.code, 1); assert.match(c.out, /^SAME {4}raw\.sql /m); assert.match(c.out, /^DIFFERS tables\.txt /m); assert.doesNotMatch(c.out, /UNCHANGED/);
 });
 
 test("changed dump or changed rows: exit 1 CHANGED, every file kept, the difference written out", () => {
@@ -259,6 +314,13 @@ test("cmp and diff failures are ERRORs, not differences or sameness", () => {
   assert.equal(run(dir, ["take", "after", out(dir)]).code, 0); fake(dir, "diff", "exit 2");
   refusedCompare(dir, "diff errors", /ERROR: diff failed/);
   assert.ok(!existsSync(join(out(dir), "seeded.diff")), "no diff published when diff failed");
+  for (const only of ["raw.sql", "tables.txt", "dump.sql"]) {          // each diff's own status is checked
+    const d = sandbox(); assert.equal(run(d, ["take", "before", out(d)]).code, 0); writeFileSync(join(d, "data"), BODY + "x\n");
+    assert.equal(run(d, ["take", "after", out(d)]).code, 0);
+    fake(d, "diff", `case "$*" in *seeded.before.${only}*) exit 2 ;; esac\nexec $REAL "$@"`);
+    refusedCompare(d, `only the ${only} diff errors`, /ERROR: diff failed/);
+    assert.ok(!existsSync(join(out(d), "seeded.diff")), `${only}: no diff published`);
+  }
 });
 
 // ---------------- interrupted publication ----------------

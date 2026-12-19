@@ -6,12 +6,17 @@
 #   sh company-branding.seeded-snapshot.sh take before <dir>     # before the scratch copy is made
 #   sh company-branding.seeded-snapshot.sh take after  <dir>     # after the harness has finished
 #   sh company-branding.seeded-snapshot.sh compare <dir>
+# Acceptance (MAVS-V1-D4-HARNESS-005): UNCHANGED requires the RAW dumps to be byte-identical (checked cmp and equal
+# SHA-256) AND the table fingerprints to be byte-identical. The normalised dump is compared and reported as DIAGNOSTIC
+# only: it can never turn a raw difference into UNCHANGED (normalisation rewrites every line starting with \restrict,
+# which could hide a real change). Before/after captures use the same pinned pg_dump and fixed key, so an unchanged
+# database gives identical raw dumps.
 # Exit codes: take 0 = complete snapshot published; compare 0 = SEEDED: UNCHANGED, 1 = SEEDED: CHANGED (diff kept);
 # 2 = REFUSED or ERROR (never reported as unchanged or changed); 4 = interrupted.
 # A snapshot <label> is four files, never overwritten and never deleted by this script:
 #   seeded.<label>.raw.sql     pg_dump exactly as written (comments included; fixed \restrict key, MAVS key below);
-#   seeded.<label>.dump.sql    the raw dump with only its \restrict/\unrestrict lines normalised, so dumps from pg_dump
-#                              versions that write a random key on every run (16.10+/17.6+) still compare;
+#   seeded.<label>.dump.sql    the raw dump with its \restrict/\unrestrict lines normalised: DIAGNOSTIC only, to tell
+#                              a key-only difference from a content difference;
 #   seeded.<label>.tables.txt  one line per table: schema.table|row count|md5 of its rows in a fixed order;
 #   seeded.<label>.complete    written LAST: label, UTC time and the SHA-256 of the other three files.
 # Fail-closed rules:
@@ -22,7 +27,7 @@
 #    moved, is kept as seeded.<label>.FAILED-<time>-<pid> for diagnosis.
 #  * compare accepts only complete snapshots: regular, non-symlink, non-empty files, a valid marker whose hashes match.
 #    Every hash must succeed and be a full 64-hex digest. Equality needs both a checked byte comparison (cmp) and equal
-#    hashes; any disagreement or tool failure is an ERROR.
+#    hashes; any disagreement or tool failure is an ERROR. seeded.diff holds the raw, table and normalised diffs.
 #  * one take or compare at a time per directory (an atomic mkdir lock); a second attempt is refused. A lock left by a
 #    killed run is not removed automatically: an operator must inspect it and remove it.
 #  * existing names are refused, including dangling symlinks.
@@ -150,17 +155,21 @@ compare() {
   lock "$1" compare
   check before; check after
   changed=0
-  for k in dump.sql tables.txt; do
+  for k in raw.sql tables.txt; do                       # the acceptance gate: exact raw dumps and table fingerprints
     same "$OUT/seeded.before.$k" "$OUT/seeded.after.$k"
     hash "$OUT/seeded.before.$k"; a=$H; hash "$OUT/seeded.after.$k"; b=$H
     if [ "$SAME" = yes ]; then echo "SAME    $k $a"; else echo "DIFFERS $k before $a after $b"; changed=1; fi
   done
+  same "$OUT/seeded.before.dump.sql" "$OUT/seeded.after.dump.sql"   # diagnostic only: never changes the result
+  if [ "$SAME" = yes ]; then echo "DIAGNOSTIC dump.sql SAME (normalised; not an acceptance criterion)"
+  else echo "DIAGNOSTIC dump.sql DIFFERS (normalised; not an acceptance criterion)"; fi
   if [ "$changed" = 0 ]; then echo "SEEDED: UNCHANGED"; exit 0; fi
   present "$OUT/seeded.diff" && refuse "seeded.diff already exists in $OUT (kept; not overwritten)"
   present "$OUT/.seeded.diff.part" && refuse ".seeded.diff.part already exists in $OUT"
-  diff -u "$OUT/seeded.before.tables.txt" "$OUT/seeded.after.tables.txt" > "$OUT/.seeded.diff.part"; d1=$?
+  diff -u "$OUT/seeded.before.raw.sql" "$OUT/seeded.after.raw.sql" > "$OUT/.seeded.diff.part"; d0=$?
+  diff -u "$OUT/seeded.before.tables.txt" "$OUT/seeded.after.tables.txt" >> "$OUT/.seeded.diff.part"; d1=$?
   diff -u "$OUT/seeded.before.dump.sql" "$OUT/seeded.after.dump.sql" >> "$OUT/.seeded.diff.part"; d2=$?
-  [ "$d1" -le 1 ] && [ "$d2" -le 1 ] || die "diff failed ($d1/$d2); partial output left in $OUT/.seeded.diff.part"
+  [ "$d0" -le 1 ] && [ "$d1" -le 1 ] && [ "$d2" -le 1 ] || die "diff failed ($d0/$d1/$d2); partial output left in $OUT/.seeded.diff.part"
   [ -s "$OUT/.seeded.diff.part" ] || die "differences found but the diff is empty"
   mv "$OUT/.seeded.diff.part" "$OUT/seeded.diff" || die "could not publish seeded.diff"
   echo "SEEDED: CHANGED (both snapshots kept; differences in $OUT/seeded.diff)"; exit 1

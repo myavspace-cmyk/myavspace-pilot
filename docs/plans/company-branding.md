@@ -111,6 +111,10 @@ Files:
     names, and the evidence is kept as `seeded.<label>.FAILED-…`.
   - `compare` accepts only complete snapshots matching their markers. It needs a checked `cmp` and valid SHA-256
     digests to agree. Exit 0 UNCHANGED, 1 CHANGED (both kept, `seeded.diff` written), 2 refused or error.
+  - **Acceptance gate (MAVS-V1-D4-HARNESS-005):** UNCHANGED needs byte-identical **raw** dumps and byte-identical
+    table fingerprints. Both captures use the same pinned `pg_dump` and fixed key. The normalised dump is reported
+    as `DIAGNOSTIC` only and never decides the result, because normalisation could hide a line starting with
+    `\restrict` inside SQL text. Any raw difference means the run is not accepted: stop and diagnose from the kept files.
   - One take or compare at a time per directory (a lock); nothing is ever overwritten.
   - A runtime run is accepted only with `compare` exit 0.
 
