@@ -18,8 +18,13 @@ test("migration 0b: one rule for both kinds; booking permissions untouched; no r
   const s = readFileSync("docs/plans/crew-compensation-privacy.migration-draft.sql", "utf8");
   assert.match(s, /sees_crew_pay[\s\S]*select public\.is_labor_coordinator\(p_org\)/);
   assert.match(s, /sees_roster_notes[\s\S]*select public\.is_labor_coordinator\(p_org\)/);
-  assert.match(s, /o\.kind = 'labor' and m\.role <> 'admin' and m\.department is null/, "backfill keeps today's access");
-  assert.match(s, /create trigger membership_labor_default before insert on public\.memberships/);
+  assert.doesNotMatch(s, /update\s+public\.memberships\s+(?:(?:as\s+)?\w+\s+)?set\s+department\s*=\s*'labor'/i, "no automatic labor backfill");
+  assert.doesNotMatch(s, /membership_labor_default/i, "no default labor trigger");
+  assert.match(
+    s,
+    /o\.kind = 'labor' and m\.role <> 'admin' and m\.department is not null\)\s+then\s+raise exception 'PREFLIGHT: review existing labor designations before proceeding'/i,
+    "refuses unreviewed labor designations",
+  );
   assert.doesNotMatch(s, /create or replace function public\.handles_crew/, "booking rule not changed");
   assert.doesNotMatch(s, /ROLLBACK/i);
 });
