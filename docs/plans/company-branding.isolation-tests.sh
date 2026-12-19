@@ -1,86 +1,82 @@
 #!/bin/sh
-# Company branding: tenant-isolation tests for the migration draft, run on a throwaway full-schema copy (never the
-# pilot). Needs the #49 harness database "seeded" and tests/fullschema/as.sh (run SQL as a signed-in user).
+# Company branding D4 revision 2: runtime checks for the migration and rollback drafts, on a THROWAWAY full-schema copy
+# only (never the pilot). NOT YET RUN: running it needs separate authorization (isolated runtime evidence).
+# Needs the #49 harness database "seeded", tests/fullschema/as.sh (run SQL as a signed-in user) and the logo fixtures.
 #   sh company-branding.isolation-tests.sh <db> <migration.sql> <rollback.sql>
-# Prints one line per check: PASS/FAIL, what, and what came back.
-DB=$1; MIG=$2; RB=$3; AS=${AS:-/tmp/full/as.sh}
+# Prints one line per check: PASS/FAIL, what, and what came back. Covers the four findings in #12 7862752114:
+# validation on every path, containment after switch-off and departure, serialised saves, and a data-keeping,
+# repeatable rollback with re-apply.
+DB=$1; MIG=$2; RB=$3; AS=${AS:-/tmp/full/as.sh}; FX=${FX:-tests/unit/fixtures/logos}
 P="psql -h /tmp -p 5499 -U postgres -At -d $DB"
 u() { printf '00000000-0000-4000-8000-0000000000%s' "$1"; }
 D=a0000000-0000-4000-8000-00000000000d; E=a0000000-0000-4000-8000-00000000000e
-A=a0000000-0000-4000-8000-00000000000a; B=a0000000-0000-4000-8000-00000000000b
 pass=0; fail=0
-chk() { # chk <name> <expected-regex> <actual>
-  if printf '%s' "$3" | grep -Eq "$2"; then pass=$((pass+1)); echo "PASS $1"; else fail=$((fail+1)); echo "FAIL $1 -> $3"; fi; }
-up() { $AS $DB "$(u $1)" "insert into storage.objects (bucket_id, name, owner) values ('org-logos', '$2', auth.uid()) returning 'uploaded'"; }
-del() { $AS $DB "$(u $1)" "with d as (delete from storage.objects where bucket_id = 'org-logos' and name = '$2' returning 1) select 'deleted=' || count(*) from d"; }
-set_() { $AS $DB "$(u $1)" "select 'saved' from (select public.set_org_branding('$2', $3, $4, $5, ${6:-false})) x"; }
-see() { $AS $DB "$(u $1)" "select coalesce(string_agg(o.name, ',' order by o.name), 'none') from public.org_branding b join public.orgs o on o.id = b.org_id"; }
-
-# Compatibility before: existing accounts and data untouched by the migration.
+chk() { if printf '%s' "$3" | grep -Eq "$2"; then pass=$((pass+1)); echo "PASS $1"; else fail=$((fail+1)); echo "FAIL $1 -> $3"; fi; }
+hx() { printf "'\\\\x%s'::bytea" "$(od -An -v -tx1 "$1" | tr -d ' \n')"; }
+set_() { $AS $DB "$(u $1)" "select 'saved v' || public.set_org_branding('$2', $3, $4, $5, ${6:-null}, ${7:-false})"; }
+logo() { $AS $DB "$(u $1)" "select coalesce((select logo_type || ' v' || logo_version || ' ' || octet_length(logo) from public.get_org_logo('$2')), 'none')"; }
+on() { $P -c "update public.org_branding_switch set enabled = $1, changed_at = now() where only_row" >/dev/null; }
 before=$($P -c "select md5(string_agg(t::text, '|' order by t::text)) from (select * from public.orgs) t")
+
+# Apply: one transaction, off by default, no client access to the tables.
 chk "migration applies in one transaction" "^COMMIT$" "$($P -v ON_ERROR_STOP=1 -f $MIG 2>&1 | tail -1)"
-chk "second run refused by preflight" "PREFLIGHT: already applied" "$($P -v ON_ERROR_STOP=1 -f $MIG 2>&1)"
-chk "orgs unchanged" "^$before$" "$($P -c "select md5(string_agg(t::text, '|' order by t::text)) from (select * from public.orgs) t")"
-chk "no branding rows until a company sets them" "^0$" "$($P -c "select count(*) from public.org_branding")"
-chk "bucket private, 512 KB, no SVG" "^f\|524288\|\{image/png,image/jpeg,image/webp\}$" "$($P -c "select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'org-logos'")"
-chk "RLS on, anon has no grants" "^t\|0$" "$($P -c "select relrowsecurity, (select count(*) from information_schema.role_table_grants where table_name = 'org_branding' and grantee = 'anon') from pg_class where oid = 'public.org_branding'::regclass")"
-chk "authenticated: select only" "^SELECT$" "$($P -c "select string_agg(distinct privilege_type, ',') from information_schema.role_column_grants where table_name = 'org_branding' and grantee = 'authenticated'")"
+chk "second run refused" "PREFLIGHT: already applied" "$($P -v ON_ERROR_STOP=1 -f $MIG 2>&1)"
+chk "off after applying" "^f$" "$($P -c "select enabled from public.org_branding_switch")"
+for r in anon authenticated service_role; do
+  chk "$r: no table access" "permission denied" "$($P -c "set role $r" -c "select count(*) from public.org_branding" 2>&1 | tail -1)"
+  chk "$r: cannot read the switch" "permission denied" "$($P -c "set role $r" -c "select enabled from public.org_branding_switch" 2>&1 | tail -1)"
+done
+chk "anon cannot call the readers" "permission denied" "$($P -c "set role anon" -c "select * from public.get_org_logo('$D')" 2>&1 | tail -1)"
+chk "while off: save refused" "switched off" "$(set_ 01 $D 0 "'#0e7490'" null)"
+chk "while off: members read nothing" "^none$" "$(logo 01 $D)"
 
-# Uploads: only the company's own admins, only into their folder, only safe names.
-chk "D admin uploads to D" "uploaded" "$(up 01 "$D/logo-1765800000001.png")"
-chk "D admin uploads second logo" "uploaded" "$(up 01 "$D/logo-1765800000002.png")"
-chk "D technician cannot upload" "row-level security" "$(up 02 "$D/logo-1765800000003.png")"
-chk "E admin cannot upload into D" "row-level security" "$(up 05 "$D/logo-1765800000004.png")"
-chk "freelancer cannot upload" "row-level security" "$(up 10 "$D/logo-1765800000005.png")"
-chk "SVG name refused" "row-level security" "$(up 01 "$D/logo-1765800000006.svg")"
-chk "path traversal name refused" "row-level security" "$(up 01 "$D/../$E/logo-1765800000007.png")"
-chk "E admin uploads to E" "uploaded" "$(up 05 "$E/logo-1765800000008.png")"
+# Finding 1: every publication path validates.
+on true
+chk "D admin saves a valid PNG" "^saved v1$" "$(set_ 01 $D 0 "'#0E7490'" "'Sound you can feel'" "$(hx $FX/ok.png)")"
+for f in bad-text.png bad-exif.jpg bad-icc.jpg bad-comment.jpg bad-anim.webp bad-trailing.jpg; do
+  chk "RPC refuses $f" "not allowed|end right after|unsupported|damaged" "$(set_ 01 $D 1 null null "$(hx $FX/$f)")"
+done
+chk "RPC refuses SVG" "Upload a PNG, JPEG or WebP" "$(set_ 01 $D 1 null null "'\\x3c7376673e'::bytea")"
+for f in ok.jpg ok-progressive.jpg ok-lossy.webp ok-lossless.webp ok-alpha.webp ok-palette.png; do
+  chk "database accepts $f" "^(image/png|image/jpeg|image/webp)$" "$($P -c "select public.org_logo_check($(hx $FX/$f))" 2>&1)"
+done
+chk "direct write by the owner is still validated (check constraint)" "Upload a PNG, JPEG or WebP|violates check" "$($P -c "update public.org_branding set logo = '\\x3c7376673e', logo_type = 'image/png' where org_id = '$D'" 2>&1)"
+chk "non-admin refused" "Only a company admin" "$(set_ 02 $D 1 null null)"
+chk "other company's admin refused" "Only a company admin" "$(set_ 05 $D 1 null null)"
 
-# Setting branding.
-chk "D admin sets D" "^saved$" "$(set_ 01 $D "'#0E7490'" "'Sound you can feel'" "'$D/logo-1765800000001.png'")"
-chk "colour stored lowercase" "^#0e7490$" "$($P -c "select primary_color from public.org_branding where org_id = '$D'")"
-chk "D technician refused" "Only a company admin" "$(set_ 02 $D "'#000000'" null null)"
-chk "E admin refused on D" "Only a company admin" "$(set_ 05 $D "'#000000'" null null)"
-chk "freelancer refused" "Only a company admin" "$(set_ 10 $D "'#000000'" null null)"
-chk "E admin cannot point D at E's logo (own org)" "Upload the logo again" "$(set_ 05 $E null null "'$D/logo-1765800000001.png'")"
-chk "E admin cannot use a path outside E" "Upload the logo again" "$(set_ 05 $E null null "'$D/logo-1765800000002.png'")"
-chk "logo that was never uploaded refused" "Upload the logo again" "$(set_ 01 $D null null "'$D/logo-1765800000099.png'")"
-chk "bad colour refused" "Pick a color" "$(set_ 01 $D "'red'" null null)"
-chk "markup in slogan refused" "Slogan" "$(set_ 01 $D null "'<script>x</script>'" null)"
-chk "direct insert refused" "permission denied" "$($AS $DB "$(u 05)" "insert into public.org_branding (org_id, primary_color) values ('$E', '#000000') returning 1")"
-chk "direct update affects nothing" "permission denied|^$" "$($AS $DB "$(u 01)" "update public.org_branding set primary_color = '#000000' where org_id = '$D' returning 1")"
-chk "E admin sets E" "^saved$" "$(set_ 05 $E "'#be185d'" null "'$E/logo-1765800000008.png'")"
+# Finding 2: reads checked on every call; containment after switch-off and departure.
+chk "D technician reads D's logo" "^image/png v1 " "$(logo 02 $D)"
+chk "E admin reads nothing of D" "^none$" "$(logo 05 $D)"
+chk "freelancer reads nothing" "^none$" "$(logo 10 $D)"
+chk "revalidation with the current version sends no bytes" "^t$" "$($AS $DB "$(u 02)" "select logo is null from public.get_org_logo('$D', 1)")"
+on false
+chk "switched off: the same member reads nothing at once" "^none$" "$(logo 02 $D)"
+on true
+# The membership is removed and the same person asks again, inside one transaction that is rolled back afterwards.
+chk "member who leaves reads nothing on the next request" "^none$" "$($P -c "begin" -c "delete from public.memberships where org_id = '$D' and user_id = '$(u 02)'" \
+  -c "select set_config('request.jwt.claims', '{\"sub\":\"$(u 02)\",\"role\":\"authenticated\"}', true)" -c "set local role authenticated" \
+  -c "select coalesce((select logo_type from public.get_org_logo('$D')), 'none')" -c "rollback" 2>&1 | grep -E '^(none|image/)')"
 
-# Reads: each company sees only its own row.
-chk "D admin sees D only" "^Test Productions$" "$(see 01)"
-chk "D technician sees D only" "^Test Productions$" "$(see 02)"
-chk "D labor department sees D only" "^Test Productions$" "$(see 08)"
-chk "E admin sees E only" "^Rival Productions$" "$(see 05)"
-chk "D member + E admin sees both, nothing else" "^Rival Productions,Test Productions$" "$(see 06)"
-chk "planner sees none" "^none$" "$(see 04)"
-chk "labor company admin sees none" "^none$" "$(see 09)"
-chk "freelancer sees none" "^none$" "$(see 10)"
-chk "anon sees nothing" "permission denied" "$(psql -h /tmp -p 5499 -U postgres -At -d $DB -c "set role anon" -c "select count(*) from public.org_branding" 2>&1 | tail -1)"
-chk "E admin lists no D logo files" "^0$" "$($AS $DB "$(u 05)" "select count(*) from storage.objects where bucket_id = 'org-logos' and name like '$D/%'")"
-chk "freelancer lists no logo files" "^0$" "$($AS $DB "$(u 10)" "select count(*) from storage.objects where bucket_id = 'org-logos'")"
-chk "D technician can read D logo files" "^2$" "$($AS $DB "$(u 02)" "select count(*) from storage.objects where bucket_id = 'org-logos' and name like '$D/%'")"
+# Finding 3: serialised, versioned saves; a stale page is refused; logo versions never reuse.
+chk "stale page refused" "Someone else changed the branding" "$(set_ 01 $D 0 null null)"
+( $AS $DB "$(u 01)" "select public.set_org_branding('$D', 1, '#111111', null, null, false), pg_sleep(2)" >/tmp/d4race1 2>&1 & )
+sleep 0.5
+chk "concurrent save from the same page waits, then is refused" "Someone else changed the branding" "$(set_ 01 $D 1 "'#222222'" null)"
+sleep 2
+chk "first save won" "^#111111 2$" "$($P -c "select primary_color || ' ' || version from public.org_branding where org_id = '$D'")"
+chk "clearing the logo bumps its version" "^saved v3$" "$(set_ 01 $D 2 null null null true)"
+chk "a new logo never reuses a version" "^image/png v3$" "$(set_ 01 $D 3 null null "$(hx $FX/ok.png)" >/dev/null; $P -c "select logo_type || ' v' || logo_version from public.org_branding where org_id = '$D'")"
+chk "no Storage objects exist for branding" "^0$" "$($P -c "select count(*) from storage.objects where bucket_id = 'org-logos'")"
 
-# Deletes: only the company's admins, never the logo in use.
-chk "D admin cannot delete the logo in use" "deleted=0" "$(del 01 "$D/logo-1765800000001.png")"
-chk "D technician cannot delete" "deleted=0" "$(del 02 "$D/logo-1765800000002.png")"
-chk "E admin cannot delete D's unused logo" "deleted=0" "$(del 05 "$D/logo-1765800000002.png")"
-chk "D admin deletes D's unused logo" "deleted=1" "$(del 01 "$D/logo-1765800000002.png")"
-chk "no update policy: D admin cannot rename a logo" "^$|UPDATE 0" "$($AS $DB "$(u 01)" "update storage.objects set name = '$E/logo-1765800000001.png' where name = '$D/logo-1765800000001.png' returning name")"
-chk "clearing the logo keeps colour" "^\|#0e7490$" "$(set_ 01 $D "'#0e7490'" null null true >/dev/null; $P -c "select coalesce(logo_path, ''), primary_color from public.org_branding where org_id = '$D'")"
-chk "after clearing, the old logo can be deleted" "deleted=1" "$(del 01 "$D/logo-1765800000001.png")"
-
-# A company leaving: branding row goes with it; other companies untouched.
-Z=a0000000-0000-4000-8000-0000000000ff
-chk "org delete cascades its branding only (3 rows, then 2)" "^3\|2$" "$($P -c "begin" -c "insert into public.orgs (id, name, kind) values ('$Z', 'Temp Co', 'production')" -c "insert into public.org_branding (org_id, primary_color, updated_by) values ('$Z', '#111111', '$(u 01)')" -c "select count(*) from public.org_branding" -c "delete from public.orgs where id = '$Z'" -c "select count(*) from public.org_branding" -c "rollback" | grep -E '^[0-9]+$' | paste -sd'|')"
-
-# Rollback draft: removes everything, refuses a second time, accounts untouched.
+# Finding 4: rollback keeps data, is repeatable; re-apply restores access with branding off.
+rows=$($P -c "select md5(string_agg(t::text, '|' order by org_id)) from public.org_branding t")
 chk "rollback applies" "^COMMIT$" "$($P -v ON_ERROR_STOP=1 -f $RB 2>&1 | tail -1)"
-chk "rollback removed table, function, policies" "^\|\|0$" "$($P -c "select to_regclass('public.org_branding'), to_regprocedure('public.set_org_branding(uuid,text,text,text,boolean)'), (select count(*) from pg_policies where policyname like 'org_logos_%')")"
-chk "second rollback refused" "not applied" "$($P -v ON_ERROR_STOP=1 -f $RB 2>&1)"
-chk "orgs still unchanged" "^$before$" "$($P -c "select md5(string_agg(t::text, '|' order by t::text)) from (select * from public.orgs) t")"
+chk "rollback switched branding off" "^f$" "$($P -c "select enabled from public.org_branding_switch")"
+chk "rollback kept every branding row" "^$rows$" "$($P -c "select md5(string_agg(t::text, '|' order by org_id)) from public.org_branding t")"
+chk "after rollback: readers are gone" "does not exist" "$($AS $DB "$(u 01)" "select * from public.get_org_logo('$D')")"
+chk "after rollback: no table access" "permission denied" "$($P -c "set role authenticated" -c "select count(*) from public.org_branding" 2>&1 | tail -1)"
+chk "second rollback also succeeds" "^COMMIT$" "$($P -v ON_ERROR_STOP=1 -f $RB 2>&1 | tail -1)"
+chk "re-apply after rollback" "^COMMIT$" "$($P -v ON_ERROR_STOP=1 -f $MIG 2>&1 | tail -1)"
+chk "re-apply kept the data and stays off" "^$rows f$" "$($P -c "select (select md5(string_agg(t::text, '|' order by org_id)) from public.org_branding t) || ' ' || (select enabled from public.org_branding_switch)")"
+chk "orgs unchanged throughout" "^$before$" "$($P -c "select md5(string_agg(t::text, '|' order by t::text)) from (select * from public.orgs) t")"
 echo "pass=$pass fail=$fail"

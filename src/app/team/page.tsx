@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import BrandingEditor from "./BrandingEditor";
+import BrandingEditor, { type BrandingRow, type BrandingStatus } from "./BrandingEditor";
 import { featureOn } from "@/lib/flags";
 import Shell, { Avatar } from "@/app/Shell";
 import Flash from "@/app/Flash";
@@ -25,11 +25,10 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
   const ids = [...new Set([...(members ?? []).map((m) => m.user_id), ...(crew ?? []).map((c) => c.user_id)])];
   const { data: profiles } = ids.length ? await s.supabase.from("profiles").select("id, full_name, email").in("id", ids) : { data: [] };
   const pn = new Map((profiles ?? []).map((p) => [p.id, p]));
-  // Company branding (company_branding switch): company admins only; a missing table means the database update isn't applied.
+  // Company branding (company_branding switch): company admins only. Read through the database functions, which answer
+  // only while branding is on in the database; a missing function means the database update isn't applied.
   const brandOrgs = admin.filter((m) => ["production", "labor", "planner"].includes(m.orgs.kind)).map((m) => ({ org_id: m.org_id, name: m.orgs.name }));
-  const branding = featureOn("company_branding") && brandOrgs.length
-    ? await s.supabase.from("org_branding").select("org_id, primary_color, slogan, logo_path").in("org_id", brandOrgs.map((o) => o.org_id))
-    : null;
+  const branding = featureOn("company_branding") && brandOrgs.length ? await loadBrandingSettings(s.supabase, brandOrgs.map((o) => o.org_id)) : null;
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/team" title="Team & invites">
       <div className="head"><div><h1>Team &amp; invites</h1><p className="sub">Invite people, or approve people who asked to join from the sign-up page.</p></div></div>
@@ -52,7 +51,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
             </div>))}
           <p className="small mut" style={{ margin: "6px 0 0" }}>Only approve people you know work with you. Approved people sign in at {SITE_URL}/login with that email.</p>
         </section>)}
-      {branding && <BrandingEditor orgs={brandOrgs} rows={(branding.data ?? []) as { org_id: string; primary_color: string | null; slogan: string | null; logo_path: string | null }[]} available={!branding.error} />}
+      {branding && <BrandingEditor orgs={brandOrgs} rows={branding.rows} status={branding.status} />}
       <section className="box sec">
         <div className="bh"><h2>Invite someone</h2></div>
         <p className="small mut" style={{ marginBottom: 12 }}>After inviting, send them <b>{SITE_URL}/login</b>. They request a sign-in link with the invited email.</p>
@@ -110,4 +109,15 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
       </div>
     </Shell>
   );
+}
+
+// Branding settings for the companies this admin runs: "not-applied" (database update missing), "off" (switched off in
+// the database) or "on" with each company's current row (absent = never saved, version 0).
+async function loadBrandingSettings(sb: Awaited<ReturnType<typeof requireUser>>["supabase"], orgIds: string[]): Promise<{ status: BrandingStatus; rows: BrandingRow[] }> {
+  const on = await sb.rpc("org_branding_available");
+  if (on.error) return { status: "not-applied", rows: [] };
+  if (on.data !== true) return { status: "off", rows: [] };
+  const res = await Promise.all(orgIds.map((id) => sb.rpc("get_org_branding", { p_org: id })));
+  const rows = res.flatMap((r) => (!r.error && Array.isArray(r.data) ? (r.data as BrandingRow[]) : []));
+  return { status: "on", rows };
 }

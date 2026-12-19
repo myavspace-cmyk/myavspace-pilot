@@ -3,11 +3,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { resolveBrand, normalizeHex, monogram, tokens, contrast, brandCss, checkLogo, cleanSlogan, LOGO_MAX } from "../../src/lib/brand.ts";
+import { resolveBrand, normalizeHex, monogram, tokens, contrast, brandCss, cleanSlogan, logoPath } from "../../src/lib/brand.ts";
 
 const D = "a0000000-0000-4000-8000-00000000000d", E = "a0000000-0000-4000-8000-00000000000e", A = "a0000000-0000-4000-8000-00000000000a";
 const m = (id, kind, name = "Test Productions") => ({ org_id: id, orgs: { id, name, kind } });
-const row = (o) => ({ org_id: D, primary_color: "#1f6feb", slogan: "Sound you can feel", logo_url: "https://x.supabase.co/storage/v1/object/sign/org-logos/a.png?token=t", ...o });
+const row = (o) => ({ org_id: D, primary_color: "#1f6feb", slogan: "Sound you can feel", logo_url: `/api/company-logo/${D}?v=3`, ...o });
 
 test("who sees which brand", () => {
   assert.equal(resolveBrand([], false, null).kind, "platform");                                       // freelancer
@@ -38,8 +38,13 @@ test("company without settings: its name with MyAVSpace colors and a monogram", 
 test("values are normalised and unsafe ones dropped", () => {
   assert.equal(normalizeHex("1F6FEB"), "#1f6feb");
   for (const bad of ["red", "#12345", "#1234567", "#12345g", "#123456;}body{display:none", "", null]) assert.equal(normalizeHex(bad), null, String(bad));
-  assert.equal(resolveBrand([m(D, "production")], false, row({ logo_url: "javascript:alert(1)" })).logoUrl, null);
-  assert.equal(resolveBrand([m(D, "production")], false, row({ logo_url: "http://plain" })).logoUrl, null);
+  assert.equal(resolveBrand([m(D, "production")], false, row()).logoUrl, `/api/company-logo/${D}?v=3`);
+  // Only this app's own logo route for this very company: no signed Storage URLs, other companies or other paths.
+  for (const u of ["javascript:alert(1)", "http://plain", "https://x.supabase.co/storage/v1/object/sign/org-logos/a.png?token=t",
+    `/api/company-logo/${E}?v=3`, `/api/company-logo/${D}?v=0`, `/api/company-logo/${D}`, `/api/company-logo/${D}?v=3&x=1`, `//evil.test/api/company-logo/${D}?v=3`, `/api/company-logo/${D}/../x?v=3`])
+    assert.equal(resolveBrand([m(D, "production")], false, row({ logo_url: u })).logoUrl, null, u);
+  assert.equal(logoPath(D, 3), `/api/company-logo/${D}?v=3`);
+  for (const [o, v] of [[D, 0], [D, -1], [D, 1.5], [D, Number.MAX_SAFE_INTEGER + 1], ["../x", 3], ["", 3]]) assert.equal(logoPath(o, v), null, `${o} ${v}`);
   assert.equal(cleanSlogan("  a   b  "), "a b");
   assert.equal(cleanSlogan("x".repeat(200)).length, 80);
   assert.equal(cleanSlogan("   "), null);
@@ -73,17 +78,7 @@ test("brand CSS: scoped to the company shell, light + dark, only hex values", ()
   assert.equal(brandCss("red;}*{display:none"), "");
   assert.equal(brandCss(null), "");
 });
-test("logo upload: PNG, JPEG or WebP by content, 512 KB max, SVG refused", () => {
-  const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
-  const jpg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0]);
-  const webp = Uint8Array.from([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
-  const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
-  assert.deepEqual(checkLogo(png, png.length), { ext: "png", type: "image/png" });
-  assert.deepEqual(checkLogo(jpg, jpg.length), { ext: "jpg", type: "image/jpeg" });
-  assert.deepEqual(checkLogo(webp, webp.length), { ext: "webp", type: "image/webp" });
-  assert.ok("error" in checkLogo(svg, svg.length));
-  assert.ok("error" in checkLogo(png, LOGO_MAX + 1));
-});
+// Logo files: see company-branding.media.test.mjs (full validation, shared with the database's org_logo_check).
 test("shell wiring: off = today's header; watermark only on Home; per request, nothing stored in the browser", () => {
   const sh = readFileSync("src/app/Shell.tsx", "utf8"), br = readFileSync("src/app/Brand.tsx", "utf8");
   assert.match(sh, /featureOn\("company_branding"\) \? await loadBrand\(sb, memberships, inAdmin\) : null/);
@@ -92,19 +87,26 @@ test("shell wiring: off = today's header; watermark only on Home; per request, n
   assert.match(sh, /\{brand\?\.kind === "company" && brand\.primary && <style data-testid="brand-style"/);
   assert.equal((sh.match(/data-testid="watermark"/g) || []).length, 1);
   assert.match(sh, /\{active === "\/" && <div className="wm-anchor"><span className="wm"/);
-  assert.match(sh, /row\.logo_path\.startsWith\(`\$\{first\.orgId\}\/`\)/, "logo only from this company's folder");
+  assert.match(sh, /sb\.rpc\("get_org_branding", \{ p_org: first\.orgId \}\)/, "branding through the checked database function");
+  assert.match(sh, /if \(!row \|\| row\.org_id !== first\.orgId\) return first;/, "only this company's row");
+  assert.match(sh, /row\.logo_type \? logoPath\(first\.orgId, row\.logo_version\) : null/, "logo from this app's route");
+  assert.doesNotMatch(sh, /org-logos|createSignedUrl|from\("org_branding"\)/, "no Storage, no signed URLs, no direct table read");
   for (const src of [sh, br]) assert.doesNotMatch(src, /localStorage|sessionStorage|document\.cookie|"use client"/);
   delete process.env.MAVS_FEATURES;
   return import("../../src/lib/flags.ts").then(({ featureOn }) => assert.equal(featureOn("company_branding"), false));
 });
-test("admin settings: switch-gated, admins only, validated before the database", () => {
+test("admin settings: switch-gated, admins only, validated, one locked database call, nothing uploaded", () => {
   const act = readFileSync("src/app/team/branding-actions.ts", "utf8"), page = readFileSync("src/app/team/page.tsx", "utf8");
+  const ed = readFileSync("src/app/team/BrandingEditor.tsx", "utf8");
   assert.match(act, /if \(!featureOn\("company_branding"\)\) redirect/);
-  assert.ok(act.indexOf("checkLogo(") < act.indexOf(".upload("), "file checked before upload");
-  assert.match(act, /path = `\$\{org\}\/logo-\$\{Date\.now\(\)\}\.\$\{ok\.ext\}`/);
-  assert.match(act, /upsert: false/);
+  assert.ok(act.indexOf("validateLogo(") < act.indexOf('sb.rpc("set_org_branding"'), "file fully checked before the database");
+  assert.match(act, /p_expected_version: version/, "saves carry the version the page was loaded at");
+  assert.doesNotMatch(act, /\.storage\b|\.upload\(|\.remove\(|Date\.now\(\)/, "no Storage upload, delete or timestamp keys");
+  assert.equal((act.match(/sb\.rpc\(/g) || []).length, 1, "exactly one database call");
+  assert.match(ed, /<input type="hidden" name="version" value=\{String\(r\?\.version \?\? 0\)\} \/>/);
   assert.match(page, /const admin = s\.memberships\.filter\(\(m\) => m\.role === "admin"\);/);
-  assert.match(page, /featureOn\("company_branding"\) && brandOrgs\.length/);
+  assert.match(page, /featureOn\("company_branding"\) && brandOrgs\.length \? await loadBrandingSettings/);
+  assert.doesNotMatch(page, /from\("org_branding"\)/, "no direct table read");
 });
 
 test("semantic colours are never overridden: confirmed, pending, declined, cancelled, warnings, errors", () => {

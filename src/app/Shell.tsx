@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import SiteBanner from "./SiteBanner";
 import { BrandLogo, BrandMark } from "./Brand";
 import { featureOn } from "@/lib/flags";
-import { brandCss, resolveBrand, type Brand, type OrgBranding } from "@/lib/brand";
+import { brandCss, logoPath, resolveBrand, type Brand, type OrgBranding } from "@/lib/brand";
 import "./fx.css";
 
 // Icons copied from the demo's ICON set.
@@ -170,19 +170,19 @@ export function Chip({ s, label, testid }: { s: string; label?: string; testid?:
   return <span className={`chip ${CHIP[s] ?? ""}`} data-testid={testid} style={{ textTransform: "capitalize" }}>{label ?? s}</span>;
 }
 
-// Company branding for the one company this person belongs to, or MyAVSpace. A missing table or logo (database update
-// not applied yet) falls back to the company name with MyAVSpace colors; nothing fails.
+// Company branding for the one company this person belongs to, or MyAVSpace. The database answers only while branding
+// is on there and only to a current member (get_org_branding); a missing function (database update not applied yet)
+// or no answer falls back to the company name with MyAVSpace colors; nothing fails. The logo is this app's own path,
+// checked again by the database on every request (src/app/api/company-logo/[org]/route.ts).
 async function loadBrand(sb: Awaited<ReturnType<typeof createClient>>, memberships: Membership[], inAdminArea: boolean): Promise<Brand> {
   const first = resolveBrand(memberships, inAdminArea, null);
   if (first.kind !== "company" || !first.orgId) return first;
-  const { data, error } = await sb.from("org_branding").select("org_id, primary_color, slogan, logo_path").eq("org_id", first.orgId).maybeSingle();
-  if (error || !data) return first;
-  const row = data as { org_id: string; primary_color: string | null; slogan: string | null; logo_path: string | null };
-  let logo_url: string | null = null;
-  if (row.logo_path && row.logo_path.startsWith(`${first.orgId}/`)) {
-    const { data: signed } = await sb.storage.from("org-logos").createSignedUrl(row.logo_path, 3600);
-    logo_url = signed?.signedUrl ?? null;
-  }
+  const { data, error } = await sb.rpc("get_org_branding", { p_org: first.orgId });
+  const row = !error && Array.isArray(data) && data.length === 1
+    ? (data[0] as { org_id: string; primary_color: string | null; slogan: string | null; logo_type: string | null; logo_version: number })
+    : null;
+  if (!row || row.org_id !== first.orgId) return first;
+  const logo_url = row.logo_type ? logoPath(first.orgId, row.logo_version) : null;
   const b: OrgBranding = { org_id: row.org_id, primary_color: row.primary_color, slogan: row.slogan, logo_url };
   return resolveBrand(memberships, inAdminArea, b);
 }

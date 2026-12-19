@@ -8,7 +8,7 @@ export type Brand = {
   orgId: string | null;          // the one company whose branding applies (null = MyAVSpace)
   name: string;
   slogan: string | null;
-  logoUrl: string | null;        // a short-lived signed URL, or null (monogram)
+  logoUrl: string | null;        // this app's own /api/company-logo/<company>?v=<n> path (checked on every request), or null (monogram)
   primary: string | null;        // validated #rrggbb, or null = MyAVSpace colors
   reason: string;                // why this brand was chosen (tests and debugging; never shown)
 };
@@ -17,6 +17,17 @@ export const PLATFORM: Brand = { kind: "platform", orgId: null, name: "MyAVSpace
 
 export type BrandMembership = { org_id: string; orgs: { id: string; name: string; kind: string } | null };
 export type OrgBranding = { org_id: string; primary_color: string | null; slogan: string | null; logo_url: string | null };
+
+// Logos are served by this app (src/app/api/company-logo/[org]/route.ts), which asks the database on every request whether
+// branding is on and the person is still a member. No signed URLs: nothing outlives a switch-off or a departure.
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export function logoPath(orgId: string, version: number): string | null {
+  return UUID_RE.test(orgId) && Number.isSafeInteger(version) && version > 0 ? `/api/company-logo/${orgId}?v=${version}` : null;
+}
+const isLogoPathFor = (u: string, orgId: string) => {
+  const m = /^\/api\/company-logo\/([0-9a-f-]{36})\?v=([1-9][0-9]{0,14})$/.exec(u);
+  return !!m && m[1] === orgId && UUID_RE.test(orgId);
+};
 
 // Who sees which brand:
 //  - MyAVSpace platform administrators: MyAVSpace, always.
@@ -38,7 +49,7 @@ export function resolveBrand(memberships: BrandMembership[], inAdminArea: boolea
   return {
     kind: "company", orgId: org.id, name: org.name,
     slogan: cleanSlogan(b?.slogan ?? null),
-    logoUrl: b?.logo_url && /^https:\/\//.test(b.logo_url) ? b.logo_url : null,
+    logoUrl: b?.logo_url && isLogoPathFor(b.logo_url, org.id) ? b.logo_url : null,
     primary: normalizeHex(b?.primary_color ?? null),
     reason: b ? "company branding" : "company without branding settings",
   };
@@ -114,13 +125,4 @@ export function brandCss(primary: string | null): string {
     `.app[data-brand=company] .qz-btn.pri{color:var(--onpri)}`;
 }
 
-// Logo upload check (before storage): PNG, JPEG or WebP by content, at most 512 KB. SVG is refused (it can carry script).
-export const LOGO_MAX = 512 * 1024;
-export function checkLogo(b: Uint8Array, size: number): { ext: string; type: string } | { error: string } {
-  if (size > LOGO_MAX || b.length > LOGO_MAX) return { error: "The logo must be 512 KB or smaller." };
-  const at = (i: number, sig: number[]) => sig.every((v, k) => b[i + k] === v);
-  if (at(0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return { ext: "png", type: "image/png" };
-  if (at(0, [0xff, 0xd8, 0xff])) return { ext: "jpg", type: "image/jpeg" };
-  if (at(0, [0x52, 0x49, 0x46, 0x46]) && at(8, [0x57, 0x45, 0x42, 0x50])) return { ext: "webp", type: "image/webp" };
-  return { error: "Upload a PNG, JPEG or WebP logo." };
-}
+// Logo files are validated by src/lib/logo-check.ts (server only) and again by the database (org_logo_check).
