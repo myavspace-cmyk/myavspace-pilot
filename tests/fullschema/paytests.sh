@@ -32,7 +32,40 @@ echo "03 grants 02 onward:     $($A $DB ${U}03 "select set_payroll_access('$D','
 echo "admin revokes 03:        $($A $DB ${U}01 "select set_payroll_access('$D','${U}03',false,'Role ended')") ok"
 hdr; row 03 "03 after revoke"
 $A $DB ${U}01 "select set_payroll_access('$D','${U}03',true,'Back on payroll')" >/dev/null
-psql ${PGARGS:--h /tmp -p 5499 -U postgres} -d $DB -qc "delete from memberships where org_id='$D' and user_id='${U}03'"
+# Exit audit controls. Use psql directly so a pipeline cannot hide SQL failure.
+exit_sql() {
+  psql ${PGARGS:--h /tmp -p 5499 -U postgres} -X -qAt -v ON_ERROR_STOP=1 -d "$DB" "$@"
+}
+exit_fail() { echo "Payroll exit control failed: $1" >&2; exit 1; }
+target="org_id='$D' and user_id='${U}03'"
+remove="delete from public.memberships where $target returning user_id"
+state="select (select count(*) from public.memberships where $target),
+ (select count(*) from public.payroll_access_grants where $target),
+ (select count(*) from public.payroll_access_log where $target),
+ (select count(*) from public.payroll_access_log where $target and not granted
+  and actor='${U}01' and reason='system: membership ended')"
+before=$(exit_sql -c "$state") || exit_fail baseline
+case "$before" in "1|1|"*) ;; *) exit_fail "missing member or grant";; esac
+if denial=$(exit_sql -c "$remove" 2>&1); then
+  exit_fail "actorless removal succeeded"
+else
+  status=$?
+fi
+[ "$status" -eq 1 ] || [ "$status" -eq 3 ] || exit_fail "psql status $status"
+printf '%s\n' "$denial" | grep -Eq '^ERROR: +AUDIT: grant-bearing exit requires a signed-in actor$' ||
+  exit_fail "wrong refusal"
+after=$(exit_sql -c "$state") || exit_fail "denial readback"
+[ "$before" = "$after" ] || exit_fail "denial changed state"
+removed=$(exit_sql -c 'begin' \
+  -c "set local request.jwt.claims = '{\"sub\":\"${U}01\",\"role\":\"authenticated\"}'" \
+  -c "$remove" -c 'commit') || exit_fail "attributed removal"
+[ "$removed" = "${U}03" ] || exit_fail "expected one removal"
+counts=${before#1|1|}
+logs=${counts%|*}
+exits=${counts#*|}
+final=$(exit_sql -c "$state") || exit_fail "final readback"
+[ "$final" = "0|0|$((logs + 1))|$((exits + 1))" ] || exit_fail "grant or audit mismatch"
+echo "Payroll exit controls passed"
 hdr; row 03 "03 granted, left company"
 echo "log entries:             $(psql ${PGARGS:--h /tmp -p 5499 -U postgres} -d $DB -At -c "select string_agg(granted::text||':'||reason, ' | ' order by id) from payroll_access_log")"
 echo; echo "== labor company B: the same rule as production"

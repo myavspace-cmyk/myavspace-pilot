@@ -5,7 +5,7 @@
 //   verify <lock> <project-id>    after start: every container of THIS project runs one of the locked image IDs
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-const REQUIRED = { postgres: "17.11.0.006", kong: "2.8.1", gotrue: "v2.197.0", postgrest: "v16.5", "storage-api": "v1.84.19", realtime: "v2.147.1", "edge-runtime": "v1.77.8" };
+const REQUIRED = { postgres: "17.12.0.002", kong: "2.8.1", gotrue: "v2.197.0", postgrest: "v16.5", "storage-api": "v1.84.19", realtime: "v2.147.1", "edge-runtime": "v1.77.8" };
 const [mode, lockPath, project] = process.argv.slice(2);
 const die = (m) => { console.error(m); process.exit(1); };
 const docker = (...a) => execFileSync("docker", a, { encoding: "utf8" }).trim();
@@ -16,7 +16,7 @@ function readLock(p) {
   for (const r of rows) {
     if (r.length !== 3) die(`Malformed lock line: ${r.join(" ")}`);
     const [name, tag, digest] = r;
-    if (!(name in REQUIRED)) die(`Unexpected image in lock: ${name}`);
+    if (!Object.hasOwn(REQUIRED, name)) die(`Unexpected image in lock: ${name}`);
     if (tag !== REQUIRED[name]) die(`Tag for ${name} must be ${REQUIRED[name]} (CLI 2.122.1), got ${tag}`);
     if (seen.has(name)) die(`Duplicate lock entry: ${name}`);
     if (!/^sha256:[0-9a-f]{64}$/.test(digest)) die(`Digest for ${name} is not reviewed (${digest}); refusing to continue`);

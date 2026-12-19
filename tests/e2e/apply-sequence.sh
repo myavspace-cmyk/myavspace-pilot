@@ -1,26 +1,70 @@
 #!/bin/sh
-# apply-sequence.sh hold|apply <sequence file>
-#   hold : move the listed supabase/migrations files aside (they are not in production yet), so `supabase start`
-#          builds exactly production's schema and the parity check can compare it.
-#   apply: apply every listed step to the throwaway stack ($INT_DB_URL, loopback only), in order, each as ONE
-#          transaction with ON_ERROR_STOP. "a + b" lines are concatenated into one transaction (stage 1 and its mapping).
-# Refuses any non-loopback database URL.
+# check validates every input before any hold, CLI startup or database operation.
+# hold/apply/restore are for an isolated disposable checkout only.
 set -eu
-MODE=$1; SEQ=$2; HOLD=${RUNNER_TEMP:-/tmp}/v1-held
-grep -v '^\s*#' "$SEQ" | grep -v '^\s*$' > "$HOLD.list"
-case "$MODE" in
-  hold)
-    mkdir -p "$HOLD"
-    while read -r line; do for f in $(echo "$line" | tr '+' ' '); do case "$f" in supabase/migrations/*) mv "$f" "$HOLD/"; echo "held $f";; esac; done; done < "$HOLD.list" ;;
-  apply)
-    case "${INT_DB_URL:-}" in *@127.0.0.1:*|*@localhost:*) ;; *) echo "Refusing: INT_DB_URL is not loopback"; exit 1;; esac
-    while read -r line; do
-      : > "$HOLD.sql"
-      for f in $(echo "$line" | tr '+' ' '); do src=$f; case "$f" in supabase/migrations/*) src="$HOLD/$(basename "$f")";; esac; cat "$src" >> "$HOLD.sql"; echo >> "$HOLD.sql"; done
-      # Files that open their own transaction (begin; ... commit;) run as written; others get --single-transaction.
-      if grep -qix 'begin;' "$HOLD.sql"; then psql "$INT_DB_URL" -v ON_ERROR_STOP=1 -q -f "$HOLD.sql" >/dev/null
-      else psql "$INT_DB_URL" -v ON_ERROR_STOP=1 --single-transaction -q -f "$HOLD.sql" >/dev/null; fi
-      echo "applied: $line"
-    done < "$HOLD.list" ;;
-  *) echo "usage: apply-sequence.sh hold|apply <sequence file>"; exit 2 ;;
-esac
+exec node --input-type=module - "$@" <<'JS'
+import { existsSync, readFileSync, realpathSync, renameSync, mkdirSync, rmdirSync } from "node:fs";
+import { resolve, join } from "node:path";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+
+const [mode, file] = process.argv.slice(2);
+function requireCheck(ok, message) { if (!ok) throw Error(message); }
+requireCheck(["check", "hold", "apply", "restore"].includes(mode), "Unknown sequence operation");
+const sequence = readFileSync(file);
+requireCheck(createHash("sha256").update(sequence).digest("hex") ===
+  "642519a424dfa6844d7c287f4212d7bbbe95d20cbcf8be1a1e2a31640fcbd468", "Release order changed");
+const steps = sequence.toString().split("\n").filter(line => line && !line.startsWith("#")).map(line => line.split(" + "));
+const [migration] = steps[0];
+const pins = [
+  "ccb4e80da0c0d57724422ec9a1f6c9aff7b1d722",
+  "70dbcc92e590fdd4180ba558169d278ee9c163eb",
+  "2aac9574feb3fb88079f17fae25407b2a172876d",
+  "3a685b358b90ee3859998954425183406882def1",
+  null, null, // D5 mapping and foundation are absent from #84. Require reviewed pins before use.
+];
+const id = process.env.GITHUB_RUN_ID;
+if (mode !== "check") requireCheck(/^\d+$/.test(id), "Invalid run ID");
+const dir = resolve(".v1-held-" + id);
+const held = join(dir, "D1.sql");
+const source = mode === "apply" || mode === "restore" ? held : migration;
+function read(path, pin) {
+  requireCheck(realpathSync(path) === resolve(path), "Unexpected link " + path);
+  const bytes = readFileSync(path);
+  const hash = createHash("sha1").update("blob " + bytes.length + "\0").update(bytes).digest("hex");
+  requireCheck(hash === pin, "Migration drift " + path);
+  return bytes.toString();
+}
+if (mode === "restore") {
+  read(held, pins[0]);
+  requireCheck(!existsSync(migration), "D1 destination occupied");
+  renameSync(held, migration);
+  rmdirSync(dir);
+} else {
+  const sql = new Map();
+  const missing = [];
+  steps.flat().forEach((path, i) => {
+    if (!pins[i]) missing.push(path);
+    else sql.set(path, read(i === 0 ? source : path, pins[i]));
+  });
+  requireCheck(!missing.length, "Missing approved D5 pins: " + missing.join(", "));
+  if (mode === "hold") {
+    mkdirSync(dir, { mode: 0o700 });
+    renameSync(migration, held);
+  }
+  if (mode === "apply") {
+    const url = process.env.INT_DB_URL ?? "";
+    requireCheck(/^postgres(?:ql)?:\/\/postgres:[a-zA-Z0-9._~-]+@127\.0\.0\.1:54322\/postgres$/.test(url),
+      "Expected disposable CLI loopback database");
+    const args = ["-X", "-q", "-v", "ON_ERROR_STOP=1", url];
+    const version = execFileSync("psql", [...args, "-Atc", "SHOW server_version_num"], { encoding: "utf8" });
+    requireCheck(version.trim() === "170012", "Server version mismatch");
+    for (const step of steps) {
+      const input = step.map(path => sql.get(path)).join("\n");
+      const transaction = /^begin;$/im.test(input) ? [] : ["--single-transaction"];
+      execFileSync("psql", [...args, ...transaction, "-f", "-"], { input });
+      console.log("Applied", step.join(" + "));
+    }
+  }
+}
+JS

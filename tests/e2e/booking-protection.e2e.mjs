@@ -1,5 +1,5 @@
 // Booking protection, enforced by the database (isolated stack only). Runs only when the reviewed booking-protection
-// migration (#60 proposal) is present in the stack: BOOKING_SCHEMA=1. Until then every test is skipped.
+// migration (#60 proposal) is present in the stack: BOOKING_SCHEMA=1. The D5 time-zone case is mandatory in V1.
 // Covers the owner's requirements: simultaneous acceptance, cross-company bookings, offer expiry, unauthorized
 // rescheduling, overnight calls, time zones, both DST transitions, ambiguous and missing local times, unknown times.
 import { test, before } from "node:test";
@@ -8,7 +8,8 @@ import { as, must, skip as stackSkip, world, adminClient, RUN } from "./lib.mjs"
 
 const skip = stackSkip || (process.env.BOOKING_SCHEMA !== "1" ? "booking-protection migration not in this stack (BOOKING_SCHEMA=1)" : false);
 let W, A, P, PR, LA, F, F2, OUT;
-before(async () => { if (skip) return; W = await world(); A = await adminClient();
+before(async () => { if (stackSkip) return; W = await world(); A = await adminClient();
+  if (skip) return;
   [P, PR, LA, F, F2, OUT] = await Promise.all(["planner", "productionAdmin", "laborProvider", "freelancer", "freelancer2", "otherProduction"].map((k) => as(W.email[k]))); });
 
 /** A show with one routed position at a given local date/time/hours in a time zone; returns { event, req }. */
@@ -101,7 +102,7 @@ test("TBD call: setting the time later needs the technician's confirmation", { s
   must(await LA.rpc("change_call", { p_offer: o, p_call: "09:00", p_hours: 8, p_location: "", p_reason: "time set" }), "set time");
   assert.equal(must(await A.from("offers").select("change_pending").eq("id", o).single(), "row").change_pending, true);
 });
-test("time zone: an event can't be created without one, and unknown zones are refused", { skip }, async () => {
+test("time zone: an event can't be created without one, and unknown zones are refused", { skip: stackSkip }, async () => {
   const base = { name: `E2E tz ${RUN}`, venue: "H", city: "X", start_date: "2027-03-01", end_date: "2027-03-01", planner_org: W.org.planner, production_org: W.org.production };
   assert.ok((await A.from("events").insert({ id: crypto.randomUUID(), ...base })).error, "no default");
   assert.match((await A.from("events").insert({ id: crypto.randomUUID(), ...base, time_zone: "Mars/Olympus" })).error?.message ?? "", /Unknown time zone/);
