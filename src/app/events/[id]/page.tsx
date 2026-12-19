@@ -1,12 +1,21 @@
+import { companyStaff } from "@/lib/company-scope";
 import { showFreelancerHome } from "@/lib/freelancer-home";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Shell, { Chip, fmtDate, fmtTime, money } from "@/app/Shell";
+import { payLabel, payMissing } from "@/lib/pay";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
+import { clientFinanceAccess } from "@/lib/finance-access";
 import CheckIn from "./CheckIn";
 import Changes, { changeTotals } from "./Changes";
 import PositionRequestForm from "./PositionRequestForm";
+import ShowProgress from "./ShowProgress";
+import ConsistencyChecks from "./ConsistencyChecks";
+import { consistencyChecks } from "@/lib/consistency";
+import { wrapVerification } from "@/lib/wrap-check";
+import { featureOn } from "@/lib/flags";
+import { showProgress, type Role as ProgressRole } from "@/lib/show-progress";
 import { ASSIGNMENTS, LEVEL_LABEL } from "@/lib/positions";
 import { approveQuote, changeCall, editPosition, postGig, releaseStaffing, reviewHours, sendOffer, splitStaffing, uploadFile } from "./actions";
 
@@ -31,7 +40,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const sb = s.supabase;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { data: ev } = await sb.from("events")
-    .select("id, name, venue, city, start_date, end_date, status, labor_org, production_org, planner:planner_org(name), production:production_org(name), labor:labor_org(name)")
+    .select("id, name, venue, city, start_date, end_date, status, labor_org, production_org, planner_org, planner:planner_org(name), production:production_org(name), labor:labor_org(name)")
     .eq("id", id).maybeSingle();
   if (!ev) notFound();
   const { data: role } = await sb.rpc("event_role", { p_event: id });
@@ -44,11 +53,14 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const isCoord = !!myMem && (myMem.role === "admin" || myMem.department === "labor");
   const crewOrgs = role === "labor" ? s.memberships.filter((m) => m.orgs.kind === "labor").map((m) => m.org_id) : isCoord ? [prodOrg] : [];
 
+  // Client financials (quotes, change-order prices, totals): not for in-house technicians unless authorized. Fails closed.
+  const fin = await clientFinanceAccess(sb, id, role, prodOrg);
   const [quotes, reqs, offers, worked, roster, contacts, files, labor, crew, activity, tech] = await Promise.all([
-    sb.from("quotes").select("id, title, amount, status, approved_at, number, rev").eq("event_id", id).order("created_at"),
-    sb.from("staffing_requests").select("id, position, work_date, call_time, hours, headcount, status, labor_org, change_id, returned_by_org, returned_note, position_id, min_level, req_skills, req_certs, assignment_type, room, extra_responsibilities, av_positions(overview, qualification_required, qualification_note)").eq("event_id", id).order("work_date").order("call_time"),
-    sb.from("offers").select("id, request_id, freelancer_id, status, call_time, hours, location, change_pending, replaces, offer_pay(pay_rate)").eq("event_id", id),
-    role === "production" || role === "labor" ? sb.from("worked_hours").select("offer_id, time_in, time_out, break_min, hours, note, status, review_note").eq("event_id", id) : Promise.resolve({ data: [] as Hours[] }),
+    fin.read ? sb.from("quotes").select("id, title, amount, status, approved_at, number, rev").eq("event_id", id).order("created_at")
+      : Promise.resolve({ data: [] as { id: string; title: string; amount: number; status: string; approved_at: string | null; number: string | null; rev: number }[], error: null }),
+    sb.from("staffing_requests").select("id, position, work_date, call_time, hours, headcount, status, labor_org, change_id, returned_by_org, returned_note, position_id, min_level, req_skills, req_certs, assignment_type, room, extra_responsibilities, av_positions(overview, qualification_required, qualification_note, av_departments(name))").eq("event_id", id).order("work_date").order("call_time"),
+    sb.from("offers").select("id, request_id, freelancer_id, status, call_time, hours, location, change_pending, replaces, offer_pay(pay_rate, pay_unit)").eq("event_id", id),
+    role === "production" || role === "labor" ? sb.from("worked_hours").select("offer_id, time_in, time_out, break_min, hours, note, status, review_note").eq("event_id", id) : Promise.resolve({ data: [] as Hours[], error: null }),
     sb.rpc("event_roster", { p_event: id }),
     role === "production" || role === "labor" ? sb.rpc("event_crew_contacts", { p_event: id }) : Promise.resolve({ data: [] as { offer_id: string; phone: string | null }[] }),
     sb.from("event_files").select("id, name, storage_path, created_at, sheet_date, sheet_scope").eq("event_id", id).order("created_at", { ascending: false }),
@@ -104,13 +116,13 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const teamOf = new Map(rosterRows.map((x) => [x.offer_id, x.team]));
   const approved = (quotes.data ?? []).some((q) => q.status === "approved");
   const offerList = (offers.data ?? []) as unknown as Offer[];
-  const totals = role === "planner" || role === "production" ? await changeTotals(sb, id) : { approved: 0, count: 0 };
+  const totals = fin.read ? await changeTotals(sb, id) : { approved: 0, count: 0 };
   const original = (quotes.data ?? []).filter((q) => q.status === "approved").reduce((a, q) => a + Number(q.amount), 0);
   // Gear list card for production office staff (warehouse manager and admins edit on the gear page).
-  const { data: seesGear } = role === "production" && !isTech ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false };
+  const { data: seesGear, error: seesGearErr } = role === "production" && !isTech ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false, error: null };
   const [gearSecs, gearLines, gearAvail] = seesGear ? await Promise.all([
     sb.from("gear_sections").select("id, flag").eq("event_id", id),
-    sb.from("gear_lines").select("section_id, qty").eq("event_id", id),
+    sb.from("gear_lines").select("section_id, qty, status, inventory_items(av_departments(name))").eq("event_id", id),
     sb.rpc("gear_availability", { p_event: id }),
   ]) : [null, null, null];
   const gear = seesGear ? {
@@ -124,10 +136,63 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   // Notes from earlier shows at this venue or for this client ("remember for next time").
   const [{ data: todayStr }, { data: remRaw }] = await Promise.all([sb.rpc("pilot_today"), sb.rpc("remember_notes", { p_event: id })]);
   type Rem = { from_event: string; from_name: string; from_date: string; match: string; author_name: string | null; mine: boolean; remember: string | null; improve: string | null };
+  // Show progress tracker (read-only): planners, production office staff and labor companies. Invoices and change
+  // requests are read only by the roles row-level security already lets read them (planner, production).
+  // Audiences for the Connected Event Engine panels; each panel ships disabled behind its own switch (src/lib/flags.ts).
+  const engineRole = (role === "planner" || role === "labor" || (role === "production" && !isTech) ? role : null) as ProgressRole | null;
+  const progressRole = featureOn("show_progress") ? engineRole : null;
+  const seesBilling = progressRole === "planner" || progressRole === "production";
+  const [invQ, chgQ] = seesBilling ? await Promise.all([sb.from("invoices").select("status, kind").eq("event_id", id), sb.from("change_requests").select("status").eq("event_id", id)])
+    : [null, null];
+  const progressError = !!(quotes.error || reqs.error || offers.error || invQ?.error || chgQ?.error || (progressRole !== "planner" && "error" in worked && !!worked.error)
+    || !!seesGearErr || !!(gearSecs?.error || gearLines?.error || gearAvail?.error));
+
+  // Planner readiness (ships disabled: planner_readiness; needs the proposed event_readiness() function). Until that function
+  // exists the call reports "not found" and the planner keeps the current view; any other failure is an error, never a guess.
+  const rdQ = progressRole === "planner" && featureOn("planner_readiness") ? await sb.rpc("event_readiness", { p_event: id }) : null;
+  const rdMissing = !!rdQ?.error && ["PGRST202", "42883"].includes(String(rdQ.error.code));
+  const rdErr = !!rdQ?.error && !rdMissing;
+  const readiness = rdQ && !rdQ.error && rdQ.data ? (() => { const d = rdQ.data as { gear?: string; sections?: number; ready_sections?: number };
+    return ["none", "preparing", "ready", "loaded"].includes(String(d.gear)) ? { gear: d.gear as "none" | "preparing" | "ready" | "loaded", sections: Number(d.sections) || 0, readySections: Number(d.ready_sections) || 0 } : null; })() : null;
+  const progress = progressRole && !progressError && !rdErr && todayStr ? showProgress({
+    role: progressRole, eventId: id, today: String(todayStr), start: e.start_date, end: e.end_date, eventStatus: e.status,
+    productionName: e.production?.name ?? "Production", plannerName: e.planner?.name ?? "The planner", laborNames: Object.fromEntries(reqList.filter((r) => r.labor_org && laborName.get(r.labor_org)).map((r) => [r.labor_org as string, String(laborName.get(r.labor_org as string))])),
+    quotes: (quotes.data ?? []) as { status: string }[], changes: seesBilling ? (chgQ?.data ?? []) as { status: string }[] : null,
+    reqs: reqList.map((r) => ({ id: r.id, status: r.status, headcount: r.headcount, labor_org: r.labor_org })),
+    offers: progressRole === "planner" ? [] : offerList.map((o) => ({ request_id: o.request_id, status: o.status, change_pending: !!o.change_pending })),
+    hours: progressRole === "planner" ? null : ((worked.data ?? []) as { status: string }[]),
+    gear, readiness, invoices: seesBilling ? (invQ?.data ?? []) as { status: string; kind: string }[] : null,
+  }) : null;
+  // Labor and gear checks (read-only): same audiences as the tracker; gear only with gear access; minimum calls only for
+  // the labor company itself (its rates are private to it).
+  const checksRole = featureOn("consistency_checks") ? engineRole : null;
+  const minQ = checksRole === "labor" ? await sb.from("labor_bill_rates").select("labor_org, position, min_hours").is("removed_at", null) : null;
+  type DeptRow = { av_departments?: { name: string } | { name: string }[] | null } | null;
+  const deptOf = (x: DeptRow | DeptRow[] | undefined) => { const one = Array.isArray(x) ? x[0] : x; const d = one?.av_departments; return (Array.isArray(d) ? d[0]?.name : d?.name) ?? null; };
+  // Wrap verification (production with gear access, after the show) and "Add as task" (ships disabled: check_tasks).
+  const wantWrap = !!checksRole && !!seesGear && !!todayStr && e.end_date < String(todayStr);
+  const rentQ = wantWrap ? await sb.from("rental_requests").select("id, end_date, rental_request_lines(label, qty), rental_offers(status, orgs(name))").eq("event_id", id).eq("renter_org", prodOrg).in("status", ["booked", "done"]) : null;
+  type WR = { id: string; end_date: string; rental_request_lines: { label: string; qty: number }[]; rental_offers: { status: string; orgs: { name: string } | null }[] };
+  const wrap = wantWrap && !rentQ?.error ? wrapVerification({ today: String(todayStr), end: e.end_date,
+    gear: ((gearLines?.data ?? []) as unknown as { qty: number; status: string }[]),
+    rentals: ((rentQ?.data ?? []) as unknown as WR[]).flatMap((r) => { const b = r.rental_offers.find((o) => ["accepted", "delivered", "returned"].includes(o.status));
+      return b ? [{ id: r.id, vendor: b.orgs?.name ?? "a rental company", end_date: r.end_date, status: b.status, summary: r.rental_request_lines.slice(0, 3).map((l) => `${l.qty} × ${l.label}`).join(", ") || "rental" }] : []; }) }) : null;
+  const taskOrg = !checksRole || !featureOn("check_tasks") ? null
+    : role === "planner" ? (s.memberships.find((m) => m.org_id === (e as unknown as { planner_org: string }).planner_org)?.org_id ?? null)
+    : role === "labor" ? (reqList.map((r) => r.labor_org).find((o): o is string => !!o && crewOrgs.includes(o)) ?? null) : prodOrg;
+  const openTasksQ = taskOrg ? await sb.from("tasks").select("title").eq("event_id", id).eq("org_id", taskOrg).eq("done", false).is("removed_at", null) : null;
+  const checksError = progressError || !!minQ?.error || !!rentQ?.error || !!openTasksQ?.error;
+  const issues = checksRole && !checksError ? consistencyChecks({ eventId: id, start: e.start_date, end: e.end_date,
+    reqs: reqList.map((r) => ({ id: r.id, position: r.position, work_date: r.work_date, hours: Number(r.hours), headcount: r.headcount, status: r.status, labor_org: r.labor_org,
+      department: deptOf((r as unknown as { av_positions?: DeptRow }).av_positions) })),
+    gear: seesGear ? ((gearLines?.data ?? []) as unknown as { qty: number; inventory_items: { av_departments: unknown } | null }[]).map((l) => ({ qty: l.qty, department: deptOf(l.inventory_items as DeptRow) })) : null,
+    minCalls: minQ ? (minQ.data ?? []) as { labor_org: string; position: string; min_hours: number }[] : null,
+    wrap,
+  }) : [];
   const remember = ((remRaw ?? []) as Rem[]);
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} active="/" title={e.name}>
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} fx={showFreelancerHome(s)} active="/" title={e.name}>
       <div className="head">
         <div>
           <Link href="/" className="small mut">← Shows</Link>
@@ -138,6 +203,9 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           {role === "labor" && <Link href={`/events/${id}/bill`} className="btn sm" data-testid="open-bill">Bill for hours</Link>}
           {role && e.end_date < String(todayStr ?? "") && <Link href={`/events/${id}/recap`} className="btn sm" data-testid="open-recap">Recap</Link>}<Chip s={e.status} testid="event-status" /><span className="chip blue">You: {ROLE[role ?? ""] ?? role}</span></div>
       </div>
+      {progress && <ShowProgress p={progress} eventStatus={e.status} />}
+      {checksRole && <ConsistencyChecks issues={issues} error={checksError} eventId={id} taskOrg={taskOrg} openTasks={((openTasksQ?.data ?? []) as { title: string }[]).map((t) => t.title)} />}
+      {progressRole && !progress && <div className="flash err small" role="alert" data-testid="progress-error">Show progress couldn&apos;t load. Refresh the page to try again.</div>}
       <Flash msg={sp.msg} err={sp.err} />
       {remember.length > 0 && e.end_date >= String(todayStr ?? "") && (
         <section className="box sec" data-testid="remember-box">
@@ -152,9 +220,10 @@ export default async function EventPage({ params, searchParams }: { params: Prom
 
       <div className="grid g2">
         <div className="grid" style={{ alignContent: "start" }}>
-          {(role === "planner" || role === "production") && (
+          {fin.read && (
             <section className="box">
               <div className="bh"><h2>Quote</h2></div>
+              {quotes.error && <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load the quote. Refresh the page to try again.</div>}
               {(quotes.data ?? []).map((q) => (
                 <div key={q.id} className="app-row" data-testid="quote">
                   <span className="chip">Quote</span>
@@ -193,13 +262,15 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               <p style={{ marginTop: 10 }}><Link href={`/events/${id}/gear`} className="btn sm" data-testid="open-gear">Open gear list</Link></p>
             </section>
           )}
-          <Changes id={id} sb={sb} role={role ?? ""} approved={approved} startDate={e.start_date} endDate={e.end_date} positions={reqList} />
+          {fin.read && <Changes id={id} sb={sb} role={role === "production" && !fin.write ? "production-readonly" : role ?? ""} approved={approved} startDate={e.start_date} endDate={e.end_date} positions={reqList} />}
 
           {role !== "freelancer" && (
             <section className="box">
               <div className="bh"><h2>Staffing</h2>{role === "labor" && myLabor && <span className="chip blue" style={{ marginLeft: "auto" }} data-testid="my-labor">{myLabor}</span>}</div>
-              {reqList.length === 0 && <div className="empty">No positions yet.</div>}
-              {reqList.map((r) => {
+              {/* A failed positions or offers load never shows an empty or crew-less list: that would invite duplicate positions or offers. */}
+              {(reqs.error || offers.error) && <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load staffing. Positions and offers can&apos;t be changed until it loads. Refresh the page to try again.</div>}
+              {!reqs.error && !offers.error && reqList.length === 0 && <div className="empty">No positions yet.</div>}
+              {!reqs.error && !offers.error && reqList.map((r) => {
                 const ro = offerList.filter((o) => o.request_id === r.id);
                 return (
                   <div key={r.id} className="req" data-testid="staffing-row">
@@ -273,7 +344,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   <div className="list" style={{ marginTop: 6 }}>{ro.map((o) => (
     <div key={o.id} data-testid="offer-row">
       <div className="hrow"><span>{names.get(o.freelancer_id) ?? "Crew member"}{o.replaces ? " (replacement)" : ""}{o.call_time ? <span className="small mut"> · call {fmtTime(o.call_time)}, {o.hours} h{o.location ? `, ${o.location}` : ""}</span> : null}</span>
-        <span className="row"><b>{money(o.offer_pay?.pay_rate ?? 0)}/h</b><Chip s={o.change_pending ? "sent" : o.status} label={o.change_pending ? "change pending" : o.status} /></span></div>
+        <span className="row">{payLabel(o.offer_pay) ? <b data-testid="crew-pay">{payLabel(o.offer_pay)}</b> : <span className="mut" data-testid="crew-pay-hidden" data-reason={payMissing({ kind: "company", inHouse: r.labor_org === prodOrg || role === "labor", coordinator: role === "labor" || isCoord, sentBy: r.labor_org ? laborName.get(r.labor_org) : null }).reason}>{payMissing({ kind: "company", inHouse: r.labor_org === prodOrg || role === "labor", coordinator: role === "labor" || isCoord, sentBy: r.labor_org ? laborName.get(r.labor_org) : null }).text}</span>}<Chip s={o.change_pending ? "sent" : o.status} label={o.change_pending ? "change pending" : o.status} /></span></div>
       {o.status === "confirmed" && (
         <details className="small" style={{ margin: "2px 0 8px" }}>
           <summary style={{ cursor: "pointer", color: "var(--blue)" }} data-testid="change-call-toggle">Change call</summary>
@@ -376,7 +447,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
 
           <section className="box">
             <div className="bh"><h2>Show roster</h2></div>
-            {roster.error ? <p className="flash err">{roster.error.message}</p> : ((roster.data ?? []) as RosterRow[]).length === 0 ? <div className="empty">No crew confirmed yet.</div> : (
+            {roster.error ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load the show roster. Refresh the page to try again.</div> : ((roster.data ?? []) as RosterRow[]).length === 0 ? <div className="empty">No crew confirmed yet.</div> : (
               <table className="stack" data-testid="roster"><thead><tr><th>Date</th><th>Call</th><th>Position</th><th>Crew</th>{multiTeam && <th>Team</th>}{showPhones && <th>Phone</th>}<th>Status</th></tr></thead>
                 <tbody>{((roster.data ?? []) as RosterRow[]).map((r) => (
                   <tr key={r.offer_id} data-testid="roster-row"><td data-l="Date">{fmtDate(r.work_date)}</td><td data-l="Call">{fmtTime(r.call_time)}</td><td data-l="Position">{r.position}</td><td data-l="Crew"><b>{r.crew_name}</b></td>{multiTeam && <td data-l="Team" data-testid="roster-team">{r.team ?? "—"}</td>}{showPhones && <td data-l="Phone" data-testid="roster-phone">{phones.get(r.offer_id) ? <a href={`tel:${phones.get(r.offer_id)}`}>{phones.get(r.offer_id)}</a> : <span className="mut">—</span>}</td>}<td data-l="Status"><Chip s={r.status} /></td></tr>
@@ -386,7 +457,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           {(role === "production" || role === "labor") && !isTech && offerList.some((o) => o.status === "confirmed" && teamOf.has(o.id)) && (
             <section className="box" data-testid="hours-box">
               <div className="bh"><h2>Booked vs worked hours</h2></div>
-              <table className="stack"><thead><tr><th>Crew</th><th>Position</th>{multiTeam && <th>Team</th>}<th className="num">Booked</th><th className="num">Worked</th><th>Status</th></tr></thead>
+              {worked.error ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load worked hours. Hours can&apos;t be reviewed until they load. Refresh the page to try again.</div> : <table className="stack"><thead><tr><th>Crew</th><th>Position</th>{multiTeam && <th>Team</th>}<th className="num">Booked</th><th className="num">Worked</th><th>Status</th></tr></thead>
                 <tbody>{offerList.filter((o) => o.status === "confirmed" && teamOf.has(o.id)).map((o) => {
                   const rq = reqList.find((x) => x.id === o.request_id);
                   const w = ((worked.data ?? []) as Hours[]).find((x) => x.offer_id === o.id);
@@ -409,7 +480,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                       </td>
                     </tr>
                   );
-                })}</tbody></table>
+                })}</tbody></table>}
               <p className="note" style={{ marginTop: 8 }}>Booked hours come from the confirmed call. Worked hours are what the tech submits after the show.</p>
             </section>
           )}
@@ -428,7 +499,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           </section>
           <section className="box">
             <div className="bh"><h2>Files</h2></div>
-            {signed.length === 0 ? <div className="empty">No files yet.</div> : (
+            {files.error ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load files. Refresh the page to try again.</div> : signed.length === 0 ? <div className="empty">No files yet.</div> : (
               <div className="list">{signed.map((f) => <div key={f.id} className="hrow" data-testid="file-row">{f.url ? <a href={f.url} target="_blank" rel="noreferrer">{f.name}</a> : f.name}{f.sheet_date ? <span className="chip">Signed sheet · {fmtDate(f.sheet_date)}</span> : null}</div>)}</div>
             )}
             {role !== "freelancer" && (
@@ -441,7 +512,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           </section>
           <section className="box">
             <div className="bh"><h2>Activity</h2></div>
-            {(activity.data ?? []).length === 0 ? <p className="small mut">Nothing yet.</p> : (
+            {activity.error ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load activity. Refresh the page to try again.</div> : (activity.data ?? []).length === 0 ? <p className="small mut">Nothing yet.</p> : (
               <div className="list">{(activity.data ?? []).map((a) => <div key={a.id} className="hrow small"><span>{a.action.replace(/_/g, " ")}: {a.detail}</span><span className="mut">{new Date(a.created_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span></div>)}</div>
             )}
           </section>

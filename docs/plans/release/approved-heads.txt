@@ -1,0 +1,18 @@
+# MAVS-V1-RC-001 ordered inputs. Verify every pin before assembly.
+78 claude/pin-node-22 657084836a9ee411b9e38a1b0341ca65488e0849
+55 claude/migration-history-recon e3166e1d9e58ddda06915328667a4951606a942f
+48 claude/show-notes-atomic fedadd2029743eb118fe572457ce90294aac5e19
+83 codex/v1-n1-labor-test-002 6122750440734bc181268fbb4cf434b1d2fd3e6a
+64 claude/access-admin 72776f4192f6af78b12d2b9cfe30b234091ebb18
+52 claude/pay-transparency f38047e1a7f1573c5ad5317f5ac918e42f928b1a
+50 claude/show-progress 4f1a7601974b63a9aba58d950a6e5be966dcce17
+58 claude/csp-report-only 27efd64f2cbc2ec1423894f6639d583d81470578
+74 claude/company-branding 0b4b9221c13c34e067a8d116a4e3954f388ad819
+53 claude/consistency-checks 6cede235a80a1592121e2669194c4d22b18feeea
+54 claude/mobile-change-approvals 826e9d8a2b01a51bd94c3e553040289552d0e248
+60 claude/booking-protection 3a2e67a86df85083e36e6cf8425ee5d9f7a133b4
+65 claude/venue-time-zones c45fde343cda9a20b56add345540af9360029c64
+76 claude/experience-switches 3950028f45b92f6cefd79b1dbed92301527aae02
+33 claude/branding-a 7d9dd74b872d3627f452a80553532706adf426a2
+44 claude/landing-vision 1a764ec4198bd67af080dd22f746e06050ac556f
+77 claude/landing-vision-switch c03d465a6368a714df341fa0178688b20882fb62

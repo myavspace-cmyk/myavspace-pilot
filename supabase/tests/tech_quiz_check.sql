@@ -1,4 +1,4 @@
--- Tech quiz check. Safe on LIVE: everything rolls back. Apply 20261207090000_tech_quiz.sql first.
+-- Tech quiz check. Safe on LIVE: everything rolls back. Apply 20261207131921_tech_quiz.sql first.
 -- Expected: quizzes=7 a1_questions=10 options_shuffled_have_index=true a1=10/10/true again_blocked=true
 --   a2=0/10/false retry_blocked=true cant_read_bank=true cant_see_answers=true riley_sees_verified=1 anon_blocked=true
 do $t$

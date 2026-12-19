@@ -1,0 +1,17 @@
+/* Change-order approvals: phone-first. 4px corners; 44px touch targets; buttons stack full width on small screens. */
+.ap-list{display:grid;gap:12px;max-width:720px}
+.ap-card{border-radius:4px}
+.ap-title{font-size:18px;margin:4px 0 6px;overflow-wrap:anywhere}
+.ap-details{white-space:pre-wrap;margin:0 0 8px;overflow-wrap:anywhere}
+.ap-lines{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.ap-lines li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.ap-total{display:flex;justify-content:space-between;gap:12px;padding:8px 0;font-size:16px}
+.ap-impact{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:4px 0 8px}
+.ap-impact dt{color:var(--mut)}
+.ap-impact dd{margin:0;overflow-wrap:anywhere}
+.ap-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.ap-acts form{flex:1 1 160px}
+.ap-btn{width:100%;min-height:44px;border-radius:4px}
+.ap-revise{margin-top:10px}
+.ap-revise summary{cursor:pointer;color:var(--blue);min-height:44px;display:flex;align-items:center}
+@media (max-width:520px){.ap-acts form{flex-basis:100%}}

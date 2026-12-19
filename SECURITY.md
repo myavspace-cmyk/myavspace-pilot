@@ -32,7 +32,7 @@ Platform administrators ("MAVS Admins") are separate from company admins inside 
 
 ## Rollback
 
-`supabase/rollback/20261207200000_admin_security_rollback.sql` restores the previous single-flag admin model (current active admins keep admin rights) and the original function bodies. The migration saved those bodies in `public.rollback_admin_security`. The audit log is kept, renamed to `admin_audit_archive`. After running it, revert the app commit and redeploy.
+`supabase/rollback/20261207201829_admin_security_rollback.sql` restores the previous single-flag admin model (current active admins keep admin rights) and the original function bodies. The migration saved those bodies in `public.rollback_admin_security`. The audit log is kept, renamed to `admin_audit_archive`. After running it, revert the app commit and redeploy.
 
 ## Known limits (pilot)
 
@@ -41,3 +41,58 @@ Platform administrators ("MAVS Admins") are separate from company admins inside 
 - The idle lock is enforced on each admin request and by the page timer. An already-loaded admin page stays visible until the timer fires.
 - The Supabase project owner (dashboard and database owner) sits outside the app's controls by design. Keep that login to the fewest people, with 2FA on.
 - Turn on leaked-password protection in Supabase Auth (Dashboard → Authentication → Settings).
+
+## Content security policy (MAVS_CSP)
+- **Code:** `src/lib/csp.ts` (policy, report sanitizer, limits), `src/proxy.ts` (per-request nonce and headers), `src/app/api/csp-report` (violation reports), `tests/browser/csp-check.mjs` (browser verification).
+- **Settings:**
+  - `MAVS_CSP`: `off` (default), `report-only` or `enforce`.
+  - `MAVS_CSP_MEDIA_HOSTS`: optional comma-separated list of exact https origins for advertiser media.
+
+  Changing either is a deployment configuration change and needs owner approval.
+
+### Policy and documented exceptions
+| Directive | Sources | Why |
+|---|---|---|
+| script-src | `'self'`, per-request nonce, `'strict-dynamic'` (`'unsafe-eval'` in local development only) | Next.js 16.4.6 reads the nonce from the `Content-Security-Policy` request header, falling back to `-Report-Only` (`get-script-nonce-from-header.tsx`, verified at the source), and nonces its scripts. All 109 routes are dynamic (CI build output), so every page gets a fresh nonce. |
+| style-src | `'self'`, **`'unsafe-inline'`**, fonts.googleapis.com | **Exception:** about 930 React `style` attributes can't carry a nonce. Removing it needs a refactor to CSS classes (backlog). Lower risk than script injection. |
+| font-src | `'self'`, fonts.gstatic.com, `data:` | Google Fonts in the root layout and sign-in pages |
+| img-src | `'self'`, `data:`, `blob:`, the Supabase project, approved media hosts | Uploads and signed/public storage URLs live on the Supabase project. `data:` is for the MFA QR code; `blob:` for upload previews. **No blanket `https:`**: no stored creative or site image uses an outside host (checked read-only, 2026-12-14). |
+| media-src | `'self'`, `blob:`, the Supabase project, approved media hosts | Uploaded ad and portfolio videos |
+| connect-src | `'self'`, the Supabase project (https and wss) | Browser uploads to storage; auth |
+| frame-src | youtube-nocookie.com, player.vimeo.com | Study-guide video embeds |
+| form-action | `'self'`, the Supabase project, accounts.google.com, appleid.apple.com, login.microsoftonline.com, login.live.com | **Exception:** OAuth sign-in posts to the app, which redirects to Supabase and then the provider. Chrome checks every redirect hop of a form submission. Keep in sync with `src/lib/auth-providers.ts` (a test fails if that provider list changes). |
+| object-src, frame-ancestors | `'none'` | — |
+| base-uri | `'self'` | — |
+
+**Ad creatives:** while the policy is on, saving a campaign whose logo, image or video URL isn't from storage or an approved host is refused with an explanation, because members' browsers would block it. Uploading always works. There is no check while the policy is off.
+
+### Violation reports (`/api/csp-report`, public by necessity)
+- Ignored while off. POST only; content-type checked. Over 16 KB is refused, by `Content-Length` and while streaming (413).
+- Rate limits per server instance: 10 reports per client per minute and 300 overall. Excess is dropped, and the dropped count is logged at most once a minute. Clients are identified by a hash of the IP, which is never logged.
+- Each distinct violation is logged once per 10 minutes, as a single JSON line: directive, blocked origin, redacted page path and disposition.
+- Redaction: query strings and fragments are dropped. Path identifiers (UUIDs, tokens, emails, long numbers, profile and invite slugs) become `:id`, `:token`, `:email`, `:n` and `:slug`; anything unusual becomes `:x`. Control characters are removed, so there's no log injection. Samples and raw bodies are never kept. Nothing is stored.
+
+### Advertising media
+`MAVS_CSP_MEDIA_HOSTS` stays empty (owner decision, 2026-12-15). Recommended practice: advertisers supply files, and MyAVSpace hosts them in its own storage (the upload control in the ad editor). That keeps every creative under the site's own origin, its retention and its takedown controls, with no third-party tracking pixels.
+
+### Known limitations
+- **Rate limiting is per server instance.** Vercel runs several instances and starts more under load. Each one keeps its own counters in memory, which reset when it recycles, so the effective limit grows with the number of instances. A determined sender can therefore exceed 10 per minute overall. This bounds log volume per instance; it is not an abuse boundary. The endpoint stores nothing and only writes bounded, redacted, deduplicated log lines, so the worst case is log noise. If that happens, the stronger control is a platform rate-limit rule (Vercel Firewall) on `/api/csp-report`, a configuration change that needs owner approval and may have cost. Turning the policy back to `off` also stops all report logging.
+- **Reports are browser-supplied and unauthenticated.** Anyone can send fake reports, so they are diagnostic signals, never evidence. Decisions to loosen the policy need a reproduction in a real browser.
+- **`style-src 'unsafe-inline'`** remains until inline styles move to CSS classes (see the policy table).
+
+### Rollout
+1. Preview with `report-only`: run `tests/browser/csp-check.mjs` with `EXPECT=report-only`, signed out and signed in (planner, production, labor, freelancer, admin sign-in page, an upload page, a page with fonts, a study guide with a video).
+2. Preview with `enforce`: the same script with `EXPECT=enforce`. Also exercise the real flows: email sign-in, OAuth start, sign-up, an upload, and a study-guide video. Every page must pass: no violations, every script nonced, fonts loaded.
+3. Production with `report-only` for about a week. Review the `{"csp":"violation"}` runtime log lines and fix or document each.
+4. Production with `enforce`. Offline show-day access (#57) is not activated before this step.
+
+### Rollback
+- Set `MAVS_CSP=off` (or back to `report-only`) and redeploy. Alternatively, use Vercel's instant rollback to the previous deployment.
+- No data changes are involved. The report endpoint goes inert when off.
+- In `enforce` mode, if a page breaks: go back to `report-only` first (nothing is blocked), then fix.
+
+### Performance
+- Per request: one `randomUUID` plus base64, and a policy header of about 700 bytes on HTML responses.
+- No rendering-mode change: every route is already dynamic (the root layout reads the theme cookie), so the nonce doesn't disable any static caching.
+- Static assets (`/_next/static`) are outside the proxy matcher and unaffected.
+- Report traffic is bounded by the per-instance limits above. Browsers send reports asynchronously, off the page's critical path.

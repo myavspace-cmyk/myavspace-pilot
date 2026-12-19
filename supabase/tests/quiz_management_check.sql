@@ -1,4 +1,4 @@
--- Quiz Management check. Safe on LIVE: everything rolls back. Apply 20261207150000_quiz_management.sql first.
+-- Quiz Management check. Safe on LIVE: everything rolls back. Apply 20261207183233_quiz_management.sql first.
 -- Expected (Dec 7, 2026): tech_quizzes=7 a1_drawn=10 versions_hidden=true tech_not_admin=true a1=10/10/true review_correct=10 company_blocked=true
 --   all_positions=260 gs_before=none one_option_blocked=true order_after_move=true_false,multiple_choice published_v=1 sam_sees=8
 -- A second run (see the Dec 7 session) also checked: has_changes=true v=2 too_few_blocked=true sam_v1=2/2/true recorded_version=1

@@ -1,0 +1,297 @@
+{
+ "captured": "2026-12-14, read-only, from supabase_migrations.schema_migrations on the pilot (vfegzpurhlsdansctrpl)",
+ "issue": "#51",
+ "records": [
+  {
+   "version": "20261130231136",
+   "name": "pilot_core_schema"
+  },
+  {
+   "version": "20261201004844",
+   "name": "pilot_workflow_functions"
+  },
+  {
+   "version": "20261201012739",
+   "name": "pilot_crew_profiles"
+  },
+  {
+   "version": "20261201012751",
+   "name": "pilot_crew_roster_function"
+  },
+  {
+   "version": "20261201013149",
+   "name": "pilot_call_changes_hours"
+  },
+  {
+   "version": "20261201014153",
+   "name": "pilot_checkin"
+  },
+  {
+   "version": "20261201014840",
+   "name": "pilot_change_requests"
+  },
+  {
+   "version": "20261201020045",
+   "name": "pilot_quotes_invoices"
+  },
+  {
+   "version": "20261201022443",
+   "name": "pilot_notifications"
+  },
+  {
+   "version": "20261201023721",
+   "name": "pilot_gigs_find"
+  },
+  {
+   "version": "20261201023727",
+   "name": "pilot_gig_action_item"
+  },
+  {
+   "version": "20261201032532",
+   "name": "pilot_gig_action_item_fix"
+  },
+  {
+   "version": "20261201034941",
+   "name": "pilot_find_av"
+  },
+  {
+   "version": "20261201034952",
+   "name": "pilot_find_av_org_visibility"
+  },
+  {
+   "version": "20261201035452",
+   "name": "pilot_find_av_policy_fix"
+  },
+  {
+   "version": "20261201035645",
+   "name": "pilot_coastline_test_rates"
+  },
+  {
+   "version": "20261201204557",
+   "name": "pilot_bulletin_tasks"
+  },
+  {
+   "version": "20261201204632",
+   "name": "pilot_classes_jobs"
+  },
+  {
+   "version": "20261201205257",
+   "name": "pilot_history_crew_invoices"
+  },
+  {
+   "version": "20261201205926",
+   "name": "pilot_suggest_plans"
+  },
+  {
+   "version": "20261202043947",
+   "name": "suggest_app_only"
+  },
+  {
+   "version": "20261202044509",
+   "name": "pilot_admin_invites"
+  },
+  {
+   "version": "20261202050000",
+   "name": "av_position_directory"
+  },
+  {
+   "version": "20261202051000",
+   "name": "av_directory_import"
+  },
+  {
+   "version": "20261202052000",
+   "name": "av_profile_rpcs"
+  },
+  {
+   "version": "20261202053000",
+   "name": "av_discoverable_read"
+  },
+  {
+   "version": "20261202054000",
+   "name": "av_staffing_positions"
+  },
+  {
+   "version": "20261202055000",
+   "name": "av_directory_admin"
+  },
+  {
+   "version": "20261204121908",
+   "name": "security_and_fk_indexes"
+  },
+  {
+   "version": "20261204121922",
+   "name": "match_live_table_grants"
+  },
+  {
+   "version": "20261204121937",
+   "name": "phase1a_internal_labor"
+  },
+  {
+   "version": "20261204121946",
+   "name": "phase1b_coordinator_checks"
+  },
+  {
+   "version": "20261204122001",
+   "name": "phase1c_outside_labor"
+  },
+  {
+   "version": "20261204122016",
+   "name": "phase1d_roster_checkin"
+  },
+  {
+   "version": "20261204122023",
+   "name": "phase1d_crew_privacy"
+  },
+  {
+   "version": "20261204122033",
+   "name": "phase1d_office_only_positions"
+  },
+  {
+   "version": "20261204122039",
+   "name": "phase1d_inhouse_crew_invoices"
+  },
+  {
+   "version": "20261204122046",
+   "name": "phase1d_move_pilot_shows"
+  },
+  {
+   "version": "20261204192946",
+   "name": "phase2a_warehouse_gear"
+  },
+  {
+   "version": "20261205035329",
+   "name": "edit_draft_positions"
+  },
+  {
+   "version": "20261206053451",
+   "name": "phase3_rental_requests"
+  },
+  {
+   "version": "20261206172611",
+   "name": "phase4b_wrap"
+  },
+  {
+   "version": "20261206172644",
+   "name": "phase4c_labor_invoices"
+  },
+  {
+   "version": "20261206172658",
+   "name": "phase4d_recap"
+  },
+  {
+   "version": "20261206174721",
+   "name": "security_tighten_grants"
+  },
+  {
+   "version": "20261206180228",
+   "name": "phase5_signup"
+  },
+  {
+   "version": "20261207015509",
+   "name": "signup_no_email_probe"
+  },
+  {
+   "version": "20261207041514",
+   "name": "open_signup"
+  },
+  {
+   "version": "20261207131921",
+   "name": "tech_quiz"
+  },
+  {
+   "version": "20261207133859",
+   "name": "class_position"
+  },
+  {
+   "version": "20261207154807",
+   "name": "paid_evaluations"
+  },
+  {
+   "version": "20261207173454",
+   "name": "gear_quiz"
+  },
+  {
+   "version": "20261207183233",
+   "name": "quiz_management"
+  },
+  {
+   "version": "20261207193115",
+   "name": "account_admin"
+  },
+  {
+   "version": "20261207201829",
+   "name": "admin_security"
+  },
+  {
+   "version": "20261207205758",
+   "name": "platform_accounts_memberships"
+  },
+  {
+   "version": "20261207212052",
+   "name": "promos_fees_billing_sync"
+  },
+  {
+   "version": "20261207213511",
+   "name": "advertising"
+  },
+  {
+   "version": "20261207213602",
+   "name": "advertising_fix_campaign_save",
+   "statement_md5": "657b9595403c9d7a3210d3974ca92490"
+  },
+  {
+   "version": "20261207214737",
+   "name": "features_content"
+  },
+  {
+   "version": "20261208102911",
+   "name": "communications"
+  },
+  {
+   "version": "20261208104223",
+   "name": "reports"
+  },
+  {
+   "version": "20261208104320",
+   "name": "reports_fix_hours",
+   "statement_md5": "f7c234d7194592ea4f08a5cf44ca1f8c"
+  },
+  {
+   "version": "20261208104441",
+   "name": "reports_export_log",
+   "statement_md5": "3bf1c92f51eb60a02fdcda9bd89bc2ce"
+  },
+  {
+   "version": "20261208105405",
+   "name": "support_moderation"
+  },
+  {
+   "version": "20261208111430",
+   "name": "platform_settings"
+  },
+  {
+   "version": "20261208161342",
+   "name": "email_notifications"
+  },
+  {
+   "version": "20261208161803",
+   "name": "email_trigger_grants"
+  },
+  {
+   "version": "20261209032444",
+   "name": "landing_page"
+  },
+  {
+   "version": "20261209162400",
+   "name": "login_page_settings"
+  },
+  {
+   "version": "20261210165237",
+   "name": "pro_profile_part1"
+  },
+  {
+   "version": "20261210165416",
+   "name": "pro_profile_part2"
+  }
+ ]
+}

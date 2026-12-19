@@ -1,0 +1,195 @@
+{
+ "hero": {
+  "body": "One network connecting the companies, professionals, services, equipment, and opportunities that power live events.",
+  "image": "/brand/hero-live-events.webp",
+  "title1": "THE AV INDUSTRY",
+  "title2": "MARKETPLACE",
+  "tagline": "Connect. Collaborate. Create.",
+  "image_alt": "AV crew at a live event: a technician in headphones at a control desk, road cases, and a stage with LED screens and purple and blue lighting",
+  "join_label": "JOIN MAVS",
+  "login_label": "LOGIN",
+  "show_phones": true,
+  "phone1_image": "",
+  "phone2_image": ""
+ },
+ "join": {
+  "body": "Discover opportunities, connect with trusted partners, find resources, and grow your business or career across the live-event industry.",
+  "show": true,
+  "title1": "JOIN THE MAVS",
+  "title2": "OPEN MARKETPLACE",
+  "benefits": [
+   "Find trusted companies & professionals",
+   "Discover jobs & project opportunities",
+   "Hire crew & specialized services",
+   "Rent & source production equipment",
+   "Connect with industry partners",
+   "Build your network & grow"
+  ],
+  "subtitle": "Built for the people and businesses behind live events.",
+  "cta_label": "JOIN MAVS"
+ },
+ "login": {
+  "logo": "",
+  "image": "/brand/hero-live-events.webp",
+  "slogan": "Connect. Collaborate. Create.",
+  "heading": "Welcome Back",
+  "darkness": 75,
+  "subtitle": "Log in to your MyAVSpace account.",
+  "providers": {
+   "apple": false,
+   "azure": false,
+   "google": false
+  }
+ },
+ "strip": {
+  "show": true,
+  "images": [
+   {
+    "alt": "",
+    "image": "",
+    "label": "Cameras"
+   },
+   {
+    "alt": "",
+    "image": "",
+    "label": "Stages"
+   },
+   {
+    "alt": "",
+    "image": "",
+    "label": "Conferences"
+   },
+   {
+    "alt": "",
+    "image": "",
+    "label": "Transportation"
+   },
+   {
+    "alt": "",
+    "image": "",
+    "label": "Equipment"
+   },
+   {
+    "alt": "",
+    "image": "",
+    "label": "Crew"
+   }
+  ]
+ },
+ "banner": {
+  "link": "",
+  "show": false,
+  "text": "",
+  "link_label": ""
+ },
+ "footer": {
+  "about": "MyAVSpace is the live events marketplace from MAVS Ventures, connecting the companies, professionals and services behind every show.",
+  "social": {
+   "youtube": "",
+   "facebook": "",
+   "linkedin": "",
+   "instagram": ""
+  },
+  "copyright": "MAVS Ventures"
+ },
+ "explore": {
+  "show": true,
+  "title": "Explore the Industry",
+  "subtitle": "Everything you need for live-event production, all in one place.",
+  "categories": [
+   {
+    "key": "crew",
+    "desc": "Freelance AV technicians, stagehands, production managers, engineers, technical specialists and labor providers.",
+    "icon": "users",
+    "link": "/gigs",
+    "show": true,
+    "image": "",
+    "title": "Crew & Professionals",
+    "image_alt": ""
+   },
+   {
+    "key": "equipment",
+    "desc": "Audio, video, lighting, LED walls, projection, cameras and production equipment.",
+    "icon": "speaker",
+    "link": "/rentals",
+    "show": true,
+    "image": "",
+    "title": "Equipment Rental",
+    "image_alt": ""
+   },
+   {
+    "key": "transport",
+    "desc": "Production trucking, equipment transportation, freight, logistics coordination and delivery.",
+    "icon": "truck",
+    "link": "",
+    "show": true,
+    "image": "",
+    "title": "Transportation & Logistics",
+    "image_alt": ""
+   },
+   {
+    "key": "staging",
+    "desc": "Staging, truss, rigging, scenic and temporary event structures.",
+    "icon": "rigging",
+    "link": "",
+    "show": true,
+    "image": "",
+    "title": "Staging, Rigging & Structures",
+    "image_alt": ""
+   },
+   {
+    "key": "event_services",
+    "desc": "AV production companies, event planners, event management, technical production, hybrid and virtual events.",
+    "icon": "sparkles",
+    "link": "/find-av",
+    "show": true,
+    "image": "",
+    "title": "Event Services & Production",
+    "image_alt": ""
+   },
+   {
+    "key": "business",
+    "desc": "Insurance, payroll, accounting, financing, business consulting and industry software.",
+    "icon": "briefcase",
+    "link": "",
+    "show": true,
+    "image": "",
+    "title": "Business Services",
+    "image_alt": ""
+   },
+   {
+    "key": "venues",
+    "desc": "Hotels, convention centers, conference facilities, meeting spaces and event venues.",
+    "icon": "building",
+    "link": "",
+    "show": true,
+    "image": "",
+    "title": "Venues & Accommodations",
+    "image_alt": ""
+   },
+   {
+    "key": "repair",
+    "desc": "AV equipment repair, maintenance, technical support and electronics servicing.",
+    "icon": "wrench",
+    "link": "",
+    "show": true,
+    "image": "",
+    "title": "Repair & Maintenance",
+    "image_alt": ""
+   }
+  ]
+ },
+ "ecosystem": {
+  "show": true,
+  "nodes": [
+   "AV Companies",
+   "Professionals",
+   "Equipment Rental",
+   "Business Services",
+   "Event Services",
+   "Transportation",
+   "Production Services",
+   "Venues"
+  ]
+ }
+}

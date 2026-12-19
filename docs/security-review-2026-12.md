@@ -50,7 +50,7 @@ Direct table writes (adding yourself to a company, editing companies, pay or you
 
 ## Fixed during the review
 
-`20261206160000_security_tighten_grants.sql`: signed-out visitors had leftover table privileges and signed-in users had leftover
+`20261206174721_security_tighten_grants.sql`: signed-out visitors had leftover table privileges and signed-in users had leftover
 write privileges on most tables. Row level security already blocked them, so nothing was exposed, but they are now removed, and
 new tables no longer get them by default. **For new tables, keep granting SELECT to authenticated explicitly** (every migration
 already does), and keep writes in security-definer functions.

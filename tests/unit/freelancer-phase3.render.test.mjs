@@ -78,7 +78,7 @@ test("Message detail: renders; a failed lookup is an error, not a 404", { skip }
 
 // ---------- History ----------
 const histFx = (o = {}) => ({
-  tables: { show_notes: ok([{ event_id: "e1", went_well: "Clean handoff", improve: null, remember: "Dock 4 closes at 6", shared: true }]), ...o.tables },
+  tables: { show_notes: ok([{ event_id: "e1", went_well: "Clean handoff", improve: null, remember: "Dock 4 closes at 6", shared: true, updated_at: "2026-12-11T14:03:22.123456+00:00" }]), ...o.tables },
   rpc: { history_shows: ok([{ event_id: "e1", name: "Riverside Launch", venue: "Riverside Hall", city: "Chicago", start_date: "2026-12-10", end_date: "2026-12-10", my_role: "freelancer", positions: "A1", my_note: true, shared_notes: 1 },
     { event_id: "e2", name: "Northwind Summit 2025", venue: null, city: null, start_date: "2025-11-02", end_date: "2025-11-04", my_role: "freelancer", positions: null, my_note: false, shared_notes: 0 }]),
     shared_show_notes: ok([{ author_name: "Sam Ortiz", went_well: "Great comms", improve: null, remember: null, updated_at: "2026-12-11T08:00:00Z" }]), ...o.rpc },
@@ -89,6 +89,9 @@ test("History: shows, own notes, shared notes", { skip }, async () => {
   const t = text(h);
   assert.match(t, /Your notes \(shared\)/); assert.match(t, /Add your notes/); assert.match(t, /Sam Ortiz/); assert.match(t, /the labor company that booked you/);
   assert.equal((h.match(/data-testid="note-save"/g) ?? []).length, 2);
+  // Lost-update guard (Issue #47): each form carries the note's exact database version (microseconds kept), or "none".
+  const was = [...h.matchAll(/name="was" value="([^"]*)"/g)].map((m) => m[1]);
+  assert.deepEqual(was, ["2026-12-11T14:03:22.123456+00:00", "none"]);
 });
 test("History: saved notes fail to load -> editing paused (no blank forms that would overwrite)", { skip }, async () => {
   const h = await page("history-notes-error", P.history, histFx({ tables: { show_notes: bad } }));

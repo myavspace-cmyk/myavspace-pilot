@@ -1,4 +1,5 @@
 "use client";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -7,8 +8,8 @@ const Ico = ({ html }: { html: string }) => <svg viewBox="0 0 24 24" aria-hidden
 
 // Phone menu: hamburger opens a right-side drawer (menu + Sign out). The work shortcuts live in a collapsible bar at the bottom
 // of the screen instead of the drawer. Only one of the two is open at a time.
-export default function MobileMenu({ active, top, group, rest, name, role, avatar, barLabel }: {
-  active: string; top: MItem[]; group: MItem[]; rest: MItem[]; name: string; role: string; avatar: React.ReactNode; barLabel: string;
+export default function MobileMenu({ active, top, group, rest, name, role, avatar, barLabel, logo }: {
+  active: string; top: MItem[]; group: MItem[]; rest: MItem[]; name: string; role: string; avatar: React.ReactNode; barLabel: string; logo?: ReactNode;
 }) {
   const [menu, setMenu] = useState<"drawer" | "bar" | null>(null);
   const open = menu === "drawer";
@@ -36,7 +37,7 @@ export default function MobileMenu({ active, top, group, rest, name, role, avata
       <nav className="mnav" aria-label="Main menu">
         {open && <button type="button" className="dr-bg" aria-label="Close menu" tabIndex={-1} onClick={() => setOpen(false)} />}
         <div id="m-drawer" className={`drawer${open ? " open" : ""}`} role="dialog" aria-modal="true" aria-label="Menu" data-testid="drawer">
-          <div className="dr-h"><div className="logo"><i></i>MyAVSpace</div>
+          <div className="dr-h">{logo ?? <div className="logo"><i></i>MyAVSpace</div>}
             <button type="button" className="dr-x" aria-label="Close menu" onClick={() => setOpen(false)} data-testid="drawer-close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
           <div className="dr-nav">
             {top.map(link)}
