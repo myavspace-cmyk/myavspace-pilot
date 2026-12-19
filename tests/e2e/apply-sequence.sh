@@ -21,7 +21,8 @@ const pins = [
   "70dbcc92e590fdd4180ba558169d278ee9c163eb",
   "2aac9574feb3fb88079f17fae25407b2a172876d",
   "3a685b358b90ee3859998954425183406882def1",
-  null, null, // D5 mapping and foundation are absent from #84. Require reviewed pins before use.
+  "28c2fd76e30b134f000da854f9984cb5d105ef05", // D5 pilot mapping
+  "e9dc929a9e36cba07ca0d733c5aec0a94c7e5cbf", // D5 foundation
 ];
 const id = process.env.GITHUB_RUN_ID;
 if (mode !== "check") requireCheck(/^\d+$/.test(id), "Invalid run ID");
