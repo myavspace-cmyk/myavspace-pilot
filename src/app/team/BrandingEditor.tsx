@@ -2,7 +2,7 @@ import { saveBranding } from "./branding-actions";
 import { tokens, contrast, normalizeHex } from "@/lib/brand";
 
 type Org = { org_id: string; name: string };
-export type BrandingRow = { org_id: string; primary_color: string | null; slogan: string | null; logo_type: string | null; logo_version: number; version: number };
+export type BrandingRow = { org_id: string; primary_color: string | null; slogan: string | null; has_logo: boolean; logo_version: number; version: number };
 export type BrandingStatus = "on" | "off" | "not-applied";
 
 // Company branding settings for admins (company_branding switch). Shows the accessible colors that will be used. Each
@@ -25,9 +25,9 @@ export default function BrandingEditor({ orgs, rows, status }: { orgs: Org[]; ro
             <h3 style={{ margin: 0 }}>{o.name}</h3>
             <label className="f">Brand color<input type="color" name="color" defaultValue={c ?? "#8208c9"} data-testid="branding-color" /></label>
             <label className="f">Slogan<input name="slogan" maxLength={80} defaultValue={r?.slogan ?? ""} placeholder="Up to 80 characters" data-testid="branding-slogan" /></label>
-            <label className="f">Logo<input type="file" name="logo" accept="image/png,image/jpeg,image/webp" data-testid="branding-logo" /></label>
-            <p className="small mut" style={{ margin: 0 }}>PNG, JPEG or WebP, up to 512 KB and 2048 x 2048 pixels, exported without metadata.</p>
-            {r?.logo_type && <label className="row small" style={{ gap: 6 }}><input type="checkbox" name="clear_logo" value="1" style={{ width: "auto" }} /> Remove the current logo</label>}
+            <label className="f">Logo<input type="file" name="logo" accept="image/png" data-testid="branding-logo" /></label>
+            <p className="small mut" style={{ margin: 0 }}>PNG, up to 512 KB and 2048 x 2048 pixels. Larger logos are scaled down to fit 256 x 256.</p>
+            {r?.has_logo && <label className="row small" style={{ gap: 6 }}><input type="checkbox" name="clear_logo" value="1" style={{ width: "auto" }} /> Remove the current logo</label>}
             {t && <p className="small mut" data-testid="branding-contrast">Buttons use {t.pri} with {t.onpri === "#ffffff" ? "white" : "black"} text ({contrast(t.pri, t.onpri).toFixed(1)}:1). Colors are adjusted automatically to stay readable in light and dark mode.</p>}
             <button className="btn pri" data-testid="branding-save">Save branding</button>
           </form>);

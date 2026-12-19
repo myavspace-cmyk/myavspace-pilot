@@ -1,13 +1,14 @@
-// A company's logo (company_branding). Served by this app, never by a signed Storage URL: every request asks the
-// database (get_org_logo), which answers only while branding is on in the database and only to a current member of
-// that company. Browsers must revalidate every time (no-cache + ETag), so after a switch-off or a departure the next
-// page shows no logo. The bytes are validated again before they are served, with headers that stop them being
-// treated as anything but an image. The path is under /api/ on purpose: src/proxy.ts covers it (signed-in session and
-// blocked or suspended accounts are turned away first), unlike /brand/, which the proxy skips for public landing files.
+// A company's logo (company_branding), D4 revision 3. The database stores only decoded pixels; this route builds a
+// clean PNG from them (encodePng: IHDR, one IDAT, IEND, nothing else) and checks it with the full decoder before
+// sending it. No stored bytes are ever passed through. Every request asks the database (get_org_logo), which answers
+// only while branding is on in the database and only to a current member of that company; browsers must revalidate
+// every time (no-cache + ETag), so after a switch-off or a departure the next page shows no logo. The path is under
+// /api/ on purpose: src/proxy.ts covers it (signed-in session; blocked or suspended accounts are turned away first),
+// unlike /brand/, which the proxy skips for public landing files.
 import { createClient } from "@/lib/supabase/server";
 import { featureOn } from "@/lib/flags";
 import { UUID_RE } from "@/lib/brand";
-import { byteaToBytes, validateLogo } from "@/lib/logo-check";
+import { byteaToBytes, decodePng, encodePng, validPixels } from "@/lib/logo-check";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ const BASE = {
 };
 const none = () => new Response(null, { status: 404, headers: { ...BASE, "Cache-Control": "no-store" } });
 
-type Row = { logo: string | null; logo_type: string; logo_version: number };
+type Row = { logo_rgba: string | null; logo_width: number; logo_height: number; logo_version: number };
 
 export async function GET(req: Request, ctx: { params: Promise<{ org: string }> }) {
   if (!featureOn("company_branding")) return none();
@@ -31,13 +32,14 @@ export async function GET(req: Request, ctx: { params: Promise<{ org: string }> 
   const row = !error && Array.isArray(data) && data.length === 1 ? (data[0] as Row) : null;
   if (!row || !Number.isSafeInteger(row.logo_version) || row.logo_version < 1) return none();
   const headers = { ...BASE, "Cache-Control": "private, no-cache", ETag: `"v${row.logo_version}"`, Vary: "Cookie" };
-  if (row.logo === null) {
-    // The database left the bytes out only because the caller already has this exact version, and only after the same
-    // switch and membership checks.
+  if (row.logo_rgba === null) {
+    // The database left the pixels out only because the caller already has this exact version, and only after the
+    // same switch and membership checks.
     return known && Number(known) === row.logo_version ? new Response(null, { status: 304, headers }) : none();
   }
-  const bytes = byteaToBytes(row.logo);
-  const chk = bytes ? validateLogo(bytes) : null;
-  if (!bytes || !chk?.ok || chk.type !== row.logo_type) return none();
-  return new Response(bytes as unknown as BodyInit, { status: 200, headers: { ...headers, "Content-Type": chk.type, "Content-Length": String(bytes.length) } });
+  const px = { width: row.logo_width, height: row.logo_height, rgba: byteaToBytes(row.logo_rgba) };
+  if (!validPixels(px)) return none();
+  const png = encodePng(px);
+  if (!decodePng(png).ok) return none();                        // self-check: only a well-formed PNG leaves
+  return new Response(png as unknown as BodyInit, { status: 200, headers: { ...headers, "Content-Type": "image/png", "Content-Length": String(png.length) } });
 }

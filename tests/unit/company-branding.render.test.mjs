@@ -22,7 +22,7 @@ const D = "a0000000-0000-4000-8000-00000000000d", E = "a0000000-0000-4000-8000-0
 const A = "a0000000-0000-4000-8000-00000000000a", B = "a0000000-0000-4000-8000-00000000000b";
 const mem = (org_id, name, kind, role = "member") => ({ org_id, role, orgs: { id: org_id, name, kind } });
 // get_org_branding answers with one row (members only, while branding is on in the database); logo_version 3 = a logo.
-const row = (org_id, primary_color, slogan, logo = true) => ok([{ org_id, primary_color, slogan, logo_type: logo ? "image/png" : null, logo_version: logo ? 3 : 0, version: 5 }]);
+const row = (org_id, primary_color, slogan, logo = true) => ok([{ org_id, primary_color, slogan, has_logo: logo, logo_version: logo ? 3 : 0, version: 5 }]);
 const ADMIN = ok([{ role: "super_admin", permissions: ["accounts", "billing", "support", "moderation"] }]);
 
 // A page body that shows the semantic colours next to the brand colour, so the screenshots prove they stay put.

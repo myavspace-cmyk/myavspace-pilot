@@ -50,8 +50,9 @@ falling back: a one-line change plus tests, recorded here for future development
 **Settings:** Team & invites → Company branding, for company admins only:
 - color;
 - slogan (80 characters);
-- logo: PNG, baseline or progressive JPEG, or still WebP; at most 512 KB and 2048 x 2048 pixels; exported without
-  metadata (no EXIF, colour profile, text or comments); no SVG, no animation, nothing after the image.
+- logo: **PNG only** (V1); at most 512 KB and 2048 x 2048 pixels. It is decoded on the server and scaled down to fit
+  256 x 256 (it is shown at 34 x 34). Text, EXIF, colour profiles and other metadata are dropped, because only the
+  pixels are kept.
 
 A save is one database call. A save made from an out-of-date page is refused ("Someone else changed the branding"),
 and there are no separate logo files, so a refused or concurrent save leaves nothing behind.
@@ -63,36 +64,57 @@ and there are no separate logo files, so a refused or concurrent save leaves not
   branding is switched on there and that the person is a member now. There are no signed URLs, so nothing keeps
   working after a switch-off or after someone leaves the company.
 
-## Database: security review package, revision 2 (draft, NOT applied, NOT yet executed)
-Revision 2 (MAVS-V1-D4-REMEDIATION-001) answers the four findings in #12 7862752114:
+## Database: security review package, revision 3 (draft, NOT applied, NOT yet executed)
+Revision 3 (MAVS-V1-D4-REMEDIATION-002) follows the independent review of revision 2. The finding: the database
+couldn't check PNG checksums or decompress, so a direct admin RPC could store a file the app would refuse, and
+`get_org_logo` returned stored bytes. Design approved by the founder: **decoded RGBA pixels, PNG-only uploads for V1,
+at most 256 x 256.**
 
-| Finding | Revision 2 |
-|---|---|
-| 1. Validation on every publication path | The logo bytes are stored in the branding row and can only be published through `set_org_branding`, which validates them with `org_logo_check` (the same rules as `src/lib/logo-check.ts`: structure walk, allow-listed chunks and markers, exact end of file, 2048 px and 512 KB). A check constraint applies `org_logo_check` to every write by any role. The app also verifies PNG checksums and fully decompresses PNG image data. One logo per company: storage is bounded at 512 KB per company. |
-| 2. Access after switch-off or revocation | No Storage bucket and no signed URLs. `get_org_branding` and `get_org_logo` check the database switch (`org_branding_switch`, off by default) and `is_member` on every call. The logo route sends `Cache-Control: private, no-cache` with an ETag, so a browser must ask again before each use and gets nothing once the person has left or branding is off. Images are served with `nosniff` and a sandbox CSP. |
-| 3. Concurrent replacement and retirement | `set_org_branding` locks the company's row, re-checks admin rights and the switch under the lock, and refuses a save whose `version` is stale. Each logo change takes the next `logo_version`; versions are never reused. Replacing or removing a logo is one row update: there is nothing to orphan. |
-| 4. Rollback | The rollback turns the database switch off first, drops the read and save functions, revokes every privilege and verifies the result. It keeps the branding data and can be run again. Re-applying the migration reuses the kept data, with branding still off. Deleting the data is a separate, explicitly approved step. |
+**The database never holds, accepts or returns an image file.**
+- **Storage:** `org_branding` keeps `logo_rgba` (8-bit RGBA, row by row) with `logo_width` and `logo_height`.
+- **Constraint:** a check constraint, wrapped in `coalesce(..., false)` so that a NULL result can't pass, allows either
+  all three NULL (no logo) or 1-256 pixels a side with exactly width x height x 4 bytes. Any byte string that passes
+  *is* a complete image: nothing compressed, no checksum, no metadata, no trailing data.
+- **Writer:** `set_org_branding` takes pixels plus their size, never a file, and applies the same rule with a clear
+  message. The post-check fails unless it is the only branding writer and no file validator exists.
+- **Uploads:** `src/lib/logo-check.ts` decodes PNG files with bounds before allocating: ≤512 KB file, ≤2048 px a side,
+  ≤16 MB decompressed (`maxOutputLength`). It checks every chunk CRC, decompresses the exact scanlines, undoes all row
+  filters, and converts every colour type, depth, palette, transparency and Adam7 layout to RGBA. It then scales to
+  fit 256 x 256.
+- **Serving:** `/api/company-logo/<org>` builds a clean PNG from the pixels (IHDR 8-bit RGBA, one IDAT, IEND) and
+  self-checks it with the decoder. It never passes stored bytes through: a "file" stored as pixels comes back only as
+  pixels in a new PNG.
+
+**Kept from revision 2:**
+- **Tenant isolation:** the readers check `is_member(p_org)`; the saver is for the company's own admins only.
+- **Revocation:** a database switch (`org_branding_switch`, off by default) and the membership check on every call; no
+  signed URLs; `private, no-cache` + ETag, `nosniff`, a sandbox CSP; behind `src/proxy.ts`.
+- **Serialized updates:** a row lock, re-checks under the lock, stale page versions refused, `logo_version` never
+  reused.
+- **No client privileges:** none on the tables.
+- **Rollback:** switch off first, drop the readers and saver, revoke, verify; keeps the data, repeatable, re-apply
+  works with branding still off.
 
 Files:
 - `company-branding.migration-draft.sql`: one transaction, with preflight and post-check;
 - `company-branding.rollback-draft.sql`: contain, remove access, keep data, verify; repeatable;
-- `company-branding.isolation-tests.sh`: runtime checks for a throwaway full-schema copy. **Not yet run**; running it
-  needs separate authorization.
+- `company-branding.isolation-tests.sh`: runtime checks for a throwaway full-schema copy, including direct-RPC and
+  direct-write negative controls. **Not yet run**; running it needs separate authorization.
 
 **What the migration adds:**
 
 | Object | Protection |
 |---|---|
-| `org_branding` (one row per company) | RLS on with no policies; no privileges for `anon`, `authenticated` or `service_role` (post-check: nobody but the owner holds any). Colour, slogan, logo bytes and type, `logo_version`, `version`. |
+| `org_branding` (one row per company) | RLS on with no policies; no privileges for `anon`, `authenticated` or `service_role` (post-check: nobody but the owner holds any). Colour, slogan, `logo_rgba` / `logo_width` / `logo_height` (NULL-safe pixel constraint), `logo_version`, `version`. |
 | `org_branding_switch` (one row) | Off by default. Turning it on is a separate approved statement. Same no-privilege rules. |
-| `org_logo_check(bytea)` | Pure validation, immutable, `search_path=''`, not executable by clients. Used by the save function and the check constraint. |
-| `get_org_branding()`, `get_org_logo()` | Security definer, `search_path=''`. Switch on and `is_member` on every call. |
-| `set_org_branding()` | Security definer, `search_path=''`. Company admin only, company kinds only. Locks the row, re-checks, version check, validates colour, slogan and logo. |
+| `get_org_branding()`, `get_org_logo()` | Security definer, `search_path=''`. Switch on and `is_member` on every call. Settings carry only `has_logo`, never pixels. |
+| `set_org_branding()` | Security definer, `search_path=''`. Company admin only, company kinds only. Pixels plus size only. Locks the row, re-checks, version check. |
 
 The **preflight** refuses to run when:
-- revision 1 objects exist (the `org-logos` bucket, `org_logos_*` policies or the old function);
+- revision 1 objects exist (the `org-logos` bucket, `org_logos_*` policies);
+- any older branding function exists (revision 1 or 2 `set_org_branding`, `org_logo_check`);
 - the feature is already applied;
-- branding tables exist but are not exactly the revision 2 tables;
+- branding tables exist but are not exactly the revision 3 tables;
 - `is_member` or `is_org_admin` is missing or not security definer.
 
 **Compatibility with existing accounts:**
@@ -107,10 +129,19 @@ The **preflight** refuses to run when:
 2. Forward-fix any defect.
 3. If access must be removed from the database, run the rollback draft. It keeps the data; re-applying restores it.
 
-**Evidence so far:** unit tests only (no SQL has been executed): `company-branding.media.test.mjs`,
-`company-branding.access.test.mjs`, `company-branding.sql.test.mjs` and the updated `company-branding*.test.mjs`.
-Runtime evidence for revision 2 (applying, validation in the database, revoked members, races, rollback and
-re-apply) is pending separate authorization.
+**Trade-offs accepted:**
+- colour-management chunks are ignored, so logos render as sRGB;
+- 16-bit images are reduced to 8-bit;
+- stored logos are at most 256 x 256;
+- JPEG and WebP are refused in V1.
+
+**Evidence so far:** unit tests only (no SQL has been executed):
+- `company-branding.media.test.mjs`: decoder against Pillow ground truth and exact built images; negative controls;
+  scaling; encoder; database parity;
+- `company-branding.access.test.mjs`: route and save, including invalid direct-RPC payloads;
+- `company-branding.sql.test.mjs`, and the updated `company-branding*.test.mjs`.
+
+Runtime evidence for revision 3 is pending separate authorization.
 
 ## Screenshots: real Shell renders from CI
 `docs/screenshots/company-branding/` holds 14 shots, each at desktop 1280×800 and mobile 390×844. The scenarios are:

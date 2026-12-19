@@ -179,10 +179,10 @@ async function loadBrand(sb: Awaited<ReturnType<typeof createClient>>, membershi
   if (first.kind !== "company" || !first.orgId) return first;
   const { data, error } = await sb.rpc("get_org_branding", { p_org: first.orgId });
   const row = !error && Array.isArray(data) && data.length === 1
-    ? (data[0] as { org_id: string; primary_color: string | null; slogan: string | null; logo_type: string | null; logo_version: number })
+    ? (data[0] as { org_id: string; primary_color: string | null; slogan: string | null; has_logo: boolean; logo_version: number })
     : null;
   if (!row || row.org_id !== first.orgId) return first;
-  const logo_url = row.logo_type ? logoPath(first.orgId, row.logo_version) : null;
+  const logo_url = row.has_logo === true ? logoPath(first.orgId, row.logo_version) : null;
   const b: OrgBranding = { org_id: row.org_id, primary_color: row.primary_color, slogan: row.slogan, logo_url };
   return resolveBrand(memberships, inAdminArea, b);
 }

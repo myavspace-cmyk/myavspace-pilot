@@ -125,4 +125,4 @@ export function brandCss(primary: string | null): string {
     `.app[data-brand=company] .qz-btn.pri{color:var(--onpri)}`;
 }
 
-// Logo files are validated by src/lib/logo-check.ts (server only) and again by the database (org_logo_check).
+// Logo uploads are decoded by src/lib/logo-check.ts (server only, PNG); the database stores and checks only pixels.

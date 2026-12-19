@@ -5,14 +5,14 @@ import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
 import { featureOn } from "@/lib/flags";
 import { normalizeHex, cleanSlogan, UUID_RE } from "@/lib/brand";
-import { LOGO_MAX, validateLogo, bytesToBytea } from "@/lib/logo-check";
+import { LOGO_FILE_MAX, logoFromUpload, bytesToBytea } from "@/lib/logo-check";
 
 const back = (q: string) => redirect(`/team?${q}#branding`);
 
-// Company admins set their company's color, slogan and logo (company_branding switch). One database call saves
-// everything: set_org_branding checks admin rights, validates the logo bytes itself, locks the company's branding and
-// refuses a save made from an out-of-date page ("version"). The file is fully checked here first for a clear message.
-// There is no separate file upload, so a refused or concurrent save never leaves a file behind.
+// Company admins set their company's color, slogan and logo (company_branding switch). Logos: PNG only (V1). The file
+// is fully decoded here (bounded) and scaled to fit 256 x 256; only the decoded pixels and their size are sent. One
+// database call saves everything: set_org_branding checks admin rights and the exact pixel size, locks the company's
+// branding and refuses a save made from an out-of-date page ("version"). No file is uploaded or stored anywhere.
 export async function saveBranding(f: FormData) {
   if (!featureOn("company_branding")) redirect("/team");
   const org = String(f.get("org") ?? "");
@@ -25,19 +25,20 @@ export async function saveBranding(f: FormData) {
   if (colorIn && !color) back(`err=${encodeURIComponent("Pick a color like #1f6feb.")}`);
   const slogan = cleanSlogan(String(f.get("slogan") ?? ""));
   const clear = f.get("clear_logo") === "1";
-  let logo: string | null = null;
+  let logo: { p_logo_rgba: string; p_logo_width: number; p_logo_height: number } | null = null;
   const file = f.get("logo");
   if (file instanceof File && file.size > 0) {
     if (clear) back(`err=${encodeURIComponent("Upload a new logo or remove the current one, not both.")}`);
-    if (file.size > LOGO_MAX) back(`err=${encodeURIComponent("The logo must be 512 KB or smaller.")}`);
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const chk = validateLogo(bytes);
-    if (!chk.ok) back(`err=${encodeURIComponent(chk.error)}`);
-    logo = bytesToBytea(bytes);
+    if (file.size > LOGO_FILE_MAX) back(`err=${encodeURIComponent("The logo must be 512 KB or smaller.")}`);
+    const px = logoFromUpload(new Uint8Array(await file.arrayBuffer()));
+    if (!px.ok) back(`err=${encodeURIComponent(px.error)}`);
+    else logo = { p_logo_rgba: bytesToBytea(px.rgba), p_logo_width: px.width, p_logo_height: px.height };
   }
   const sb = await createClient();
   const { error } = await sb.rpc("set_org_branding", {
-    p_org: org, p_expected_version: version, p_color: color, p_slogan: slogan, p_logo: logo, p_clear_logo: clear,
+    p_org: org, p_expected_version: version, p_color: color, p_slogan: slogan,
+    p_logo_rgba: logo?.p_logo_rgba ?? null, p_logo_width: logo?.p_logo_width ?? null, p_logo_height: logo?.p_logo_height ?? null,
+    p_clear_logo: clear,
   });
   revalidatePath("/", "layout");
   if (error) back(`err=${encodeURIComponent(errMsg(error))}`);

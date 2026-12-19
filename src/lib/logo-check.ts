@@ -1,75 +1,65 @@
-// Company logo validation (company_branding). Server only: used by the save action before the database and by the
-// logo route before serving. The database applies the same structural rules itself (public.org_logo_check in the D4
-// migration draft) to every logo it is given, so a direct API call cannot publish what this file would refuse.
-// On top of those rules this file checks PNG chunk checksums and fully decompresses PNG image data, with exact
-// scanline accounting and valid filter bytes; the database cannot decompress.
-//
-// Accepted: PNG, baseline or progressive JPEG, and WebP (lossy, lossless, or lossy with alpha). No SVG (script), no
-// animation, no embedded metadata, text, colour profiles or trailing bytes. At most 512 KB and 2048 x 2048 pixels.
-import { inflateSync } from "node:zlib";
+// Company logos (company_branding), D4 revision 3. Server only.
+// Uploads: PNG only. The file is fully decoded here (structure, chunk checksums, bounded decompression, every row
+// filter undone) into 8-bit RGBA pixels, scaled down to fit 256 x 256, and only those pixels go to the database. The
+// database checks the size and exact byte length itself, so whatever reaches it is a complete, valid image; it never
+// receives, stores or returns an encoded or compressed file. Serving: a clean PNG (IHDR, one IDAT, IEND) is built
+// from the stored pixels by encodePng.
+import { inflateSync, deflateSync } from "node:zlib";
 
-export const LOGO_MAX = 512 * 1024;
-export const LOGO_MAX_SIDE = 2048;
-export type LogoType = "image/png" | "image/jpeg" | "image/webp";
-export type LogoOk = { ok: true; type: LogoType; width: number; height: number };
-export type LogoBad = { ok: false; error: string };
-export type LogoResult = LogoOk | LogoBad;
+export const LOGO_FILE_MAX = 512 * 1024;           // upload file size
+export const LOGO_SOURCE_MAX_SIDE = 2048;          // upload image size, before scaling
+export const LOGO_INFLATE_MAX = 16 * 1024 * 1024;  // decompressed image data, bytes
+export const LOGO_MAX_SIDE = 256;                  // stored and served
+export type Pixels = { width: number; height: number; rgba: Uint8Array };
+export type Decoded = { ok: true } & Pixels;
+export type Bad = { ok: false; error: string };
 
-// Chunk, marker and WebP chunk allow-lists. tests/unit/company-branding.media.test.mjs checks the SQL uses the same.
-export const PNG_CHUNKS = ["IHDR", "PLTE", "tRNS", "gAMA", "cHRM", "sRGB", "pHYs", "bKGD", "IDAT", "IEND"] as const;
-export const JPEG_MARKERS = [0xc0, 0xc1, 0xc2, 0xc4, 0xda, 0xdb, 0xdd, 0xe0, 0xee, 0xd9] as const; // SOF0-2 DHT SOS DQT DRI APP0 APP14 EOI
-export const WEBP_CHUNKS = ["VP8 ", "VP8L", "VP8X", "ALPH"] as const;
-
-const bad = (error: string): LogoBad => ({ ok: false, error });
-const u16 = (b: Uint8Array, i: number) => (b[i] << 8) | b[i + 1];
+const bad = (error: string): Bad => ({ ok: false, error });
 const u32 = (b: Uint8Array, i: number) => ((b[i] << 24) >>> 0) + (b[i + 1] << 16) + (b[i + 2] << 8) + b[i + 3];
-const le16 = (b: Uint8Array, i: number) => b[i] | (b[i + 1] << 8);
-const le24 = (b: Uint8Array, i: number) => b[i] | (b[i + 1] << 8) | (b[i + 2] << 16);
-const le32 = (b: Uint8Array, i: number) => (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16)) + ((b[i + 3] << 24) >>> 0);
-const ascii = (b: Uint8Array, i: number) => String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
-const at = (b: Uint8Array, i: number, sig: number[]) => sig.every((v, k) => b[i + k] === v);
-
-function sized(type: LogoType, width: number, height: number): LogoResult {
-  if (width < 1 || height < 1 || width > LOGO_MAX_SIDE || height > LOGO_MAX_SIDE)
-    return bad(`The logo must be at most ${LOGO_MAX_SIDE} x ${LOGO_MAX_SIDE} pixels.`);
-  return { ok: true, type, width, height };
-}
-
-export function validateLogo(b: Uint8Array): LogoResult {
-  if (b.length > LOGO_MAX) return bad("The logo must be 512 KB or smaller.");
-  if (b.length >= 8 && at(b, 0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return png(b);
-  if (b.length >= 3 && at(b, 0, [0xff, 0xd8, 0xff])) return jpeg(b);
-  if (b.length >= 12 && at(b, 0, [0x52, 0x49, 0x46, 0x46]) && at(b, 8, [0x57, 0x45, 0x42, 0x50])) return webp(b);
-  return bad("Upload a PNG, JPEG or WebP logo.");
-}
-
-// ---- PNG ----
+const SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 export function crc32(b: Uint8Array): number { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
 const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
 const DEPTHS: Record<number, number[]> = { 0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [1, 2, 4, 8], 4: [8, 16], 6: [8, 16] };
 const ADAM7 = [[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2, 4], [1, 0, 2, 2], [0, 1, 1, 2]];
+// Chunks that are read. Everything else is skipped (checked, never interpreted): metadata, text, colour profiles and
+// any unknown ancillary chunk are dropped, because the served file is rebuilt from pixels. Unknown critical chunks
+// (upper-case first letter) are refused, as the PNG standard requires.
+const USED = new Set(["IHDR", "PLTE", "tRNS", "IDAT", "IEND"]);
 
-function png(b: Uint8Array): LogoResult {
-  let i = 8, w = 0, h = 0, depth = 0, ctype = 0, interlace = 0, sawIdat = false, plte = false;
+export function decodePng(b: Uint8Array): Decoded | Bad {
+  if (b.length > LOGO_FILE_MAX) return bad("The logo must be 512 KB or smaller.");
+  if (b.length < 8 || !SIG.every((v, k) => b[k] === v)) return bad("Upload the logo as a PNG file.");
+  let i = 8, w = 0, h = 0, depth = 0, ctype = 0, interlace = 0, sawIdat = false, endedIdat = false;
+  let plte: Uint8Array | null = null, trns: Uint8Array | null = null;
   const idat: Uint8Array[] = [];
   for (let first = true; ; first = false) {
     if (i + 12 > b.length) return bad("PNG: the file is cut short.");
     const len = u32(b, i);
     if (len > b.length - i - 12) return bad("PNG: a chunk runs past the end of the file.");
-    const type = ascii(b, i + 4);
-    if (!(PNG_CHUNKS as readonly string[]).includes(type)) return bad(`PNG: ${/^[A-Za-z]{4}$/.test(type) ? type : "unknown"} chunks are not allowed. Export the logo without metadata.`);
+    const type = String.fromCharCode(b[i + 4], b[i + 5], b[i + 6], b[i + 7]);
+    if (!/^[A-Za-z]{4}$/.test(type)) return bad("PNG: damaged file.");
     if (crc32(b.subarray(i + 4, i + 8 + len)) !== u32(b, i + 8 + len)) return bad("PNG: a checksum is wrong; the file is damaged.");
     const d = b.subarray(i + 8, i + 8 + len);
     if (first !== (type === "IHDR")) return bad("PNG: the header must come first, once.");
+    if (!USED.has(type) && type[0] === type[0].toUpperCase()) return bad("PNG: unsupported format.");
     if (type === "IHDR") {
       if (len !== 13) return bad("PNG: bad header.");
       w = u32(d, 0); h = u32(d, 4); depth = d[8]; ctype = d[9]; interlace = d[12];
       if (!DEPTHS[ctype]?.includes(depth) || d[10] !== 0 || d[11] !== 0 || interlace > 1) return bad("PNG: unsupported format.");
+      if (w < 1 || h < 1 || w > LOGO_SOURCE_MAX_SIDE || h > LOGO_SOURCE_MAX_SIDE) return bad(`The logo can be at most ${LOGO_SOURCE_MAX_SIDE} x ${LOGO_SOURCE_MAX_SIDE} pixels.`);
     }
-    if (sawIdat && type !== "IDAT" && type !== "IEND") return bad("PNG: nothing but image data may follow the image data.");
-    if (type === "PLTE") { if (plte || ctype === 0 || ctype === 4 || len % 3 !== 0 || len < 3 || len > 768) return bad("PNG: bad palette."); plte = true; }
-    if (type === "IDAT") { sawIdat = true; idat.push(d); }
+    if (type === "IDAT") { if (endedIdat) return bad("PNG: the image data must be in one run."); sawIdat = true; idat.push(d); }
+    else if (sawIdat) endedIdat = true;
+    if (type === "PLTE") {
+      if (plte || sawIdat || ctype === 0 || ctype === 4 || len % 3 !== 0 || len < 3 || len > 768 || (ctype === 3 && len / 3 > 2 ** depth)) return bad("PNG: bad palette.");
+      plte = d;
+    }
+    if (type === "tRNS") {
+      const ok = ctype === 0 ? len === 2 : ctype === 2 ? len === 6 : ctype === 3 ? !!plte && len <= plte.length / 3 : false;
+      if (trns || sawIdat || !ok) return bad("PNG: bad transparency.");
+      trns = d;
+    }
     if (type === "IEND") {
       if (len !== 0 || !sawIdat || i + 12 !== b.length) return bad("PNG: the file must end right after the end marker.");
       break;
@@ -77,104 +67,133 @@ function png(b: Uint8Array): LogoResult {
     i += 12 + len;
   }
   if (ctype === 3 && !plte) return bad("PNG: a palette image needs a palette.");
-  const s = sized("image/png", w, h);
-  if (!s.ok) return s;
-  // Complete decompression: the image data must inflate to exactly the scanlines the header describes, every row
-  // starting with a valid filter type (0-4).
-  const bits = depth * CHANNELS[ctype];
+
+  // Bounded decompression: exactly the scanlines the header describes, never more than LOGO_INFLATE_MAX.
+  const bits = depth * CHANNELS[ctype], bpp = Math.max(1, bits >> 3);
   const rowBytes = (pw: number) => Math.ceil((pw * bits) / 8);
-  const passes = interlace ? ADAM7.map(([x0, y0, dx, dy]) => [w > x0 ? Math.ceil((w - x0) / dx) : 0, h > y0 ? Math.ceil((h - y0) / dy) : 0]) : [[w, h]];
-  const expected = passes.reduce((n, [pw, ph]) => n + (pw && ph ? ph * (1 + rowBytes(pw)) : 0), 0);
+  const passes = interlace ? ADAM7.map(([x0, y0, dx, dy]) => ({ x0, y0, dx, dy, pw: w > x0 ? Math.ceil((w - x0) / dx) : 0, ph: h > y0 ? Math.ceil((h - y0) / dy) : 0 }))
+    : [{ x0: 0, y0: 0, dx: 1, dy: 1, pw: w, ph: h }];
+  const expected = passes.reduce((n, p) => n + (p.pw && p.ph ? p.ph * (1 + rowBytes(p.pw)) : 0), 0);
+  if (expected > LOGO_INFLATE_MAX) return bad("The logo is too large to process. Export it smaller (or at 8 bits per channel).");
   let raw: Buffer;
   try { raw = inflateSync(Buffer.concat(idat), { maxOutputLength: expected + 1 }); } catch { return bad("PNG: the image data does not decompress."); }
   if (raw.length !== expected) return bad("PNG: the image data does not match its size.");
+
+  // Undo the row filters, then convert every sample to 8-bit RGBA.
+  const out = new Uint8Array(w * h * 4);
+  const maxv = (1 << Math.min(depth, 8)) - 1;
+  const to8 = (v: number) => depth === 16 ? Math.round((v * 255) / 65535) : depth === 8 ? v : Math.round((v * 255) / maxv);
+  const tGray = trns && ctype === 0 ? (trns[0] << 8) | trns[1] : -1;
+  const tRgb = trns && ctype === 2 ? [(trns[0] << 8) | trns[1], (trns[2] << 8) | trns[3], (trns[4] << 8) | trns[5]] : null;
   let p = 0;
-  for (const [pw, ph] of passes) {
-    if (!pw || !ph) continue;
-    for (let y = 0; y < ph; y++) { if (raw[p] > 4) return bad("PNG: invalid row filter."); p += 1 + rowBytes(pw); }
-  }
-  return s;
-}
-
-// ---- JPEG ---- (segment walk; entropy-coded data scanned to the next real marker; ends exactly at EOI)
-function jpeg(b: Uint8Array): LogoResult {
-  let i = 2, w = 0, h = 0, sof = false, scans = 0;
-  for (;;) {
-    if (i + 2 > b.length) return bad("JPEG: the file is cut short.");
-    if (b[i] !== 0xff) return bad("JPEG: damaged file.");
-    const m = b[i + 1];
-    if (m === 0xff) { i += 1; continue; }                                      // fill byte
-    if (!(JPEG_MARKERS as readonly number[]).includes(m)) return bad(m >= 0xe1 && m <= 0xef || m === 0xfe
-      ? "JPEG: embedded metadata (EXIF, colour profile, comments) is not allowed. Export the logo without metadata."
-      : "JPEG: unsupported format (use baseline or progressive).");
-    if (m === 0xd9) {                                                          // EOI
-      if (!scans || i + 2 !== b.length) return bad("JPEG: the file must end right after the end marker.");
-      break;
-    }
-    if (i + 4 > b.length) return bad("JPEG: the file is cut short.");
-    const seg = u16(b, i + 2);
-    if (seg < 2 || i + 2 + seg > b.length) return bad("JPEG: a segment runs past the end of the file.");
-    if (m >= 0xc0 && m <= 0xc2) {
-      const nc = b[i + 9];
-      if (sof || b[i + 4] !== 8 || (nc !== 1 && nc !== 3) || seg !== 8 + 3 * nc) return bad("JPEG: unsupported format.");
-      h = u16(b, i + 5); w = u16(b, i + 7); sof = true;
-      const s = sized("image/jpeg", w, h); if (!s.ok) return s;
-    }
-    if (m === 0xda) {                                                          // SOS, then entropy-coded data
-      const ns = b[i + 4];
-      if (!sof || ns < 1 || ns > 4 || seg !== 6 + 2 * ns || ++scans > 32) return bad("JPEG: unsupported format.");
-      let j = i + 2 + seg;
-      for (;;) {
-        j = b.indexOf(0xff, j);
-        if (j < 0 || j + 1 >= b.length) return bad("JPEG: the file is cut short.");
-        const n = b[j + 1];
-        if (n === 0x00 || (n >= 0xd0 && n <= 0xd7) || n === 0xff) { j += n === 0xff ? 1 : 2; continue; }
-        break;
+  for (const pass of passes) {
+    if (!pass.pw || !pass.ph) continue;
+    const rb = rowBytes(pass.pw);
+    let prev = new Uint8Array(rb), cur = new Uint8Array(rb);
+    for (let y = 0; y < pass.ph; y++) {
+      const f = raw[p++];
+      if (f > 4) return bad("PNG: invalid row filter.");
+      for (let x = 0; x < rb; x++) {
+        const a = x >= bpp ? cur[x - bpp] : 0, up = prev[x], c = x >= bpp ? prev[x - bpp] : 0, v = raw[p + x];
+        let r: number;
+        if (f === 0) r = v; else if (f === 1) r = v + a; else if (f === 2) r = v + up; else if (f === 3) r = v + ((a + up) >> 1);
+        else { const pa = Math.abs(up - c), pb = Math.abs(a - c), pc = Math.abs(a + up - 2 * c); r = v + (pa <= pb && pa <= pc ? a : pb <= pc ? up : c); }
+        cur[x] = r & 0xff;
       }
-      i = j; continue;
+      p += rb;
+      const sample = (s: number) => {                      // s-th sample in the row, at the image's bit depth
+        if (depth === 16) return (cur[s * 2] << 8) | cur[s * 2 + 1];
+        if (depth === 8) return cur[s];
+        const perByte = 8 / depth, byte = cur[Math.floor(s / perByte)], shift = 8 - depth * ((s % perByte) + 1);
+        return (byte >> shift) & maxv;
+      };
+      const yy = pass.y0 + y * pass.dy;
+      for (let x = 0; x < pass.pw; x++) {
+        const o = (yy * w + pass.x0 + x * pass.dx) * 4, n = CHANNELS[ctype], s0 = x * n;
+        if (ctype === 3) {
+          const k = sample(s0);
+          if (!plte || k * 3 + 2 >= plte.length) return bad("PNG: a pixel uses a colour missing from the palette.");
+          out[o] = plte[k * 3]; out[o + 1] = plte[k * 3 + 1]; out[o + 2] = plte[k * 3 + 2]; out[o + 3] = trns && k < trns.length ? trns[k] : 255;
+        } else if (ctype === 0 || ctype === 4) {
+          const g = sample(s0), v = to8(g);
+          out[o] = out[o + 1] = out[o + 2] = v;
+          out[o + 3] = ctype === 4 ? to8(sample(s0 + 1)) : g === tGray ? 0 : 255;
+        } else {
+          const r = sample(s0), g = sample(s0 + 1), bl = sample(s0 + 2);
+          out[o] = to8(r); out[o + 1] = to8(g); out[o + 2] = to8(bl);
+          out[o + 3] = ctype === 6 ? to8(sample(s0 + 3)) : tRgb && r === tRgb[0] && g === tRgb[1] && bl === tRgb[2] ? 0 : 255;
+        }
+      }
+      [prev, cur] = [cur, prev];
     }
-    i += 2 + seg;
   }
-  if (!sof) return bad("JPEG: no image frame.");
-  return sized("image/jpeg", w, h);
+  return { ok: true, width: w, height: h, rgba: out };
 }
 
-// ---- WebP ---- (RIFF size exact; one still image: VP8, VP8L, or VP8X with optional ALPH + VP8; nothing else)
-function webp(b: Uint8Array): LogoResult {
-  if (le32(b, 4) !== b.length - 8) return bad("WebP: the file size does not match.");
-  const chunks: { t: string; o: number; n: number }[] = [];
-  for (let i = 12; i < b.length;) {
-    if (i + 8 > b.length) return bad("WebP: the file is cut short.");
-    const t = ascii(b, i), n = le32(b, i + 4), end = i + 8 + n + (n % 2);
-    if (!(WEBP_CHUNKS as readonly string[]).includes(t)) return bad("WebP: animation, metadata and colour profiles are not allowed.");
-    if (end > b.length) return bad("WebP: a chunk runs past the end of the file.");
-    chunks.push({ t, o: i + 8, n }); i = end;
+// Scale down to fit LOGO_MAX_SIDE x LOGO_MAX_SIDE (never up), averaging the covered area with alpha weighting so
+// transparent pixels don't darken edges. Images that already fit are returned unchanged.
+export function fitLogo(px: Pixels): Pixels {
+  const { width: w, height: h } = px;
+  if (w <= LOGO_MAX_SIDE && h <= LOGO_MAX_SIDE) return px;
+  const s = Math.min(LOGO_MAX_SIDE / w, LOGO_MAX_SIDE / h);
+  const tw = Math.max(1, Math.min(LOGO_MAX_SIDE, Math.round(w * s))), th = Math.max(1, Math.min(LOGO_MAX_SIDE, Math.round(h * s)));
+  const weights = (n: number, tn: number) => Array.from({ length: tn }, (_, t) => {
+    const a = (t * n) / tn, z = ((t + 1) * n) / tn, list: [number, number][] = [];
+    for (let k = Math.floor(a); k < Math.min(n, Math.ceil(z)); k++) list.push([k, Math.min(z, k + 1) - Math.max(a, k)]);
+    return list;
+  });
+  const wx = weights(w, tw), wy = weights(h, th);
+  const mid = new Float64Array(tw * h * 4);                // premultiplied, horizontal pass
+  for (let y = 0; y < h; y++) for (let t = 0; t < tw; t++) {
+    let r = 0, g = 0, b = 0, a = 0;
+    for (const [k, f] of wx[t]) { const o = (y * w + k) * 4, al = px.rgba[o + 3] * f; r += px.rgba[o] * al; g += px.rgba[o + 1] * al; b += px.rgba[o + 2] * al; a += al; }
+    const o = (y * tw + t) * 4; mid[o] = r; mid[o + 1] = g; mid[o + 2] = b; mid[o + 3] = a;
   }
-  const img = (c: { t: string; o: number; n: number } | undefined): [number, number] | null => {
-    if (!c) return null;
-    const o = c.o;
-    if (c.t === "VP8 " && c.n >= 10 && (b[o] & 1) === 0 && at(b, o + 3, [0x9d, 0x01, 0x2a])) return [le16(b, o + 6) & 0x3fff, le16(b, o + 8) & 0x3fff];
-    if (c.t === "VP8L" && c.n >= 5 && b[o] === 0x2f && b[o + 4] >> 5 === 0)
-      return [1 + (((b[o + 2] & 0x3f) << 8) | b[o + 1]), 1 + (((b[o + 4] & 0x0f) << 10) | (b[o + 3] << 2) | (b[o + 2] >> 6))];
-    return null;
+  const rgba = new Uint8Array(tw * th * 4), area = (w / tw) * (h / th);
+  for (let t = 0; t < th; t++) for (let x = 0; x < tw; x++) {
+    let r = 0, g = 0, b = 0, a = 0;
+    for (const [k, f] of wy[t]) { const o = (k * tw + x) * 4; r += mid[o] * f; g += mid[o + 1] * f; b += mid[o + 2] * f; a += mid[o + 3] * f; }
+    const o = (t * tw + x) * 4;
+    rgba[o + 3] = Math.round(a / area);
+    if (a > 0) { rgba[o] = Math.round(r / a); rgba[o + 1] = Math.round(g / a); rgba[o + 2] = Math.round(b / a); }
+  }
+  return { width: tw, height: th, rgba };
+}
+
+// Upload path: PNG file -> stored pixels (decoded, scaled to fit), or a message for the admin.
+export function logoFromUpload(file: Uint8Array): ({ ok: true } & Pixels) | Bad {
+  const d = decodePng(file);
+  return d.ok ? { ok: true, ...fitLogo(d) } : d;
+}
+
+// The stored form, as the database enforces it: 1-256 pixels a side and exactly width x height x 4 bytes.
+export function validPixels(p: { width: unknown; height: unknown; rgba: unknown }): p is Pixels {
+  const okSide = (v: unknown) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= LOGO_MAX_SIDE;
+  return okSide(p.width) && okSide(p.height) && p.rgba instanceof Uint8Array && p.rgba.length === (p.width as number) * (p.height as number) * 4;
+}
+
+// Serving: a clean PNG built from stored pixels (8-bit RGBA, no interlace, filter 0, one IDAT, nothing else).
+export function encodePng(p: Pixels): Uint8Array {
+  if (!validPixels(p)) throw new Error("encodePng: invalid pixels");
+  const row = p.width * 4, raw = new Uint8Array(p.height * (row + 1));
+  for (let y = 0; y < p.height; y++) raw.set(p.rgba.subarray(y * row, (y + 1) * row), y * (row + 1) + 1);
+  const chunk = (type: string, data: Uint8Array) => {
+    const c = new Uint8Array(12 + data.length), dv = new DataView(c.buffer);
+    dv.setUint32(0, data.length); for (let k = 0; k < 4; k++) c[4 + k] = type.charCodeAt(k);
+    c.set(data, 8); dv.setUint32(8 + data.length, crc32(c.subarray(4, 8 + data.length)));
+    return c;
   };
-  const names = chunks.map((c) => c.t).join(",");
-  let dims: [number, number] | null = null;
-  if (names === "VP8 " || names === "VP8L") dims = img(chunks[0]);
-  else if (names === "VP8X,VP8 " || names === "VP8X,ALPH,VP8 " || names === "VP8X,VP8L") {
-    const x = chunks[0];
-    if (x.n !== 10 || (b[x.o] & ~0x10) !== 0 || b[x.o + 1] || b[x.o + 2] || b[x.o + 3]) return bad("WebP: animation, metadata and colour profiles are not allowed.");
-    const cw = 1 + le24(b, x.o + 4), ch = 1 + le24(b, x.o + 7), inner = img(chunks[chunks.length - 1]);
-    if (!inner || inner[0] !== cw || inner[1] !== ch || (names.includes("ALPH") && (b[x.o] & 0x10) === 0)) return bad("WebP: damaged file.");
-    dims = inner;
-  }
-  if (!dims) return bad("WebP: unsupported or damaged file.");
-  return sized("image/webp", dims[0], dims[1]);
+  const ihdr = new Uint8Array(13), hv = new DataView(ihdr.buffer);
+  hv.setUint32(0, p.width); hv.setUint32(4, p.height); ihdr[8] = 8; ihdr[9] = 6;
+  const parts = [Uint8Array.from(SIG), chunk("IHDR", ihdr), chunk("IDAT", new Uint8Array(deflateSync(raw, { level: 9 }))), chunk("IEND", new Uint8Array(0))];
+  const out = new Uint8Array(parts.reduce((n, x) => n + x.length, 0));
+  let o = 0; for (const x of parts) { out.set(x, o); o += x.length; }
+  return out;
 }
 
-// PostgREST returns bytea as "\x<hex>"; anything else is refused.
+// PostgREST returns bytea as "\x<hex>"; anything else is refused. Stored logos are at most 256 x 256 x 4 bytes.
 export function byteaToBytes(v: unknown): Uint8Array | null {
-  if (typeof v !== "string" || !/^\\x([0-9a-f]{2})*$/i.test(v) || v.length > 2 + 2 * LOGO_MAX) return null;
+  if (typeof v !== "string" || v.length > 2 + 2 * LOGO_MAX_SIDE * LOGO_MAX_SIDE * 4 || !/^\\x([0-9a-f]{2})*$/i.test(v)) return null;
   return Uint8Array.from(Buffer.from(v.slice(2), "hex"));
 }
 export const bytesToBytea = (b: Uint8Array) => "\\x" + Buffer.from(b).toString("hex");
