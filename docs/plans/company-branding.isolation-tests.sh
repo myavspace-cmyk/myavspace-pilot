@@ -9,6 +9,9 @@
 #  * before any connection: the target must be a plain name mavs_d4_scratch_<a-z 0-9 _, 1-32> (no connection strings,
 #    URIs, hosts, spaces or quotes) and the two files must be the D4 revision 3 drafts; anything else exits 2 and
 #    nothing is run;
+#  * the drafts must be byte-for-byte the approved ones (SHA-256 pins below, MAVS-V1-D4-HARNESS-002). They are copied
+#    into a private directory, the copies are hashed again, and only the copies are ever executed, so replacing a file
+#    after the check changes nothing. The directory is removed on every exit. A SQL change needs a reviewed re-pin;
 #  * every connection goes through q(): the local Unix socket /tmp, port 5499, user postgres, that database name,
 #    no psqlrc; PG* variables (PGHOSTADDR, PGSERVICE, ...), PGARGS, AS and FX are cleared and not used;
 #  * the first SQL is a read-only identity check (current database, Unix-socket server, the 'mavs:disposable:d4'
@@ -21,7 +24,11 @@ unset PGHOST PGHOSTADDR PGPORT PGDATABASE PGUSER PGPASSWORD PGPASSFILE PGSERVICE
   PGSSLROOTCERT PGTARGETSESSIONATTRS PGAPPNAME PGCONNECT_TIMEOUT PGARGS AS FX PSQLRC
 PGCONNECT_TIMEOUT=5; export PGCONNECT_TIMEOUT
 EXPECTED=58
-pass=0; fail=0; RACE=; TMP=
+# The approved drafts (#87 @ fa5b6a7; unchanged since 0336eea). tests/unit/company-branding.harness.test.mjs keeps these
+# equal to the committed files.
+MIG_SHA256=5339ee46b7c11398f59536858e7884cfc6ab6b0775b14212aef9930f7c29af01
+RB_SHA256=3f575394348e79e0e6a6dc7468553f37173a374c8463813202148ea28d3b92e1
+pass=0; fail=0; RACE=; TMP=; WORK=
 
 refuse() { echo "REFUSED: $1 (nothing was run)" >&2; exit 2; }
 [ $# -eq 3 ] || refuse "usage: $0 <mavs_d4_scratch_name> <migration-draft.sql> <rollback-draft.sql>"
@@ -30,15 +37,25 @@ case "$DB" in mavs_d4_scratch_*) ;; *) refuse "the target must be a disposable d
 rest=${DB#mavs_d4_scratch_}
 [ -n "$rest" ] && [ ${#rest} -le 32 ] || refuse "the target name is empty or too long"
 case "$rest" in *[!a-z0-9_]*) refuse "the target name may only use a-z, 0-9 and _" ;; esac
-for f in "$MIG:company-branding.migration-draft.sql" "$RB:company-branding.rollback-draft.sql"; do
-  path=${f%:*}; want=${f##*:}
-  [ -f "$path" ] && [ ! -L "$path" ] && [ "$(basename -- "$path")" = "$want" ] || refuse "expected the file $want, got: $path"
-  grep -q "D4 revision 3" "$path" || refuse "$path is not the D4 revision 3 draft"
-done
+if command -v sha256sum >/dev/null 2>&1; then sha() { sha256sum < "$1" | cut -c1-64; }
+elif command -v shasum >/dev/null 2>&1; then sha() { shasum -a 256 < "$1" | cut -c1-64; }
+else refuse "no SHA-256 tool (sha256sum or shasum) to verify the drafts"; fi
+approved() {   # <path> <expected name> <pinned sha256>
+  [ -f "$1" ] && [ ! -L "$1" ] && [ "$(basename -- "$1")" = "$2" ] || refuse "expected the file $2, got: $1"
+  grep -q "D4 revision 3" "$1" || refuse "$1 is not the D4 revision 3 draft"
+  got=$(sha "$1"); [ "$got" = "$3" ] || refuse "$1 is not the approved D4 revision 3 draft (sha256 $got, expected $3)"
+}
+approved "$MIG" company-branding.migration-draft.sql "$MIG_SHA256"
+approved "$RB" company-branding.rollback-draft.sql "$RB_SHA256"
 ROOT=$(cd "$(dirname -- "$0")/../.." && pwd); FX="$ROOT/tests/unit/fixtures/logos"
 [ -f "$FX/ok.png" ] || refuse "fixtures not found under $FX"
-sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum < "$1" | cut -c1-64; else shasum -a 256 < "$1" | cut -c1-64; fi; }
-echo "target $DB (socket /tmp, port 5499); migration sha256 $(sha "$MIG"); rollback sha256 $(sha "$RB")"
+# Private verified copies: only these are ever executed.
+trap 'if [ -n "$WORK" ]; then rm -rf "$WORK"; fi' EXIT
+WORK=$(umask 077 && mktemp -d) && [ -d "$WORK" ] || refuse "could not create a private directory"
+cp -- "$MIG" "$WORK/migration.sql" && cp -- "$RB" "$WORK/rollback.sql" || refuse "could not copy the drafts"
+[ "$(sha "$WORK/migration.sql")" = "$MIG_SHA256" ] && [ "$(sha "$WORK/rollback.sql")" = "$RB_SHA256" ] || refuse "the private copies do not match the approved drafts"
+MIG=$WORK/migration.sql; RB=$WORK/rollback.sql
+echo "target $DB (socket /tmp, port 5499); harness sha256 $(sha "$0"); verified copies: migration $(sha "$MIG"), rollback $(sha "$RB")"
 
 # The only way to the database.
 q() { psql -X -h /tmp -p 5499 -U postgres -d "$DB" -At "$@"; }

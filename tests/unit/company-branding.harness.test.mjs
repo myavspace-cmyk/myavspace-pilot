@@ -8,7 +8,9 @@ import assert from "node:assert/strict";
 import { spawnSync, spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync, existsSync, mkdirSync, copyFileSync, symlinkSync, chmodSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, dirname } from "node:path";
+import { createHash } from "node:crypto";
+import { readdirSync } from "node:fs";
 
 const ROOT = resolve(".");
 const H = join(ROOT, "docs/plans/company-branding.isolation-tests.sh");
@@ -19,7 +21,8 @@ const OK_ID = "BEGIN\ntrue|true|true|true|true\nROLLBACK\n";
 const FAKE = `#!/bin/sh
 d=\${FAKE_DIR:?}
 { printf 'CALL'; for a in "$@"; do printf ' [%s]' "$a"; done; echo; env | grep -E '^(PG|PSQLRC=|AS=|FX=)' | sed 's/^/ENV /'; } >> "$d/log"
-case "$*" in *"begin read only"*) cat "$d/identity"; exit 0 ;; esac
+prev=; for a in "$@"; do [ "$prev" = "-f" ] && printf 'FILE %s %s\n' "$a" "$(sha256sum < "$a" | cut -c1-64)" >> "$d/log"; prev=$a; done
+case "$*" in *"begin read only"*) [ -n "\${FAKE_TAMPER:-}" ] && printf -- '-- D4 revision 3\nselect 1;\n' > "$FAKE_TAMPER"; cat "$d/identity"; exit 0 ;; esac
 [ -f "$d/hang" ] && exec sleep 30
 exit 0
 `;
@@ -29,13 +32,15 @@ function sandbox(identity = OK_ID) {
   mkdirSync(join(dir, "bin"));
   writeFileSync(join(dir, "bin/psql"), FAKE); chmodSync(join(dir, "bin/psql"), 0o755);
   writeFileSync(join(dir, "identity"), identity);
+  mkdirSync(join(dir, "tmp"));
   return dir;
 }
-const env = (dir, extra = {}) => ({ PATH: `${join(dir, "bin")}:${process.env.PATH}`, FAKE_DIR: dir, HOME: dir, ...extra });
+const env = (dir, extra = {}) => ({ PATH: `${join(dir, "bin")}:${process.env.PATH}`, FAKE_DIR: dir, HOME: dir, TMPDIR: join(dir, "tmp"), ...extra });
 const run = (dir, args, extra, script = H) => {
   const r = spawnSync("sh", [script, ...args], { env: env(dir, extra), encoding: "utf8", timeout: 60000 });
   const log = existsSync(join(dir, "log")) ? readFileSync(join(dir, "log"), "utf8") : "";
-  return { code: r.status, out: r.stdout, err: r.stderr, log, calls: log.split("\n").filter((l) => l.startsWith("CALL")), envSeen: log.split("\n").filter((l) => l.startsWith("ENV ")) };
+  return { code: r.status, out: r.stdout, err: r.stderr, log, calls: log.split("\n").filter((l) => l.startsWith("CALL")), envSeen: log.split("\n").filter((l) => l.startsWith("ENV ")),
+    files: log.split("\n").filter((l) => l.startsWith("FILE ")).map((l) => l.split(" ")), leftover: readdirSync(join(dir, "tmp")) };
 };
 // a copy of the harness with one edit, laid out like the repository so its fixtures path still resolves
 function variant(edit) {
@@ -152,3 +157,114 @@ test("the harness script itself: POSIX sh syntax, strict mode, no other way to a
   assert.ok(s.indexOf("refuse ") < s.indexOf("q -v ON_ERROR_STOP=1 -c \"begin read only\""), "validation before the identity check");
   assert.ok(s.indexOf('"begin read only"') < s.indexOf("before=$(q "), "identity check before anything else");
 });
+
+// ---- MAVS-V1-D4-HARNESS-002: only the approved SQL, executed from verified private copies ----
+const sha = (b) => createHash("sha256").update(b).digest("hex");
+const PIN_MIG = readFileSync(H, "utf8").match(/^MIG_SHA256=([0-9a-f]{64})$/m)?.[1];
+const PIN_RB = readFileSync(H, "utf8").match(/^RB_SHA256=([0-9a-f]{64})$/m)?.[1];
+// approved-named copies of the drafts in a scratch folder, optionally edited
+function drafts(dir, { mig = (x) => x, rb = (x) => x } = {}) {
+  const d = mkdtempSync(join(dir, "drafts-"));
+  const m = join(d, "company-branding.migration-draft.sql"), r = join(d, "company-branding.rollback-draft.sql");
+  writeFileSync(m, mig(readFileSync(MIG))); writeFileSync(r, rb(readFileSync(RB)));
+  return [m, r];
+}
+const SUBSTITUTE = () => Buffer.from("-- Company branding, D4 revision 3 (substitute)\nbegin;\nselect 1;\ncommit;\n");
+
+test("the pins are the full SHA-256 of the committed approved drafts", () => {
+  assert.match(PIN_MIG ?? "", /^[0-9a-f]{64}$/); assert.match(PIN_RB ?? "", /^[0-9a-f]{64}$/);
+  assert.equal(PIN_MIG, sha(readFileSync(MIG)), "migration pin = committed draft (re-pin with review if the SQL changes)");
+  assert.equal(PIN_RB, sha(readFileSync(RB)), "rollback pin = committed draft");
+  assert.equal(PIN_MIG, "5339ee46b7c11398f59536858e7884cfc6ab6b0775b14212aef9930f7c29af01");
+  assert.equal(PIN_RB, "3f575394348e79e0e6a6dc7468553f37173a374c8463813202148ea28d3b92e1");
+});
+
+test("substituted, modified or mixed SQL is refused before any connection: psql is never called", () => {
+  const dir = sandbox();
+  const flip = (b) => { const c = Buffer.from(b); c[200] ^= 1; return c; };
+  const cases = [
+    ["substituted migration", { mig: SUBSTITUTE }], ["substituted rollback", { rb: SUBSTITUTE }], ["both substituted", { mig: SUBSTITUTE, rb: SUBSTITUTE }],
+    ["one byte appended", { mig: (b) => Buffer.concat([b, Buffer.from(" ")]) }], ["one byte changed", { mig: flip }],
+    ["trailing newline added", { rb: (b) => Buffer.concat([b, Buffer.from("\n")]) }], ["one byte removed", { rb: (b) => b.subarray(0, b.length - 1) }],
+    ["rollback content under the migration name", { mig: () => readFileSync(RB) }],
+  ];
+  for (const [why, edit] of cases) {
+    const r = run(dir, [GOOD, ...drafts(dir, edit)]);
+    assert.equal(r.code, 2, why); assert.match(r.err, /is not the approved D4 revision 3 draft \(sha256 [0-9a-f]{64}, expected [0-9a-f]{64}\)/, why);
+    assert.equal(r.calls.length, 0, `${why}: psql reached`);
+    assert.deepEqual(r.leftover, [], `${why}: nothing left in the temporary folder`);
+  }
+});
+
+test("only verified private copies are executed, never the caller's files", () => {
+  const dir = sandbox(), [m, rb] = drafts(dir);
+  const r = run(dir, [GOOD, m, rb]);
+  assert.equal(r.code, 1, "every check fails with the fake, but the run gets that far");
+  assert.match(r.out, new RegExp(`verified copies: migration ${PIN_MIG}, rollback ${PIN_RB}`));
+  assert.match(r.out, /harness sha256 [0-9a-f]{64}/);
+  assert.equal(r.files.length, 5, "three migration runs and two rollback runs");
+  const copies = new Set();
+  for (const [, path, hash] of r.files) {
+    assert.ok(path !== m && path !== rb, `executed the original: ${path}`);
+    assert.ok(path.startsWith(join(dir, "tmp") + "/"), `executed from the private folder: ${path}`);
+    assert.equal(hash, path.endsWith("/migration.sql") ? PIN_MIG : PIN_RB, path);
+    copies.add(dirname(path));
+  }
+  assert.equal(copies.size, 1, "one private folder");
+  assert.deepEqual(r.leftover, [], "the private folder is removed afterwards");
+});
+
+test("an original replaced during the run changes nothing: the verified copy is still what runs", () => {
+  const dir = sandbox(), [m, rb] = drafts(dir);
+  const r = run(dir, [GOOD, m, rb], { FAKE_TAMPER: m });
+  assert.match(readFileSync(m, "utf8"), /select 1;/, "the original really was replaced (during the identity check)");
+  assert.equal(r.files.length, 5);
+  for (const [, path, hash] of r.files) { assert.notEqual(path, m); assert.equal(hash, path.endsWith("/migration.sql") ? PIN_MIG : PIN_RB, path); }
+});
+
+test("the private copies are removed on every exit: refused identity (3), interrupted (4), completed (1)", async () => {
+  let dir = sandbox("BEGIN\ntrue|true|false|true|true\nROLLBACK\n");
+  let r = run(dir, [GOOD, MIG, RB]);
+  assert.equal(r.code, 3); assert.deepEqual(r.leftover, [], "after exit 3");
+  dir = sandbox(); writeFileSync(join(dir, "hang"), "");
+  const child = spawn("sh", [H, GOOD, MIG, RB], { env: env(dir), detached: true });
+  await new Promise((res) => setTimeout(res, 1500));
+  assert.equal(readdirSync(join(dir, "tmp")).length, 1, "the private folder exists while running");
+  process.kill(-child.pid, "SIGTERM");
+  assert.equal(await new Promise((res) => child.on("exit", (c, sig) => res(c ?? sig))), 4);
+  assert.deepEqual(readdirSync(join(dir, "tmp")), [], "after exit 4");
+  dir = sandbox(); r = run(dir, [GOOD, MIG, RB]);
+  assert.equal(r.code, 1); assert.deepEqual(r.leftover, [], "after a completed run");
+});
+
+test("mutation tests: removing any of the four new safeguards is caught", () => {
+  // 1. no pin check: a substituted migration would reach psql
+  let dir = sandbox();
+  let r = run(dir, [GOOD, ...drafts(dir, { mig: SUBSTITUTE })], {}, variant((s) => s.replace(/^  got=\$\(sha "\$1"\); \[ "\$got" = "\$3" \] \|\| refuse .*$/m, "  :")));
+  // The copy re-hash still stops it (defence in depth), but not with the pinned message the substitution control
+  // requires, so that control fails for this mutation.
+  assert.equal(r.calls.length, 0, "the second layer (copy re-hash) still keeps it from psql");
+  assert.doesNotMatch(r.err, /is not the approved D4 revision 3 draft \(sha256/, "the original-file pin check is gone: the substitution control detects this");
+  assert.match(r.err, /private copies do not match/);
+  // with both layers removed the substitute is executed
+  dir = sandbox();
+  r = run(dir, [GOOD, ...drafts(dir, { mig: SUBSTITUTE })], {}, variant((s) => s.replace(/^  got=\$\(sha "\$1"\); \[ "\$got" = "\$3" \] \|\| refuse .*$/m, "  :").replace(/^\[ "\$\(sha "\$WORK\/migration\.sql"\)" = .*$/m, ":")));
+  assert.ok(r.calls.length > 0 && r.files.some(([, , h]) => h !== PIN_MIG && h !== PIN_RB), "with neither check, unapproved SQL reaches psql");
+  // 2. copies not re-hashed: a copy damaged in transit (cp that appends a byte) would be executed
+  const cpDamaging = (d) => { writeFileSync(join(d, "bin/cp"), '#!/bin/sh\n/bin/cp "$@" && for last; do :; done; printf x >> "$last"\n'); chmodSync(join(d, "bin/cp"), 0o755); };
+  dir = sandbox(); cpDamaging(dir);
+  r = run(dir, [GOOD, MIG, RB]);
+  assert.equal(r.code, 2, "with the re-hash, a damaged copy is refused"); assert.match(r.err, /private copies do not match/); assert.equal(r.calls.length, 0);
+  dir = sandbox(); cpDamaging(dir);
+  r = run(dir, [GOOD, MIG, RB], {}, variant((s) => s.replace(/^\[ "\$\(sha "\$WORK\/migration\.sql"\)" = .*$/m, ":")));
+  assert.ok(r.files.some(([, , h]) => h !== PIN_MIG && h !== PIN_RB), "without it, unapproved SQL would run");
+  // 3. the caller's files executed instead of the copies
+  dir = sandbox(); const [m, rb] = drafts(dir);
+  r = run(dir, [GOOD, m, rb], {}, variant((s) => s.replace(/^MIG=\$WORK\/migration\.sql; RB=\$WORK\/rollback\.sql$/m, ":")));
+  assert.ok(r.files.some(([, p]) => p === m || p === rb), "without the switch to copies, originals are executed");
+  // 4. no cleanup
+  dir = sandbox();
+  r = run(dir, [GOOD, MIG, RB], {}, variant((s) => s.replace(/^trap 'if \[ -n "\$WORK" \]; then rm -rf "\$WORK"; fi' EXIT$/m, ":")));
+  assert.notDeepEqual(r.leftover, [], "without the EXIT trap the copies are left behind");
+});
+
