@@ -1,0 +1,65 @@
+{
+ "generator": "Pillow 13.0.0 (Image.open(...).convert('RGBA').tobytes())",
+ "images": {
+  "rgba8": {
+   "mode": "RGBA",
+   "width": 13,
+   "height": 7,
+   "rgba_sha256": "cf6b7838361d1efe7aad9cecf096a4879ceb3ca7c2287d84bc52718093c324a0"
+  },
+  "rgb8": {
+   "mode": "RGB",
+   "width": 13,
+   "height": 7,
+   "rgba_sha256": "5ba704e000acdef3a75414209fdd3186ce53efbca26cfc76193914114d38bd0f"
+  },
+  "gray8": {
+   "mode": "L",
+   "width": 13,
+   "height": 7,
+   "rgba_sha256": "210162e491da05d5c840435d135af7a94d18657d4fbab1526eaae86fa8330606"
+  },
+  "graya8": {
+   "mode": "LA",
+   "width": 13,
+   "height": 7,
+   "rgba_sha256": "1c518759a729320d53f9d5577dcf08107f21a02132f9c8c44d66b674874e2411"
+  },
+  "bw1": {
+   "mode": "1",
+   "width": 13,
+   "height": 7,
+   "rgba_sha256": "4303e5f7c1f2cd5d12c96eb90adaa0dbb9fd299929a5f09a201e39335bbe329c"
+  },
+  "pal4": {
+   "mode": "P",
+   "width": 13,
+   "height": 7,
+   "rgba_sha256": "aa149ffde33b1ff1bdb5b9131d0f07924074ced398614d00de60aa026e5d98c3"
+  },
+  "pal2": {
+   "mode": "P",
+   "width": 13,
+   "height": 7,
+   "rgba_sha256": "dce9e2836f10f1db0e75e92ae8e5dec41987a93f483bdc69e23a4c36a3243b27"
+  },
+  "pal1": {
+   "mode": "P",
+   "width": 13,
+   "height": 7,
+   "rgba_sha256": "8a6604df0b273541b96d1d80185275ba68d7a764e461d65b808cc5b3390d251c"
+  },
+  "pal8": {
+   "mode": "P",
+   "width": 13,
+   "height": 7,
+   "rgba_sha256": "a6367aeb67adf0d09b4e3e82dcf2c1619586f15584e7767573e5437696878263"
+  },
+  "pal4trns": {
+   "mode": "P",
+   "width": 13,
+   "height": 7,
+   "rgba_sha256": "d3f0ed3823443fbf477a69f9b146a4a331d6b202fae79e896b0fe23743a601ea"
+  }
+ }
+}

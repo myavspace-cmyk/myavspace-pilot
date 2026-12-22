@@ -16,7 +16,7 @@ export function BrandLogo({ brand, where }: { brand: Brand; where: "side" | "top
 }
 
 function BrandImage({ brand }: { brand: Brand }) {
-  // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL; next/image would cache it
+  // eslint-disable-next-line @next/next/no-img-element -- this app's logo route, checked per request; next/image would cache it
   return brand.logoUrl ? <img className="brand-img" src={brand.logoUrl} alt={`${brand.name} logo`} referrerPolicy="no-referrer" />
     : <span className="brand-mono" aria-hidden="true">{monogram(brand.name)}</span>;
 }
