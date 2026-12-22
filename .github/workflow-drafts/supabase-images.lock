@@ -1,0 +1,8 @@
+# Supabase CLI 2.122.1 with the pinned PostgreSQL override. Public ECR index digests.
+postgres     17.12.0.002   sha256:0b64586fb84124b9070525a6528616594a1aa84a75d84cd4c3d43acc8de3ba92
+kong         2.8.1         sha256:1b53405d8680a09d6f44494b7990bf7da2ea43f84a258c59717d4539abf09f6d
+gotrue       v2.197.0      sha256:1736a63078f5922b198c4cbe50f80ab9a2d3b54fe8b7b6cfb2e9dc5dbbc12c6b
+postgrest    v16.5         sha256:1347d7552b88f17832912c06afbf7c43209af6eeeb60834b04aae12c9bd9d5cc
+storage-api  v1.84.19      sha256:a0420573837ee08c0afdc9cd01f90b4b8027579da99e0b9a159fe912ef756c99
+realtime     v2.147.1      sha256:b7b0ef84b69d80b9b9c2280c9e9ae0a901175d3035b6b0c3ae22fa6c48bfb272
+edge-runtime v1.77.8       sha256:178c041398a33ded8219344382d0672a90051d1babbf0af03425cafe20039a75

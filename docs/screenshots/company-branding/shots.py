@@ -5,7 +5,7 @@ Input: the HTML that tests/unit/company-branding.render.test.mjs renders from sr
 Actions log of the "Unit tests" job (lines "RENDER-HTML brand-<name> <base64>") or a folder written with RENDER_OUT=.
 The page is wrapped exactly as src/app/layout.tsx does (<html data-app-theme> + demo.css, globals.css, typography.css;
 Shell itself imports fx.css) and photographed at desktop 1280x800 and mobile 390x844 with Chromium.
-The only substitution: the fake signed logo URL (https://signed.test/org-logos/...) is served with sample-logo.png.
+The only substitution: the app's own logo path (/api/company-logo/<company>?v=<n>) is served with sample-logo.png.
 
   python3 shots.py <repo> <ci-log-or-render-dir> <out-dir>
 """
@@ -45,10 +45,12 @@ with sync_playwright() as p:
         doc = (f'<!doctype html><html lang="en" data-app-theme="{theme}"><head><meta charset="utf-8">'
                f'<meta name="viewport" content="width=device-width,initial-scale=1"><style>{css}</style></head>'
                f"<body>{pages[name]}</body></html>")
+        # A page loaded with set_content has no origin, so the app's logo path is given a stand-in host here.
+        doc = doc.replace('src="/api/company-logo/', 'src="https://app.test/api/company-logo/')
         for dev, vp in (("desktop", {"width": 1280, "height": 800}), ("mobile", {"width": 390, "height": 844})):
             pg = br.new_page(viewport=vp, device_scale_factor=1)
-            pg.route("https://signed.test/**", lambda r: r.fulfill(status=200, content_type="image/png", body=logo))
-            pg.route(re.compile(r"^https?://(?!signed\.test).*"), lambda r: r.abort())
+            pg.route("https://app.test/api/company-logo/**", lambda r: r.fulfill(status=200, content_type="image/png", body=logo))
+            pg.route(re.compile(r"^https?://(?!app\.test/api/company-logo/).*"), lambda r: r.abort())
             pg.set_content(doc, wait_until="load")
             pg.wait_for_timeout(150)
             pg.screenshot(path=f"{OUT}/{i:02d}-{name}-{theme}-{dev}.jpg", type="jpeg", quality=82)
