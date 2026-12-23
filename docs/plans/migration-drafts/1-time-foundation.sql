@@ -88,8 +88,13 @@ language plpgsql security definer set search_path = '' as $$
 declare b public.briefs;
 begin
   select * into b from public.briefs where id = p_brief for update;
-  if b.id is null or not public.is_member(b.planner_org) then raise exception 'Only the planner can change this request'; end if;
+  if b.id is null or public.is_member(b.planner_org) is not true then raise exception 'Only the planner can change this request'; end if;
+  if b.status is distinct from 'open' then raise exception 'Only open requests can change venue time zone'; end if;
   if coalesce(trim(p_time_zone), '') = '' then raise exception 'Pick the venue time zone'; end if;
+  if b.time_zone is not null then
+    if b.time_zone = trim(p_time_zone) then return; end if;
+    raise exception 'This request already has a venue time zone. Change it when you award.';
+  end if;
   update public.briefs set time_zone = trim(p_time_zone) where id = p_brief;
 end $$;
 revoke execute on function public.set_brief_time_zone(uuid, text) from public, anon;
@@ -130,19 +135,36 @@ revoke execute on function public.create_brief(text, text, text, date, date, int
 grant execute on function public.create_brief(text, text, text, date, date, integer, text[], date, uuid[], text, text) to authenticated;
 
 -- Awarding copies the brief's zone to the new event.
-CREATE OR REPLACE FUNCTION public.select_quote_request(p_req uuid)
+-- Replace the old signature so PostgREST has one unambiguous RPC.
+drop function public.select_quote_request(uuid);
+CREATE FUNCTION public.select_quote_request(p_req uuid, p_time_zone text default null, p_confirm_zone_change boolean default false)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-declare r public.quote_requests; b public.briefs; eid uuid; qid uuid; ln jsonb;
+declare r public.quote_requests; b public.briefs; bid uuid; eid uuid; qid uuid; ln jsonb; z text;
 begin
+  select brief_id into bid from public.quote_requests where id = p_req;
+  if bid is null then raise exception 'Only the planner can select a quote'; end if;
+  select * into b from public.briefs where id = bid for update;
+  if b.id is null or public.is_member(b.planner_org) is not true then raise exception 'Only the planner can select a quote'; end if;
   select * into r from public.quote_requests where id = p_req for update;
-  select * into b from public.briefs where id = r.brief_id for update;
-  if r.id is null or not public.is_member(b.planner_org) then raise exception 'Only the planner can select a quote'; end if;
-  if b.status <> 'open' then raise exception 'You already chose a company for this event'; end if;
-  if r.status <> 'quoted' then raise exception 'This company hasn''t sent a quote yet'; end if;
+  if r.id is null or r.brief_id is distinct from b.id then raise exception 'Quote request changed; refresh and try again'; end if;
+  if b.status is distinct from 'open' then raise exception 'You already chose a company for this event'; end if;
+  if r.status is distinct from 'quoted' then raise exception 'This company hasn''t sent a quote yet'; end if;
+  if p_time_zone is not null then
+    z := trim(p_time_zone);
+    if z = '' or length(z) > 64 or not exists (select 1 from pg_catalog.pg_timezone_names where name = z) then
+      raise exception 'Choose a valid venue time zone';
+    end if;
+    if b.time_zone is distinct from z then
+      if b.time_zone is not null and p_confirm_zone_change is not true then
+        raise exception 'This request already has venue time zone %. Confirm to change it.', b.time_zone;
+      end if;
+      update public.briefs set time_zone = z where id = b.id returning * into b;
+    end if;
+  end if;
   if b.time_zone is null then raise exception 'Set the venue time zone on this request first'; end if;
   insert into public.events (name, venue, city, start_date, end_date, planner_org, production_org, status, time_zone)
   values (b.title, b.venue, b.city, b.start_date, b.end_date, b.planner_org, r.production_org, 'approved', b.time_zone) returning id into eid;
@@ -158,6 +180,8 @@ begin
   perform public.log_activity(eid, 'quote_approved', 'Selected from Find AV Services');
   return eid;
 end $function$;
+revoke execute on function public.select_quote_request(uuid, text, boolean) from public, anon;
+grant execute on function public.select_quote_request(uuid, text, boolean) to authenticated;
 
 -- Positions: a time skipped by the spring clock change is refused; no time = TBD (allowed).
 CREATE OR REPLACE FUNCTION public.create_staffing_request(p_event uuid, p_position text, p_date date, p_call time without time zone, p_hours numeric, p_headcount integer)

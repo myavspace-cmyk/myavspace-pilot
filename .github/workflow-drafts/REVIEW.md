@@ -33,3 +33,9 @@ a new revision of that source, not a byte-for-byte recovery. Its proposed Git
 blob is `5a0ea7f5169230b77903d438c77103fa67faee05`; the mapping remains `28c2fd76e30b134f000da854f9984cb5d105ef05`.
 See `docs/plans/v1-d5-correction-record.md` for the new provenance and re-apply plan.
 No activation or SQL execution is approved.
+
+## Atomic award candidate
+
+The D5 draft is revised again. Its new blob is `e63886c6ce07be03d455bbb4534fd27b5d0e5ea9`.
+The rollback and re-apply drafts require separate isolated verification.
+The activation checker is inactive and cannot authorize a run.
