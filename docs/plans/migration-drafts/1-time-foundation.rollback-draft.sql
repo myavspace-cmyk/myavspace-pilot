@@ -39,6 +39,8 @@ begin
   return bid;
 end $$;
 
+drop function public.select_quote_request(uuid, text, boolean);
+
 create or replace function public.select_quote_request(p_req uuid) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare r public.quote_requests; b public.briefs; eid uuid; qid uuid; ln jsonb;

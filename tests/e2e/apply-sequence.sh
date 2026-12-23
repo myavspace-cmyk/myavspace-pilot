@@ -22,7 +22,7 @@ const pins = [
   "2aac9574feb3fb88079f17fae25407b2a172876d",
   "00da228620f81b73b01d6c6544495363baf5af35", // D4 revision 3 (#87 3f6ce360)
   "28c2fd76e30b134f000da854f9984cb5d105ef05", // D5 pilot mapping
-  "5a0ea7f5169230b77903d438c77103fa67faee05", // D5 foundation
+  "e63886c6ce07be03d455bbb4534fd27b5d0e5ea9", // D5 foundation
 ];
 const id = process.env.GITHUB_RUN_ID;
 if (mode !== "check") requireCheck(/^\d+$/.test(id), "Invalid run ID");
