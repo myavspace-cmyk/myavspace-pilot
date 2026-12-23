@@ -19,7 +19,7 @@ import { showProgress, type Role as ProgressRole } from "@/lib/show-progress";
 import { ASSIGNMENTS, LEVEL_LABEL } from "@/lib/positions";
 import { approveQuote, changeCall, editPosition, postGig, releaseStaffing, reviewHours, sendOffer, splitStaffing, uploadFile } from "./actions";
 
-type Req = { id: string; position: string; work_date: string; call_time: string; hours: number; headcount: number; status: string; labor_org: string | null; change_id: string | null;
+type Req = { id: string; position: string; work_date: string; call_time: string | null; hours: number; headcount: number; status: string; labor_org: string | null; change_id: string | null;
   returned_by_org: string | null; returned_note: string | null;
   position_id: string | null; min_level: string | null; req_skills: string[]; req_certs: string[]; assignment_type: string | null; room: string | null; extra_responsibilities: string | null;
   av_positions: { overview: string; qualification_required: boolean; qualification_note: string | null } | null };
@@ -29,7 +29,7 @@ const ASSIGN = Object.fromEntries(ASSIGNMENTS);
 type Offer = { id: string; request_id: string; freelancer_id: string; status: string; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean; replaces: string | null; offer_pay: { pay_rate: number } | null };
 type Hours = { offer_id: string; time_in: string; time_out: string; break_min: number; hours: number; note: string | null; status: string; review_note: string | null };
 const ROLE: Record<string, string> = { planner: "Event planner", production: "Production", labor: "Labor provider", freelancer: "Booked crew" };
-type RosterRow = { offer_id: string; position: string; work_date: string; call_time: string; hours: number; crew_name: string; status: string; team_org: string | null; team: string | null };
+type RosterRow = { offer_id: string; position: string; work_date: string; call_time: string | null; hours: number; crew_name: string; status: string; team_org: string | null; team: string | null };
 
 const e0Labor = (ev: unknown) => (ev as { labor: { name: string } | null }).labor?.name ?? null;
 
@@ -276,7 +276,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                   <div key={r.id} className="req" data-testid="staffing-row">
                     <div className="row">
                       <b data-testid="staffing-position">{r.position}</b>
-                      <span className="small mut">{fmtDate(r.work_date)} · call {fmtTime(r.call_time)} · {r.hours} h · need {r.headcount}{r.assignment_type ? ` · ${ASSIGN[r.assignment_type]}` : ""}{r.room ? ` · ${r.room}` : ""}</span>
+                      <span className="small mut">{fmtDate(r.work_date)} · call {(r.call_time ? fmtTime(r.call_time) : "TBD")} · {r.hours} h · need {r.headcount}{r.assignment_type ? ` · ${ASSIGN[r.assignment_type]}` : ""}{r.room ? ` · ${r.room}` : ""}</span>
                       <span className="row" style={{ marginLeft: "auto", gap: 4 }}>
                         {role === "production" && r.labor_org && <span className={`chip${r.labor_org === prodOrg ? " green" : " blue"}`} data-testid="staffing-handler">{laborName.get(r.labor_org) ?? "Labor company"}</span>}
                         <Chip s={r.status} testid="staffing-status" /></span>
@@ -350,7 +350,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           <summary style={{ cursor: "pointer", color: "var(--blue)" }} data-testid="change-call-toggle">Change call</summary>
           <form action={changeCall} className="inl">
             <input type="hidden" name="event" value={id} /><input type="hidden" name="offer" value={o.id} />
-            <label className="f short">New call<input name="call" type="time" required defaultValue={(o.call_time ?? r.call_time).slice(0, 5)} data-testid="new-call" /></label>
+            <label className="f short">New call<input name="call" type="time" required defaultValue={(o.call_time ?? r.call_time ?? "").slice(0, 5)} data-testid="new-call" /></label>
             <label className="f short">Hours<input name="hours" type="number" min="1" max="24" step="0.5" required defaultValue={o.hours ?? r.hours} /></label>
             <label className="f">Room or location<input name="location" defaultValue={o.location ?? ""} placeholder="e.g. Ballroom B" /></label>
             <label className="f" style={{ flexBasis: "100%" }}>Reason<input name="reason" placeholder="e.g. Client moved doors earlier" /></label>
@@ -450,7 +450,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
             {roster.error ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load the show roster. Refresh the page to try again.</div> : ((roster.data ?? []) as RosterRow[]).length === 0 ? <div className="empty">No crew confirmed yet.</div> : (
               <table className="stack" data-testid="roster"><thead><tr><th>Date</th><th>Call</th><th>Position</th><th>Crew</th>{multiTeam && <th>Team</th>}{showPhones && <th>Phone</th>}<th>Status</th></tr></thead>
                 <tbody>{((roster.data ?? []) as RosterRow[]).map((r) => (
-                  <tr key={r.offer_id} data-testid="roster-row"><td data-l="Date">{fmtDate(r.work_date)}</td><td data-l="Call">{fmtTime(r.call_time)}</td><td data-l="Position">{r.position}</td><td data-l="Crew"><b>{r.crew_name}</b></td>{multiTeam && <td data-l="Team" data-testid="roster-team">{r.team ?? "—"}</td>}{showPhones && <td data-l="Phone" data-testid="roster-phone">{phones.get(r.offer_id) ? <a href={`tel:${phones.get(r.offer_id)}`}>{phones.get(r.offer_id)}</a> : <span className="mut">—</span>}</td>}<td data-l="Status"><Chip s={r.status} /></td></tr>
+                  <tr key={r.offer_id} data-testid="roster-row"><td data-l="Date">{fmtDate(r.work_date)}</td><td data-l="Call">{(r.call_time ? fmtTime(r.call_time) : "TBD")}</td><td data-l="Position">{r.position}</td><td data-l="Crew"><b>{r.crew_name}</b></td>{multiTeam && <td data-l="Team" data-testid="roster-team">{r.team ?? "—"}</td>}{showPhones && <td data-l="Phone" data-testid="roster-phone">{phones.get(r.offer_id) ? <a href={`tel:${phones.get(r.offer_id)}`}>{phones.get(r.offer_id)}</a> : <span className="mut">—</span>}</td>}<td data-l="Status"><Chip s={r.status} /></td></tr>
                 ))}</tbody></table>
             )}
           </section>

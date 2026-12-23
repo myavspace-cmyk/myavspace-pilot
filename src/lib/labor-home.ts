@@ -1,7 +1,7 @@
 // Crew desk (labor departments inside production companies, and labor-provider companies): pure rules, unit-tested.
 // Works on rows the signed-in coordinator can already read through row-level security.
 
-export type DeskReq = { id: string; event_id: string; position: string; work_date: string; call_time: string; headcount: number; status: string; labor_org: string | null;
+export type DeskReq = { id: string; event_id: string; position: string; work_date: string; call_time: string | null; headcount: number; status: string; labor_org: string | null;
   events: { name: string; venue: string | null; city: string | null } | null };
 export type DeskOffer = { request_id: string; status: string };
 export type DeskHours = { offer_id: string; event_id: string; hours: number | null; status: string; submitted_at: string | null;
@@ -27,7 +27,7 @@ export function deskRows(reqs: DeskReq[], offers: DeskOffer[], laborOrg: string,
   return reqs.filter((r) => r.labor_org === laborOrg && r.work_date >= today && (r.status === "routed" || r.status === "filled"))
     .map((r) => { const x = by.get(r.id) ?? { c: 0, w: 0, d: 0 }; const confirmed = r.status === "filled" ? r.headcount : Math.min(x.c, r.headcount);
       return { ...r, confirmed, waiting: x.w, declined: x.d, open: Math.max(0, r.headcount - confirmed - (r.status === "filled" ? 0 : x.w)) }; })
-    .sort((a, b) => a.work_date.localeCompare(b.work_date) || a.call_time.localeCompare(b.call_time));
+    .sort((a, b) => a.work_date.localeCompare(b.work_date) || ((a.call_time == null ? 1 : 0) - (b.call_time == null ? 1 : 0) || (a.call_time ?? "").localeCompare(b.call_time ?? "")));
 }
 
 /** Older requests still open: routed, not filled, work date in the last `days` days, with seats never confirmed. These

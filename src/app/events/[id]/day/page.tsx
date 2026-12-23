@@ -6,10 +6,10 @@ import { requireUser } from "@/lib/session";
 
 // Show Day: crew, check-in, open spots, gear and rentals for one day of a show, on one page.
 // For production office staff and labor coordinators (outside labor companies see only their own crew).
-type Roster = { offer_id: string; position: string; work_date: string; call_time: string; hours: number; crew_name: string; status: string; team_org: string | null; team: string | null };
+type Roster = { offer_id: string; position: string; work_date: string; call_time: string | null; hours: number; crew_name: string; status: string; team_org: string | null; team: string | null };
 type Scope = { work_date: string; scope_org: string; scope_name: string; scope_kind: string; lead_user: string | null; lead_name: string | null; crew: number };
 type Att = { offer_id: string; time_in: string | null; time_out: string | null };
-type Req = { id: string; position: string; work_date: string; call_time: string; headcount: number; status: string; labor_org: string | null };
+type Req = { id: string; position: string; work_date: string; call_time: string | null; headcount: number; status: string; labor_org: string | null };
 type Line = { section_id: string; qty: number; status: string };
 type Sec = { id: string; label: string; position: number };
 type Rental = { id: string; title: string; start_date: string; end_date: string; status: string; rental_offers: { status: string; orgs: { name: string } | null }[] };
@@ -69,7 +69,7 @@ export default async function ShowDay({ params, searchParams }: { params: Promis
     ((data ?? []) as Att[]).forEach((a) => att.set(a.offer_id, a));
   }));
 
-  const todays = crew.filter((c) => c.work_date === date).sort((a, b) => a.call_time.localeCompare(b.call_time) || a.position.localeCompare(b.position));
+  const todays = crew.filter((c) => c.work_date === date).sort((a, b) => ((a.call_time == null ? 1 : 0) - (b.call_time == null ? 1 : 0) || (a.call_time ?? "").localeCompare(b.call_time ?? "")) || a.position.localeCompare(b.position));
   const teams = [...new Set(todays.map((c) => c.team ?? "Crew"))];
   const confirmed = todays.filter((c) => c.status === "confirmed" || c.status === "change pending");
   const inNow = confirmed.filter((c) => att.get(c.offer_id)?.time_in && !att.get(c.offer_id)?.time_out).length;

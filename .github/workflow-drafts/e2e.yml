@@ -15,7 +15,7 @@ permissions:
   contents: read
 concurrency:
   group: e2e-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 env:
   SUPABASE_CLI_VERSION: "2.122.1"
   SUPABASE_CLI_SHA256: "3e54b98e5ead7be0a3b0753526833d4cc9a55304e4d57da0d72f1efc342738ea"
@@ -27,10 +27,22 @@ env:
   UPLOAD_ARTIFACT_SHA: "cf430e030ddbb5b0abf93d22962f4752f3646cd9" # actions/upload-artifact v7.0.2 (verified against the tag 2026-12-14)
 jobs:
   preflight:
-    if: github.head_ref == 'claude/e2e-live'
+    # One run only: GitHub evaluates this before assigning a runner; a re-run (attempt 2+) is skipped outright.
+    if: >-
+      github.run_attempt == '1' &&
+      github.event.action == 'synchronize' &&
+      github.event.pull_request.draft == true &&
+      format('{0}', github.event.pull_request.number) == '__SET_REVIEWED_PR_NUMBER__' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == '__SET_REVIEWED_BASE_BRANCH__' &&
+      github.head_ref == '__SET_REVIEWED_HEAD_BRANCH__' &&
+      github.event.before == '__SET_REVIEWED_PARENT_SHA__'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Refuse re-runs (defence in depth; the job-level condition already skips them)
+        shell: bash
+        run: '[ "${GITHUB_RUN_ATTEMPT:-}" = 1 ] || { echo "run attempt ${GITHUB_RUN_ATTEMPT:-unset}: re-runs are refused"; exit 1; }'
       - name: Re-verify pinned action commits against the official tags
         run: |
           set -euo pipefail
@@ -48,14 +60,49 @@ jobs:
           grep -qx "${SUPABASE_CLI_SHA256}  supabase_${SUPABASE_CLI_VERSION}_linux_amd64.tar.gz" checksums.txt
   e2e:
     needs: preflight
+    # One run only, before a runner is assigned; also skipped whenever preflight is skipped (implicit success()).
+    if: github.run_attempt == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 40          # hard cap per run. Cost: $0 (standard GitHub-hosted runner, public repository). Never
                                  # switch to a larger runner: those are billed even for public repositories.
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1 (re-verified in preflight)
+      - name: Check out the PR head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1 (re-verified in preflight)
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (re-verified in preflight)
+      - name: Pin the reviewed candidate (one run only; refuses re-runs)
+        env:
+          EXPECTED_PARENT: __SET_AT_ACTIVATION__        # reviewed candidate head, 40 hex
+          EXPECTED_PARENT_TREE: __SET_AT_ACTIVATION__   # its tree, 40 hex
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        shell: bash
+        run: |
+          # M1: prove the checked-out tree is exactly the reviewed candidate plus the activation file, before anything runs.
+          # Inputs (set as literal values in the activation copy of the workflow, never computed at run time):
+          #   EXPECTED_PARENT, EXPECTED_PARENT_TREE  the reviewed G1 head and its tree
+          # v2: also refuses any re-run (GITHUB_RUN_ATTEMPT must be 1).
+          # From the event: PR_HEAD_SHA (pull_request.head.sha), BEFORE_SHA (the synchronize event's previous head).
+          set -euo pipefail
+          fail() { echo "CANDIDATE NOT PINNED: $1"; exit 1; }
+          hex40='^[0-9a-f]{40}$'
+          [ "${GITHUB_RUN_ATTEMPT:-}" = 1 ] || fail "run attempt ${GITHUB_RUN_ATTEMPT:-unset}: re-runs are refused (one run only)"
+          [[ ${EXPECTED_PARENT:-} =~ $hex40 && ${EXPECTED_PARENT_TREE:-} =~ $hex40 ]] || fail "expected parent and tree are not set"
+          [[ ${PR_HEAD_SHA:-} =~ $hex40 ]] || fail "no PR head SHA"
+          head=$(git rev-parse HEAD)
+          [ "$head" = "$PR_HEAD_SHA" ] || fail "checkout $head is not the PR head $PR_HEAD_SHA (merge commit or other ref)"
+          [ "$(git rev-list --parents -n 1 HEAD | wc -w)" -eq 2 ] || fail "HEAD must have exactly one parent"
+          parent=$(git rev-parse HEAD^)
+          [ "$parent" = "$EXPECTED_PARENT" ] || fail "parent $parent is not the reviewed head $EXPECTED_PARENT"
+          [ "$(git rev-parse 'HEAD^^{tree}')" = "$EXPECTED_PARENT_TREE" ] || fail "reviewed head's tree differs from $EXPECTED_PARENT_TREE"
+          [ "${BEFORE_SHA:-}" = "$EXPECTED_PARENT" ] || fail "this run was not triggered by the push directly on top of the reviewed head"
+          diff=$(git diff --no-renames --name-status HEAD^ HEAD)
+          [ "$diff" = "$(printf 'A\t.github/workflows/e2e.yml')" ] || fail "activation commit changes more than adding .github/workflows/e2e.yml: $diff"
+          echo "CANDIDATE PINNED head=$head tree=$(git rev-parse 'HEAD^{tree}') parent=$parent parent_tree=$EXPECTED_PARENT_TREE"
+      - name: Set up Node 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (re-verified in preflight)
         with:
           node-version: 22
       - name: Validate all release inputs before startup
@@ -69,17 +116,55 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP" supabase
           "$RUNNER_TEMP/supabase" --version | grep -qx "${SUPABASE_CLI_VERSION}"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
-      - run: npm ci
+      - name: Install dependencies (npm ci)
+        run: npm ci
       - name: Playwright Chromium (desktop, tablet and phone emulation)
         run: npx playwright install --with-deps chromium
       - name: Pull every Supabase image BY DIGEST and verify (fails while the lock is PENDING)
         run: node tests/integration/image-lock.mjs pull .github/workflow-drafts/supabase-images.lock
       - name: Cut off every container registry (nothing unverified can be pulled from here on)
+        shell: bash
         run: |
           set -euo pipefail
-          for h in registry-1.docker.io auth.docker.io index.docker.io production.cloudflare.docker.com public.ecr.aws ghcr.io pkg-containers.githubusercontent.com; do
-            echo "0.0.0.0 $h" | sudo tee -a /etc/hosts >/dev/null; done
-          if docker pull --quiet public.ecr.aws/supabase/postgres:latest >/dev/null 2>&1; then echo "Registry still reachable; refusing to start"; exit 1; fi
+          fail() { echo "REGISTRY CUTOFF NOT PROVEN: $1"; exit 1; }
+          INDEX=public.ecr.aws/supabase/postgres@sha256:0b64586fb84124b9070525a6528616594a1aa84a75d84cd4c3d43acc8de3ba92
+          HOSTS_FILE=/etc/hosts; SUDO=sudo
+          HOSTS=(registry-1.docker.io auth.docker.io index.docker.io production.cloudflare.docker.com public.ecr.aws ghcr.io pkg-containers.githubusercontent.com)
+          # 0. no registry mirror or proxy that would bypass name blocking
+          m=$(docker info --format '{{json .RegistryConfig.Mirrors}}') || fail "docker info failed"
+          [[ $m == "[]" || $m == "null" ]] || fail "registry mirrors configured: $m"
+          for field in HTTPProxy HTTPSProxy; do
+            proxy=$(docker info --format "{{json .${field}}}") || fail "docker proxy inspection failed"
+            [[ $proxy == '""' || $proxy == 'null' ]] || fail "daemon $field is set"
+          done
+          for v in HTTP_PROXY HTTPS_PROXY http_proxy https_proxy; do [ -z "${!v:-}" ] || fail "$v is set"; done
+          # 1. positive control (before cutoff): read the pinned index, check its bytes, pick a non-amd64 platform manifest
+          raw=$(docker buildx imagetools inspect --raw "$INDEX") || fail "positive control: index unreachable before cutoff"
+          [ "sha256:$(printf '%s' "$raw" | sha256sum | cut -c1-64)" = "${INDEX#*@}" ] || fail "positive control: index bytes do not match the pinned digest"
+          probe=$(printf '%s' "$raw" | jq -r '[.manifests[] | select(.platform.os=="linux" and .platform.architecture!="amd64" and .platform.architecture!="unknown")][0] | "\(.platform.architecture) \(.digest)"')
+          [[ $probe =~ ^[a-z0-9]+\ sha256:[0-9a-f]{64}$ ]] || fail "positive control: no second platform manifest in the index"
+          arch=${probe%% *}; ref="${INDEX%@*}@${probe#* }"
+          if docker image inspect "$ref" >/dev/null 2>&1; then fail "probe $ref is already local"; fi
+          # 2. cutoff (IPv4 and IPv6)
+          for h in "${HOSTS[@]}"; do printf '0.0.0.0 %s\n:: %s\n' "$h" "$h" | $SUDO tee -a "$HOSTS_FILE" >/dev/null; done
+          # 3. every blocked name resolves only to the unspecified addresses
+          for h in "${HOSTS[@]}"; do
+            a=$(getent ahosts "$h" | awk '{print $1}' | sort -u) || fail "$h: lookup failed"
+            [ -n "$a" ] || fail "$h: no addresses"
+            while read -r x; do [[ $x == 0.0.0.0 || $x == :: ]] || fail "$h still resolves to $x"; done <<<"$a"
+          done
+          # 4. negative controls: the same existing manifest must now fail, client side and daemon side, for a NETWORK reason
+          check() {  # $1 label, $2... command
+            local label=$1; shift; local out
+            if out=$("$@" 2>&1); then fail "$label: registry still reachable"; fi
+            if grep -qiE 'not found|manifest unknown|unauthorized|denied|no matching manifest' <<<"$out"; then fail "$label: failed for a non-network reason: $out"; fi
+            grep -qiE 'connection refused|dial tcp|connect:|no such host|i/o timeout|network is unreachable|cannot assign requested address' <<<"$out" \
+              || fail "$label: unrecognised failure: $out"
+            echo "negative control ok ($label)"
+          }
+          check "client" docker buildx imagetools inspect --raw "$ref"
+          check "daemon" docker pull --platform "linux/$arch" "$ref"
+          echo "REGISTRY CUTOFF PROVEN: ${#HOSTS[@]} hosts blocked; probe $ref ($arch) exists per the pinned index and is unreachable"
       - name: Local project config (not committed), uniquely named so cleanup touches only this stack
         run: |
           set -euo pipefail
@@ -143,6 +228,7 @@ jobs:
         run: node -e 'import("./tests/e2e/lib.mjs").then(({redact})=>{const fs=require("fs");process.stdout.write(redact(fs.readFileSync(process.env.RUNNER_TEMP+"/app.log","utf8")).split("\n").slice(-200).join("\n"))})' || true
       - if: failure()
         # Failure screenshots only: fictional seeded data, no credentials. Kept 7 days.
+        name: Upload failure screenshots
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (re-verified in preflight)
         with:
           name: e2e-failure-screenshots

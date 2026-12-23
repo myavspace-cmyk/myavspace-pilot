@@ -24,11 +24,28 @@ create trigger briefs_time_zone_valid before insert or update of time_zone on pu
 
 -- Local wall-clock time -> the instants it can mean in the venue's zone (0 in a spring-forward gap, 2 in a fall-back hour).
 -- Postgres alone silently shifts gap times and silently picks one instant for ambiguous times; the approved rules don't.
+-- DRAFT: discover offsets near the wall date, then round-trip each distinct offset.
+-- 209 probes at 15-minute intervals over +/-26h. Validate the supported IANA/date
+-- range and minimum offset-regime duration against PostgreSQL tzdata before use.
 create or replace function public.local_instants(p_date date, p_call time, p_tz text) returns timestamptz[]
 language sql stable set search_path = '' as $$
-  with t as (select (p_date + p_call) as ts, ((p_date + p_call) at time zone p_tz) as u)
-  select array(select x from (values (t.u - interval '1 hour'), (t.u), (t.u + interval '1 hour')) v(x)
-               where (x at time zone p_tz) = t.ts order by x) from t $$;
+  with wall as (select p_date + p_call as ts),
+  probes as (
+    select (wall.ts at time zone 'UTC') + n * interval '15 minutes' as instant
+    from wall cross join generate_series(-104, 104) as offsets(n)
+    where p_date is not null and p_call is not null and p_tz is not null
+  ),
+  offsets as (
+    select distinct (instant at time zone p_tz) - (instant at time zone 'UTC') as utc_offset from probes
+  ),
+  candidates as (
+    select (wall.ts - offsets.utc_offset) at time zone 'UTC' as instant
+    from wall cross join offsets
+  )
+  select array(select distinct instant from candidates
+    where instant at time zone p_tz = (select ts from wall)
+    order by instant)
+$$;
 
 -- Entry rule (called by create/update_position_request, change_call, send_offer): a gap time is refused, never shifted.
 create or replace function public.assert_local_time(p_date date, p_call time, p_tz text) returns void
@@ -43,7 +60,7 @@ end $$;
 -- Ambiguous time: p_fold 'first'/'second' pins it (staffing_requests.call_fold); unpinned = conservative, from the first
 -- possible start to the last possible end. Callers check assert_local_time first, so a gap never reaches here.
 create or replace function public.call_span(p_date date, p_call time, p_hours numeric, p_tz text, p_fold text default null) returns tstzrange
-language sql stable set search_path = '' as $$
+language sql stable security definer set search_path = '' as $$
   with c as (select public.local_instants(p_date, p_call, p_tz) a, make_interval(mins => round(coalesce(p_hours, 0) * 60)::int) d)
   select case
     when p_call is null then tstzrange((p_date::timestamp) at time zone p_tz, ((p_date + 1)::timestamp) at time zone p_tz, '[)')
@@ -51,7 +68,7 @@ language sql stable set search_path = '' as $$
     when cardinality(c.a) = 2 and p_fold = 'second' then tstzrange(c.a[2], c.a[2] + c.d, '[)')
     else tstzrange(c.a[1], c.a[cardinality(c.a)] + c.d, '[)') end from c $$;   -- a gap (empty array) gives an unbounded range: blocks, never misses
 
-revoke execute on function public.local_instants(date, time, text), public.assert_local_time(date, time, text) from public, anon;
+revoke execute on function public.local_instants(date, time, text), public.assert_local_time(date, time, text) from public, anon, authenticated;
 revoke execute on function public.call_span(date, time, numeric, text, text) from public, anon;   -- least privilege (V1 review)
 grant execute on function public.call_span(date, time, numeric, text, text) to authenticated;
 revoke execute on function public.trg_valid_time_zone() from public, anon, authenticated;            -- trigger only
@@ -71,8 +88,13 @@ language plpgsql security definer set search_path = '' as $$
 declare b public.briefs;
 begin
   select * into b from public.briefs where id = p_brief for update;
-  if b.id is null or not public.is_member(b.planner_org) then raise exception 'Only the planner can change this request'; end if;
+  if b.id is null or public.is_member(b.planner_org) is not true then raise exception 'Only the planner can change this request'; end if;
+  if b.status is distinct from 'open' then raise exception 'Only open requests can change venue time zone'; end if;
   if coalesce(trim(p_time_zone), '') = '' then raise exception 'Pick the venue time zone'; end if;
+  if b.time_zone is not null then
+    if b.time_zone = trim(p_time_zone) then return; end if;
+    raise exception 'This request already has a venue time zone. Change it when you award.';
+  end if;
   update public.briefs set time_zone = trim(p_time_zone) where id = p_brief;
 end $$;
 revoke execute on function public.set_brief_time_zone(uuid, text) from public, anon;
@@ -113,19 +135,36 @@ revoke execute on function public.create_brief(text, text, text, date, date, int
 grant execute on function public.create_brief(text, text, text, date, date, integer, text[], date, uuid[], text, text) to authenticated;
 
 -- Awarding copies the brief's zone to the new event.
-CREATE OR REPLACE FUNCTION public.select_quote_request(p_req uuid)
+-- Replace the old signature so PostgREST has one unambiguous RPC.
+drop function public.select_quote_request(uuid);
+CREATE FUNCTION public.select_quote_request(p_req uuid, p_time_zone text default null, p_confirm_zone_change boolean default false)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-declare r public.quote_requests; b public.briefs; eid uuid; qid uuid; ln jsonb;
+declare r public.quote_requests; b public.briefs; bid uuid; eid uuid; qid uuid; ln jsonb; z text;
 begin
+  select brief_id into bid from public.quote_requests where id = p_req;
+  if bid is null then raise exception 'Only the planner can select a quote'; end if;
+  select * into b from public.briefs where id = bid for update;
+  if b.id is null or public.is_member(b.planner_org) is not true then raise exception 'Only the planner can select a quote'; end if;
   select * into r from public.quote_requests where id = p_req for update;
-  select * into b from public.briefs where id = r.brief_id for update;
-  if r.id is null or not public.is_member(b.planner_org) then raise exception 'Only the planner can select a quote'; end if;
-  if b.status <> 'open' then raise exception 'You already chose a company for this event'; end if;
-  if r.status <> 'quoted' then raise exception 'This company hasn''t sent a quote yet'; end if;
+  if r.id is null or r.brief_id is distinct from b.id then raise exception 'Quote request changed; refresh and try again'; end if;
+  if b.status is distinct from 'open' then raise exception 'You already chose a company for this event'; end if;
+  if r.status is distinct from 'quoted' then raise exception 'This company hasn''t sent a quote yet'; end if;
+  if p_time_zone is not null then
+    z := trim(p_time_zone);
+    if z = '' or length(z) > 64 or not exists (select 1 from pg_catalog.pg_timezone_names where name = z) then
+      raise exception 'Choose a valid venue time zone';
+    end if;
+    if b.time_zone is distinct from z then
+      if b.time_zone is not null and p_confirm_zone_change is not true then
+        raise exception 'This request already has venue time zone %. Confirm to change it.', b.time_zone;
+      end if;
+      update public.briefs set time_zone = z where id = b.id returning * into b;
+    end if;
+  end if;
   if b.time_zone is null then raise exception 'Set the venue time zone on this request first'; end if;
   insert into public.events (name, venue, city, start_date, end_date, planner_org, production_org, status, time_zone)
   values (b.title, b.venue, b.city, b.start_date, b.end_date, b.planner_org, r.production_org, 'approved', b.time_zone) returning id into eid;
@@ -141,6 +180,8 @@ begin
   perform public.log_activity(eid, 'quote_approved', 'Selected from Find AV Services');
   return eid;
 end $function$;
+revoke execute on function public.select_quote_request(uuid, text, boolean) from public, anon;
+grant execute on function public.select_quote_request(uuid, text, boolean) to authenticated;
 
 -- Positions: a time skipped by the spring clock change is refused; no time = TBD (allowed).
 CREATE OR REPLACE FUNCTION public.create_staffing_request(p_event uuid, p_position text, p_date date, p_call time without time zone, p_hours numeric, p_headcount integer)
@@ -155,6 +196,7 @@ begin
     or public.is_inhouse_tech((select e.production_org from public.events e where e.id = p_event)) then
     raise exception 'Only production office staff can add positions'; end if;
   if p_call is not null then perform public.assert_local_time(p_date, p_call, (select e.time_zone from public.events e where e.id = p_event)); end if;  -- null = TBD
+  if coalesce(p_hours, 10) < 0.5 or coalesce(p_hours, 10) > 24 then raise exception 'Hours must be between 0.5 and 24'; end if;
   insert into public.staffing_requests (event_id, position, work_date, call_time, hours, headcount)
   values (p_event, trim(p_position), p_date, p_call, coalesce(p_hours,10), greatest(coalesce(p_headcount,1),1)) returning id into rid;
   return rid;
@@ -177,7 +219,7 @@ begin
   if exists (select 1 from public.offers o where o.request_id = r.id) then raise exception 'This position already has offers, so it can''t be edited'; end if;
   if p_date is null or p_date < e.start_date or p_date > e.end_date then raise exception 'Pick a date during the show'; end if;
   if p_call is not null then perform public.assert_local_time(p_date, p_call, e.time_zone); end if;  -- null = TBD
-  if p_hours is null or p_hours <= 0 or p_hours > 24 then raise exception 'Hours must be between 0.5 and 24'; end if;
+  if p_hours is null or p_hours < 0.5 or p_hours > 24 then raise exception 'Hours must be between 0.5 and 24'; end if;
   if p_headcount is null or p_headcount < 1 or p_headcount > 50 then raise exception 'Need must be between 1 and 50'; end if;
   if nullif(p_assignment_type, '') is not null and p_assignment_type not in ('load_in','setup','rehearsal','show','standby','strike','prep') then
     raise exception 'Unknown assignment type'; end if;
@@ -185,10 +227,130 @@ begin
     assignment_type = nullif(p_assignment_type, ''), room = nullif(left(trim(coalesce(p_room, '')), 120), ''),
     extra_responsibilities = case when r.position_id is null then r.extra_responsibilities else nullif(left(trim(coalesce(p_extra, '')), 1000), '') end
   where id = r.id;
-  perform public.log_activity(r.event_id, 'position_edited', r.position || ' · ' || 'now ' || to_char(p_date, 'Mon FMDD') || ', call ' || to_char(p_call, 'FMHH12:MI AM') || ', ' || p_hours || ' h');
+  perform public.log_activity(r.event_id, 'position_edited', r.position || ' · ' || 'now ' || to_char(p_date, 'Mon FMDD') || ', call ' || coalesce(to_char(p_call, 'FMHH12:MI AM'), 'TBD') || ', ' || p_hours || ' h');
 end $function$;
 
--- ROLLBACK (one transaction): restore create_brief (10 args), select_quote_request, create_staffing_request and
--- update_position_request from their migrations; drop set_brief_time_zone, call_span, assert_local_time, local_instants,
--- trg_valid_time_zone and the two triggers; drop columns events.time_zone, briefs.time_zone, staffing_requests.call_fold,
--- offers.tbd_agreed_at; restore call_time NOT NULL only if no TBD rows exist (the script checks and stops otherwise).
+
+-- Additional directory-based creation path, preserved from the pre-D5 definition.
+CREATE OR REPLACE FUNCTION public.create_position_request(p_event uuid, p_position_id uuid, p_date date, p_call time without time zone, p_hours numeric, p_headcount integer, p_min_level text, p_req_skills uuid[], p_req_certs uuid[], p_assignment_type text, p_room text, p_extra text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare v_pos public.av_positions; v_id uuid;
+begin
+  if public.event_role(p_event) is distinct from 'production'
+    or public.is_inhouse_tech((select e.production_org from public.events e where e.id = p_event)) then
+    raise exception 'Only production office staff can add positions'; end if;
+  select * into v_pos from public.av_positions where id = p_position_id;
+  if v_pos.id is null then raise exception 'Choose a position from the directory'; end if;
+  if not v_pos.active then raise exception 'That position is no longer active in the directory'; end if;
+  if nullif(p_min_level, '') is not null and p_min_level not in ('entry','intermediate','advanced','expert') then raise exception 'Unknown experience level'; end if;
+  if nullif(p_assignment_type, '') is not null and p_assignment_type not in ('load_in','setup','rehearsal','show','standby','strike','prep') then raise exception 'Unknown assignment type'; end if;
+  if coalesce(p_hours, 10) < 0.5 or coalesce(p_hours, 10) > 24 then raise exception 'Hours must be between 0.5 and 24'; end if;
+  if p_call is not null then
+    perform public.assert_local_time(p_date, p_call, (select e.time_zone from public.events e where e.id = p_event));
+  end if;
+  insert into public.staffing_requests (event_id, position, position_id, work_date, call_time, hours, headcount, min_level, req_skills, req_certs, assignment_type, room, extra_responsibilities)
+  values (p_event,
+    case when lower(v_pos.acronym) = lower(v_pos.title) then v_pos.title else v_pos.acronym || ' — ' || v_pos.title end,
+    v_pos.id, p_date, p_call, coalesce(p_hours, 10), greatest(coalesce(p_headcount, 1), 1),
+    nullif(p_min_level, ''),
+    coalesce((select array_agg(s.id) from public.av_skills s where s.id = any(coalesce(p_req_skills, '{}'))), '{}'),
+    coalesce((select array_agg(c.id) from public.av_certifications c where c.id = any(coalesce(p_req_certs, '{}'))), '{}'),
+    nullif(p_assignment_type, ''), nullif(left(trim(coalesce(p_room, '')), 120), ''), nullif(left(trim(coalesce(p_extra, '')), 1000), ''))
+  returning id into v_id;
+  return v_id;
+end $function$;
+
+-- See the separate data-preserving rollback draft. No SQL execution has been approved.
+
+-- Validate effective offer and changed call times after existing authorization checks.
+CREATE OR REPLACE FUNCTION public.change_call(p_offer uuid, p_call time without time zone, p_hours numeric, p_location text, p_reason text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare o public.offers; r public.staffing_requests;
+begin
+  select * into o from public.offers where id = p_offer for update;
+  if o.id is null then raise exception 'Booking not found'; end if;
+  select * into r from public.staffing_requests where id = o.request_id;
+  if r.labor_org is null or not public.is_member(r.labor_org) then raise exception 'Only the labor company can change a call'; end if;
+  if exists (select 1 from public.orgs where id = r.labor_org and kind = 'production') and not public.is_labor_coordinator(r.labor_org) then
+    raise exception 'Only your labor coordinators can manage in-house crew';
+  end if;
+  if o.status <> 'confirmed' then raise exception 'Only confirmed bookings can be changed'; end if;
+  if p_call is null or p_hours is null or p_hours < 0.5 or p_hours > 24 then raise exception 'Enter a call time and hours between 0.5 and 24'; end if;
+  perform public.assert_local_time(r.work_date, p_call, (select e.time_zone from public.events e where e.id = r.event_id));
+  update public.call_changes set response = 'superseded', responded_at = now() where offer_id = p_offer and response = 'pending';
+  insert into public.call_changes (offer_id, event_id, prev_call, prev_hours, prev_location, new_call, new_hours, new_location, reason, changed_by)
+  values (p_offer, o.event_id,
+    coalesce(o.confirmed_call, o.call_time, r.call_time), coalesce(o.confirmed_hours, o.hours, r.hours), coalesce(o.confirmed_location, o.location),
+    p_call, p_hours, nullif(trim(p_location), ''), nullif(trim(p_reason), ''), auth.uid());
+  update public.offers set
+    confirmed_call = coalesce(confirmed_call, call_time, r.call_time),
+    confirmed_hours = coalesce(confirmed_hours, hours, r.hours),
+    confirmed_location = coalesce(confirmed_location, location),
+    call_time = p_call, hours = p_hours, location = nullif(trim(p_location), ''), change_pending = true
+  where id = p_offer;
+  perform public.log_activity(o.event_id, 'call_changed', r.position);
+end $function$;
+
+create or replace function public.send_offer(p_request uuid, p_freelancer uuid, p_pay numeric) returns uuid
+language plpgsql security definer set search_path = '' as $function$
+declare r public.staffing_requests; oid uuid; prev public.offers; v_pos public.av_positions; v_prod uuid;
+begin
+  select * into r from public.staffing_requests where id = p_request;
+  if r.id is null or r.labor_org is null or not public.is_member(r.labor_org) then raise exception 'Only the assigned labor company can send offers'; end if;
+  select production_org into v_prod from public.events where id = r.event_id;
+  if r.labor_org = v_prod and not public.is_labor_coordinator(v_prod) then raise exception 'Only labor coordinators can send offers for your internal team'; end if;
+  if r.status = 'draft' then raise exception 'This position has not been routed yet'; end if;
+  if r.status = 'filled' then raise exception 'This position is already filled'; end if;
+  if not exists (select 1 from public.labor_roster where labor_org = r.labor_org and user_id = p_freelancer) then raise exception 'That person is not on your crew list'; end if;
+  if p_pay is null or p_pay <= 0 then raise exception 'Enter a pay rate'; end if;
+  if r.position_id is not null then
+    select * into v_pos from public.av_positions where id = r.position_id;
+    if v_pos.qualification_required and not public.meets_position_requirements(p_freelancer, r.position_id) then
+      raise exception '% requires a verified certification before booking. Self-reported certifications do not count.', r.position;
+    end if;
+  end if;
+  select * into prev from public.offers where request_id = p_request and status = 'unavailable' and freelancer_id <> p_freelancer order by responded_at desc nulls last limit 1;
+  if coalesce(prev.call_time, r.call_time) is not null then
+    perform public.assert_local_time(r.work_date, coalesce(prev.call_time, r.call_time),
+      (select e.time_zone from public.events e where e.id = r.event_id));
+  end if;
+  insert into public.offers (request_id, event_id, freelancer_id, sent_by, call_time, hours, location, replaces)
+  values (p_request, r.event_id, p_freelancer, auth.uid(), prev.call_time, prev.hours, prev.location, prev.id)
+    on conflict (request_id, freelancer_id) do update set status = 'sent', sent_at = now(), responded_at = null, sent_by = auth.uid(),
+      call_time = excluded.call_time, hours = excluded.hours, location = excluded.location, replaces = excluded.replaces, change_pending = false
+    returning id into oid;
+  insert into public.offer_pay (offer_id, pay_rate) values (oid, p_pay) on conflict (offer_id) do update set pay_rate = excluded.pay_rate;
+  perform public.log_activity(r.event_id, case when prev.id is null then 'offer_sent' else 'replacement_offer_sent' end, r.position);
+  return oid;
+end $function$;
+
+-- D2 change-order position path, superseding the D2 definition after D5.
+CREATE OR REPLACE FUNCTION public.add_change_position(p_change uuid, p_position text, p_date date, p_call time without time zone, p_hours numeric, p_headcount integer)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare c public.change_requests; rid uuid; e public.events;
+begin
+  select * into c from public.change_requests where id = p_change;
+  if c.id is null or not public.writes_client_finance(c.event_id) then raise exception 'Only the production company''s office staff can add positions'; end if;
+  if c.status <> 'approved' then raise exception 'The planner has not approved this change'; end if;
+  select * into e from public.events where id = c.event_id;
+  if p_date is null or p_date < e.start_date or p_date > e.end_date then raise exception 'Pick a date within the show'; end if;
+  if coalesce(trim(p_position), '') = '' or p_call is null then raise exception 'Enter the position and call time'; end if;
+  if coalesce(p_hours, 10) < 0.5 or coalesce(p_hours, 10) > 24 then raise exception 'Hours must be between 0.5 and 24'; end if;
+  perform public.assert_local_time(p_date, p_call, e.time_zone);
+  insert into public.staffing_requests (event_id, position, work_date, call_time, hours, headcount, change_id)
+  values (c.event_id, trim(p_position), p_date, p_call, coalesce(p_hours, 10), greatest(coalesce(p_headcount, 1), 1), p_change) returning id into rid;
+  perform public.log_activity(c.event_id, 'change_position_added', trim(p_position));
+  return rid;
+end $function$;

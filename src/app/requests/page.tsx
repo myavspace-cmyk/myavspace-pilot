@@ -1,3 +1,4 @@
+import { readBriefsWithOptionalZone } from "@/lib/brief-zone-read";
 import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
 import { featureOn } from "@/lib/flags";
@@ -39,11 +40,14 @@ export default async function Requests({ searchParams }: { searchParams: Promise
     return shell(<div className="empty" data-testid="requests-restricted">Quote requests are handled by your company&apos;s office staff.</div>);
 
   if (kind === "planner") {
-    // time_zone exists only after database stage 1, so it is read only when venue_time_zones is on.
-    const zoneOn = featureOn("venue_time_zones");
-    const { data, error } = await s.supabase.from("briefs")
-      .select((zoneOn ? "time_zone, " : "") + "id, title, venue, city, start_date, end_date, headcount, needs, deadline, status, awarded_event, planner_org, quote_requests(id, brief_id, production_org, note, status, quote_total, quote_scope, decline_reason, responded_at, orgs(name))")
+    // D5 can be present while the creation feature flag is off. Detect the column
+    // without hiding other read failures. The pre-D5 schema has no time_zone.
+    const columns = "id, title, venue, city, start_date, end_date, headcount, needs, deadline, status, awarded_event, planner_org, quote_requests(id, brief_id, production_org, note, status, quote_total, quote_scope, decline_reason, responded_at, orgs(name))";
+    const readBriefs = (withZone: boolean) => s.supabase.from("briefs")
+      .select((withZone ? "time_zone, " : "") + columns)
       .eq("planner_org", m.org_id).order("created_at", { ascending: false });
+    const { result, zoneOn } = await readBriefsWithOptionalZone(readBriefs, featureOn("venue_time_zones"));
+    const { data, error } = result;
     const briefs = (data ?? []) as unknown as Brief[];
     return shell(<>
       {error && <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load your requests. Refresh the page to try again.</div>}

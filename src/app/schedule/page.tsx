@@ -56,9 +56,9 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
     loadErr = { ...loadErr, offers: !!offersError || (offersCount ?? 0) > (data ?? []).length, changes: !!changesError };
     type W = { time_in: string; time_out: string; break_min: number; hours: number; status: string; review_note: string | null };
     type Row = { id: string; status: string; event_id: string; sent_at: string | null; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean; offer_pay: Pay; worked_hours: W | W[] | null; attendance: Entry["att"] | Entry["att"][];
-      staffing_requests: { position: string; work_date: string; call_time: string; hours: number } | null; events: { name: string; venue: string; city: string } | null };
+      staffing_requests: { position: string; work_date: string; call_time: string | null; hours: number } | null; events: { name: string; venue: string; city: string } | null };
     entries = ((data ?? []) as unknown as Row[]).filter((r) => r.staffing_requests).map((r) => ({
-      key: r.id, date: r.staffing_requests!.work_date, time: r.call_time ?? r.staffing_requests!.call_time, hours: Number(r.hours ?? r.staffing_requests!.hours),
+      key: r.id, date: r.staffing_requests!.work_date, time: r.call_time ?? r.staffing_requests!.call_time ?? undefined, hours: Number(r.hours ?? r.staffing_requests!.hours),
       location: r.location, change: r.change_pending ? (chg.get(r.id) as Entry["change"]) ?? null : null,
       worked: Array.isArray(r.worked_hours) ? r.worked_hours[0] ?? null : r.worked_hours,
       att: Array.isArray(r.attendance) ? r.attendance[0] ?? null : r.attendance ?? null,
@@ -79,13 +79,13 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
     } else {
       const rosters = await Promise.all(list.map(async (e) => { const q = await sb.rpc("event_roster", { p_event: e.id }); if (q.error) loadErr.rosters++; return { e, r: q.data ?? [] }; }));
       for (const { e, r } of rosters) {
-        for (const x of r as { offer_id: string; position: string; work_date: string; call_time: string; hours: number; crew_name: string; status: string; team_org: string | null; team: string | null }[]) {
+        for (const x of r as { offer_id: string; position: string; work_date: string; call_time: string | null; hours: number; crew_name: string; status: string; team_org: string | null; team: string | null }[]) {
           if (x.status === "declined") continue;
           if (x.team_org && x.team) teams.set(x.team_org === org?.id ? "inhouse" : x.team_org, x.team);
           // A labor company's crew schedule shows its own crew only; production sees every team, labelled.
           if (org?.kind === "labor" && x.team_org !== org.id) continue;
           if (org?.kind === "production" && sp.team && (sp.team === "inhouse" ? x.team_org !== org.id : x.team_org !== sp.team)) continue;
-          entries.push({ key: x.offer_id, date: x.work_date, time: x.call_time, hours: Number(x.hours), title: x.crew_name ?? "Crew member",
+          entries.push({ key: x.offer_id, date: x.work_date, time: x.call_time ?? undefined, hours: Number(x.hours), title: x.crew_name ?? "Crew member",
             sub: org?.kind === "production" && x.team ? `${x.position} · ${x.team} · ${e.name}` : `${x.position} · ${e.name}`, status: x.status, href: `/events/${e.id}` });
         }
       }
