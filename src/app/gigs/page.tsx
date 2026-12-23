@@ -12,11 +12,11 @@ import { showFreelancerHome } from "@/lib/freelancer-home";
 import "@/app/fx.css";
 import { applyGig, closeGig, selectApplicant, withdrawGig } from "./actions";
 
-type OpenGig = { gig_id: string; event_name: string; venue: string | null; city: string | null; position: string; work_date: string; call_time: string;
+type OpenGig = { gig_id: string; event_name: string; venue: string | null; city: string | null; position: string; work_date: string; call_time: string | null;
   hours: number; rate: number; notes: string | null; labor_name: string; my_status: string | null };
 type App = { user_id: string; note: string | null; status: string; created_at: string };
 type LaborGig = { id: string; rate: number; notes: string | null; status: string; event_id: string;
-  staffing_requests: { position: string; work_date: string; call_time: string; hours: number } | null; events: { name: string } | null; gig_applications: App[] };
+  staffing_requests: { position: string; work_date: string; call_time: string | null; hours: number } | null; events: { name: string } | null; gig_applications: App[] };
 
 const APP_LABEL: Record<string, string> = { applied: "Applied", selected: "Selected", not_selected: "Not selected", withdrawn: "Withdrawn" };
 const APP_CHIP: Record<string, string> = { applied: "sent", selected: "confirmed", not_selected: "declined", withdrawn: "draft" };

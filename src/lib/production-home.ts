@@ -2,7 +2,7 @@
 // Everything here works on rows the signed-in member can already read through row-level security.
 
 export type ProdEvent = { id: string; name: string; venue: string | null; city: string | null; start_date: string; end_date: string; status: string; production_org: string };
-export type ProdReq = { id: string; event_id: string; position: string; work_date: string; call_time: string; headcount: number; status: string; labor_org: string | null };
+export type ProdReq = { id: string; event_id: string; position: string; work_date: string; call_time: string | null; headcount: number; status: string; labor_org: string | null };
 export type ProdOffer = { request_id: string; status: string };
 export type ProdQuote = { id: string; event_id: string; title: string; amount: number; status: string };
 
@@ -48,7 +48,7 @@ export function staffingGaps(reqs: ProdReq[], offers: ProdOffer[], today: string
   return reqs.filter((r) => r.work_date >= today && r.status !== "filled")
     .map((r) => { const confirmed = Math.min(c.get(r.id) ?? 0, r.headcount); return { ...r, confirmed, open: r.headcount - confirmed, stage: (r.status === "draft" ? "not_routed" : "with_labor") as Gap["stage"] }; })
     .filter((g) => g.open > 0)
-    .sort((a, b) => a.work_date.localeCompare(b.work_date) || a.call_time.localeCompare(b.call_time));
+    .sort((a, b) => a.work_date.localeCompare(b.work_date) || ((a.call_time == null ? 1 : 0) - (b.call_time == null ? 1 : 0) || (a.call_time ?? "").localeCompare(b.call_time ?? "")));
 }
 
 /** Crew confirmed vs needed for one show (filled requests count as fully staffed). */

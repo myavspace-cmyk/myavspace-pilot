@@ -171,7 +171,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
 }
 
 export const fmtDate = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-export const fmtTime = (t: string) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+export { formatTime as fmtTime } from "@/lib/call-time";
 export const money = (n: number | string) => Number(n).toLocaleString("en-US", { style: "currency", currency: "USD" });
 const CHIP: Record<string, string> = { approved: "green", confirmed: "green", filled: "green", sent: "amber", routed: "blue", staffing: "blue", quoted: "amber", declined: "red", draft: "" };
 export function Chip({ s, label, testid }: { s: string; label?: string; testid?: string }) {

@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
 import { orgFinanceAccess } from "@/lib/finance-access";
-import { featureOn } from "@/lib/flags";
 import { validZone } from "@/lib/time-zones";
 
 const v = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -35,7 +34,7 @@ export async function selectQuote(f: FormData) {
   const sb = await createClient();
   // A request without a venue time zone can't be awarded (database stage 1): the planner picks it here first.
   const zone = v(f, "time_zone");
-  if (featureOn("venue_time_zones") && zone) {
+  if (zone) {
     if (!validZone(zone)) done({ error: { message: "Choose the venue's time zone." } }, "");
     const z = await sb.rpc("set_brief_time_zone", { p_brief: v(f, "brief"), p_time_zone: zone });
     if (z.error) done(z, "");

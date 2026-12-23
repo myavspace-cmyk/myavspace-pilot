@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/session";
 import { fmtDate, fmtTime } from "@/app/Shell";
 import PrintButton from "./PrintButton";
 
-type Line = { offer_id: string; crew_name: string; position: string; labor_name: string | null; call_time: string; time_in: string | null; time_out: string | null; in_source: string | null; out_source: string | null };
+type Line = { offer_id: string; crew_name: string; position: string; labor_name: string | null; call_time: string | null; time_in: string | null; time_out: string | null; in_source: string | null; out_source: string | null };
 
 export default async function SheetPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { id } = await params;

@@ -25,3 +25,11 @@ Two people, two machines, two methods:
 - Check project identity, collision refusal, cleanup on failure, version 170012 and schema parity. The six running services exclude edge-runtime, which remains locked.
 - Require approved pins for both D5 inputs. The runner stops before stack startup while these are unavailable. Keep D4 security approval separate.
 - Verify all original case identities with the V1 reporter. See tests/e2e/README.md. No execution or activation is authorized by this document.
+
+## Proposed D5 correction — review required
+
+The original #86 D5 foundation was recovered unchanged from #46. This draft is
+a new revision of that source, not a byte-for-byte recovery. Its proposed Git
+blob is `5a0ea7f5169230b77903d438c77103fa67faee05`; the mapping remains `28c2fd76e30b134f000da854f9984cb5d105ef05`.
+See `docs/plans/v1-d5-correction-record.md` for the new provenance and re-apply plan.
+No activation or SQL execution is approved.

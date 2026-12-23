@@ -4,7 +4,7 @@ import { addChangePosition, proposeChange, requestChange, respondChange } from "
 
 type CR = { id: string; title: string; details: string | null; status: string; created_at: string; decision_note: string | null };
 type Rev = { id: string; change_id: string; rev_no: number; lines: { label: string; qty: number; rate: number }[]; subtotal: number; tax_rate: number; total: number; crew_need: string | null; impact: string | null; created_at: string };
-type Pos = { id: string; position: string; work_date: string; call_time: string; status: string; change_id: string | null };
+type Pos = { id: string; position: string; work_date: string; call_time: string | null; status: string; change_id: string | null };
 const LABEL: Record<string, string> = { requested: "waiting on production", proposed: "waiting on planner", approved: "approved", declined: "declined", revisions: "revisions asked" };
 const TONE: Record<string, string> = { requested: "sent", proposed: "sent", approved: "approved", declined: "declined", revisions: "sent" };
 
