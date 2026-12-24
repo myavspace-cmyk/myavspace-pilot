@@ -46,12 +46,12 @@ function page(name, c) {
 const text = (h) => h.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ");
 const count = (h, id) => (h.match(new RegExp(`data-testid="${id}"`, "g")) ?? []).length;
 
-test("Live content (no platform sections saved yet): eight account types, six-stage lifecycle, pilot note, example show", { skip }, () => {
+test("Live content (no platform sections saved yet): eight account types, six-stage lifecycle, no pilot note, example show", { skip }, () => {
   const h = page("live", LIVE); const t = text(h);
   assert.equal(count(h, "lp-role"), 8); assert.equal(count(h, "lp-step"), 6); assert.equal(count(h, "lp-join-path"), 8);
   for (const k of ["planner", "production", "labor_dept", "labor_provider", "freelancer", "internal", "warehouse", "rental"]) assert.match(h, new RegExp(`data-role="${k}"`));
-  assert.match(t, /limited pilot/); assert.match(t, /Billing is off/); assert.match(t, /doesn't guarantee work/);
-  assert.match(t, /Example show with fictional data/); assert.match(t, /Crew 12 of 14 confirmed/);
+  assert.doesNotMatch(h, /data-testid="lp-pilot"/);
+  assert.match(t, /Example show/); assert.match(t, /Crew 12 of 14 confirmed/);
   assert.doesNotMatch(h, /lp-phone-a|lp-phone-b|ph-search|Reviews coming soon|Marketplace<\/p>/, "old marketplace phone mockups are gone");
   assert.match(t, /Planned Client directory/, "planned features are labelled");
   assert.match(h, /href="#who"/); assert.match(h, /href="#how"/); assert.match(h, /data-testid="lp-join"/); assert.match(h, /data-testid="lp-login"/);
@@ -66,7 +66,7 @@ test("Suggested copy: platform headline, truthful join section", { skip }, () =>
   assert.match(t, /ONE INDUSTRY\. ONE CONNECTED ECOSYSTEM\. ENDLESS POSSIBILITIES\./); assert.match(t, /Connect\. Plan\. Resource\. Execute\. Manage\. Grow\./);
   assert.match(t, /from the first conversation to the final payment/);
   assert.doesNotMatch(t, /OPEN MARKETPLACE|THE AV INDUSTRY MARKETPLACE/);
-  assert.match(t, /Labor departments, warehouse teams and in-house staff join their production company's account, and an admin confirms them/); assert.match(t, /Billing is off during the pilot/);
+  assert.match(t, /Labor departments, warehouse teams and in-house staff join their production company's account, and an admin confirms them/); assert.match(t, /Billing is currently off/);
   assert.doesNotMatch(t, /guaranteed|payments? (are|is) processed|get paid through/i);
   for (const s of [L.SUGGESTED_COPY.hero.title1, L.SUGGESTED_COPY.hero.title2, L.SUGGESTED_COPY.join.title2]) assert.ok(s.length <= 40, "fits the editor's 40-character headline limit");
 });
@@ -376,4 +376,10 @@ test("landing_vision off: today's landing page, none of the vision sections or t
     assert.equal(count(h, "lp-role"), 6, "today's six account types"); assert.doesNotMatch(h, /data-role="warehouse"|data-role="rental"/);
     assert.match(text(h), /From the first quote to the final strike/, "today's workflow copy");
   } finally { if (prev === undefined) delete process.env.MAVS_FEATURES; else process.env.MAVS_FEATURES = prev; }
+});
+
+// Previously published pilot notices must not reappear after the public launch.
+test("Legacy pilot notices are not rendered", { skip }, () => {
+  const h = page("legacy-notice", { ...LIVE, pilot: { show: true, text: "MyAVSpace is in a limited pilot." } });
+  assert.doesNotMatch(h, /data-testid="lp-pilot"|limited pilot/);
 });

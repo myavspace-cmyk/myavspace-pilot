@@ -18,7 +18,7 @@ import { crewDeskOrg } from "@/lib/labor-home";
 
 export async function generateMetadata() {
   const title = "MyAVSpace | Live event planning, production and staffing in one platform";
-  const description = "From the first quote to the final strike: MyAVSpace connects event planners, AV production companies, labor departments, labor providers, freelance technicians and in-house staff on every show. Limited pilot; billing is off.";
+  const description = "From the first quote to the final strike: MyAVSpace connects event planners, AV production companies, labor departments, labor providers, freelance technicians and in-house staff on every show. Billing is off.";
   return { title, description, openGraph: { title, description, type: "website", siteName: "MyAVSpace", images: [{ url: "/brand/logo-watermark-dark.png", width: 640, height: 331, alt: "MyAVSpace" }] },
     twitter: { card: "summary", title, description } };
 }
@@ -66,7 +66,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
     return (
       <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
         <div className="head fh-head"><div><h1>{first ? `Hi ${first}` : "Welcome"}</h1><p className="sub">{actsError ? "Couldn't load your to-do list" : todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} need${todo.length === 1 ? "s" : ""} you` : "You're all caught up"}</p></div></div>
-        <div className="sim-note pilot-note">Pilot. Every company, person and show here is fictional.</div>
         <Flash msg={sp.msg} err={sp.err} />
         {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Learn more"}</a>}</section>)}
         <AdSlot placement="dashboard" />
@@ -85,7 +84,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       return (
         <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
           <div className="head fh-head"><div><h1>{first ? `Hi ${first}` : "Welcome"}</h1><p className="sub">{actsError ? "Couldn't load your to-do list" : todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} need${todo.length === 1 ? "s" : ""} you` : "You're all caught up"}</p></div></div>
-          <div className="sim-note pilot-note">Pilot. Every company, person and show here is fictional.</div>
           <Flash msg={sp.msg} err={sp.err} />
           {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Learn more"}</a>}</section>)}
           <AdSlot placement="dashboard" />
@@ -103,7 +101,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
         <div className="home-hero"><div className="head"><div><h1>{first ? `Hi ${first}` : "Welcome"}</h1>
           <p className="sub">{pm.orgs.name} · {actsError ? "Couldn't load your to-do list" : todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} need${todo.length === 1 ? "s" : ""} you` : "You're all caught up"}</p></div></div></div>
-        <div className="sim-note pilot-note">Pilot. Every company, person and show here is fictional.</div>
         <Flash msg={sp.msg} err={sp.err} />
         {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Get started"}</a>}</section>)}
         <AdSlot placement="dashboard" />
@@ -133,7 +130,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
           <div className="home-hero"><div className="head"><div><h1>{first ? `Hi ${first}` : "Welcome"}</h1>
             <p className="sub">{orgName}{m0.orgs.kind === "production" ? " · Labor department" : ""} · {actsError ? "Couldn't load your to-do list" : todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} need${todo.length === 1 ? "s" : ""} you` : "You're all caught up"}</p></div></div></div>
-          <div className="sim-note pilot-note">Pilot. Every company, person and show here is fictional.</div>
           <Flash msg={sp.msg} err={sp.err} />
           {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Get started"}</a>}</section>)}
           <AdSlot placement="dashboard" />
@@ -155,7 +151,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
           <div className="home-hero"><div className="head"><div><h1>{first ? `Hi ${first}` : "Welcome"}</h1>
             <p className="sub">{orgName} · {actsError ? "Couldn't load your to-do list" : todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} need${todo.length === 1 ? "s" : ""} you` : "You're all caught up"}</p></div></div></div>
-          <div className="sim-note pilot-note">Pilot. Every company, person and show here is fictional.</div>
           <Flash msg={sp.msg} err={sp.err} />
           {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Get started"}</a>}</section>)}
           <AdSlot placement="dashboard" />
@@ -170,7 +165,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       <div className="home-hero">
         <div className="head"><div><h1>{first ? `Hi ${first}` : "Shows"}</h1><p className="sub">{todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} need${todo.length === 1 ? "s" : ""} you` : "You're all caught up"} · {list.length} show{list.length === 1 ? "" : "s"} shared with you</p></div></div>
       </div>
-      <div className="sim-note pilot-note">Pilot. Every company, person and show here is fictional.</div>
       <Flash msg={sp.msg} err={sp.err} />
       {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Get started"}</a>}</section>)}
       <AdSlot placement="dashboard" />

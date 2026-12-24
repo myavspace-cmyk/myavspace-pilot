@@ -72,12 +72,11 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
                 <span><b>{t}</b><span>{d}</span></span><span className="lp-sr">{st === "done" ? "(done)" : st === "now" ? "(in progress)" : "(next)"}</span></li>)}</ol>
               <div className="lp-ex-teams" aria-label="Teams on this show">{["Planner", "Production", "Labor", "Crew"].map((x) => <span key={x}>{x}</span>)}</div>
             </>}
-            <figcaption id="lp-ex-cap" className="lp-phones-note">{h.phone1_image || h.phone2_image ? "Example screens" : "Example show with fictional data"}</figcaption>
+            <figcaption id="lp-ex-cap" className="lp-phones-note">{h.phone1_image || h.phone2_image ? "Example screens" : "Example show"}</figcaption>
           </figure>}
         </div>
       </header>
 
-      {pf.pilot.show && pf.pilot.text && <p className="lp-pilot" data-testid="lp-pilot"><b>Pilot</b>{pf.pilot.text}</p>}
 
       {vision && <>      <section id="connected" className="lp-sec" aria-labelledby="lp-connected" data-testid="lp-connected">
         <div className="lp-wrap">
@@ -90,7 +89,7 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
       {vision && <>      <section id="pillars" className="lp-sec lp-how-sec" aria-labelledby="lp-pillars">
         <div className="lp-wrap">
           <h2 id="lp-pillars" className="lp-h2">Six pillars, one platform</h2>
-          <p className="lp-sub">Everything the platform does falls under six pillars. Each one already works in the pilot, and each keeps growing.</p>
+          <p className="lp-sub">Explore the six pillars that connect live event teams and their work.</p>
           <ul className="lp-pillars">{PILLARS.map((x) => <li key={x.key} className="lp-pillar" data-testid="lp-pillar">
             <span className="lp-cat-ico"><Icon name={x.icon} size={22} /></span><h3>{x.title}</h3><p>{x.body}</p>
             <p className="lp-today"><span className="lp-now">Today</span>{x.today}</p></li>)}</ul>
