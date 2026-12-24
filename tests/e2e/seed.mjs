@@ -4,7 +4,7 @@
 import { adminClient, must, runPassword, RUN, uid, withTz } from "./lib.mjs";
 
 const D = (n) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-export const ORG = { planner: uid(), production: uid(), production2: uid(), labor: uid(), vendor: uid() };
+export const ORG = { planner: uid(), rivalPlanner: uid(), production: uid(), production2: uid(), labor: uid(), vendor: uid() };
 const mail = (k) => `e2e.${k}.${RUN}@example.test`;
 // Every supported role. dept/staff describe how the person sits inside their company.
 export const ROLES = {
@@ -31,6 +31,7 @@ export async function seed() {
   const admin = await adminClient();
   must(await admin.from("orgs").insert([
     { id: ORG.planner, name: `E2E Planning ${RUN}`, kind: "planner", rents_gear: false },
+    { id: ORG.rivalPlanner, name: `E2E Rival Planning ${RUN}`, kind: "planner", rents_gear: false },
     { id: ORG.production, name: `E2E Productions ${RUN}`, kind: "production", rents_gear: false },
     { id: ORG.production2, name: `E2E Rival Productions ${RUN}`, kind: "production", rents_gear: false },
     { id: ORG.labor, name: `E2E Labor ${RUN}`, kind: "labor", rents_gear: false },
@@ -52,7 +53,7 @@ export async function seed() {
   must(await admin.from("events").insert(await withTz(admin, [
     { id: EVENT.upcoming, name: `E2E Summit ${RUN}`, venue: "Hall A", city: "Chicago", start_date: D(5), end_date: D(6), planner_org: ORG.planner, production_org: ORG.production },
     { id: EVENT.past, name: `E2E Mixer ${RUN}`, venue: "Hall B", city: "Chicago", start_date: D(-5), end_date: D(-5), planner_org: ORG.planner, production_org: ORG.production },
-    { id: EVENT.other, name: `E2E Rival Show ${RUN}`, venue: "Hall C", city: "Denver", _tz: "America/Denver", start_date: D(7), end_date: D(7), planner_org: ORG.planner, production_org: ORG.production2 },
+    { id: EVENT.other, name: `E2E Rival Show ${RUN}`, venue: "Hall C", city: "Denver", _tz: "America/Denver", start_date: D(7), end_date: D(7), planner_org: ORG.rivalPlanner, production_org: ORG.production2 },
   ])), "events");
   return { ids, D };
 }
