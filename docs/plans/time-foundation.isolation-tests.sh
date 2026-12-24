@@ -4,7 +4,7 @@
 # Invoke only after separate approval, from a clean environment. No stack
 # creation, network exposure, SQL execution or production access is authorized.
 # The separately approved trusted harness must supply a private JSON manifest:
-# approval_id, nonce, created_at, network_id, system_identifier, containers
+# approval_id, nonce, head, created_at, network_id, system_identifier, containers
 # (service -> full container ID), synthetic_only, synthetic_jwt,
 # synthetic_mapping_file, synthetic_mapping_sha256, rollback_event,
 # rollback_event_zone, and cases. Each case has distinct synthetic brief,
@@ -13,22 +13,59 @@
 # The harness creates the sentinel and labels before invocation. Its
 # provenance and isolation must be independently reviewed before use.
 set -eu
-exec python3 - "$@" <<'PY'
+exec python3 - "$0" "$@" <<'PY'
 import os, sys, json, re, uuid, time, subprocess, pathlib, hashlib, threading, queue
-import urllib.request, urllib.error
 from datetime import datetime, timezone
 
 def require(ok, message):
     if not ok:
         raise RuntimeError(message)
 
-require(len(sys.argv) == 3, "Usage: sh time-foundation.isolation-tests.sh APPROVAL_ID HARNESS_MANIFEST")
-approval, manifest_path = sys.argv[1:]
+require(len(sys.argv) == 4, "Usage: sh docs/plans/time-foundation.isolation-tests.sh APPROVAL_ID HARNESS_MANIFEST")
+script_path, approval, manifest_path = sys.argv[1:]
 require(re.fullmatch(r"MAVS-[A-Za-z0-9-]{8,100}", approval), "Explicit approval ID required")
-allowed_env = {"PATH","HOME","LANG","LC_ALL","TERM","TMPDIR","USER","LOGNAME","SHELL"}
-require(set(os.environ) <= allowed_env, "Use a clean allowlisted environment")
-require(not any("://" in v or re.search(r"(?i)supabase|postgres|service.role|production", k)
-                for k,v in os.environ.items()), "Unexpected environment credentials or URLs")
+# BEGIN ENV CHECK (revision 2; tested offline by extracting this block)
+ALLOWED_ENV = {"PATH","HOME","LANG","LC_ALL","TERM","TMPDIR","USER","LOGNAME","SHELL"}
+def check_environment(environ, cwd):
+    # A POSIX sh exports PWD; bash may also set SHLVL and _. These are accepted only
+    # with values that carry no outside configuration: PWD must be the working
+    # directory itself, SHLVL a small number, _ an absolute path to sh, bash, dash
+    # or python3. Everything else must be on the allowlist.
+    extra = set(environ) - ALLOWED_ENV
+    require(extra <= {"PWD","SHLVL","_"}, "Use a clean allowlisted environment")
+    if "PWD" in environ:
+        require(os.path.isabs(environ["PWD"]) and
+                os.path.realpath(environ["PWD"]) == os.path.realpath(cwd), "PWD must be the working directory")
+    if "SHLVL" in environ:
+        require(re.fullmatch(r"[0-9]{1,2}", environ["SHLVL"]), "Unexpected SHLVL")
+    if "_" in environ:
+        require(os.path.isabs(environ["_"]) and
+                re.fullmatch(r"(sh|bash|dash|python3(\.[0-9]+)?)", os.path.basename(environ["_"])), "Unexpected _")
+    require(not any("://" in v or re.search(r"(?i)supabase|postgres|service.role|production|docker|pythonpath", k)
+                    for k,v in environ.items()), "Unexpected environment credentials or URLs")
+# END ENV CHECK
+check_environment(dict(os.environ), os.getcwd())
+# BEGIN CHECKOUT CHECK (revision 3; tested offline by extracting this block)
+HARNESS_PATH = "docs/plans/time-foundation.isolation-tests.sh"
+def check_checkout(head, script, cwd, git):
+    # The checkout must be the clean Git worktree of the pinned commit, the
+    # working directory must be its top level, and the script being executed
+    # must be the committed harness file at that commit.
+    require(re.fullmatch(r"[a-f0-9]{40}", head or ""), "Pinned commit required")
+    require(os.path.realpath(git("rev-parse", "--show-toplevel")) == os.path.realpath(cwd),
+            "Run from the top of the pinned checkout")
+    require(git("rev-parse", "HEAD") == head, "Checkout is not the pinned commit")
+    require(git("status", "--porcelain", "--untracked-files=all", "--ignored=no") == "", "Checkout is not clean")
+    require(os.path.realpath(script) == os.path.realpath(os.path.join(cwd, HARNESS_PATH)),
+            "Harness must be run from the pinned checkout's own file")
+    require(git("hash-object", "--", HARNESS_PATH) == git("rev-parse", head + ":" + HARNESS_PATH),
+            "Running harness differs from the pinned commit")
+# END CHECKOUT CHECK
+def git(*args):
+    p = subprocess.run(["git","-c","core.fsmonitor=false","-C",os.getcwd(),*args], text=True,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+    require(p.returncode == 0, "git " + args[0] + " failed")
+    return p.stdout.strip()
 mp = pathlib.Path(manifest_path)
 require(mp.is_file() and not mp.is_symlink(), "Expected trusted harness manifest")
 require(mp.stat().st_uid == os.getuid() and not mp.stat().st_mode & 0o077, "Manifest must be private")
@@ -36,6 +73,7 @@ m = json.loads(mp.read_text())
 require(m["approval_id"] == approval and re.fullmatch(r"[a-f0-9]{32,64}", m["nonce"]), "Approval/nonce mismatch")
 created = datetime.fromisoformat(m["created_at"].replace("Z","+00:00"))
 require(0 <= (datetime.now(timezone.utc)-created).total_seconds() <= 7200, "Manifest is stale")
+check_checkout(m.get("head"), script_path, os.getcwd(), git)
 def run(args, data=None, check=True):
     p = subprocess.run(args, input=data, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
     if check and p.returncode: raise RuntimeError("Command failed: " + p.stderr[-1200:])
@@ -67,8 +105,9 @@ for name, cid in ids.items():
     require(all(v["Type"] in ("volume","tmpfs") for v in c.get("Mounts",[])), "Host bind mount refused")
     img = json.loads(docker("image","inspect",c["Image"]))[0]
     require(any(d.endswith("@"+pins[name]) for d in img.get("RepoDigests",[])), "Image digest mismatch")
-    require(all(not b or all(x["HostIp"] == "127.0.0.1" for x in b)
-                for b in c["NetworkSettings"].get("Ports",{}).values()), "Non-loopback published port")
+    # Revision 2: no published ports at all. REST is reached inside the internal network.
+    require(not any((c["NetworkSettings"].get("Ports") or {}).values())
+            and not c["HostConfig"].get("PortBindings"), "Published port refused")
 db = ["docker","exec","-i",ids["postgres"],"psql","-X","-qAt","-v","ON_ERROR_STOP=1","-U","postgres","-d","postgres"]
 def query(sql, check=True):
     return run(db+["-f","-"], sql, check)
@@ -78,10 +117,55 @@ identity = query("set default_transaction_read_only=on;\n"
     "select nonce from public.mavs_disposable_sentinel;\n").stdout.splitlines()
 require(identity == [str(m["system_identifier"]),m["nonce"]], "Database identity mismatch")
 require(m.get("synthetic_only") is True, "Synthetic fixtures required")
-rest = containers["postgrest"]["NetworkSettings"]["Ports"].get("3000/tcp") or []
-require(len(rest)==1 and rest[0]["HostIp"]=="127.0.0.1", "Verified loopback REST binding required")
-rest_url = "http://127.0.0.1:" + rest[0]["HostPort"]
-require(re.fullmatch(r"[0-9]+",rest[0]["HostPort"]), "Invalid REST port")
+rest_host = containers["postgrest"]["Name"].lstrip("/")
+require(rest_host == "mavs-" + m["nonce"] + "-postgrest", "Unexpected PostgREST container name")
+# BEGIN REST CLIENT (revision 2; pure functions, tested offline by extracting this block)
+def rest_request(host, path, payload, token):
+    body = json.dumps(payload, separators=(",",":")).encode()
+    require(re.fullmatch(r"mavs-[a-f0-9]{32}-postgrest", host) and re.fullmatch(r"/[a-z_/]+", path), "Bad request target")
+    require(re.fullmatch(r"[A-Za-z0-9_.-]+", token), "Bad token")
+    head = (f"POST {path} HTTP/1.1\r\nHost: {host}:3000\r\nContent-Type: application/json\r\n"
+            f"Authorization: Bearer {token}\r\nContent-Length: {len(body)}\r\nConnection: close\r\n\r\n")
+    return head.encode() + body
+def rest_response(raw):
+    head, sep, body = raw.partition(b"\r\n\r\n")
+    require(sep and head.startswith(b"HTTP/1."), "Malformed REST response")
+    lines = head.decode("latin-1").split("\r\n")
+    status = int(lines[0].split()[1])
+    headers = {k.strip().lower(): v.strip() for k, _, v in (l.partition(":") for l in lines[1:])}
+    require(headers.get("server","").lower().startswith("postgrest"), "Response is not from PostgREST")
+    if headers.get("transfer-encoding","").lower() == "chunked":
+        out = b""
+        while True:
+            size, _, rest = body.partition(b"\r\n")
+            n = int(size.split(b";")[0], 16)
+            if n == 0: break
+            out, body = out + rest[:n], rest[n+2:]
+        body = out
+    elif "content-length" in headers:
+        require(len(body) >= int(headers["content-length"]), "Truncated REST response")
+        body = body[:int(headers["content-length"])]
+    try:
+        data = json.loads(body) if body.strip() else None
+    except ValueError:
+        # A 503 while PostgREST starts may carry a plain-text body; it is retried.
+        require(status == 503, "Non-JSON REST response (status " + str(status) + ")")
+        data = None
+    return status, data
+def rest_transient(status, data):
+    # Startup and schema-cache (re)load answers; retried within the same deadline.
+    code = data.get("code") if isinstance(data, dict) else None
+    return status == 503 or code in ("PGRST000","PGRST001","PGRST002","PGRST003")
+# END REST CLIENT
+def rest_call(path, payload):
+    # Sent from inside the PostgreSQL container over the internal network; the
+    # request (with the synthetic JWT) goes on stdin, never in arguments.
+    p = subprocess.run(["docker","exec","-i",ids["postgres"],"timeout","20","bash","-c",
+                        'exec 3<>/dev/tcp/"$1"/3000 && cat >&3 && cat <&3',"bash",rest_host],
+                       input=rest_request(rest_host, path, payload, token), stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE, timeout=30)
+    if p.returncode != 0: return None
+    return rest_response(p.stdout)
 token = m["synthetic_jwt"]
 require(isinstance(token,str) and token.count(".")==2, "Synthetic JWT required")
 def uid(v): return str(uuid.UUID(v))
@@ -123,17 +207,22 @@ def rest_shape(extra, expected):
     query("notify pgrst, 'reload schema';")
     payload={"p_req":"00000000-0000-0000-0000-000000000000"}
     if extra: payload.update(p_time_zone="America/Chicago",p_confirm_zone_change=False)
-    req=urllib.request.Request(rest_url+"/rpc/select_quote_request",json.dumps(payload).encode(),
-        {"Content-Type":"application/json","Authorization":"Bearer "+token},method="POST")
     deadline=time.monotonic()+15
+    last="no response"
     while True:
-        try:
-            with urllib.request.urlopen(req,timeout=5) as res: data=json.loads(res.read())
-        except urllib.error.HTTPError as e:
-            data=json.loads(e.read())
-        code=data.get("code") if isinstance(data,dict) else None
-        if (expected and code == "P0001") or (not expected and code == "PGRST202"): return
-        require(time.monotonic()<deadline, "PostgREST schema cache did not reach expected signature")
+        r = rest_call("/rpc/select_quote_request", payload)
+        if r is None:
+            last = "connection to PostgREST failed inside the network"
+        elif rest_transient(*r):
+            last = "PostgREST still loading its schema cache (" + str(r[1].get("code") if isinstance(r[1],dict) else r[0]) + ")"
+        else:
+            data = r[1]; code = data.get("code") if isinstance(data,dict) else None
+            if (expected and code == "P0001") or (not expected and code == "PGRST202"): return
+            # The cache reloads asynchronously after NOTIFY, so the other signature's
+            # answer can still appear briefly; it is retried within the deadline too.
+            last = "unexpected code " + str(code)
+        require(time.monotonic()<deadline, "PostgREST did not reach the expected signature (" + last + ")")
+        time.sleep(0.5)
 def snapshot():
     # Normalize ACLs by role name rather than OIDs or array ordering.
     return query("""select jsonb_build_object(
