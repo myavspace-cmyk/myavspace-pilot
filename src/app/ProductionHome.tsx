@@ -52,7 +52,7 @@ export default async function ProductionHome({ sb, orgId, orgName, todo, todoErr
       {todayFallback && <div className="flash small" role="status" data-testid="clock-fallback">Couldn&apos;t read the platform date; &quot;today&quot; uses the default platform time zone (Chicago).</div>}
       <div className="ph-glance" data-testid="ph-glance">
         {tile("Action required", todoError ? "—" : todo.length, "/notifications", !todoError && todo.length > 0, "tile-actions")}
-        {tile("Shows next 14 days", eventsError ? "—" : shows.length, "/schedule", false, "tile-shows")}
+        {tile("Shows next 14 days", eventsError ? "—" : shows.length, "/#upcoming-shows", false, "tile-shows")}
         {tile("Open crew positions", staffErr || eventsError ? "—" : openSeats, "#ph-staffing", !staffErr && openSeats > 0, "tile-staffing")}
         {tile("Quotes out", quotesErr ? "—" : awaiting.length, "#ph-quotes", false, "tile-quotes")}
         {tile("New quote requests", qrQ.error ? "—" : asks.length, "/requests", !qrQ.error && asks.length > 0, "tile-requests")}
@@ -64,7 +64,7 @@ export default async function ProductionHome({ sb, orgId, orgName, todo, todoErr
       <div className="ph-cols">
         <div className="ph-main">
           <section className="box" data-testid="ph-schedule" aria-labelledby="ph-sched-h">
-            <div className="bh"><h2 id="ph-sched-h">Production schedule</h2><span className="small mut">Next 14 days</span><Link className="ph-more" href="/schedule">Show Schedule</Link></div>
+            <div className="bh"><h2 id="ph-sched-h">Production schedule</h2><span className="small mut">Next 14 days</span><Link className="ph-more" href="/schedule?mode=crew">Crew Schedule</Link></div>
             {eventsError ? <LoadError what="your shows" /> : shows.length === 0 ? <div className="empty">No shows in the next two weeks. <Link href="/requests">Check quote requests</Link>.</div> : (
               <div className="list">{shows.map((e) => {
                 const c = crewCount(e.id, reqs, offers);
