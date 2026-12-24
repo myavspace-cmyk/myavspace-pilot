@@ -3,6 +3,9 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
+import { orgFinanceAccess } from "@/lib/finance-access";
+import { awardArgs } from "@/lib/quote-award";
+import { validZone } from "@/lib/time-zones";
 
 const v = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 function done(r: { error: unknown }, msg: string, to = "/requests"): never {
@@ -13,6 +16,9 @@ function done(r: { error: unknown }, msg: string, to = "/requests"): never {
 
 export async function answerRequest(f: FormData) {
   const sb = await createClient();
+  const { data: qr } = await sb.from("quote_requests").select("production_org").eq("id", v(f, "req")).maybeSingle();
+  if (!qr || !(await orgFinanceAccess(sb, (qr as { production_org: string }).production_org)).write)
+    done({ error: { message: "Quote requests are handled by your company's office staff." } }, "");
   const decline = v(f, "decline") === "1";
   done(await sb.rpc("respond_quote_request", { p_req: v(f, "req"), p_total: Number(v(f, "total") || 0), p_scope: v(f, "scope"), p_decline: decline, p_reason: v(f, "reason") }),
     decline ? "Request declined." : "Quote sent to the planner.");
@@ -27,7 +33,9 @@ export async function closeBrief(f: FormData) {
 }
 export async function selectQuote(f: FormData) {
   const sb = await createClient();
-  const r = await sb.rpc("select_quote_request", { p_req: v(f, "req") });
+  const args = awardArgs(v(f, "req"), String(f.get("time_zone") ?? ""), f.has("time_zone"), validZone);
+  if (!args.ok) done({ error: { message: "Choose the venue's time zone." } }, "");
+  const r = await sb.rpc("select_quote_request", args.value);
   if (r.error) done(r, "");
   revalidatePath("/");
   redirect(`/events/${r.data}?msg=${encodeURIComponent("Company selected. Your show is set up with their quote approved.")}`);

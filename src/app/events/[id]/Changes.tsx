@@ -4,7 +4,7 @@ import { addChangePosition, proposeChange, requestChange, respondChange } from "
 
 type CR = { id: string; title: string; details: string | null; status: string; created_at: string; decision_note: string | null };
 type Rev = { id: string; change_id: string; rev_no: number; lines: { label: string; qty: number; rate: number }[]; subtotal: number; tax_rate: number; total: number; crew_need: string | null; impact: string | null; created_at: string };
-type Pos = { id: string; position: string; work_date: string; call_time: string; status: string; change_id: string | null };
+type Pos = { id: string; position: string; work_date: string; call_time: string | null; status: string; change_id: string | null };
 const LABEL: Record<string, string> = { requested: "waiting on production", proposed: "waiting on planner", approved: "approved", declined: "declined", revisions: "revisions asked" };
 const TONE: Record<string, string> = { requested: "sent", proposed: "sent", approved: "approved", declined: "declined", revisions: "sent" };
 
@@ -18,14 +18,19 @@ export async function changeTotals(sb: SupabaseClient, id: string) {
 }
 
 export default async function Changes({ id, sb, role, approved, startDate, endDate, positions }: { id: string; sb: SupabaseClient; role: string; approved: boolean; startDate: string; endDate: string; positions: Pos[] }) {
-  if (role !== "planner" && role !== "production") return null;
-  const { data: crData } = await sb.from("change_requests").select("id, title, details, status, created_at, decision_note").eq("event_id", id).order("created_at", { ascending: false });
+  if (role !== "planner" && role !== "production" && role !== "production-readonly") return null;
+  if (role === "production-readonly") role = "viewer";   // an authorized in-house tech: sees prices, no forms, no internal notes
+  const { data: crData, error: crErr } = await sb.from("change_requests").select("id, title, details, status, created_at, decision_note").eq("event_id", id).order("created_at", { ascending: false });
   const crs = (crData ?? []) as CR[];
-  const { data: revData } = crs.length ? await sb.from("change_revisions").select("id, change_id, rev_no, lines, subtotal, tax_rate, total, crew_need, impact, created_at").eq("event_id", id).order("rev_no", { ascending: false }) : { data: [] };
+  const { data: revData, error: revErr } = crs.length ? await sb.from("change_revisions").select("id, change_id, rev_no, lines, subtotal, tax_rate, total, crew_need, impact, created_at").eq("event_id", id).order("rev_no", { ascending: false }) : { data: [], error: null };
   const revs = (revData ?? []) as Rev[];
   const { data: noteData } = role === "production" && revs.length ? await sb.from("change_notes").select("revision_id, note").eq("event_id", id) : { data: [] };
   const notes = new Map(((noteData ?? []) as { revision_id: string; note: string }[]).map((n) => [n.revision_id, n.note]));
 
+  // A failed read must never look like "No change requests yet" or a revision without its price.
+  if (crErr || revErr) return (
+    <section className="box" data-testid="changes-box"><div className="bh"><h2>Change requests</h2></div>
+      <div className="flash err small" role="alert" data-testid="changes-error">Couldn&apos;t load change requests. Refresh the page to try again.</div></section>);
   return (
     <section className="box" data-testid="changes-box">
       <div className="bh"><h2>Change requests</h2></div>

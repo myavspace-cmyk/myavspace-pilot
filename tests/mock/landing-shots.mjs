@@ -7,13 +7,14 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 const pw = await import(process.env.PLAYWRIGHT ?? "/opt/node22/lib/node_modules/playwright/index.mjs");
 const [IN, OUT] = process.argv.slice(2); mkdirSync(OUT, { recursive: true });
-const css = readFileSync("src/app/landing/landing.css", "utf8");
+const css = ["landing.css", "landing-vision.css"].map((f) => { try { return readFileSync(`src/app/landing/${f}`, "utf8"); } catch { return ""; } }).join("\n");
 const base = pathToFileURL(resolve("public")).href + "/";
 const b = await pw.chromium.launch({ executablePath: process.env.CHROME_PATH });
 let fails = 0, n = 0; const ok = (c, m) => { if (!c) { fails++; console.log("FAIL: " + m); } };
 for (const f of readdirSync(IN).filter((x) => x.endsWith(".html")).sort()) {
   const name = f.replace(/\.html$/, "");
-  const html = readFileSync(join(IN, f), "utf8").replaceAll('src="/', 'src="./').replaceAll('href="/brand', 'href="./brand');
+  const html = readFileSync(join(IN, f), "utf8").replaceAll('src="/', 'src="./').replaceAll('href="/brand', 'href="./brand')
+    .replace(/(srcset|srcSet)="([^"]*)"/g, (_, k, v) => `${k}="${v.replace(/(^|,\s*)\//g, "$1./")}"`); // srcset too, or photos show as broken
   const file = join(OUT, `${name}.page.html`);
   writeFileSync(file, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${base}"><style>body{margin:0}${css}</style></head><body>${html}</body></html>`);
   for (const [vw, width] of [["phone", 390], ["tablet", 820], ["desktop", 1366]]) {
@@ -22,7 +23,7 @@ for (const f of readdirSync(IN).filter((x) => x.endsWith(".html")).sort()) {
     const r = await p.evaluate(() => {
       const de = document.documentElement;
       const over = [...document.querySelectorAll(".lp *")].filter((e) => { const b = e.getBoundingClientRect(); return b.width && b.right > de.clientWidth + 1 && !e.closest(".lp-bg,.lp-stage,.lp-eco"); }).map((e) => e.className || e.tagName).slice(0, 3);
-      const radii = [...new Set([...document.querySelectorAll(".lp-btn, .lp-role, .lp-flow li, .lp-example, .lp-ex-dot, .lp-flow-n, .lp-soon")].map((e) => getComputedStyle(e).borderTopLeftRadius))];
+      const radii = [...new Set([...document.querySelectorAll(".lp-btn, .lp-role, .lp-flow li, .lp-example, .lp-ex-dot, .lp-flow-n, .lp-soon, .lp-now, .lp-pillar, .lp-diff li, .lp-future li, .lp-four li")].map((e) => getComputedStyle(e).borderTopLeftRadius))];
       const noAlt = [...document.querySelectorAll("img")].filter((i) => !i.hasAttribute("alt")).length;
       const hs = [...document.querySelectorAll("h1,h2,h3")].map((h) => +h.tagName[1]);
       const jump = hs.some((x, i) => i && x > hs[i - 1] + 1);

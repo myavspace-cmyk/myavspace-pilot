@@ -1,3 +1,4 @@
+import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Shell, { fmtDate, money } from "@/app/Shell";
@@ -6,7 +7,7 @@ import { requireUser } from "@/lib/session";
 import { saveNote } from "@/app/history/actions";
 import { saveCrewReview } from "@/app/pro/actions";
 import { SCORE } from "@/lib/pro";
-import { noteVersion, type NoteFields } from "@/lib/note-version";
+import { noteVersion, type NoteVersioned } from "@/lib/note-version";
 
 // Show recap: the numbers for a finished show, plus notes for next time (yours and your company's shared notes).
 type Recap = { crew_people: number; shifts: number; hours_approved: number; hours_waiting: number; late_checkins: number; gear_units: number; gear_returned: number;
@@ -23,7 +24,7 @@ export default async function RecapPage({ params, searchParams }: { params: Prom
     sb.from("events").select("id, name, venue, city, start_date, end_date").eq("id", id).maybeSingle(),
     sb.rpc("pilot_today"),
     sb.rpc("show_recap", { p_event: id }),
-    sb.from("show_notes").select("went_well, improve, remember, shared").eq("event_id", id).eq("author", s.user.id).maybeSingle(),
+    sb.from("show_notes").select("went_well, improve, remember, shared, updated_at").eq("event_id", id).eq("author", s.user.id).maybeSingle(),
     sb.rpc("shared_show_notes", { p_event: id }),
   ]);
   const { data: cands } = await sb.rpc("crew_review_candidates", { p_event: id });
@@ -37,7 +38,7 @@ export default async function RecapPage({ params, searchParams }: { params: Prom
     <div className="box flat" style={{ padding: 12 }}><div className="small mut">{label}</div><div style={{ fontSize: 20, fontWeight: 700 }} data-testid={testid}>{value}</div></div>);
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/history" title={`${ev.name}: recap`}>
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/history" title={`${ev.name}: recap`}>
       <div className="head"><div>
         <Link href={`/events/${id}`} className="small mut">← {ev.name}</Link>
         <h1 style={{ marginTop: 6 }}>Show recap</h1>
@@ -66,7 +67,7 @@ export default async function RecapPage({ params, searchParams }: { params: Prom
           <div className="bh"><h2>Your notes</h2></div>
           {!ended ? <div className="empty">Notes open after the show ends.</div> : mineErr ? <div className="flash err" role="alert" data-testid="notes-error">Your saved notes couldn&apos;t load, so editing is paused to avoid overwriting them. Refresh to try again.</div> : (
             <form action={saveNote} className="form">
-              <input type="hidden" name="event" value={id} /><input type="hidden" name="back" value="recap" /><input type="hidden" name="was" value={noteVersion((mine ?? null) as NoteFields)} />
+              <input type="hidden" name="event" value={id} /><input type="hidden" name="back" value="recap" /><input type="hidden" name="was" value={noteVersion((mine ?? null) as NoteVersioned)} />
               <label className="f full">What went well<textarea name="well" rows={2} maxLength={2000} defaultValue={mine?.went_well ?? ""} /></label>
               <label className="f full">What to improve<textarea name="improve" rows={2} maxLength={2000} defaultValue={mine?.improve ?? ""} /></label>
               <label className="f full">Remember for next time<textarea name="remember" rows={2} maxLength={2000} defaultValue={mine?.remember ?? ""} placeholder="e.g. Dock B closes at 6 pm. Ask for the freight elevator key." data-testid="recap-remember" /></label>

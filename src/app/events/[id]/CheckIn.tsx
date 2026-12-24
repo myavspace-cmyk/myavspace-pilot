@@ -4,7 +4,7 @@ import { fmtDate, fmtTime } from "@/app/Shell";
 import { assignLead, checkCrew, fixAttendance, uploadFile } from "./actions";
 
 type Scope = { work_date: string; scope_org: string; scope_name: string; scope_kind: string; lead_user: string | null; lead_name: string | null; can_assign: boolean; is_lead: boolean; crew: number };
-type Line = { offer_id: string; crew_name: string; position: string; labor_name: string | null; call_time: string; hours: number; time_in: string | null; time_out: string | null; in_source: string | null; out_source: string | null; edited: boolean };
+type Line = { offer_id: string; crew_name: string; position: string; labor_name: string | null; call_time: string | null; hours: number; time_in: string | null; time_out: string | null; in_source: string | null; out_source: string | null; edited: boolean };
 type SheetFile = { id: string; name: string; url?: string; sheet_date?: string | null; sheet_scope?: string | null };
 
 const src = (s: string | null) => (s === "paper" ? "Paper sign-in sheet" : s === "correction" ? "Corrected" : "");

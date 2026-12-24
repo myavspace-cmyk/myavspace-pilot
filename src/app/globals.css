@@ -167,8 +167,8 @@ label.chk input[type=checkbox]{width:auto;min-height:0;flex:none;margin:2px 0 0}
 @media (max-width:760px){.study-toc{columns:1}}
 .chip.purple{background:color-mix(in srgb,#7c3aed 12%,transparent);color:#6d28d9}
 /* ===== Skills quiz page (Dec 7 design): position rows with Study / Take quiz / Get evaluated ===== */
-:root{--qz-pur:#8208C9;--qz-line:#8208C9;--qz-pur-h:#6e07ab;--qz-pur-a:#5c0690;--qz-ink:#8208C9;--qz-soft:#f3e8fc;--qz-tint:color-mix(in srgb,#8208C9 7%,transparent)}
-@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]){--qz-pur:#8208C9;--qz-line:#b06cf0;--qz-pur-h:#9524dc;--qz-pur-a:#a43de6;--qz-ink:#d1a6ff;--qz-soft:#2a1542;--qz-tint:color-mix(in srgb,#c084fc 12%,transparent)}}
+:root{--qz-pur:var(--brand);--qz-line:var(--brand);--qz-pur-h:#6e07ab;--qz-pur-a:#5c0690;--qz-ink:var(--brand-ink);--qz-soft:#f3e8fc;--qz-tint:color-mix(in srgb,var(--brand) 7%,transparent)}
+@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]){--qz-pur:var(--brand);--qz-line:#b06cf0;--qz-pur-h:#9524dc;--qz-pur-a:#a43de6;--qz-ink:#d1a6ff;--qz-soft:#2a1542;--qz-tint:color-mix(in srgb,#c084fc 12%,transparent)}}
 .qz-badge{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:600;background:var(--greenbg);color:var(--green)}
 .qz-badge.purple{background:var(--qz-soft);color:var(--qz-ink)}.qz-badge.none{background:var(--amberbg);color:var(--amber)}
 .qz-row{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;padding:14px 0;border-top:1px solid var(--line)}
@@ -407,3 +407,20 @@ a.qz-btn.pri:active{background:var(--qz-pur-a);border-color:var(--qz-pur-a)}
 .msg.note{background:var(--amberbg);border-style:dashed;border-color:color-mix(in srgb,var(--amber) 45%,transparent)}
 .msg .meta{font-size:12px;color:var(--mut);margin-bottom:4px}.msg p{margin:0;white-space:pre-wrap}
 .hist{font-size:13px;color:var(--mut);display:grid;gap:4px}
+
+/* Company branding (company_branding switch). Merriweather for company names, 4px corners, theme-aware native mark.
+   Company colors arrive only as the --pri* tokens scoped to .app[data-brand=company] (see src/lib/brand.ts). */
+.brand-logo{gap:10px;min-width:0}
+.brand-logo .brand-txt{display:flex;flex-direction:column;min-width:0;line-height:1.15}
+.brand-logo .brand-name,.brand-mark .brand-name{font:900 16px Merriweather,Georgia,serif;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brand-logo .brand-slogan{font:500 11.5px Inter,sans-serif;color:#b9bdc6;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brand-img{width:34px;height:34px;object-fit:contain;background:#fff;padding:2px;flex:none}
+.brand-mono{width:34px;height:34px;flex:none;display:grid;place-items:center;background:var(--pri);color:var(--onpri);font:800 13px Inter,sans-serif;border-radius:var(--r-btn)}
+.brand-mark{display:inline-flex;align-items:center;gap:8px;max-width:240px;color:var(--ink);margin-right:4px}
+.brand-mark .brand-img,.brand-mark .brand-mono{width:28px;height:28px}
+.brand-mark .brand-name{font-size:13.5px}
+.brand-mark.native{width:104px;height:28px;background:url(/brand/logo-watermark-dark.png) no-repeat center/contain}
+html:root[data-app-theme=dark] .brand-mark.native{background-image:url(/brand/logo-watermark-white.png)}
+@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]) .brand-mark.native{background-image:url(/brand/logo-watermark-white.png)}}
+.top .brand-logo.mlogo .brand-name{font-size:15px;color:var(--ink)}
+@media (max-width:760px){.top .who .brand-mark{display:none}}

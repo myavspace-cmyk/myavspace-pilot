@@ -7,7 +7,11 @@ import Bell from "@/app/Bell";
 import MobileMenu from "@/app/MobileMenu";
 import { createClient } from "@/lib/supabase/server";
 import SiteBanner from "./SiteBanner";
+import { BrandLogo, BrandMark } from "./Brand";
+import { featureOn } from "@/lib/flags";
+import { brandCss, logoPath, resolveBrand, type Brand, type OrgBranding } from "@/lib/brand";
 import "./fx.css";
+import "./pd.css";
 
 // Icons copied from the demo's ICON set.
 const ICON: Record<string, string> = {
@@ -44,8 +48,10 @@ const KIND: Record<string, string> = { planner: "Event Planner", production: "Pr
 
 // fx: the page is shown to a freelancer-only account (showFreelancerHome), so <main> gets the scoped brand styles in fx.css.
 // Purely visual: nothing about data, navigation or permissions depends on it.
-export default async function Shell({ name, memberships, isFreelancer, active, title, children, fx }: {
-  name: string; memberships: Membership[]; isFreelancer: boolean; active: string; title?: string; children: ReactNode; fx?: boolean;
+// pd: the viewer is production company staff (isProductionMember), so <main> gets the production styles in pd.css, which
+// keep the company's own colors. Visual only, like fx.
+export default async function Shell({ name, memberships, isFreelancer, active, title, children, fx, pd }: {
+  name: string; memberships: Membership[]; isFreelancer: boolean; active: string; title?: string; children: ReactNode; fx?: boolean; pd?: boolean;
 }) {
   const isAdmin = memberships.some((m) => m.role === "admin");
   const org = memberships[0]?.orgs;
@@ -67,9 +73,18 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   // MAVS Admin menu items follow the admin's permissions (the admin area itself re-checks everything on each request).
   const adm = ((adminRows as { role: string; permissions: string[] }[] | null) ?? [])[0];
   const inAdmin = !!adm && active.startsWith("/admin");
+  // Company branding (ships disabled: company_branding). Off: exactly today's MyAVSpace header. On: one company's
+  // logo, name, slogan and color for its members; MyAVSpace for freelancers, multi-company members and the MAVS Admin area.
+  // Resolved per request from this session only (no client storage), so nothing carries over between accounts.
+  const brand: Brand | null = featureOn("company_branding") ? await loadBrand(sb, memberships, inAdmin) : null;
   // Warehouse shows for production office staff (not in-house technicians).
   const prodOrg = memberships.find((m) => m.orgs.kind === "production")?.org_id;
   const { data: seesGear } = user && prodOrg ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false };
+  // In-house technicians (on their company's own staff roster) see only their own work: office-only items are hidden.
+  // Pages enforce access anyway; this keeps the menu honest. If the check fails, the menu is unchanged (as today).
+  const { data: techData } = user && org && isFreelancer ? await sb.rpc("is_inhouse_tech", { p_org: memberships[0].org_id }) : { data: false };
+  const tech = techData === true;
+  const OFFICE_ONLY = new Set(["/requests", "/crew", "/find", "/find-av", "/billing", "/evaluations", "/warehouse", "/rentals"]);
   // Preferred master position first ("A2 — Audio Technician"), then the free-text title, then the workspace role.
   const pp = (pref as { av_positions: { acronym: string; title: string } | null } | null)?.av_positions;
   const prefLabel = pp ? (pp.acronym.toLowerCase() === pp.title.toLowerCase() ? pp.title : `${pp.acronym} — ${pp.title}`) : null;
@@ -87,7 +102,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/classes", "Classes", "classes", kind !== "planner"],
     ["/gigs", "Gigs", "gigs", free || kind === "labor"],
     ["/jobs", "Jobs", "jobs", kind !== "planner"],
-    ["/schedule", free ? "My Schedule" : kind === "labor" ? "Crew Schedule" : "Show Schedule", "schedule", true],
+    ["/schedule", free || tech ? "My Schedule" : kind === "labor" ? "Crew Schedule" : "Show Schedule", "schedule", true],
     ["/invoices", "Invoices", "invoices", free],
     ["/history", "History", "history", true],
     ["/find-av", "Find AV Services", "find", kind === "planner"],
@@ -108,7 +123,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/plans", "Plans & Billing", "plans", true],
     ["/settings", "Settings", "settings", true],
   ];
-  const shown = tabs.filter((t) => t[3] && !(FEATURE_OF[t[0]] && off.has(FEATURE_OF[t[0]])));
+  const shown = tabs.filter((t) => t[3] && !(FEATURE_OF[t[0]] && off.has(FEATURE_OF[t[0]])) && !(tech && OFFICE_ONLY.has(t[0])));
   const GROUP = ["/bulletin", "/tasks", "/classes", "/gigs", "/jobs"];
   const grouped = shown.filter((t) => GROUP.includes(t[0]));
   const mi = ([href, label, icon]: [string, string, string, boolean]) => ({ href, label, icon: ICON[icon] });
@@ -116,9 +131,10 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     <Link key={href} href={href} className={active === href || (href === "/admin" && active.startsWith("/admin")) ? "on" : ""} aria-current={active === href ? "page" : undefined}><Svg k={icon} />{label}</Link>
   );
   return (
-    <div className="app">
+    <div className="app" data-brand={brand?.kind} data-brand-org={brand?.orgId ?? undefined}>
+      {brand?.kind === "company" && brand.primary && <style data-testid="brand-style" dangerouslySetInnerHTML={{ __html: brandCss(brand.primary) }} />}
       <aside className="side">
-        <div className="logo"><i></i>MyAVSpace <small>Pilot</small></div>
+        {brand ? <BrandLogo brand={brand} where="side" /> : <div className="logo"><i></i>MyAVSpace <small>Pilot</small></div>}
         <nav className="nav">
           {shown.map((t) => {
             if (grouped.length > 1 && GROUP.includes(t[0])) {
@@ -134,19 +150,20 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
       </aside>
       <div>
         <header className="top">
-          <div className="logo mlogo"><i></i>MyAVSpace</div>
+          {brand ? <BrandLogo brand={brand} where="top" /> : <div className="logo mlogo"><i></i>MyAVSpace</div>}
           {title && <span className="ptitle">{title}</span>}
-          <div className="who"><Bell /><Avatar name={name} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span>
+          <div className="who">{brand && <BrandMark brand={brand} />}<Bell /><Avatar name={name} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span>
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
           </div>
           <MobileMenu active={active} name={name} role={jobTitle} barLabel={free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} />}
+            logo={brand ? <BrandLogo brand={brand} where="drawer" /> : undefined}
             top={shown.filter((t) => t[0] === "/notifications" || t[0] === "/").map(mi)}
             group={grouped.map(mi)}
             rest={shown.filter((t) => t[0] !== "/notifications" && t[0] !== "/" && !GROUP.includes(t[0])).map(mi)} />
         </header>
         {active === "/" && <div className="wm-anchor"><span className="wm" aria-hidden="true" data-testid="watermark" /></div>}
         {!inAdmin && <SiteBanner items={(notices ?? []) as { id: string; kind: string; title: string; body: string | null; link_url: string | null; link_label: string | null }[]} />}
-        <main className={fx && !inAdmin ? "fx" : undefined}>{inAdmin ? <div className="adm-layout"><AdminNav active={active} perms={adm!.permissions} isSuper={adm!.role === "super_admin"} /><div className="adm-main">{children}</div></div> : children}</main>
+        <main className={inAdmin ? undefined : fx ? "fx" : pd && featureOn("production_home") ? "pd" : undefined}>{inAdmin ? <div className="adm-layout"><AdminNav active={active} perms={adm!.permissions} isSuper={adm!.role === "super_admin"} /><div className="adm-main">{children}</div></div> : children}</main>
         {inAdmin && <AdminIdle />}
       </div>
     </div>
@@ -154,9 +171,26 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
 }
 
 export const fmtDate = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-export const fmtTime = (t: string) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+export { formatTime as fmtTime } from "@/lib/call-time";
 export const money = (n: number | string) => Number(n).toLocaleString("en-US", { style: "currency", currency: "USD" });
 const CHIP: Record<string, string> = { approved: "green", confirmed: "green", filled: "green", sent: "amber", routed: "blue", staffing: "blue", quoted: "amber", declined: "red", draft: "" };
 export function Chip({ s, label, testid }: { s: string; label?: string; testid?: string }) {
   return <span className={`chip ${CHIP[s] ?? ""}`} data-testid={testid} style={{ textTransform: "capitalize" }}>{label ?? s}</span>;
+}
+
+// Company branding for the one company this person belongs to, or MyAVSpace. The database answers only while branding
+// is on there and only to a current member (get_org_branding); a missing function (database update not applied yet)
+// or no answer falls back to the company name with MyAVSpace colors; nothing fails. The logo is this app's own path,
+// checked again by the database on every request (src/app/api/company-logo/[org]/route.ts).
+async function loadBrand(sb: Awaited<ReturnType<typeof createClient>>, memberships: Membership[], inAdminArea: boolean): Promise<Brand> {
+  const first = resolveBrand(memberships, inAdminArea, null);
+  if (first.kind !== "company" || !first.orgId) return first;
+  const { data, error } = await sb.rpc("get_org_branding", { p_org: first.orgId });
+  const row = !error && Array.isArray(data) && data.length === 1
+    ? (data[0] as { org_id: string; primary_color: string | null; slogan: string | null; has_logo: boolean; logo_version: number })
+    : null;
+  if (!row || row.org_id !== first.orgId) return first;
+  const logo_url = row.has_logo === true ? logoPath(first.orgId, row.logo_version) : null;
+  const b: OrgBranding = { org_id: row.org_id, primary_color: row.primary_color, slogan: row.slogan, logo_url };
+  return resolveBrand(memberships, inAdminArea, b);
 }

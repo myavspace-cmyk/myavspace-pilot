@@ -1,5 +1,9 @@
+import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
+import { featureOn } from "@/lib/flags";
+import { clashesFor, clashText, waitingFor } from "@/lib/booking-protection";
 import Shell, { Chip, fmtDate, fmtTime, money } from "@/app/Shell";
+import { payLabel, payTotal, payMissing, ESTIMATE_NOTE, type Pay } from "@/lib/pay";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { platformToday, showFreelancerHome } from "@/lib/freelancer-home";
@@ -9,7 +13,7 @@ import { respondCallChange, respondOffer, submitHours } from "@/app/calendar/act
 type View = "year" | "month" | "week" | "agenda";
 type Entry = {
   key: string; date: string; time?: string; hours?: number; title: string; sub: string; status: string;
-  href: string; offerId?: string; pay?: number; venue?: string; position?: string; location?: string | null;
+  href: string; offerId?: string; sentAt?: string | null; pay?: Pay; venue?: string; position?: string; location?: string | null;
   change?: { prev_call: string | null; prev_hours: number | null; prev_location: string | null; new_call: string; new_hours: number; new_location: string | null; reason: string | null } | null;
   worked?: { time_in: string; time_out: string; break_min: number; hours: number; status: string; review_note: string | null } | null;
   att?: { time_in: string | null; time_out: string | null; in_source: string | null; out_source: string | null } | null;
@@ -37,35 +41,35 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const clock = platformToday(await sb.rpc("pilot_today"));
   const today = clock.today;
   const fx = showFreelancerHome(s);
-  let loadErr = { offers: false, changes: false, shows: false };
+  let loadErr = { offers: false, changes: false, events: false, rosters: 0 };
 
   let entries: Entry[] = [];
   const teams = new Map<string, string>();
   if (mode === "me") {
     const { data, error: offersError } = await sb.from("offers")
-      .select("id, status, event_id, call_time, hours, location, change_pending, offer_pay(pay_rate), staffing_requests(position, work_date, call_time, hours), events(name, venue, city), worked_hours(time_in, time_out, break_min, hours, status, review_note), attendance(time_in, time_out, in_source, out_source)")
+      .select("id, status, event_id, sent_at, call_time, hours, location, change_pending, offer_pay(pay_rate, pay_unit), staffing_requests(position, work_date, call_time, hours), events(name, venue, city), worked_hours(time_in, time_out, break_min, hours, status, review_note), attendance(time_in, time_out, in_source, out_source)")
       .eq("freelancer_id", s.user.id);
     const offersCount = (await sb.from("offers").select("id", { count: "exact", head: true }).eq("freelancer_id", s.user.id)).count;
     const { data: changes, error: changesError } = await sb.from("call_changes").select("offer_id, prev_call, prev_hours, prev_location, new_call, new_hours, new_location, reason").eq("response", "pending");
     const chg = new Map((changes ?? []).map((c) => [c.offer_id, c]));
     // A short load (row cap) is treated as a failed load: never present a partial list as complete.
-    loadErr = { offers: !!offersError || (offersCount ?? 0) > (data ?? []).length, changes: !!changesError, shows: false };
+    loadErr = { ...loadErr, offers: !!offersError || (offersCount ?? 0) > (data ?? []).length, changes: !!changesError };
     type W = { time_in: string; time_out: string; break_min: number; hours: number; status: string; review_note: string | null };
-    type Row = { id: string; status: string; event_id: string; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean; offer_pay: { pay_rate: number } | null; worked_hours: W | W[] | null; attendance: Entry["att"] | Entry["att"][];
-      staffing_requests: { position: string; work_date: string; call_time: string; hours: number } | null; events: { name: string; venue: string; city: string } | null };
+    type Row = { id: string; status: string; event_id: string; sent_at: string | null; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean; offer_pay: Pay; worked_hours: W | W[] | null; attendance: Entry["att"] | Entry["att"][];
+      staffing_requests: { position: string; work_date: string; call_time: string | null; hours: number } | null; events: { name: string; venue: string; city: string } | null };
     entries = ((data ?? []) as unknown as Row[]).filter((r) => r.staffing_requests).map((r) => ({
-      key: r.id, date: r.staffing_requests!.work_date, time: r.call_time ?? r.staffing_requests!.call_time, hours: Number(r.hours ?? r.staffing_requests!.hours),
+      key: r.id, date: r.staffing_requests!.work_date, time: r.call_time ?? r.staffing_requests!.call_time ?? undefined, hours: Number(r.hours ?? r.staffing_requests!.hours),
       location: r.location, change: r.change_pending ? (chg.get(r.id) as Entry["change"]) ?? null : null,
       worked: Array.isArray(r.worked_hours) ? r.worked_hours[0] ?? null : r.worked_hours,
       att: Array.isArray(r.attendance) ? r.attendance[0] ?? null : r.attendance ?? null,
       title: r.events?.name ?? "Show no longer shared", sub: r.staffing_requests!.position, position: r.staffing_requests!.position,
       venue: r.events ? [r.events.venue, r.events.city].filter(Boolean).join(", ") : "", status: r.change_pending && r.status === "confirmed" ? "change" : r.status,
-      href: r.events ? `/events/${r.event_id}` : "#", offerId: r.id, pay: Number(r.offer_pay?.pay_rate ?? 0),
+      href: r.events ? `/events/${r.event_id}` : "#", offerId: r.id, sentAt: r.sent_at, pay: r.offer_pay,
     }));
   } else {
-    const { data: evs, error: evsErr, count: evCount } = await sb.from("events").select("id, name, venue, city, start_date, end_date, status", { count: "exact" }).order("start_date");
+    const { data: evs, error: evErr, count: evCount } = await sb.from("events").select("id, name, venue, city, start_date, end_date, status", { count: "exact" }).order("start_date");
+    loadErr.events = !!evErr || (evCount ?? 0) > (evs ?? []).length;
     const list = evs ?? [];
-    loadErr.shows = !!evsErr || (evCount ?? 0) > list.length;
     if (mode === "show") {
       for (const e of list) {
         for (let d = parse(e.start_date); iso(d) <= e.end_date; d = addDays(d, 1)) {
@@ -73,21 +77,27 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
         }
       }
     } else {
-      const rosters = await Promise.all(list.map(async (e) => { const q = await sb.rpc("event_roster", { p_event: e.id }); if (q.error) loadErr.shows = true; return { e, r: q.data ?? [] }; }));
+      const rosters = await Promise.all(list.map(async (e) => { const q = await sb.rpc("event_roster", { p_event: e.id }); if (q.error) loadErr.rosters++; return { e, r: q.data ?? [] }; }));
       for (const { e, r } of rosters) {
-        for (const x of r as { offer_id: string; position: string; work_date: string; call_time: string; hours: number; crew_name: string; status: string; team_org: string | null; team: string | null }[]) {
+        for (const x of r as { offer_id: string; position: string; work_date: string; call_time: string | null; hours: number; crew_name: string; status: string; team_org: string | null; team: string | null }[]) {
           if (x.status === "declined") continue;
           if (x.team_org && x.team) teams.set(x.team_org === org?.id ? "inhouse" : x.team_org, x.team);
           // A labor company's crew schedule shows its own crew only; production sees every team, labelled.
           if (org?.kind === "labor" && x.team_org !== org.id) continue;
           if (org?.kind === "production" && sp.team && (sp.team === "inhouse" ? x.team_org !== org.id : x.team_org !== sp.team)) continue;
-          entries.push({ key: x.offer_id, date: x.work_date, time: x.call_time, hours: Number(x.hours), title: x.crew_name ?? "Crew member",
+          entries.push({ key: x.offer_id, date: x.work_date, time: x.call_time ?? undefined, hours: Number(x.hours), title: x.crew_name ?? "Crew member",
             sub: org?.kind === "production" && x.team ? `${x.position} · ${x.team} · ${e.name}` : `${x.position} · ${e.name}`, status: x.status, href: `/events/${e.id}` });
         }
       }
     }
   }
   entries.sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? "")));
+  // Booking protection (ships disabled): the person's own availability marks; a failed read is said, never ignored.
+  const protect = mode === "me" && featureOn("booking_protection");
+  const availQ = protect ? await sb.from("profile_availability").select("on_date, kind").eq("user_id", s.user.id) : null;
+  const avail = new Map(((availQ?.data ?? []) as { on_date: string; kind: string }[]).map((a) => [a.on_date, a.kind]));
+  const availErr = !!availQ?.error;
+  const nowMs = Date.now();
 
   const v: View = (["year", "month", "week", "agenda"] as View[]).includes(sp.v as View) ? (sp.v as View) : isFree ? "agenda" : "month";
   let sel = sp.d && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) ? sp.d : today;
@@ -112,7 +122,8 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const we = entries.filter((e) => e.date >= wk0 && e.date <= wk6 && e.status !== "declined");
   const cf = we.filter((e) => e.status === "confirmed");
   const hrs = cf.reduce((a, e) => a + (e.hours ?? 0), 0);
-  const earn = cf.reduce((a, e) => a + (e.hours ?? 0) * (e.pay ?? 0), 0);
+  // A call with no rate is counted as unknown, never as $0.
+  const { total: earn, unknown: earnUnknown } = payTotal(cf.map((e) => ({ pay: e.pay, hours: e.hours })));
   const pending = entries.filter((e) => (e.status === "sent" || e.status === "change") && e.date >= today);
 
   const EntryPill = ({ e }: { e: Entry }) => (
@@ -179,6 +190,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
     const up = entries.filter((e) => e.date >= today || e.status === "sent"
       || (mode === "me" && e.status === "confirmed" && (!e.worked || e.worked.status === "correction")));
     body = loadErr.offers ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load your calls and offers. Refresh the page to try again.</div>
+      : loadErr.events ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load your shows. Refresh the page to try again.</div>
       : up.length === 0 ? <div className="empty">Nothing on the schedule yet.</div> : (
       <div className="grid" style={{ gap: 12 }}>{up.map((e) => mode === "me" ? (
         <div key={e.key} className={`box calrow ${e.status}`} data-testid="calendar-item">
@@ -188,7 +200,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
           </div>
           <div style={{ marginTop: 4 }}>{e.position} · {e.hours} h · <Link href={e.href}>{e.title}</Link></div>
           {(e.venue || e.location) && <div className="small mut">{[e.location, e.venue].filter(Boolean).join(" · ")}</div>}
-          <div className="small" style={{ marginTop: 4 }}>Your rate: <b>{money(e.pay ?? 0)}/h</b></div>
+          <div className="small" style={{ marginTop: 4 }} data-testid="your-rate">Your rate: {payLabel(e.pay) ? <b>{payLabel(e.pay)}</b> : <span className="mut" data-testid="rate-missing">{payMissing({ kind: "crew" }).text}</span>}</div>
           {e.status === "change" && !e.change && (
             <div className="flash err small" role="alert" style={{ marginTop: 10 }} data-testid="call-change-error">
               The call changed, but its details couldn&apos;t be loaded, so it can&apos;t be answered here yet. Refresh the page to try again.</div>
@@ -229,6 +241,17 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
               </details>
             )
           )}
+          {e.status === "sent" && protect && (() => {
+            // Booking protection (disabled by default): what this offer would clash with, before answering.
+            const clashes = clashesFor({ key: e.key, title: e.title, date: e.date, time: e.time ?? null, hours: e.hours ?? null, status: "sent" },
+              entries.map((x) => ({ key: x.key, title: x.title, date: x.date, time: x.time ?? null, hours: x.hours ?? null, status: x.status })), avail);
+            return (<div className="small" style={{ marginTop: 8 }} data-testid="offer-protection">
+              <div><b>Not booked until you confirm.</b> {waitingFor(e.sentAt ?? null, nowMs) ?? ""}</div>
+              {availErr && <div className="mut" data-testid="avail-error">Couldn&apos;t check your availability dates.</div>}
+              {clashes.length > 0 && <ul className="flash err small" role="status" data-testid="offer-clashes" style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                {clashes.map((c, i) => <li key={i}>{clashText(c, fmtDate, fmtTime)}</li>)}</ul>}
+            </div>);
+          })()}
           {e.status === "sent" && (
             <div className="row" style={{ marginTop: 10 }}>
               <form action={respondOffer}><input type="hidden" name="offer" value={e.offerId} /><input type="hidden" name="accept" value="1" /><button className="btn ok sm" data-testid="confirm-offer">Confirm booking</button></form>
@@ -247,7 +270,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   }
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/schedule" title={title}>
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/schedule" title={title}>
       <div className={fx ? "fx" : undefined}>
       <div className="head">
         <div><h1>{title}</h1><p className="sub">{mode === "me" ? "Your calls, offers and pay" : mode === "crew" ? "Every crew assignment on your shows" : "One entry per show per day"}</p></div>
@@ -260,6 +283,8 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
       </div>
       <Flash msg={sp.msg} err={sp.err} />
       {clock.fallback && <div className="flash small" role="status" data-testid="clock-fallback">Couldn&apos;t read the platform date; &quot;today&quot; uses the default platform time zone (Chicago).</div>}
+      {loadErr.events && v !== "agenda" && <div className="flash err small" role="alert" data-testid="events-error">Couldn&apos;t load your shows, so this calendar is empty. Refresh the page to try again.</div>}
+      {loadErr.rosters > 0 && <div className="flash err small" role="alert" data-testid="roster-error">Crew for {loadErr.rosters} show{loadErr.rosters === 1 ? "" : "s"} couldn&apos;t load, so this schedule may be missing calls. Refresh the page to try again.</div>}
       {loadErr.changes && <div className="flash err small" role="alert" data-testid="changes-error">Couldn&apos;t load call change details. Calls marked &quot;call time changed&quot; can&apos;t be answered until you refresh.</div>}
       {mode === "crew" && org?.kind === "production" && (teams.size > 1 || sp.team) && (
         <div className="row sec" data-testid="team-filter">
@@ -268,7 +293,6 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
           {[...teams].map(([k, n]) => <Link key={k} className={`btn sm ${sp.team === k ? "" : "ghost"}`} href={q({ mode: "crew", team: k })}>{n}</Link>)}
         </div>
       )}
-      {mode !== "me" && loadErr.shows && <div className="flash err sec" role="alert" data-testid="load-error">Some shows or crew couldn&apos;t load, so this calendar may be incomplete. Refresh the page to try again.</div>}
       {mode === "me" && (() => {
         const n = entries.find((e) => (e.status === "confirmed" || e.status === "change") && e.date >= today);
         return n ? (
@@ -285,9 +309,12 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
         <div className="wsum" aria-label="Week summary">
           <div className="stat"><span>Week of {dayShort(wk0)}</span><b>{loadErr.offers ? "—" : we.length}</b><span>{loadErr.offers ? "couldn't load" : `${we.length === 1 ? "call" : "calls"}${we.length - cf.length ? `, ${we.length - cf.length} pending` : ""}`}</span></div>
           <div className="stat"><span>Hours</span><b>{loadErr.offers ? "—" : Math.round(hrs * 10) / 10}</b><span>confirmed</span></div>
-          <div className="stat"><span>Est. pay</span><b>{loadErr.offers ? "—" : money(earn).replace(/\.00$/, "")}</b><span>confirmed</span></div>
+          <div className="stat"><span>Est. pay</span><b data-testid="est-pay">{loadErr.offers || (cf.length > 0 && earnUnknown === cf.length) ? "—" : money(earn).replace(/\.00$/, "")}</b>
+            <span data-testid="est-pay-note" title={ESTIMATE_NOTE}>{loadErr.offers ? "couldn't load" : cf.length > 0 && earnUnknown === cf.length ? "no rates on record"
+              : earnUnknown ? `confirmed · ${earnUnknown} without a rate` : "confirmed"}</span></div>
         </div>
       )}
+      {mode === "me" && <p className="small mut" data-testid="estimate-note" style={{ margin: "4px 0 12px" }}>{ESTIMATE_NOTE}</p>}
       {mode === "me" && pending.length > 0 && v !== "agenda" && (
         <div className="box sec" style={{ borderColor: "var(--amber)" }}>
           <div className="bh"><h2>Offers and call changes waiting on you</h2><span className="chip amber" style={{ marginLeft: "auto" }}>{pending.length}</span></div>

@@ -1,3 +1,5 @@
+import { companyStaff } from "@/lib/company-scope";
+import { showFreelancerHome } from "@/lib/freelancer-home";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Shell from "@/app/Shell";
@@ -16,7 +18,7 @@ export default async function Ticket({ params, searchParams }: { params: Promise
   if (!t) notFound();
   const [sl, sc] = MEMBER_STATUS[t.status];
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/support" title="Support">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} fx={showFreelancerHome(s)} active="/support" title="Support">
       <div className="head"><div><h1>{t.subject}</h1><p className="sub">#{t.number} · {KIND[t.kind]}{t.target_label ? ` · ${t.target_label}` : ""} · <span className={`chip ${sc}`}>{sl}</span></p></div>
         <Link className="btn sm" href="/support">My requests</Link></div>
       <Flash msg={sp.msg} err={sp.err} />

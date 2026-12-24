@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
+import { financeWriteDenied } from "@/lib/finance-access";
 
 function done(id: string, r: { error: unknown } | null, msg: string): never {
   revalidatePath(`/events/${id}`);
@@ -113,6 +114,8 @@ export async function requestChange(f: FormData) {
 
 export async function proposeChange(f: FormData) {
   const sb = await createClient();
+  const why = await financeWriteDenied(sb, v(f, "event"));
+  if (why) done(v(f, "event"), { error: { message: why } }, "");
   const lines = [0, 1, 2, 3].map((i) => ({ label: v(f, `label_${i}`), qty: Number(v(f, `qty_${i}`) || 0), rate: Number(v(f, `rate_${i}`) || 0) })).filter((l) => l.label);
   done(v(f, "event"), await sb.rpc("propose_change", {
     p_change: v(f, "change"), p_lines: lines, p_tax: Number(v(f, "tax") || 0), p_crew_need: v(f, "crew_need"), p_impact: v(f, "impact"), p_note: v(f, "note"),
@@ -128,6 +131,8 @@ export async function respondChange(f: FormData) {
 
 export async function addChangePosition(f: FormData) {
   const sb = await createClient();
+  const why = await financeWriteDenied(sb, v(f, "event"));
+  if (why) done(v(f, "event"), { error: { message: why } }, "");
   done(v(f, "event"), await sb.rpc("add_change_position", {
     p_change: v(f, "change"), p_position: v(f, "position"), p_date: v(f, "date"), p_call: v(f, "call"), p_hours: Number(v(f, "hours") || 10), p_headcount: Number(v(f, "headcount") || 1),
   }), "Position added. Route it to labor to staff it.");

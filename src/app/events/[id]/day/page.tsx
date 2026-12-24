@@ -1,3 +1,4 @@
+import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import Shell, { Chip, fmtDate, fmtTime } from "@/app/Shell";
@@ -5,10 +6,10 @@ import { requireUser } from "@/lib/session";
 
 // Show Day: crew, check-in, open spots, gear and rentals for one day of a show, on one page.
 // For production office staff and labor coordinators (outside labor companies see only their own crew).
-type Roster = { offer_id: string; position: string; work_date: string; call_time: string; hours: number; crew_name: string; status: string; team_org: string | null; team: string | null };
+type Roster = { offer_id: string; position: string; work_date: string; call_time: string | null; hours: number; crew_name: string; status: string; team_org: string | null; team: string | null };
 type Scope = { work_date: string; scope_org: string; scope_name: string; scope_kind: string; lead_user: string | null; lead_name: string | null; crew: number };
 type Att = { offer_id: string; time_in: string | null; time_out: string | null };
-type Req = { id: string; position: string; work_date: string; call_time: string; headcount: number; status: string; labor_org: string | null };
+type Req = { id: string; position: string; work_date: string; call_time: string | null; headcount: number; status: string; labor_org: string | null };
 type Line = { section_id: string; qty: number; status: string };
 type Sec = { id: string; label: string; position: number };
 type Rental = { id: string; title: string; start_date: string; end_date: string; status: string; rental_offers: { status: string; orgs: { name: string } | null }[] };
@@ -68,7 +69,7 @@ export default async function ShowDay({ params, searchParams }: { params: Promis
     ((data ?? []) as Att[]).forEach((a) => att.set(a.offer_id, a));
   }));
 
-  const todays = crew.filter((c) => c.work_date === date).sort((a, b) => a.call_time.localeCompare(b.call_time) || a.position.localeCompare(b.position));
+  const todays = crew.filter((c) => c.work_date === date).sort((a, b) => ((a.call_time == null ? 1 : 0) - (b.call_time == null ? 1 : 0) || (a.call_time ?? "").localeCompare(b.call_time ?? "")) || a.position.localeCompare(b.position));
   const teams = [...new Set(todays.map((c) => c.team ?? "Crew"))];
   const confirmed = todays.filter((c) => c.status === "confirmed" || c.status === "change pending");
   const inNow = confirmed.filter((c) => att.get(c.offer_id)?.time_in && !att.get(c.offer_id)?.time_out).length;
@@ -82,7 +83,7 @@ export default async function ShowDay({ params, searchParams }: { params: Promis
 
   let gear: React.ReactNode = null;
   if (seesGear) {
-    const [{ data: secs }, { data: lines }, { data: rents }] = await Promise.all([
+    const [{ data: secs }, { data: lines, error: linesErr }, { data: rents }] = await Promise.all([
       sb.from("gear_sections").select("id, label, position").eq("event_id", id).order("position"),
       sb.from("gear_lines").select("section_id, qty, status").eq("event_id", id),
       sb.from("rental_requests").select("id, title, start_date, end_date, status, rental_offers(status, orgs(name))").eq("event_id", id).in("status", ["booked", "done"]),
@@ -96,7 +97,7 @@ export default async function ShowDay({ params, searchParams }: { params: Promis
       <section className="box sec" data-testid="day-gear">
         <div className="bh"><h2>Gear</h2><span className="small mut">{isPrep ? "Prep day" : date === ret ? "Return day" : ""}</span>
           <span className="r row small" style={{ gap: 10 }}><Link href={`/events/${id}/gear`}>Gear list</Link>{date >= (ev.end_date ?? ev.start_date) && <Link href={`/events/${id}/wrap`} data-testid="day-wrap-link">Wrap check-in</Link>}</span></div>
-        {ls.length === 0 ? <div className="empty">No gear list yet.</div> : <>
+        {linesErr ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load the gear list. Refresh the page to try again.</div> : ls.length === 0 ? <div className="empty">No gear list yet.</div> : <>
           <p className="small" style={{ margin: 0 }} data-testid="day-gear-total">{sum(ls).map(([st, n]) => `${n} ${GEAR_LABEL[st]}`).join(" · ")}</p>
           {isReturn && notBack > 0 && <p className="small" style={{ margin: "6px 0 0", color: "var(--amber, #b45309)" }}>{notBack} units still out. Check them in on Wrap check-in.</p>}
           <table className="stack" style={{ marginTop: 8 }}><thead><tr><th>Section</th><th>Status</th></tr></thead><tbody>
@@ -119,7 +120,7 @@ export default async function ShowDay({ params, searchParams }: { params: Promis
   }
 
   return (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title={`${ev.name}: show day`}>
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/" title={`${ev.name}: show day`}>
       <div className="head"><div>
         <Link href={`/events/${id}`} className="small mut">← {ev.name}</Link>
         <h1 style={{ marginTop: 6 }} data-testid="day-title">Show day · {dayLabel(date)}</h1>
@@ -134,7 +135,7 @@ export default async function ShowDay({ params, searchParams }: { params: Promis
           <section className="box" data-testid="day-crew">
             <div className="bh"><h2>Crew</h2>
               <span className="small mut" data-testid="day-crew-count">{confirmed.length} confirmed{myScopes.length ? ` · ${inNow} in · ${outNow} out` : ""}</span></div>
-            {todays.length === 0 ? <div className="empty">No crew booked for this day.</div> : teams.map((tm) => (
+            {roster.error ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load the crew for this day. Refresh the page to try again.</div> : todays.length === 0 ? <div className="empty">No crew booked for this day.</div> : teams.map((tm) => (
               <div key={tm} style={{ marginTop: 6 }}>
                 {teams.length > 1 && <b className="small">{tm}</b>}
                 <table className="stack"><thead><tr><th>Call</th><th>Position</th><th>Name</th><th>Check-in</th></tr></thead><tbody>

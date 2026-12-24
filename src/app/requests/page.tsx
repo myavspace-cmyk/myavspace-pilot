@@ -1,13 +1,19 @@
+import { readBriefsWithOptionalZone } from "@/lib/brief-zone-read";
+import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
+import { featureOn } from "@/lib/flags";
+import ZonePicker from "@/app/ZonePicker";
 import Shell, { Chip, fmtDate, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
+import { orgFinanceAccess } from "@/lib/finance-access";
 import { SERVICES } from "@/lib/services";
 import { answerRequest, closeBrief, saveListing, selectQuote, withdrawRequest } from "./actions";
+import { denyInhouseTech } from "@/lib/office-guard";
 
 type QR = { id: string; brief_id: string; production_org: string; note: string | null; status: string; quote_total: number | null; quote_scope: string | null;
   decline_reason: string | null; responded_at: string | null; orgs?: { name: string } | null };
-type Brief = { id: string; title: string; venue: string | null; city: string | null; start_date: string; end_date: string; headcount: number | null; needs: string[];
+type Brief = { time_zone?: string | null; id: string; title: string; venue: string | null; city: string | null; start_date: string; end_date: string; headcount: number | null; needs: string[];
   deadline: string | null; status: string; awarded_event: string | null; planner_org: string; orgs?: { name: string } | null; quote_requests?: QR[] };
 
 const LABEL: Record<string, string> = { requested: "Quote requested", quoted: "Quote received", declined: "Declined", selected: "Selected", not_selected: "Not selected", withdrawn: "Withdrawn" };
@@ -17,10 +23,11 @@ const dates = (b: Brief) => fmtDate(b.start_date) + (b.end_date !== b.start_date
 export default async function Requests({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireUser();
+  await denyInhouseTech(s);
   const m = s.memberships[0];
   const kind = m?.orgs.kind;
   const shell = (body: React.ReactNode) => (
-    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/requests" title="Quote requests">
+    <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/requests" title="Quote requests">
       <div className="head"><div><h1>Quote requests</h1><p className="sub">{kind === "planner" ? "Requests you sent through Find AV Services" : "Planners asking your company for a quote"}</p></div>
         {kind === "planner" && <div className="acts"><Link className="btn pri" href="/find-av">Find AV Services</Link></div>}</div>
       <Flash msg={sp.msg} err={sp.err} />
@@ -28,14 +35,23 @@ export default async function Requests({ searchParams }: { searchParams: Promise
     </Shell>
   );
   if (kind !== "planner" && kind !== "production") return shell(<div className="empty">Quote requests are between event planners and production companies.</div>);
+  // Quote requests carry prices: not for in-house technicians. Fails closed.
+  if (kind === "production" && !(await orgFinanceAccess(s.supabase, m.org_id)).read)
+    return shell(<div className="empty" data-testid="requests-restricted">Quote requests are handled by your company&apos;s office staff.</div>);
 
   if (kind === "planner") {
-    const { data } = await s.supabase.from("briefs")
-      .select("id, title, venue, city, start_date, end_date, headcount, needs, deadline, status, awarded_event, planner_org, quote_requests(id, brief_id, production_org, note, status, quote_total, quote_scope, decline_reason, responded_at, orgs(name))")
+    // D5 can be present while the creation feature flag is off. Detect the column
+    // without hiding other read failures. The pre-D5 schema has no time_zone.
+    const columns = "id, title, venue, city, start_date, end_date, headcount, needs, deadline, status, awarded_event, planner_org, quote_requests(id, brief_id, production_org, note, status, quote_total, quote_scope, decline_reason, responded_at, orgs(name))";
+    const readBriefs = (withZone: boolean) => s.supabase.from("briefs")
+      .select((withZone ? "time_zone, " : "") + columns)
       .eq("planner_org", m.org_id).order("created_at", { ascending: false });
+    const { result, zoneOn } = await readBriefsWithOptionalZone(readBriefs, featureOn("venue_time_zones"));
+    const { data, error } = result;
     const briefs = (data ?? []) as unknown as Brief[];
     return shell(<>
-      {briefs.length === 0 && <div className="empty">No requests yet. Use <Link href="/find-av">Find AV Services</Link> to ask companies for quotes.</div>}
+      {error && <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load your requests. Refresh the page to try again.</div>}
+      {!error && briefs.length === 0 && <div className="empty">No requests yet. Use <Link href="/find-av">Find AV Services</Link> to ask companies for quotes.</div>}
       {briefs.map((b) => (
         <section key={b.id} className="box sec" data-testid="brief" data-title={b.title}>
           <div className="bh"><h2>{b.title}</h2><span className="small mut">{dates(b)} · {[b.venue, b.city].filter(Boolean).join(", ")}{b.deadline ? ` · quotes due ${fmtDate(b.deadline)}` : ""}</span>
@@ -48,7 +64,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
                 {r.status === "declined" && r.decline_reason && <div className="small mut">{r.decline_reason}</div>}</span>
               <span className="row">
                 <span data-testid="request-status"><Chip s={CHIPS[r.status] ?? ""} label={LABEL[r.status]} /></span>
-                {b.status === "open" && r.status === "quoted" && <form action={selectQuote}><input type="hidden" name="req" value={r.id} /><button className="btn sm pri" data-testid="select-quote">Select this company</button></form>}
+                {b.status === "open" && r.status === "quoted" && <form action={selectQuote} className="row" style={{ gap: 6 }}><input type="hidden" name="req" value={r.id} /><input type="hidden" name="brief" value={b.id} />{zoneOn && !b.time_zone && <ZonePicker testid="award-zone" label="Venue time zone (needed to set up the show)" />}<button className="btn sm pri" data-testid="select-quote">Select this company</button></form>}
                 {b.status === "open" && (r.status === "requested" || r.status === "quoted") && <form action={withdrawRequest}><input type="hidden" name="req" value={r.id} /><button className="btn sm" data-testid="withdraw-request">Withdraw</button></form>}
               </span>
             </div>
@@ -60,14 +76,15 @@ export default async function Requests({ searchParams }: { searchParams: Promise
     </>);
   }
 
-  const [{ data }, { data: org }] = await Promise.all([
+  const [{ data, error }, { data: org }] = await Promise.all([
     s.supabase.from("quote_requests").select("id, brief_id, production_org, note, status, quote_total, quote_scope, decline_reason, responded_at, briefs(id, title, venue, city, start_date, end_date, headcount, needs, deadline, status, awarded_event, planner_org, orgs(name))")
       .eq("production_org", m.org_id).order("created_at", { ascending: false }),
     s.supabase.from("orgs").select("listed, services, coverage, blurb").eq("id", m.org_id).maybeSingle(),
   ]);
   const reqs = (data ?? []) as unknown as (QR & { briefs: Brief })[];
   return shell(<>
-    {reqs.length === 0 && <div className="empty">No quote requests yet.{org?.listed ? "" : " Turn on your directory listing below so planners can find you."}</div>}
+    {error && <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load quote requests. Refresh the page to try again.</div>}
+    {!error && reqs.length === 0 && <div className="empty">No quote requests yet.{org?.listed ? "" : " Turn on your directory listing below so planners can find you."}</div>}
     {reqs.map((r) => {
       const b = r.briefs;
       const open = b.status === "open" && (r.status === "requested" || r.status === "quoted");
