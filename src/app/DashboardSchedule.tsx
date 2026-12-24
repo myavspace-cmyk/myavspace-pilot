@@ -15,10 +15,9 @@ export default function DashboardSchedule({ shows, error, today, month, clockFal
   const upcoming = upcomingDashboardShows(shows, today);
   return (
     <div className="ds-dashboard">
-      <section className="box sec ds-calendar" aria-labelledby="ds-calendar-title">
+      <section id="dashboard-calendar" className="box sec ds-calendar" aria-labelledby="ds-calendar-title">
         <div className="bh ds-heading">
           <div><h2 id="ds-calendar-title">Calendar</h2><p className="small mut">Shows shared with you</p></div>
-          <Link className="ds-schedule-link" href="/schedule">Full schedule</Link>
         </div>
         <div className="ds-month-nav">
           {previous ? <Link href={"/?month=" + previous} aria-label="Previous month">‹</Link> : <span />}
@@ -38,7 +37,9 @@ export default function DashboardSchedule({ shows, error, today, month, clockFal
                   return <td key={date} className={(date.slice(0, 7) !== selected ? "ds-out " : "") + (date === today ? "ds-current" : "")}>
                     <span className="ds-date" aria-current={date === today ? "date" : undefined}>{Number(date.slice(8))}</span>
                     {matches.slice(0, 3).map((show) => <Link className="ds-event" key={show.id} href={"/events/" + show.id} title={show.name}>{show.name}</Link>)}
-                    {matches.length > 3 && <Link className="ds-more" href={"/schedule?v=month&d=" + date}>+{matches.length - 3} more</Link>}
+                    {matches.length > 3 && <details className="ds-overflow"><summary className="ds-more">+{matches.length - 3} more</summary>
+                      {matches.slice(3).map((show) => <Link className="ds-event" key={show.id} href={"/events/" + show.id}>{show.name}</Link>)}
+                    </details>}
                   </td>;
                 })}</tr>
               ))}</tbody>
@@ -46,8 +47,8 @@ export default function DashboardSchedule({ shows, error, today, month, clockFal
           </div>
         )}
       </section>
-      <section className="sec" aria-labelledby="ds-upcoming-title">
-        <div className="bh"><h2 id="ds-upcoming-title">Upcoming shows</h2><Link className="ds-schedule-link" href="/schedule?v=agenda">View agenda</Link></div>
+      <section id="upcoming-shows" className="sec" aria-labelledby="ds-upcoming-title">
+        <div className="bh"><h2 id="ds-upcoming-title">Upcoming shows</h2></div>
         {error ? <p className="flash err" role="alert">Couldn&apos;t load upcoming shows.</p> : upcoming.length === 0 ? <div className="empty">No upcoming shows are shared with you yet.</div> : (
           <div className="ds-cards">{upcoming.map((show) => (
             <Link key={show.id} href={"/events/" + show.id} className="box ds-card" data-testid="dashboard-show">

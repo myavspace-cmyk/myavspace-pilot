@@ -1,5 +1,6 @@
 import { companyStaff } from "@/lib/company-scope";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { featureOn } from "@/lib/flags";
 import { clashesFor, clashText, waitingFor } from "@/lib/booking-protection";
 import Shell, { Chip, fmtDate, fmtTime, money } from "@/app/Shell";
@@ -32,10 +33,17 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const s = await requireUser();
   const sb = s.supabase;
   const org = s.memberships[0]?.orgs;
-  const isFree = s.isFreelancer && !org;
+  const techCheck = s.isFreelancer && org && (org.kind === "production" || org.kind === "labor")
+    ? await sb.rpc("is_inhouse_tech", { p_org: s.memberships[0].org_id }) : null;
+  const isFree = s.isFreelancer && (!org || (!techCheck?.error && techCheck?.data === true));
   const canCrew = org?.kind === "production" || org?.kind === "labor";
-  const mode: "show" | "crew" | "me" = isFree ? "me" : canCrew && (sp.mode === "crew" || (!sp.mode && org?.kind === "labor")) ? "crew" : "show";
-  const title = isFree ? "My Schedule" : mode === "crew" ? "Crew Schedule" : "Show Schedule";
+  const crewMode = canCrew && (sp.mode === "crew" || (!sp.mode && org?.kind === "labor"));
+  if (!isFree && !crewMode) {
+    const month = sp.d?.match(/^(\d{4}-(?:0[1-9]|1[0-2]))-\d{2}$/)?.[1];
+    redirect(month ? `/?month=${month}#dashboard-calendar` : sp.v === "agenda" ? "/#upcoming-shows" : "/#dashboard-calendar");
+  }
+  const mode: "crew" | "me" = isFree ? "me" : "crew";
+  const title = mode === "me" ? "My Schedule" : "Crew Schedule";
   // Platform clock (pilot_today, the platform time zone), the same "today" as Home and the show pages; falls back to the
   // platform default zone and says so, never the server's UTC date.
   const clock = platformToday(await sb.rpc("pilot_today"));
@@ -70,24 +78,16 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
     const { data: evs, error: evErr, count: evCount } = await sb.from("events").select("id, name, venue, city, start_date, end_date, status", { count: "exact" }).order("start_date");
     loadErr.events = !!evErr || (evCount ?? 0) > (evs ?? []).length;
     const list = evs ?? [];
-    if (mode === "show") {
-      for (const e of list) {
-        for (let d = parse(e.start_date); iso(d) <= e.end_date; d = addDays(d, 1)) {
-          entries.push({ key: `${e.id}-${iso(d)}`, date: iso(d), title: e.name, sub: [e.venue, e.city].filter(Boolean).join(", "), status: e.status, href: `/events/${e.id}` });
-        }
-      }
-    } else {
-      const rosters = await Promise.all(list.map(async (e) => { const q = await sb.rpc("event_roster", { p_event: e.id }); if (q.error) loadErr.rosters++; return { e, r: q.data ?? [] }; }));
-      for (const { e, r } of rosters) {
-        for (const x of r as { offer_id: string; position: string; work_date: string; call_time: string | null; hours: number; crew_name: string; status: string; team_org: string | null; team: string | null }[]) {
-          if (x.status === "declined") continue;
-          if (x.team_org && x.team) teams.set(x.team_org === org?.id ? "inhouse" : x.team_org, x.team);
-          // A labor company's crew schedule shows its own crew only; production sees every team, labelled.
-          if (org?.kind === "labor" && x.team_org !== org.id) continue;
-          if (org?.kind === "production" && sp.team && (sp.team === "inhouse" ? x.team_org !== org.id : x.team_org !== sp.team)) continue;
-          entries.push({ key: x.offer_id, date: x.work_date, time: x.call_time ?? undefined, hours: Number(x.hours), title: x.crew_name ?? "Crew member",
-            sub: org?.kind === "production" && x.team ? `${x.position} · ${x.team} · ${e.name}` : `${x.position} · ${e.name}`, status: x.status, href: `/events/${e.id}` });
-        }
+    const rosters = await Promise.all(list.map(async (e) => { const q = await sb.rpc("event_roster", { p_event: e.id }); if (q.error) loadErr.rosters++; return { e, r: q.data ?? [] }; }));
+    for (const { e, r } of rosters) {
+      for (const x of r as { offer_id: string; position: string; work_date: string; call_time: string | null; hours: number; crew_name: string; status: string; team_org: string | null; team: string | null }[]) {
+        if (x.status === "declined") continue;
+        if (x.team_org && x.team) teams.set(x.team_org === org?.id ? "inhouse" : x.team_org, x.team);
+        // A labor company's crew schedule shows its own crew only; production sees every team, labelled.
+        if (org?.kind === "labor" && x.team_org !== org.id) continue;
+        if (org?.kind === "production" && sp.team && (sp.team === "inhouse" ? x.team_org !== org.id : x.team_org !== sp.team)) continue;
+        entries.push({ key: x.offer_id, date: x.work_date, time: x.call_time ?? undefined, hours: Number(x.hours), title: x.crew_name ?? "Crew member",
+          sub: org?.kind === "production" && x.team ? `${x.position} · ${x.team} · ${e.name}` : `${x.position} · ${e.name}`, status: x.status, href: `/events/${e.id}` });
       }
     }
   }
@@ -273,10 +273,10 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/schedule" title={title}>
       <div className={fx ? "fx" : undefined}>
       <div className="head">
-        <div><h1>{title}</h1><p className="sub">{mode === "me" ? "Your calls, offers and pay" : mode === "crew" ? "Every crew assignment on your shows" : "One entry per show per day"}</p></div>
-        {canCrew && (
+        <div><h1>{title}</h1><p className="sub">{mode === "me" ? "Your calls, offers and pay" : "Every crew assignment on your shows"}</p></div>
+        {canCrew && mode === "crew" && (
           <div className="acts"><div className="seg">
-            <Link className={`btn sm ${mode === "show" ? "" : "ghost"}`} href={`/schedule?mode=show&v=${v}&d=${sel}`}>Shows</Link>
+            <Link className="btn sm ghost" href={`/?month=${sel.slice(0, 7)}#dashboard-calendar`}>Dashboard shows</Link>
             <Link className={`btn sm ${mode === "crew" ? "" : "ghost"}`} href={`/schedule?mode=crew&v=${v}&d=${sel}`}>Crew</Link>
           </div></div>
         )}
@@ -334,8 +334,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
         ))}</div>
       </div>
       <div className="legend">
-        {mode === "show" ? <span className="small mut">Each show appears once per day it runs. Crew calls are on the Crew tab.</span>
-          : <><span><span className="chip green">Confirmed</span></span><span><span className="chip amber">Offer sent</span> waiting for an answer</span></>}
+        <><span><span className="chip green">Confirmed</span></span><span><span className="chip amber">Offer sent</span> waiting for an answer</span></>
       </div>
       {body}
       </div>

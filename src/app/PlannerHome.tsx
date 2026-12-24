@@ -53,7 +53,7 @@ export default async function PlannerHome({ sb, orgId, orgName, todo, todoError,
       {todayFallback && <div className="flash small" role="status" data-testid="clock-fallback">Couldn&apos;t read the platform date; &quot;today&quot; uses the default platform time zone (Chicago).</div>}
       <div className="ph-glance">
         {tile("Action required", todoError ? "—" : todo.length, "/notifications", !todoError && todo.length > 0, "tile-actions")}
-        {tile("Shows next 30 days", eventsError ? "—" : shows.length, "/schedule", false, "tile-shows")}
+        {tile("Shows next 30 days", eventsError ? "—" : shows.length, "/#upcoming-shows", false, "tile-shows")}
         {tile("Decisions waiting", decErr ? "—" : decide, "#pl-decide", !decErr && decide > 0, "tile-decide")}
         {tile("Open quote requests", briefQ.error ? "—" : briefTotal, "/requests", false, "tile-briefs")}
         {tile("Invoices to pay", invErr ? "—" : invTotal, "#pl-invoices", !invErr && invTotal > 0, "tile-invoices")}
@@ -72,7 +72,7 @@ export default async function PlannerHome({ sb, orgId, orgName, todo, todoError,
               </div>)}
           </section>
           <section className="box sec" data-testid="pl-shows" aria-labelledby="pl-s-h">
-            <div className="bh"><h2 id="pl-s-h">Upcoming shows</h2><span className="small mut">Next 30 days</span><Link className="ph-more" href="/schedule">Show Schedule</Link></div>
+            <div className="bh"><h2 id="pl-s-h">Upcoming shows</h2><span className="small mut">Next 30 days</span><Link className="ph-more" href="/#dashboard-calendar">Dashboard calendar</Link></div>
             {eventsError ? <LoadError what="your shows" /> : shows.length === 0 ? <div className="empty">No shows in the next 30 days. <Link href="/find-av">Find AV services</Link>.</div> : (
               <div className="list">{shows.map((e) => (
                 <Link key={e.id} href={`/events/${e.id}`} className="hrow" data-testid="pl-show">
@@ -108,7 +108,7 @@ export default async function PlannerHome({ sb, orgId, orgName, todo, todoError,
               <div className="list">{past.map((e) => <Link key={e.id} href={`/events/${e.id}/recap`} className="hrow" data-testid="pl-past-show"><span><b>{e.name}</b><div className="small mut">Ended {fmtDate(e.end_date)}</div></span></Link>)}</div>)}
           </section>
           <section className="box sec" aria-labelledby="pl-t-h"><div className="bh"><h2 id="pl-t-h">{orgName}</h2></div>
-            <nav className="ph-tools" aria-label="Planner tools"><Link href="/find-av">Find AV services</Link><Link href="/requests">Quote requests</Link><Link href="/schedule">Show Schedule</Link><Link href="/tasks">Checklists</Link><Link href="/history">History</Link></nav>
+            <nav className="ph-tools" aria-label="Planner tools"><Link href="/find-av">Find AV services</Link><Link href="/requests">Quote requests</Link><Link href="/#dashboard-calendar">Dashboard calendar</Link><Link href="/tasks">Checklists</Link><Link href="/history">History</Link></nav>
           </section>
         </aside>
       </div>

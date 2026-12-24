@@ -102,7 +102,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/classes", "Classes", "classes", kind !== "planner"],
     ["/gigs", "Gigs", "gigs", free || kind === "labor"],
     ["/jobs", "Jobs", "jobs", kind !== "planner"],
-    ["/schedule", free || tech ? "My Schedule" : kind === "labor" ? "Crew Schedule" : "Show Schedule", "schedule", true],
+    [kind === "production" && !tech ? "/schedule?mode=crew" : "/schedule", free || tech ? "My Schedule" : "Crew Schedule", "schedule", free || tech || kind === "labor" || kind === "production"],
     ["/invoices", "Invoices", "invoices", free],
     ["/history", "History", "history", true],
     ["/find-av", "Find AV Services", "find", kind === "planner"],
@@ -128,7 +128,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   const grouped = shown.filter((t) => GROUP.includes(t[0]));
   const mi = ([href, label, icon]: [string, string, string, boolean]) => ({ href, label, icon: ICON[icon] });
   const link = ([href, label, icon]: [string, string, string, boolean]) => (
-    <Link key={href} href={href} className={active === href || (href === "/admin" && active.startsWith("/admin")) ? "on" : ""} aria-current={active === href ? "page" : undefined}><Svg k={icon} />{label}</Link>
+    <Link key={href} href={href} className={active === href || (href === "/schedule?mode=crew" && active === "/schedule") || (href === "/admin" && active.startsWith("/admin")) ? "on" : ""} aria-current={active === href || (href === "/schedule?mode=crew" && active === "/schedule") ? "page" : undefined}><Svg k={icon} />{label}</Link>
   );
   return (
     <div className="app" data-brand={brand?.kind} data-brand-org={brand?.orgId ?? undefined}>

@@ -69,10 +69,19 @@ test("My Schedule: platform clock unavailable -> Chicago date with a notice", { 
   assert.match(await page("schedule-clock", Schedule, schedFx({ rpc: { pilot_today: bad } }), { v: "agenda" }), /data-testid="clock-fallback"/);
 });
 
-test("My Schedule for a company member: no freelancer scope", { skip }, async () => {
-  const h = await page("schedule-company", Schedule, { tables: { events: ok([]) }, rpc: { pilot_today: ok(TODAY) } }, { v: "agenda" },
-    { memberships: [{ org_id: "o1", role: "owner", orgs: { id: "o1", name: "Acme Planning", kind: "planner" } }], isFreelancer: false, freelancerOf: [] });
-  assert.doesNotMatch(h, /class="fx"/); assert.doesNotMatch(h, /fx-next/);
+test("Company show schedules return to the dashboard calendar", { skip }, async () => {
+  const company = { memberships: [{ org_id: "o1", role: "owner", orgs: { id: "o1", name: "Acme Planning", kind: "planner" } }], isFreelancer: false, freelancerOf: [] };
+  await assert.rejects(() => page("schedule-company", Schedule, {}, {}, company), /redirect\(\/#dashboard-calendar\)/);
+  await assert.rejects(() => page("schedule-month", Schedule, {}, { mode: "show", d: "2027-01-14" }, company), /redirect\(\/\?month=2027-01#dashboard-calendar\)/);
+  await assert.rejects(() => page("schedule-agenda", Schedule, {}, { v: "agenda" }, company), /redirect\(\/#upcoming-shows\)/);
+});
+
+test("In-house technicians retain their personal schedule", { skip }, async () => {
+  const h = await page("schedule-inhouse", Schedule, schedFx({ rpc: { is_inhouse_tech: ok(true) } }), { v: "agenda" }, {
+    memberships: [{ org_id: "o1", role: "member", orgs: { id: "o1", name: "Acme Production", kind: "production" } }], isFreelancer: true
+  });
+  assert.match(text(h), /My Schedule/);
+  assert.match(text(h), /Evergreen Awards Gala/);
 });
 
 test("Gigs (freelancer): open gigs, applications, ad slot kept, canonical currency", { skip }, async () => {

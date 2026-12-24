@@ -177,7 +177,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       <div className="grid g3 sec home-stats" data-testid="home-stats">
         <Link href="/notifications" className="box stat"><span className="small mut">Action required</span><b style={{ fontSize: 26 }} data-testid="stat-actions">{todo.length}</b></Link>
         <Link href="/notifications" className="box stat"><span className="small mut">Unread notices</span><b style={{ fontSize: 26 }}>{unread ?? 0}</b></Link>
-        <Link href="/schedule" className="box stat"><span className="small mut">Upcoming shows</span><b style={{ fontSize: 26 }}>{list.filter((e) => e.end_date >= new Date().toISOString().slice(0, 10)).length}</b></Link>
+        <Link href="/#upcoming-shows" className="box stat"><span className="small mut">Upcoming shows</span><b style={{ fontSize: 26 }}>{list.filter((e) => e.end_date >= new Date().toISOString().slice(0, 10)).length}</b></Link>
       </div>
       <section className="box sec" data-testid="home-actions">
         <div className="bh"><h2>Action required</h2>{todo.length > 5 && <Link href="/notifications" className="small" style={{ marginLeft: "auto" }}>See all {todo.length}</Link>}</div>

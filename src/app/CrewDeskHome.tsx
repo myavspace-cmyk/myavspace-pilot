@@ -86,7 +86,7 @@ export default async function CrewDeskHome({ sb, laborOrg, orgName, kind, todo, 
       <div className="ph-cols">
         <div className="ph-main">
           <section className="box" id="desk-requests" data-testid="desk-requests" aria-labelledby="desk-req-h">
-            <div className="bh"><h2 id="desk-req-h">Requests to staff</h2><span className="small mut">Routed to {orgName}</span><Link className="ph-more" href="/schedule">Crew Schedule</Link></div>
+            <div className="bh"><h2 id="desk-req-h">Requests to staff</h2><span className="small mut">Routed to {orgName}</span><Link className="ph-more" href="/schedule?mode=crew">Crew Schedule</Link></div>
             {staffErr ? <LoadError what="staffing requests" /> : rows.length === 0 ? <div className="empty">No upcoming requests routed to you.</div> : (
               <div className="list">{rows.slice(0, 12).map((r) => (
                 <Link key={r.id} href={`/events/${r.event_id}`} className="hrow" data-testid="desk-row">
@@ -99,7 +99,7 @@ export default async function CrewDeskHome({ sb, laborOrg, orgName, kind, todo, 
                       : r.confirmed >= r.headcount ? <span className="chip green">Covered</span> : <span className="chip" data-testid="desk-offers-out">All seats offered</span>}
                   </span>
                 </Link>))}
-                {reqTotal > 12 && <div className="small mut" data-testid="desk-more">And {reqTotal - Math.min(rows.length, 12)} more on the <Link href="/schedule">Crew Schedule</Link>.</div>}
+                {reqTotal > 12 && <div className="small mut" data-testid="desk-more">And {reqTotal - Math.min(rows.length, 12)} more on the <Link href="/schedule?mode=crew">Crew Schedule</Link>.</div>}
               </div>)}
           </section>
 
@@ -153,7 +153,7 @@ export default async function CrewDeskHome({ sb, laborOrg, orgName, kind, todo, 
           <section className="box sec" aria-labelledby="desk-t-h">
             <div className="bh"><h2 id="desk-t-h">{orgName}</h2></div>
             <nav className="ph-tools" aria-label="Crew tools" data-testid="desk-tools">
-              <Link href="/crew">{roster}</Link><Link href="/schedule">Crew Schedule</Link>{kind === "labor" && gigsOn && <Link href="/gigs">Gigs</Link>}
+              <Link href="/crew">{roster}</Link><Link href="/schedule?mode=crew">Crew Schedule</Link>{kind === "labor" && gigsOn && <Link href="/gigs">Gigs</Link>}
               {canMoney && <Link href="/billing">Billing</Link>}<Link href="/find">Find freelancers</Link><Link href="/history">History</Link>
             </nav>
           </section>
