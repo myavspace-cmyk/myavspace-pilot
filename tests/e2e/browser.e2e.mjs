@@ -53,8 +53,9 @@ for (const [role, paths] of Object.entries(REFUSED)) {
         assert.ok(landed !== path || r?.status() === 404, `${role} must not open ${path} (landed on ${landed}, status ${r?.status()})`);
       }
       // Another company's show: never shown.
-      const r = await p.goto(`${APP}/events/${W.event.other}`);
-      assert.ok(r?.status() === 404 || new URL(p.url()).pathname !== `/events/${W.event.other}`, "rival company's show is not visible");
+      const rivalEvent = role === "otherProduction" ? W.event.upcoming : W.event.other;
+      const r = await p.goto(`${APP}/events/${rivalEvent}`);
+      assert.ok(r?.status() === 404 || new URL(p.url()).pathname !== `/events/${rivalEvent}`, "rival company's show is not visible");
     } catch (e) { await shot(p, `${role}-refused`); throw e; } finally { await ctx.close(); }
   });
 }
