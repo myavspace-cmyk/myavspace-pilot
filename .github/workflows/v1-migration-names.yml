@@ -1,0 +1,30 @@
+name: Generate V1 migration filenames
+on:
+  pull_request:
+    types: [opened]
+permissions:
+  contents: read
+jobs:
+  names:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'claude/v1-migration-names-002' && github.base_ref == 'claude/v1-isolation-harness-r4-001' && github.event.pull_request.draft == true && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Install verified Supabase CLI
+        run: |
+          set -euo pipefail
+          f=supabase_2.122.1_linux_amd64.tar.gz
+          curl -fsSL --proto '=https' -o "$RUNNER_TEMP/$f" "https://github.com/supabase/cli/releases/download/v2.122.1/$f"
+          echo "3e54b98e5ead7be0a3b0753526833d4cc9a55304e4d57da0d72f1efc342738ea  $RUNNER_TEMP/$f" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP" supabase
+      - name: Generate migration names in temporary directory
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/mavs-names"
+          cd "$RUNNER_TEMP/mavs-names"
+          "$RUNNER_TEMP/supabase" init
+          for name in v1_admin_overview_parity v1_financial_privacy v1_crew_compensation_privacy v1_company_branding v1_time_foundation; do
+            "$RUNNER_TEMP/supabase" migration new "$name"
+            sleep 1
+          done
+          ls supabase/migrations
