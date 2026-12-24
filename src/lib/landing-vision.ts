@@ -55,7 +55,7 @@ export const DIFFERENT = {
     { problem: "Companies that rarely work together", answer: "Built for collaboration",
       today: "Planners, production companies, labor providers and crew on one shared show.", next: "An industry-wide marketplace." },
     { problem: "Invoices and payments that don't connect", answer: "Billing that follows the work",
-      today: "Approved hours and invoices kept with the show (no payments run during the pilot).", next: "Connected payments and financial tools." },
+      today: "Approved hours and invoices stay with the show. Payments are currently off.", next: "Connected payments and financial tools." },
   ] as Challenge[],
 };
 
@@ -83,7 +83,7 @@ export const COMMITMENT = {
     "We say clearly what works today and what is still being built.",
     "Each company's information stays with that company; teams see only what they need.",
     "We design for the people doing the work: crew, coordinators and office teams alike.",
-    "We build with pilot companies and crew, and their feedback decides what comes next.",
-    "Nobody is charged during the pilot.",
+    "We build with companies and crew, and their feedback helps shape what comes next.",
+    "Nobody is charged while billing is off.",
   ],
 };
