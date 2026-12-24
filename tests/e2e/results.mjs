@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { createHash } from "node:crypto";
+import { redact } from "./lib.mjs";
 
 const originals = JSON.parse(readFileSync(new URL("./originals.json", import.meta.url)));
 const fingerprint = createHash("sha256").update(JSON.stringify(originals)).digest("hex");
@@ -21,9 +22,13 @@ export const deferrals = Object.freeze({
 export default async function* report(events) {
   const pending = new Map(originals.map(([file, title, skipped]) =>
     [JSON.stringify([file, title]), skipped && title !== zone ? deferrals[file] : false]));
-  let passed = 0, deferred = 0;
+  let passed = 0, deferred = 0, failed = 0;
   for await (const { type, data } of events) {
-    if (type === "test:fail") throw Error("Test or hook failed: " + data.name);
+    if (type === "test:fail") {
+      failed++;
+      yield "FAIL " + JSON.stringify([data.file && relative(process.cwd(), data.file), data.name]) + " " + redact(data.details?.error?.stack ?? data.details?.error?.message ?? "no details") + "\n";
+      continue;
+    }
     if (type !== "test:pass") continue;
     const key = JSON.stringify([relative(process.cwd(), data.file), data.name]);
     if (!pending.has(key) || data.todo || (data.skip ?? false) !== pending.get(key))
@@ -33,7 +38,7 @@ export default async function* report(events) {
     else passed++;
     yield (data.skip ? "DEFER " : "PASS ") + key + "\n";
   }
-  if (pending.size || passed !== 91 || deferred !== 42)
+  if (failed || pending.size || passed !== 91 || deferred !== 42)
     throw Error("Incomplete V1 inventory: " + JSON.stringify([...pending.keys()]));
   yield "V1 verified 91 mandatory passes and 42 named deferrals\n";
 }
