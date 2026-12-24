@@ -5,7 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import Markdown from "./Markdown";
 import AdSlot from "@/app/AdSlot";
 import Link from "next/link";
-import Shell, { Chip, fmtDate } from "./Shell";
+import Shell, { fmtDate } from "./Shell";
+import DashboardSchedule from "./DashboardSchedule";
 import Flash from "./Flash";
 import { requireUser } from "@/lib/session";
 import FreelancerHome from "./FreelancerHome";
@@ -60,15 +61,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   // Welcome message written in MAVS Admin > Content Management (shown to the account types it targets).
   const { data: wData } = await s.supabase.rpc("content_live", { p_kinds: ["welcome"] });
   const welcome = ((wData ?? []) as { id: string; title: string; body: string | null; link_url: string | null; link_label: string | null }[]).slice(0, 1);
+  const clock = platformToday(await s.supabase.rpc("pilot_today"));
+  const dashboard = <DashboardSchedule today={clock.today} clockFallback={clock.fallback} month={sp.month} error={!!eventsError}
+    shows={list.map((e) => ({ ...e, plannerName: e.planner?.name ?? null, productionName: e.production?.name ?? null,
+      laborNames: teams(e).length ? teams(e).filter((name): name is string => !!name) : e.labor?.name ? [e.labor.name] : [] }))} />;
   // Independent freelancers (on a labor roster, no company membership) get the freelancer dashboard; every other role keeps this page.
   if (showFreelancerHome(s)) {
-    const clock = platformToday(await s.supabase.rpc("pilot_today"));
     return (
-      <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
+      <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Dashboard">
         <div className="head fh-head"><div><h1>{first ? `Hi ${first}` : "Welcome"}</h1><p className="sub">{actsError ? "Couldn't load your to-do list" : todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} need${todo.length === 1 ? "s" : ""} you` : "You're all caught up"}</p></div></div>
         <Flash msg={sp.msg} err={sp.err} />
         {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Learn more"}</a>}</section>)}
         <AdSlot placement="dashboard" />
+        {dashboard}
         <FreelancerHome sb={s.supabase} userId={s.user.id} todo={todo} todoError={!!actsError} events={list} eventsError={!!eventsError} today={clock.today} todayFallback={clock.fallback} unread={unreadError ? null : unread ?? 0} />
       </Shell>
     );
@@ -78,15 +83,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   // They get the freelancer-style dashboard for their own bookings, without invoices and gigs. A failed check keeps the shared home.
   const sm = s.memberships[0];
   if (featureOn("staff_home") && s.isFreelancer && !s.membershipsError && sm && (sm.orgs?.kind === "production" || sm.orgs?.kind === "labor")) {
-    const [tech, todayRpc] = await Promise.all([s.supabase.rpc("is_inhouse_tech", { p_org: sm.org_id }), s.supabase.rpc("pilot_today")]);
+    const tech = await s.supabase.rpc("is_inhouse_tech", { p_org: sm.org_id });
     if (!tech.error && tech.data === true) {
-      const clock = platformToday(todayRpc);
       return (
-        <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
+        <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Dashboard">
           <div className="head fh-head"><div><h1>{first ? `Hi ${first}` : "Welcome"}</h1><p className="sub">{actsError ? "Couldn't load your to-do list" : todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} need${todo.length === 1 ? "s" : ""} you` : "You're all caught up"}</p></div></div>
           <Flash msg={sp.msg} err={sp.err} />
           {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Learn more"}</a>}</section>)}
           <AdSlot placement="dashboard" />
+        {dashboard}
           <FreelancerHome sb={s.supabase} userId={s.user.id} todo={todo} todoError={!!actsError} events={list} eventsError={!!eventsError} today={clock.today} todayFallback={clock.fallback}
             unread={unreadError ? null : unread ?? 0} staff={{ orgName: sm.orgs.name, orgId: sm.org_id }} />
         </Shell>
@@ -96,14 +101,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   // Event planners (company office, not dual-role, membership lookup ok) get the planner home.
   const pm = s.memberships[0];
   if (featureOn("planner_home") && !s.isFreelancer && !s.membershipsError && pm?.orgs?.kind === "planner") {
-    const clock = platformToday(await s.supabase.rpc("pilot_today"));
     return (
-      <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
+      <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Dashboard">
         <div className="home-hero"><div className="head"><div><h1>{first ? `Hi ${first}` : "Welcome"}</h1>
           <p className="sub">{pm.orgs.name} · {actsError ? "Couldn't load your to-do list" : todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} need${todo.length === 1 ? "s" : ""} you` : "You're all caught up"}</p></div></div></div>
         <Flash msg={sp.msg} err={sp.err} />
         {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Get started"}</a>}</section>)}
         <AdSlot placement="dashboard" />
+        {dashboard}
         <PlannerHome sb={s.supabase} orgId={pm.org_id} orgName={pm.orgs.name} todo={todo} todoError={!!actsError} events={list as unknown as Parameters<typeof PlannerHome>[0]["events"]}
           eventsError={!!eventsError} today={clock.today} todayFallback={clock.fallback} />
       </Shell>
@@ -118,21 +123,18 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
     : { data: null };
   const deskOrg = !deskOn ? null : crewDeskOrg(s, (deptQ.data as { department: string | null } | null)?.department ?? null);
   if (deskOrg && m0) {
-    const [tech, todayRpc] = await Promise.all([
-      // Technicians on the company's own staff roster (production or labor provider) aren't office staff: no crew desk.
-      s.supabase.rpc("is_inhouse_tech", { p_org: deskOrg }),
-      s.supabase.rpc("pilot_today"),
-    ]);
+    // Technicians on the company's own staff roster aren't office staff.
+    const tech = await s.supabase.rpc("is_inhouse_tech", { p_org: deskOrg });
     if (!tech.error && tech.data === false) {
-      const clock = platformToday(todayRpc);
       const orgName = m0.orgs.name;
       return (
-        <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
+        <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Dashboard">
           <div className="home-hero"><div className="head"><div><h1>{first ? `Hi ${first}` : "Welcome"}</h1>
             <p className="sub">{orgName}{m0.orgs.kind === "production" ? " · Labor department" : ""} · {actsError ? "Couldn't load your to-do list" : todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} need${todo.length === 1 ? "s" : ""} you` : "You're all caught up"}</p></div></div></div>
           <Flash msg={sp.msg} err={sp.err} />
           {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Get started"}</a>}</section>)}
           <AdSlot placement="dashboard" />
+        {dashboard}
           <CrewDeskHome sb={s.supabase} laborOrg={deskOrg} orgName={orgName} kind={m0.orgs.kind === "labor" ? "labor" : "department"} todo={todo} todoError={!!actsError}
             today={clock.today} todayFallback={clock.fallback} />
         </Shell>
@@ -143,17 +145,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   // dual-role accounts keep this shared page; if the technician check fails, the shared page is used (fail closed).
   const prodOrg = featureOn("production_home") ? isProductionMember(s) : null;
   if (prodOrg) {
-    const [tech, gear, todayRpc] = await Promise.all([s.supabase.rpc("is_inhouse_tech", { p_org: prodOrg }), s.supabase.rpc("sees_gear", { p_org: prodOrg }), s.supabase.rpc("pilot_today")]);
+    const [tech, gear] = await Promise.all([s.supabase.rpc("is_inhouse_tech", { p_org: prodOrg }), s.supabase.rpc("sees_gear", { p_org: prodOrg })]);
     if (!tech.error && tech.data === false) {
-      const clock = platformToday(todayRpc);
       const orgName = s.memberships[0]?.orgs?.name ?? "Your company";
       return (
-        <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
+        <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Dashboard">
           <div className="home-hero"><div className="head"><div><h1>{first ? `Hi ${first}` : "Welcome"}</h1>
             <p className="sub">{orgName} · {actsError ? "Couldn't load your to-do list" : todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} need${todo.length === 1 ? "s" : ""} you` : "You're all caught up"}</p></div></div></div>
           <Flash msg={sp.msg} err={sp.err} />
           {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Get started"}</a>}</section>)}
           <AdSlot placement="dashboard" />
+        {dashboard}
           <ProductionHome sb={s.supabase} orgId={prodOrg} orgName={orgName} todo={todo} todoError={!!actsError} events={list as unknown as ProdEvent[]} eventsError={!!eventsError}
             today={clock.today} todayFallback={clock.fallback} unread={unreadError ? null : unread ?? 0} seesGear={gear.data === true} gearError={!!gear.error} />
         </Shell>
@@ -161,13 +163,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
     }
   }
   return (
-    <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Home">
+    <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Dashboard">
       <div className="home-hero">
         <div className="head"><div><h1>{first ? `Hi ${first}` : "Shows"}</h1><p className="sub">{todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} need${todo.length === 1 ? "s" : ""} you` : "You're all caught up"} · {list.length} show{list.length === 1 ? "" : "s"} shared with you</p></div></div>
       </div>
       <Flash msg={sp.msg} err={sp.err} />
       {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Get started"}</a>}</section>)}
       <AdSlot placement="dashboard" />
+        {dashboard}
       {s.isFreelancer && (pending ?? 0) > 0 && (
         <div className="box sec"><div className="row"><b>You have {pending} booking offer{pending === 1 ? "" : "s"} waiting.</b><Link className="btn pri sm" href="/schedule?v=agenda" style={{ marginLeft: "auto" }}>Review offers</Link></div></div>
       )}
@@ -184,23 +187,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           ))}</div>
         )}
       </section>
-      <h2 style={{ margin: "18px 0 10px" }}>Your shows</h2>
-      {list.length === 0 ? <div className="empty">No shows are shared with you yet.</div> : (
-        <div className="cards">
-          {list.map((e) => (
-            <Link key={e.id} href={`/events/${e.id}`} className="box evcard" data-testid="event-card">
-              <div className="row"><h3>{e.name}</h3><span style={{ marginLeft: "auto" }}><Chip s={e.status} /></span></div>
-              <div className="small">{fmtDate(e.start_date)}{e.end_date !== e.start_date ? ` – ${fmtDate(e.end_date)}` : ""}</div>
-              <div className="small mut">{[e.venue, e.city].filter(Boolean).join(", ")}</div>
-              <div className="kv small" style={{ marginTop: 4 }}>
-                <span className="mut">Planner</span><span>{e.planner?.name ?? "—"}</span>
-                <span className="mut">Production</span><span>{e.production?.name ?? "—"}</span>
-                <span className="mut">Labor</span><span data-testid="card-labor">{teams(e).length ? teams(e).join(", ") : e.labor?.name ?? "Not routed"}</span>
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
     </Shell>
   );
 }

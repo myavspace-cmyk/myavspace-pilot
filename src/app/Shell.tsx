@@ -94,7 +94,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   // Menu order follows the demo. Each item shows only for the roles that have it.
   const tabs: [string, string, string, boolean][] = [
     ["/notifications", "Notifications", "bell", true],
-    ["/", "Home", "dashboard", true],
+    ["/", "Dashboard", "dashboard", true],
     ["/messages", "Messages", "bulletin", true],
     // Grouped in one outlined box in the desktop sidebar (see GROUP below).
     ["/bulletin", "Bulletin", "bulletin", kind !== "planner"],
