@@ -3,7 +3,7 @@
 // the same respond_change RPC.
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import { as, must, skip, world } from "./lib.mjs";
+import { as, must, skip, world, adminClient, withTz, RUN } from "./lib.mjs";
 
 let W, P, P2, PR, OUT;
 before(async () => { if (skip) return; W = await world();
@@ -12,7 +12,9 @@ before(async () => { if (skip) return; W = await world();
 const L = (label, qty, rate) => [{ label, qty, rate }];
 
 async function priced(title, revs) {
-  const ev = W.event.upcoming;
+  const ev = crypto.randomUUID();
+  const admin = await adminClient();
+  must(await admin.from("events").insert(await withTz(admin, { id: ev, name: `E2E Change ${title} ${RUN}`, venue: "Hall", city: "Chicago", start_date: W.dates.upcoming, end_date: W.dates.upcoming, planner_org: W.org.planner, production_org: W.org.production })), "change event");
   const q = must(await PR.rpc("save_quote", { p_event: ev, p_quote: null, p_title: `E2E ${title}`, p_lines: L("Audio", 1, 1000), p_tax: 0, p_valid: W.dates.upcoming, p_notes: "E2E", p_send: true }), "quote");
   await P.rpc("approve_quote", { p_quote: q }); // may already be approved by another test: changes only need one
   must(await P.rpc("request_change", { p_event: ev, p_title: `E2E ${title}`, p_details: "E2E" }), "request");
