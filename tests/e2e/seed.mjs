@@ -30,10 +30,10 @@ export const EVENT = { upcoming: uid(), past: uid(), other: uid() };
 export async function seed() {
   const admin = await adminClient();
   must(await admin.from("orgs").insert([
-    { id: ORG.planner, name: `E2E Planning ${RUN}`, kind: "planner" },
-    { id: ORG.production, name: `E2E Productions ${RUN}`, kind: "production" },
-    { id: ORG.production2, name: `E2E Rival Productions ${RUN}`, kind: "production" },
-    { id: ORG.labor, name: `E2E Labor ${RUN}`, kind: "labor" },
+    { id: ORG.planner, name: `E2E Planning ${RUN}`, kind: "planner", rents_gear: false },
+    { id: ORG.production, name: `E2E Productions ${RUN}`, kind: "production", rents_gear: false },
+    { id: ORG.production2, name: `E2E Rival Productions ${RUN}`, kind: "production", rents_gear: false },
+    { id: ORG.labor, name: `E2E Labor ${RUN}`, kind: "labor", rents_gear: false },
     { id: ORG.vendor, name: `E2E Rentals ${RUN}`, kind: "production", rents_gear: true },
   ]), "orgs");
   must(await admin.from("pilot_invites").insert(Object.entries(ROLES).map(([k, r]) => ({
