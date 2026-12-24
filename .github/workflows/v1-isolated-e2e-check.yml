@@ -1,0 +1,276 @@
+# One-run isolated E2E verification for the owner-authorized V1 candidate.
+# Runs only for the designated draft PR; no production secrets are used. Full end-to-end tests on a THROWAWAY local Supabase stack plus the app served on localhost,
+# inside the runner. Never the pilot or production; no repository, environment or production secrets of any kind.
+# Hardening follows #37: pinned and re-verified actions, checksum-verified Supabase CLI, images pulled by digest then
+# every registry blocked, uniquely named stack destroyed at the end.
+#
+# Proposed triggers once approved (not active now): pull_request to main and design/ai-collaboration, plus nightly on main.
+# Fork pull requests are safe: the job holds no secrets and the token is read-only.
+name: E2E (local, secretless)
+on:
+  # Proposed for the first activation (separate founder approval): the test-only release-candidate PR only.
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  SUPABASE_CLI_VERSION: "2.122.1"
+  SUPABASE_CLI_SHA256: "3e54b98e5ead7be0a3b0753526833d4cc9a55304e4d57da0d72f1efc342738ea"
+  SUPABASE_TELEMETRY_DISABLED: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+  CHECKOUT_SHA: "3d3c42e5aac5ba805825da76410c181273ba90b1"   # actions/checkout v7.0.1
+  SETUP_NODE_SHA: "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce" # actions/setup-node v7.2.0
+  UPLOAD_ARTIFACT_TAG: "v7.0.2"
+  UPLOAD_ARTIFACT_SHA: "cf430e030ddbb5b0abf93d22962f4752f3646cd9" # actions/upload-artifact v7.0.2 (verified against the tag 2026-12-14)
+jobs:
+  preflight:
+    # One run only: GitHub evaluates this before assigning a runner; a re-run (attempt 2+) is skipped outright.
+    if: >-
+      github.run_attempt == '1' &&
+      github.event.action == 'opened' &&
+      github.event.pull_request.draft == true &&
+      github.head_ref == 'claude/v1-release-db-e2e-001' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == 'claude/v1-release-prepared-001'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refuse re-runs (defence in depth; the job-level condition already skips them)
+        shell: bash
+        run: '[ "${GITHUB_RUN_ATTEMPT:-}" = 1 ] || { echo "run attempt ${GITHUB_RUN_ATTEMPT:-unset}: re-runs are refused"; exit 1; }'
+      - name: Re-verify pinned action commits against the official tags
+        run: |
+          set -euo pipefail
+          peeled() { git ls-remote "https://github.com/$1" "refs/tags/$2^{}" | awk '{print $1}'; }
+          plain() { git ls-remote "https://github.com/$1" "refs/tags/$2" | awk '{print $1}'; }
+          for spec in "actions/checkout v7.0.1 $CHECKOUT_SHA" "actions/setup-node v7.2.0 $SETUP_NODE_SHA" "actions/upload-artifact $UPLOAD_ARTIFACT_TAG $UPLOAD_ARTIFACT_SHA"; do
+            set -- $spec; [ "$2" != PENDING ] && [ "$3" != PENDING ] || { echo "$1 is not pinned yet"; exit 1; }
+            got=$(peeled "$1" "$2"); [ -n "$got" ] || got=$(plain "$1" "$2")
+            [ "$got" = "$3" ] || { echo "$1@$2 is $got, pinned $3"; exit 1; }
+          done
+      - name: Cross-check the pinned CLI checksum with the official release checksums
+        run: |
+          set -euo pipefail
+          curl -fsSL --proto '=https' -o checksums.txt "https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/checksums.txt"
+          grep -qx "${SUPABASE_CLI_SHA256}  supabase_${SUPABASE_CLI_VERSION}_linux_amd64.tar.gz" checksums.txt
+  e2e:
+    needs: preflight
+    # One run only, before a runner is assigned; also skipped whenever preflight is skipped (implicit success()).
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40          # hard cap per run. Cost: $0 (standard GitHub-hosted runner, public repository). Never
+                                 # switch to a larger runner: those are billed even for public repositories.
+    steps:
+      - name: Check out the PR head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1 (re-verified in preflight)
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Pin the reviewed candidate (one run only; refuses re-runs)
+        env:
+          EXPECTED_PARENT: 8b2cf653d3b47aa9502fb5ce61549335bca48e9e        # reviewed candidate head, 40 hex
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          # M1: prove the checked-out tree is exactly the reviewed candidate plus the activation file, before anything runs.
+          # Inputs (set as literal values in the activation copy of the workflow, never computed at run time):
+          #   EXPECTED_PARENT, EXPECTED_PARENT_TREE  the reviewed G1 head and its tree
+          # v2: also refuses any re-run (GITHUB_RUN_ATTEMPT must be 1).
+          # From the event: PR_HEAD_SHA (pull_request.head.sha), BEFORE_SHA (the synchronize event's previous head).
+          set -euo pipefail
+          fail() { echo "CANDIDATE NOT PINNED: $1"; exit 1; }
+          hex40='^[0-9a-f]{40}$'
+          [ "${GITHUB_RUN_ATTEMPT:-}" = 1 ] || fail "run attempt ${GITHUB_RUN_ATTEMPT:-unset}: re-runs are refused (one run only)"
+          [[ ${EXPECTED_PARENT:-} =~ $hex40 ]] || fail "expected parent and tree are not set"
+          [[ ${PR_HEAD_SHA:-} =~ $hex40 ]] || fail "no PR head SHA"
+          head=$(git rev-parse HEAD)
+          [ "$head" = "$PR_HEAD_SHA" ] || fail "checkout $head is not the PR head $PR_HEAD_SHA (merge commit or other ref)"
+          [ "$(git rev-list --parents -n 1 HEAD | wc -w)" -eq 2 ] || fail "HEAD must have exactly one parent"
+          parent=$(git rev-parse HEAD^)
+          [ "$parent" = "$EXPECTED_PARENT" ] || fail "parent $parent is not the reviewed head $EXPECTED_PARENT"
+          diff=$(git diff --no-renames --name-status HEAD^ HEAD)
+          [ "$diff" = "$(printf 'A\t.github/workflows/v1-isolated-e2e-check.yml')" ] || fail "activation commit changes more than adding .github/workflows/v1-isolated-e2e-check.yml: $diff"
+          echo "CANDIDATE PINNED head=$head tree=$(git rev-parse 'HEAD^{tree}') parent=$parent parent_tree=$(git rev-parse 'HEAD^^{tree}')"
+      - name: Set up Node 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (re-verified in preflight)
+        with:
+          node-version: 22
+      - name: Validate all release inputs before startup
+        run: sh tests/e2e/apply-sequence.sh check tests/e2e/v1-sequence.txt
+      - name: Install Supabase CLI (exact version, SHA-256 verified)
+        run: |
+          set -euo pipefail
+          f="supabase_${SUPABASE_CLI_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL --proto '=https' -o "$RUNNER_TEMP/$f" "https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/$f"
+          echo "${SUPABASE_CLI_SHA256}  $RUNNER_TEMP/$f" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP" supabase
+          "$RUNNER_TEMP/supabase" --version | grep -qx "${SUPABASE_CLI_VERSION}"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Install dependencies (npm ci)
+        run: npm ci
+      - name: Playwright Chromium (desktop, tablet and phone emulation)
+        run: npx playwright install --with-deps chromium
+      - name: Pull every Supabase image BY DIGEST and verify (fails while the lock is PENDING)
+        run: node tests/integration/image-lock.mjs pull .github/workflow-drafts/supabase-images.lock
+      - name: Cut off every container registry (nothing unverified can be pulled from here on)
+        shell: bash
+        run: |
+          set -euo pipefail
+          fail() { echo "REGISTRY CUTOFF NOT PROVEN: $1"; exit 1; }
+          INDEX=public.ecr.aws/supabase/postgres@sha256:0b64586fb84124b9070525a6528616594a1aa84a75d84cd4c3d43acc8de3ba92
+          HOSTS_FILE=/etc/hosts; SUDO=sudo
+          HOSTS=(registry-1.docker.io auth.docker.io index.docker.io production.cloudflare.docker.com public.ecr.aws ghcr.io pkg-containers.githubusercontent.com)
+          # 0. no registry mirror or proxy that would bypass name blocking
+          m=$(docker info --format '{{json .RegistryConfig.Mirrors}}') || fail "docker info failed"
+          [[ $m == "[]" || $m == "null" ]] || fail "registry mirrors configured: $m"
+          for field in HTTPProxy HTTPSProxy; do
+            proxy=$(docker info --format "{{json .${field}}}") || fail "docker proxy inspection failed"
+            [[ $proxy == '""' || $proxy == 'null' ]] || fail "daemon $field is set"
+          done
+          for v in HTTP_PROXY HTTPS_PROXY http_proxy https_proxy; do [ -z "${!v:-}" ] || fail "$v is set"; done
+          # 1. positive control (before cutoff): read the pinned index, check its bytes, pick a non-amd64 platform manifest
+          raw=$(docker buildx imagetools inspect --raw "$INDEX") || fail "positive control: index unreachable before cutoff"
+          [ "sha256:$(printf '%s' "$raw" | sha256sum | cut -c1-64)" = "${INDEX#*@}" ] || fail "positive control: index bytes do not match the pinned digest"
+          probe=$(printf '%s' "$raw" | jq -r '[.manifests[] | select(.platform.os=="linux" and .platform.architecture!="amd64" and .platform.architecture!="unknown")][0] | "\(.platform.architecture) \(.digest)"')
+          [[ $probe =~ ^[a-z0-9]+\ sha256:[0-9a-f]{64}$ ]] || fail "positive control: no second platform manifest in the index"
+          arch=${probe%% *}; ref="${INDEX%@*}@${probe#* }"
+          if docker image inspect "$ref" >/dev/null 2>&1; then fail "probe $ref is already local"; fi
+          # 2. cutoff (IPv4 and IPv6)
+          for h in "${HOSTS[@]}"; do printf '0.0.0.0 %s\n:: %s\n' "$h" "$h" | $SUDO tee -a "$HOSTS_FILE" >/dev/null; done
+          # 3. every blocked name resolves only to the unspecified addresses
+          for h in "${HOSTS[@]}"; do
+            a=$(getent ahosts "$h" | awk '{print $1}' | sort -u) || fail "$h: lookup failed"
+            [ -n "$a" ] || fail "$h: no addresses"
+            while read -r x; do [[ $x == 0.0.0.0 || $x == :: ]] || fail "$h still resolves to $x"; done <<<"$a"
+          done
+          # 4. negative controls: the same existing manifest must now fail, client side and daemon side, for a NETWORK reason
+          check() {  # $1 label, $2... command
+            local label=$1; shift; local out
+            if out=$("$@" 2>&1); then fail "$label: registry still reachable"; fi
+            if grep -qiE 'not found|manifest unknown|unauthorized|denied|no matching manifest' <<<"$out"; then fail "$label: failed for a non-network reason: $out"; fi
+            grep -qiE 'connection refused|dial tcp|connect:|no such host|i/o timeout|network is unreachable|cannot assign requested address' <<<"$out" \
+              || fail "$label: unrecognised failure: $out"
+            echo "negative control ok ($label)"
+          }
+          check "client" docker buildx imagetools inspect --raw "$ref"
+          check "daemon" docker pull --platform "linux/$arch" "$ref"
+          echo "REGISTRY CUTOFF PROVEN: ${#HOSTS[@]} hosts blocked; probe $ref ($arch) exists per the pinned index and is unreachable"
+      - name: Local project config (not committed), uniquely named so cleanup touches only this stack
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]]
+          project="myav-int-$GITHUB_RUN_ID"
+          for resource in container volume network; do
+            flags=()
+            if [[ "$resource" = container ]]; then flags=(-a); fi
+            existing=$(docker "$resource" ls -q "${flags[@]}" --filter "label=com.supabase.cli.project=$project")
+            test -z "$existing"
+          done
+          supabase init --force
+          mkdir -p supabase/.temp
+          printf '%s' '17.12.0.002' > supabase/.temp/postgres-version
+          sed -i "s/^project_id = .*/project_id = \"myav-int-${GITHUB_RUN_ID}\"/" supabase/config.toml
+          grep -qx "project_id = \"myav-int-${GITHUB_RUN_ID}\"" supabase/config.toml
+      - name: Hold back the V1 migration files that production doesn't have yet (applied after the parity check)
+        run: |
+          set -euo pipefail
+          sh tests/e2e/apply-sequence.sh hold tests/e2e/v1-sequence.txt
+          mkdir "$RUNNER_TEMP/mavs-release-migrations"
+          mv supabase/migrations/202612240444{33_v1_admin_overview_parity,35_v1_financial_privacy,37_v1_crew_compensation_privacy,38_v1_company_branding,40_v1_time_foundation}.sql "$RUNNER_TEMP/mavs-release-migrations/"
+          cmp "$RUNNER_TEMP/mavs-release-migrations/20261224044435_v1_financial_privacy.sql" docs/plans/financial-privacy.migration-draft.sql
+          cmp "$RUNNER_TEMP/mavs-release-migrations/20261224044437_v1_crew_compensation_privacy.sql" docs/plans/crew-compensation-privacy.migration-draft.sql
+          cmp "$RUNNER_TEMP/mavs-release-migrations/20261224044438_v1_company_branding.sql" docs/plans/company-branding.migration-draft.sql
+          { printf 'begin;\n'; cat docs/plans/migration-drafts/1-time-foundation.pilot-mapping.sql; printf '\n'; cat docs/plans/migration-drafts/1-time-foundation.sql; printf '\ncommit;\n'; } | cmp - "$RUNNER_TEMP/mavs-release-migrations/20261224044440_v1_time_foundation.sql"
+      - name: Start the throwaway stack (applies every repo migration)
+        run: |
+          set -euo pipefail
+          echo "STACK_OWNER=myav-int-$GITHUB_RUN_ID" >> "$GITHUB_ENV"
+          supabase start -x studio,imgproxy,mailpit,vector,logflare,supavisor,postgres-meta,edge-runtime
+      - name: Exactly the expected containers, this run's label, verified images
+        run: node tests/integration/image-lock.mjs verify .github/workflow-drafts/supabase-images.lock "myav-int-${GITHUB_RUN_ID}"
+      - name: Export local stack settings (allow-listed, loopback only, masked)
+        run: |
+          set -euo pipefail
+          supabase status -o env > "$RUNNER_TEMP/status.env"
+          node tests/integration/parse-status.mjs < "$RUNNER_TEMP/status.env" | while IFS='=' read -r k v; do echo "::add-mask::$v"; echo "$k=$v" >> "$GITHUB_ENV"; done
+          node tests/e2e/db-url.mjs < "$RUNNER_TEMP/status.env" | while IFS= read -r line; do
+            case "$line" in
+              ::add-mask::*) echo "$line" ;;
+              INT_DB_URL=*) echo "$line" >> "$GITHUB_ENV" ;;
+              *) echo "Unexpected database setting"; exit 1 ;;
+            esac
+          done
+          rm -f "$RUNNER_TEMP/status.env"
+      - name: Apply forward schema parity correction to the throwaway database
+        run: psql -X -v ON_ERROR_STOP=1 "$INT_DB_URL" --single-transaction -f "$RUNNER_TEMP/mavs-release-migrations/20261224044433_v1_admin_overview_parity.sql"
+      - name: Schema parity with production (repo migrations must rebuild production exactly)
+        run: |
+          set -euo pipefail
+          [[ "$INT_DB_URL" =~ ^postgres(ql)?://postgres:[a-zA-Z0-9._~-]+@127\.0\.0\.1:54322/postgres$ ]]
+          test "$(psql -X "$INT_DB_URL" -Atc 'SHOW server_version_num')" = 170012
+          psql -X -v ON_ERROR_STOP=1 "$INT_DB_URL" -At -f tests/e2e/schema-parity.sql | node tests/e2e/schema-parity.mjs
+      - name: Apply the V1 database sequence in release order (#48, 0, 0b, branding, stage 1), each one transaction
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 "$INT_DB_URL" --single-transaction -f ".v1-held-$GITHUB_RUN_ID/D1.sql"
+          for f in 20261224044435_v1_financial_privacy 20261224044437_v1_crew_compensation_privacy 20261224044438_v1_company_branding 20261224044440_v1_time_foundation; do
+            psql -X -v ON_ERROR_STOP=1 "$INT_DB_URL" -f "$RUNNER_TEMP/mavs-release-migrations/$f.sql"
+          done
+      - name: Build and serve the app against the throwaway stack only
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ env.INT_API_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ env.INT_ANON_KEY }}
+          NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
+          NEXT_PUBLIC_BILLING_ENABLED: "false"
+        run: |
+          set -euo pipefail
+          npm run build
+          nohup npx next start -H 127.0.0.1 -p 3000 > "$RUNNER_TEMP/app.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf -o /dev/null --max-redirs 0 http://127.0.0.1:3000/login && exit 0; sleep 2; done
+          echo "App not ready"; tail -n 50 "$RUNNER_TEMP/app.log"; exit 1
+      - name: End-to-end tests (seeded fictional world, ephemeral password; 91 required and 42 deferred)
+        env:
+          FIN_FIX: "1"
+          E2E_APP_URL: http://127.0.0.1:3000
+          E2E_ARTIFACTS: ${{ runner.temp }}/e2e-artifacts
+        run: node tests/e2e/run.mjs
+      - if: failure()
+        name: App log (redacted)
+        run: node -e 'import("./tests/e2e/lib.mjs").then(({redact})=>{const fs=require("fs");process.stdout.write(redact(fs.readFileSync(process.env.RUNNER_TEMP+"/app.log","utf8")).split("\n").slice(-200).join("\n"))})' || true
+      - if: failure()
+        # Failure screenshots only: fictional seeded data, no credentials. Kept 7 days.
+        name: Upload failure screenshots
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (re-verified in preflight)
+        with:
+          name: e2e-failure-screenshots
+          path: ${{ runner.temp }}/e2e-artifacts
+          retention-days: 7
+          if-no-files-found: ignore
+      - if: always()
+        name: Stop and delete ONLY this run's stack
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]]
+          project="myav-int-$GITHUB_RUN_ID"
+          if [[ -n "${STACK_OWNER:-}" ]]; then
+            test "$STACK_OWNER" = "$project"
+            supabase stop --no-backup --project-id "$project"
+            for resource in container volume network; do
+              flags=()
+              if [[ "$resource" = container ]]; then flags=(-a); fi
+              remaining=$(docker "$resource" ls -q "${flags[@]}" --filter "label=com.supabase.cli.project=$project")
+              test -z "$remaining"
+            done
+          fi
+      - if: always()
+        name: Restore held migration and discard transient status
+        run: |
+          set -euo pipefail
+          rm -f "$RUNNER_TEMP/status.env"
+          if test -f ".v1-held-$GITHUB_RUN_ID/D1.sql"; then
+            sh tests/e2e/apply-sequence.sh restore tests/e2e/v1-sequence.txt
+          fi
