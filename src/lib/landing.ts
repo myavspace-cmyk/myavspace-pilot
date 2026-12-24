@@ -95,7 +95,7 @@ export const LIMITS = { roleBenefits: 6, rolePlanned: 3, steps: 6, text: 240 };
 // Every benefit below is something the pilot app does today (checked against its pages and actions); anything not built
 // yet goes under "planned" and is labelled as such on the page.
 export const PLATFORM_DEFAULT: Platform = {
-  pilot: { show: true, text: "MyAVSpace is in a limited pilot. Billing is off: nobody is charged and no payments run through MyAVSpace. Joining doesn't guarantee work, and every company, person and show in the pilot is fictional." },
+  pilot: { show: false, text: "" },
   roles: { show: true, title: "Built for every team on the show", subtitle: "Planners, production companies, labor providers and freelancers sign up directly. Departments and in-house staff are roles inside a production company; renting out gear is a company option.", cards: [
     { key: "planner", title: "Event planners", who: "Agencies and in-house teams who plan meetings, conferences and live events.", show: true,
       benefits: ["Send briefs and compare quotes from production companies", "Approve quotes and track changes", "See the show schedule as it's staffed", "Share documents and files on one show page", "Work with your production partner in one place"], planned: [] },
@@ -125,7 +125,7 @@ export const PLATFORM_DEFAULT: Platform = {
 
 // Today's defaults (landing_vision off). Kept verbatim from main so switching off restores the current page exactly.
 export const PLATFORM_DEFAULT_CURRENT: Platform = {
-  pilot: { show: true, text: "MyAVSpace is in a limited pilot. Billing is off: nobody is charged and no payments run through MyAVSpace. Joining doesn't guarantee work, and every company, person and show in the pilot is fictional." },
+  pilot: { show: false, text: "" },
   roles: { show: true, title: "Built for every team on the show", subtitle: "Six kinds of accounts, one shared show. Each team sees what it needs and nothing it shouldn't.", cards: [
     { key: "planner", title: "Event planners", who: "Agencies and in-house teams who plan meetings, conferences and live events.", show: true,
       benefits: ["Send briefs and compare quotes from production companies", "Approve quotes and track changes", "See the show schedule as it's staffed", "Share documents and files on one show page", "Work with your production partner in one place"], planned: [] },
@@ -175,8 +175,8 @@ export function platformOf(c: Partial<Record<keyof Platform, unknown>>): Platfor
 export const SUGGESTED_COPY = {
   hero: { title1: "ONE INDUSTRY. ONE CONNECTED ECOSYSTEM.", title2: "ENDLESS POSSIBILITIES.", tagline: "Connect. Plan. Resource. Execute. Manage. Grow.",
     body: "Connecting the people, companies, resources and opportunities behind live events, from the first conversation to the final payment." },
-  join: { title1: "JOIN THE CONNECTED", title2: "LIVE EVENTS INDUSTRY", subtitle: "A limited pilot while we build with our first companies and crew.",
-    body: "Event planners, production companies, labor providers and freelancers can sign up. Labor departments, warehouse teams and in-house staff join their production company's account, and an admin confirms them. Billing is off during the pilot.",
+  join: { title1: "JOIN THE CONNECTED", title2: "LIVE EVENTS INDUSTRY", subtitle: "Connect with the companies and crew behind live events.",
+    body: "Event planners, production companies, labor providers and freelancers can sign up. Labor departments, warehouse teams and in-house staff join their production company's account, and an admin confirms them. Billing is currently off.",
     benefits: ["One show page shared by every team", "Quotes, schedules, gear and rentals in one place", "Staffing from request to confirmed crew", "Hours and invoices tracked to the show", "Help shape what the industry builds next"] },
   ecosystem: { nodes: ["Planners", "Production", "Labor departments", "Labor providers", "Freelancers", "In-house staff", "Gear & rentals", "Venues"] }, // + Warehouse Management and Transportation & Logistics (ecosystemOf)
 };
