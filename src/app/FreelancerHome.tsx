@@ -215,7 +215,7 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
         </section>}
 
         <section className="sec" data-testid="upcoming-shows" aria-labelledby="fh-shows-h">
-          <div className="bh"><h2 id="fh-shows-h">Upcoming shows</h2><Link className="small fh-more" href="/schedule">All shows</Link></div>
+          <div className="bh"><h2 id="fh-shows-h">Upcoming shows</h2><Link className="small fh-more" href="/#upcoming-shows">All shows</Link></div>
           {eventsError ? <LoadError what="your shows" /> : shows.length === 0 ? <div className="empty">No upcoming shows are shared with you.</div> : <div className="cards">{shows.map((e) => (
             <Link key={e.id} href={`/events/${e.id}`} className="box evcard" data-testid="event-card"><div className="row"><h3>{e.name}</h3><span style={{ marginLeft: "auto" }}><Chip s={e.status} /></span></div>
               <div className="small">{fmtDate(e.start_date)}{e.end_date !== e.start_date ? ` – ${fmtDate(e.end_date)}` : ""}</div>
