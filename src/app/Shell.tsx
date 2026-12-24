@@ -102,7 +102,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/classes", "Classes", "classes", kind !== "planner"],
     ["/gigs", "Gigs", "gigs", free || kind === "labor"],
     ["/jobs", "Jobs", "jobs", kind !== "planner"],
-    [kind === "production" && !tech ? "/schedule?mode=crew" : "/schedule", free || tech ? "My Schedule" : "Crew Schedule", "schedule", free || tech || kind === "labor" || kind === "production"],
+    [kind === "production" ? "/schedule?mode=crew" : "/schedule", "Crew Schedule", "schedule", !tech && (kind === "labor" || kind === "production")],
     ["/invoices", "Invoices", "invoices", free],
     ["/history", "History", "history", true],
     ["/find-av", "Find AV Services", "find", kind === "planner"],

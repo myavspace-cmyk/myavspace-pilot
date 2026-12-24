@@ -30,6 +30,16 @@ async function home(who, { rpc = {}, dept = null } = {}) {
   return h;
 }
 const nav = (h) => [...(/<nav class="nav">(.*?)<\/nav>/s.exec(h)?.[1] ?? "").matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
+const navHtml = (h) => /<nav class="nav">(.*?)<\/nav>/s.exec(h)?.[1] ?? "";
+// Freelancers and in-house technicians get no schedule entry in the sidebar (or the phone menu, built from the same
+// list), but their dashboard keeps its calendar link to the existing /schedule route.
+function noScheduleInMenu(h, who) {
+  const items = nav(h);
+  assert.ok(!items.some((r) => r.startsWith("/schedule")), `${who} menu has no schedule entry`);
+  assert.doesNotMatch(navHtml(h), /Schedule/, `${who} menu shows neither My Schedule nor Crew Schedule`);
+  assert.doesNotMatch(h, /My Schedule/, `${who} page has no My Schedule link, including the phone menu`);
+  assert.match(h, /<a [^>]*href="\/schedule"[^>]*>Calendar<\/a>/, `${who} dashboard keeps its calendar link`);
+}
 
 test("Real Shell + crew desk (labor provider): crew menu, Home active, desk inside main", { skip }, async () => {
   const h = await home({ memberships: [org("labor", "L")] });
@@ -38,6 +48,7 @@ test("Real Shell + crew desk (labor provider): crew menu, Home active, desk insi
   assert.ok(!items.includes("/warehouse") && !items.includes("/requests"), "no production-only items");
   assert.match(h, /<a [^>]*href="\/"[^>]*aria-current="page"|<a [^>]*aria-current="page"[^>]*href="\/"/); assert.match(h, /<main[^>]*>.*data-testid="crew-desk"/s);
   assert.match(h, />Crew Roster</); assert.match(h, /Crew Schedule/);
+  assert.match(navHtml(h), /href="\/schedule"[^>]*>.*?Crew Schedule/s, "office teams keep Crew Schedule in the menu");
 });
 test("Real Shell + crew desk (production Labor department): staff menu, no Gigs", { skip }, async () => {
   const h = await home({ memberships: [org("production", "P")] }, { dept: "labor" });
@@ -53,6 +64,7 @@ test("Real Shell + production dashboard: production menu and dashboard", { skip 
   const h = await home({ memberships: [{ ...org("production", "P"), role: "admin" }] }, { dept: "labor" });
   assert.match(h, /data-testid="production-home"/); assert.ok(nav(h).includes("/team"), "admins get Team & invites");
   assert.ok(nav(h).includes("/schedule?mode=crew"), "production retains its crew schedule");
+  assert.match(navHtml(h), /href="\/schedule\?mode=crew"[^>]*>.*?Crew Schedule/s, "labelled Crew Schedule");
 });
 test("Real Shell + planner home: planner menu, no crew or warehouse items", { skip }, async () => {
   const h = await home({ memberships: [{ org_id: "A", role: "admin", orgs: { id: "A", name: "Acme Planning", kind: "planner" } }] }, { rpc: {} });
@@ -62,21 +74,27 @@ test("Real Shell + planner home: planner menu, no crew or warehouse items", { sk
   for (const r of ["/crew", "/gigs", "/warehouse", "/rentals", "/find", "/invoices", "/schedule"]) assert.ok(!items.includes(r), `menu has no ${r}`);
 });
 const roster = [{ labor_org: "P", orgs: { id: "P", name: "Northwind Productions" } }];
-test("Real Shell + in-house technician: staff dashboard, My Schedule, no office-only menu items", { skip }, async () => {
+test("Real Shell + in-house technician: staff dashboard, no schedule in the menu, no office-only menu items", { skip }, async () => {
   const h = await home({ memberships: [org("production", "P")], isFreelancer: true, freelancerOf: roster }, { rpc: { is_inhouse_tech: ok(true), quiz_overview: ok([]), pro_my_slug: ok(null) } });
   const items = nav(h);
-  assert.match(h, /data-testid="staff-home"/); assert.match(h, /My Schedule/);
+  assert.match(h, /data-testid="staff-home"/);
   for (const r of ["/requests", "/crew", "/find", "/billing", "/evaluations", "/warehouse"]) assert.ok(!items.includes(r), `technician menu has no ${r}`);
-  for (const r of ["/", "/schedule", "/notifications", "/profile"]) assert.ok(items.includes(r), `technician menu has ${r}`);
+  for (const r of ["/", "/notifications", "/profile"]) assert.ok(items.includes(r), `technician menu has ${r}`);
+  noScheduleInMenu(h, "technician");
 });
 test("Real Shell + independent freelancer: freelancer menu (gigs, invoices), no company items", { skip }, async () => {
   const h = await home({ memberships: [], isFreelancer: true, freelancerOf: [{ labor_org: "L", orgs: { id: "L", name: "Lakeside Labor" } }] }, { rpc: { quiz_overview: ok([]), pro_my_slug: ok(null) } });
   const items = nav(h);
   assert.match(h, /data-testid="freelancer-home"/);
-  for (const r of ["/gigs", "/invoices", "/schedule"]) assert.ok(items.includes(r), `freelancer menu has ${r}`);
+  for (const r of ["/gigs", "/invoices"]) assert.ok(items.includes(r), `freelancer menu has ${r}`);
   for (const r of ["/billing", "/crew", "/requests", "/team"]) assert.ok(!items.includes(r), `freelancer menu has no ${r}`);
+  noScheduleInMenu(h, "freelancer");
 });
 test("Real Shell: a failed technician check leaves the company menu unchanged", { skip }, async () => {
   const h = await home({ memberships: [org("production", "P")], isFreelancer: true, freelancerOf: roster }, { rpc: { is_inhouse_tech: { data: null, error: { message: "x" } } } });
   assert.ok(nav(h).includes("/crew"));
+});
+test("The schedule route stays in place for dashboard and office links", async () => {
+  const { existsSync } = await import("node:fs");
+  assert.ok(existsSync(new URL("../../src/app/schedule/page.tsx", import.meta.url)), "src/app/schedule/page.tsx exists");
 });
