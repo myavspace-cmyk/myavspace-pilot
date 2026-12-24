@@ -25,7 +25,7 @@ export default function MobileMenu({ active, top, group, rest, name, role, avata
   }, [open]);
   useEffect(() => { setMenu(null); }, [active]);
   const link = (i: MItem) => (
-    <Link key={i.href} href={i.href} className={active === i.href ? "on" : ""} aria-current={active === i.href ? "page" : undefined} onClick={() => setMenu(null)}>
+    <Link key={i.href} href={i.href} className={(active === i.href || (i.href === "/schedule?mode=crew" && active === "/schedule")) ? "on" : ""} aria-current={(active === i.href || (i.href === "/schedule?mode=crew" && active === "/schedule")) ? "page" : undefined} onClick={() => setMenu(null)}>
       <Ico html={i.icon} />{i.label}
     </Link>
   );
