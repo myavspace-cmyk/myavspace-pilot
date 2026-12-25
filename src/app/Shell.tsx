@@ -69,7 +69,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   // Features switched off for this member (MAVS Admin > Feature Management) drop out of the menu.
   const off = new Set((offData as string[] | null) ?? []);
   const FEATURE_OF: Record<string, string> = { "/gigs": "gigs", "/jobs": "jobs", "/classes": "classes", "/bulletin": "bulletin", "/rentals": "rentals", "/warehouse": "warehouse",
-    "/find-av": "find_av", "/requests": "find_av", "/quiz": "quiz", "/evaluations": "evaluations", "/suggest": "suggestions" };
+    "/find-av": "find_av", "/requests": "find_av", "/quiz": "quiz", "/evaluations": "evaluations" };
   // MAVS Admin menu items follow the admin's permissions (the admin area itself re-checks everything on each request).
   const adm = ((adminRows as { role: string; permissions: string[] }[] | null) ?? [])[0];
   const inAdmin = !!adm && active.startsWith("/admin");
@@ -116,9 +116,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/admin", "MAVS Admin", "settings", !!adm],
     ["/quiz", "Skills quiz", "classes", kind !== "planner"],
     ["/evaluations", "Evaluations", "classes", kind === "production"],
-    ["/suggest", "Suggest a Change", "suggest", true],
-    ["/help", "Help", "suggest", true],
-    ["/support", "Support", "bell", true],
+    ["/help", "Help & support", "suggest", true],
     ["/profile", "Profile", "profile", true],
     ["/plans", "Plans & Billing", "plans", true],
     ["/settings", "Settings", "settings", true],
@@ -126,9 +124,11 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   const shown = tabs.filter((t) => t[3] && !(FEATURE_OF[t[0]] && off.has(FEATURE_OF[t[0]])) && !(tech && OFFICE_ONLY.has(t[0])));
   const GROUP = ["/bulletin", "/tasks", "/classes", "/gigs", "/jobs"];
   const grouped = shown.filter((t) => GROUP.includes(t[0]));
+  // Help, support and suggestions share a single navigation entry.
+  const navActive = ["/help", "/support", "/suggest"].includes(active) ? "/help" : active;
   const mi = ([href, label, icon]: [string, string, string, boolean]) => ({ href, label, icon: ICON[icon] });
   const link = ([href, label, icon]: [string, string, string, boolean]) => (
-    <Link key={href} href={href} className={active === href || (href === "/schedule?mode=crew" && active === "/schedule") || (href === "/admin" && active.startsWith("/admin")) ? "on" : ""} aria-current={active === href || (href === "/schedule?mode=crew" && active === "/schedule") ? "page" : undefined}><Svg k={icon} />{label}</Link>
+    <Link key={href} href={href} className={navActive === href || (href === "/schedule?mode=crew" && navActive === "/schedule") || (href === "/admin" && navActive.startsWith("/admin")) ? "on" : ""} aria-current={navActive === href || (href === "/schedule?mode=crew" && navActive === "/schedule") ? "page" : undefined}><Svg k={icon} />{label}</Link>
   );
   return (
     <div className="app" data-brand={brand?.kind} data-brand-org={brand?.orgId ?? undefined}>
@@ -155,7 +155,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
           <div className="who">{brand && <BrandMark brand={brand} />}<Bell /><Avatar name={name} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span>
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
           </div>
-          <MobileMenu active={active} name={name} role={jobTitle} barLabel={free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} />}
+          <MobileMenu active={navActive} name={name} role={jobTitle} barLabel={free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} />}
             logo={brand ? <BrandLogo brand={brand} where="drawer" /> : undefined}
             top={shown.filter((t) => t[0] === "/notifications" || t[0] === "/").map(mi)}
             group={grouped.map(mi)}
