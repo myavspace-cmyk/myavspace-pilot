@@ -32,3 +32,23 @@
   .ds-event { font-size: .66rem; padding: 1px 2px; border-left-width: 2px; }
   .ds-date { font-size: .75rem; padding: 1px 2px; }
 }
+
+.ds-view-nav { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
+.ds-view-nav a { padding: 7px 12px; border: 1px solid var(--line, #8886); border-radius: 6px; text-decoration: none; color: inherit; font-weight: 600; font-size: .9rem; }
+.ds-view-nav .ds-view-active { background: var(--blue); color: white; border-color: var(--blue); }
+.ds-month-nav > a.ds-today-link { border: 0; padding: 3px 8px; font-size: .9rem; line-height: inherit; }
+.ds-year { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr)); gap: 10px; }
+.ds-mini { border: 1px solid var(--line, #8886); border-radius: 8px; padding: 10px; color: inherit; text-decoration: none; }
+.ds-mini:hover { border-color: var(--blue); }
+.ds-mini-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; margin-bottom: 6px; }
+.ds-mini-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; gap: 2px; font-size: .75rem; }
+.ds-mini-weekday { color: var(--mut); font-weight: 600; }
+.ds-mini-day { padding: 2px 0; border-radius: 4px; }
+.ds-has-show { background: color-mix(in srgb, var(--blue) 20%, transparent); font-weight: 700; }
+.ds-mini-today { outline: 1px solid var(--blue); }
+.ds-week { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; }
+.ds-week-day { border: 1px solid var(--line, #8886); border-radius: 8px; padding: 10px; min-width: 0; }
+.ds-week-day.ds-current { border-color: var(--blue); }
+.ds-week-day h3 { font-size: .95rem; margin: 0 0 8px; }
+.ds-past { margin-top: 16px; }
+.ds-past summary, .ds-overflow summary { cursor: pointer; }
