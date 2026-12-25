@@ -27,3 +27,29 @@ test("multi-day and ongoing shows appear, cancelled and past shows do not", () =
   assert.deepEqual(dashboardShowsOnDate(shows, "2026-12-24").map(s => s.id), ["running"]);
   assert.deepEqual(upcomingDashboardShows(shows, "2026-12-24").map(s => s.id), ["running", "later"]);
 });
+
+test("view and date selection reject invalid URLs and preserve legacy month links", async () => {
+  const { dashboardDate, dashboardView, validDashboardDate } = await import("../../src/lib/dashboard-schedule.ts");
+  assert.equal(dashboardView("year"), "year");
+  assert.equal(dashboardView("agenda"), "agenda");
+  assert.equal(dashboardView("invalid"), "month");
+  assert.equal(validDashboardDate("2027-02-29"), false);
+  assert.equal(validDashboardDate("2028-02-29"), true);
+  assert.equal(dashboardDate("2027-02-30", "2027-01", "2026-12-24"), "2027-01-01");
+  assert.equal(dashboardDate(undefined, undefined, "2026-12-24"), "2026-12-24");
+  assert.equal(dashboardDate("2027-01-14", "2026-12", "2026-12-24"), "2027-01-14");
+});
+test("week navigation crosses years and leap days", async () => {
+  const { dashboardWeek, shiftDashboardDate } = await import("../../src/lib/dashboard-schedule.ts");
+  assert.deepEqual(dashboardWeek("2027-01-01"), [
+    "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02",
+  ]);
+  assert.equal(shiftDashboardDate("2028-02-28", 1), "2028-02-29");
+  assert.equal(shiftDashboardDate("1900-01-01", -1), null);
+  assert.deepEqual(dashboardWeek("invalid"), []);
+});
+test("year counts include shows spanning a month boundary only once", async () => {
+  const { dashboardShowsInRange } = await import("../../src/lib/dashboard-schedule.ts");
+  const shows = [show("cross", "2026-12-30", "2027-01-03"), show("cancelled", "2027-01-01", "2027-01-02", "canceled")];
+  assert.deepEqual(dashboardShowsInRange(shows, "2027-01-01", "2027-01-31").map(s => s.id), ["cross"]);
+});
