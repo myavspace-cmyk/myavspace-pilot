@@ -8,6 +8,7 @@ const any = (...ps: string[]) => (p: string[]) => ps.some((x) => p.includes(x));
 export const ADMIN_GROUPS: { title: string; items: Item[] }[] = [
   { title: "Overview", items: [{ label: "Overview", href: "/admin", icon: "presentation", ok: () => true }] },
   { title: "People", items: [
+    { label: "Account Executives", href: "/admin/account-executives", icon: "users", ok: (_p, s) => s },
     { label: "Accounts & Sign-ups", href: "/admin/signups", icon: "users", ok: any("accounts", "billing", "support") },
     { label: "Memberships & Plans", href: "/admin/memberships", icon: "package", ok: any("billing", "support"), match: ["/admin/plans", "/admin/batches", "/admin/promos"] },
   ] },
