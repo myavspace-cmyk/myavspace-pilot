@@ -1,0 +1,284 @@
+# One-run isolated database verification of the Account Executive migration and its 70 checks.
+# Runs only for the designated draft PR against main. THROWAWAY local Supabase stack inside the runner; never the pilot
+# or production; no repository, environment or production secrets of any kind. Same hardening as the V1 isolated
+# run (#93): pinned and re-verified actions, checksum-verified Supabase CLI, images pulled by digest then every
+# registry blocked, uniquely named stack destroyed at the end. Cost: $0 (standard runner, public repository).
+name: AE database check (local, secretless)
+on:
+  # One attempt per designated PR (separate owner approval for each): the job runs only when a draft PR from
+  # claude/ae-db-check-run-001 into main, in this repository, is OPENED, and only on run attempt 1. Pushing to the
+  # PR, reopening it, or re-running the job never runs it again. Closing it and opening a new PR from the same branch
+  # WOULD be a new attempt, so the branch is single-use by procedure: after the attempt, close the PR and delete the
+  # branch; any further attempt needs a new branch name in this file and a fresh review.
+  pull_request:
+    types: [opened]
+permissions:
+  contents: read
+concurrency:
+  group: ae-db-check-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  SUPABASE_CLI_VERSION: "2.122.1"
+  SUPABASE_CLI_SHA256: "3e54b98e5ead7be0a3b0753526833d4cc9a55304e4d57da0d72f1efc342738ea"
+  SUPABASE_TELEMETRY_DISABLED: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+  CHECKOUT_SHA: "3d3c42e5aac5ba805825da76410c181273ba90b1"   # actions/checkout v7.0.1
+  SETUP_NODE_SHA: "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce" # actions/setup-node v7.2.0
+  UPLOAD_ARTIFACT_TAG: "v7.0.2"
+  UPLOAD_ARTIFACT_SHA: "cf430e030ddbb5b0abf93d22962f4752f3646cd9" # actions/upload-artifact v7.0.2 (verified against the tag 2026-12-14)
+jobs:
+  preflight:
+    # One run only: GitHub evaluates this before assigning a runner; a re-run (attempt 2+) is skipped outright.
+    if: >-
+      github.run_attempt == '1' &&
+      github.event.action == 'opened' &&
+      github.event.pull_request.draft == true &&
+      github.head_ref == 'claude/ae-db-check-run-001' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refuse re-runs (defence in depth; the job-level condition already skips them)
+        shell: bash
+        run: '[ "${GITHUB_RUN_ATTEMPT:-}" = 1 ] || { echo "run attempt ${GITHUB_RUN_ATTEMPT:-unset}: re-runs are refused"; exit 1; }'
+      - name: Re-verify pinned action commits against the official tags
+        run: |
+          set -euo pipefail
+          peeled() { git ls-remote "https://github.com/$1" "refs/tags/$2^{}" | awk '{print $1}'; }
+          plain() { git ls-remote "https://github.com/$1" "refs/tags/$2" | awk '{print $1}'; }
+          for spec in "actions/checkout v7.0.1 $CHECKOUT_SHA" "actions/setup-node v7.2.0 $SETUP_NODE_SHA" "actions/upload-artifact $UPLOAD_ARTIFACT_TAG $UPLOAD_ARTIFACT_SHA"; do
+            set -- $spec; [ "$2" != PENDING ] && [ "$3" != PENDING ] || { echo "$1 is not pinned yet"; exit 1; }
+            got=$(peeled "$1" "$2"); [ -n "$got" ] || got=$(plain "$1" "$2")
+            [ "$got" = "$3" ] || { echo "$1@$2 is $got, pinned $3"; exit 1; }
+          done
+      - name: Cross-check the pinned CLI checksum with the official release checksums
+        run: |
+          set -euo pipefail
+          curl -fsSL --proto '=https' -o checksums.txt "https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/checksums.txt"
+          grep -qx "${SUPABASE_CLI_SHA256}  supabase_${SUPABASE_CLI_VERSION}_linux_amd64.tar.gz" checksums.txt
+  ae-db-check:
+    needs: preflight
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25          # hard cap. Standard GitHub-hosted runner only: larger runners are billed even for public repos.
+    steps:
+      - name: Check out the PR head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1 (re-verified in preflight)
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Pin the reviewed candidate (one run only; refuses re-runs)
+        env:
+          EXPECTED_PARENT: 8b67047fcd5d2f4a1a1edaa84a771b76ba664b19        # main after #113 (reviewed AE check files), 40 hex
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          # M1: prove the checked-out tree is exactly the reviewed candidate plus the activation file, before anything runs.
+          # Inputs (set as literal values in the activation copy of the workflow, never computed at run time):
+          #   EXPECTED_PARENT, EXPECTED_PARENT_TREE  the reviewed G1 head and its tree
+          # v2: also refuses any re-run (GITHUB_RUN_ATTEMPT must be 1).
+          # From the event: PR_HEAD_SHA (pull_request.head.sha), BEFORE_SHA (the synchronize event's previous head).
+          set -euo pipefail
+          fail() { echo "CANDIDATE NOT PINNED: $1"; exit 1; }
+          hex40='^[0-9a-f]{40}$'
+          [ "${GITHUB_RUN_ATTEMPT:-}" = 1 ] || fail "run attempt ${GITHUB_RUN_ATTEMPT:-unset}: re-runs are refused (one run only)"
+          [[ ${EXPECTED_PARENT:-} =~ $hex40 ]] || fail "expected parent and tree are not set"
+          [[ ${PR_HEAD_SHA:-} =~ $hex40 ]] || fail "no PR head SHA"
+          head=$(git rev-parse HEAD)
+          [ "$head" = "$PR_HEAD_SHA" ] || fail "checkout $head is not the PR head $PR_HEAD_SHA (merge commit or other ref)"
+          [ "$(git rev-list --parents -n 1 HEAD | wc -w)" -eq 2 ] || fail "HEAD must have exactly one parent"
+          parent=$(git rev-parse HEAD^)
+          [ "$parent" = "$EXPECTED_PARENT" ] || fail "parent $parent is not the reviewed head $EXPECTED_PARENT"
+          diff=$(git diff --no-renames --name-status HEAD^ HEAD)
+          [ "$diff" = "$(printf 'A\t.github/workflows/ae-isolated-db-check.yml')" ] || fail "activation commit changes more than adding .github/workflows/ae-isolated-db-check.yml: $diff"
+          echo "CANDIDATE PINNED head=$head tree=$(git rev-parse 'HEAD^{tree}') parent=$parent parent_tree=$(git rev-parse 'HEAD^^{tree}')"
+      - name: Set up Node 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (re-verified in preflight)
+        with:
+          node-version: 22
+      - name: Inputs are exactly the reviewed files
+        run: |
+          set -euo pipefail
+          check() { [ "$(git rev-parse "HEAD:$2")" = "$1" ] || { echo "INPUT CHANGED: $2"; exit 1; }; }
+          check ade9f49462200342393090280eca346eaa8b02d9 supabase/migrations/20261225001000_account_executives.sql
+          check 75753252aff9dd0731ef97aa64f4d7917e894a46 supabase/tests/account_executives_check.sql
+          check dbff4d94866c40c642582901368a21aa6fd8767c supabase/tests/account_executives_fixture.sql
+          check 179945902158444d801424bc38396b1d34f40315 .github/workflow-drafts/supabase-images.lock
+          node tests/integration/image-lock.mjs check .github/workflow-drafts/supabase-images.lock
+      - name: Install Supabase CLI (exact version, SHA-256 verified)
+        run: |
+          set -euo pipefail
+          f="supabase_${SUPABASE_CLI_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL --proto '=https' -o "$RUNNER_TEMP/$f" "https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/$f"
+          echo "${SUPABASE_CLI_SHA256}  $RUNNER_TEMP/$f" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP" supabase
+          "$RUNNER_TEMP/supabase" --version | grep -qx "${SUPABASE_CLI_VERSION}"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Pull every Supabase image BY DIGEST and verify (fails while the lock is PENDING)
+        run: node tests/integration/image-lock.mjs pull .github/workflow-drafts/supabase-images.lock
+      - name: Cut off every container registry (nothing unverified can be pulled from here on)
+        shell: bash
+        run: |
+          set -euo pipefail
+          fail() { echo "REGISTRY CUTOFF NOT PROVEN: $1"; exit 1; }
+          INDEX=public.ecr.aws/supabase/postgres@sha256:0b64586fb84124b9070525a6528616594a1aa84a75d84cd4c3d43acc8de3ba92
+          HOSTS_FILE=/etc/hosts; SUDO=sudo
+          HOSTS=(registry-1.docker.io auth.docker.io index.docker.io production.cloudflare.docker.com public.ecr.aws ghcr.io pkg-containers.githubusercontent.com)
+          # 0. no registry mirror or proxy that would bypass name blocking
+          m=$(docker info --format '{{json .RegistryConfig.Mirrors}}') || fail "docker info failed"
+          [[ $m == "[]" || $m == "null" ]] || fail "registry mirrors configured: $m"
+          for field in HTTPProxy HTTPSProxy; do
+            proxy=$(docker info --format "{{json .${field}}}") || fail "docker proxy inspection failed"
+            [[ $proxy == '""' || $proxy == 'null' ]] || fail "daemon $field is set"
+          done
+          for v in HTTP_PROXY HTTPS_PROXY http_proxy https_proxy; do [ -z "${!v:-}" ] || fail "$v is set"; done
+          # 1. positive control (before cutoff): read the pinned index, check its bytes, pick a non-amd64 platform manifest
+          raw=$(docker buildx imagetools inspect --raw "$INDEX") || fail "positive control: index unreachable before cutoff"
+          [ "sha256:$(printf '%s' "$raw" | sha256sum | cut -c1-64)" = "${INDEX#*@}" ] || fail "positive control: index bytes do not match the pinned digest"
+          probe=$(printf '%s' "$raw" | jq -r '[.manifests[] | select(.platform.os=="linux" and .platform.architecture!="amd64" and .platform.architecture!="unknown")][0] | "\(.platform.architecture) \(.digest)"')
+          [[ $probe =~ ^[a-z0-9]+\ sha256:[0-9a-f]{64}$ ]] || fail "positive control: no second platform manifest in the index"
+          arch=${probe%% *}; ref="${INDEX%@*}@${probe#* }"
+          if docker image inspect "$ref" >/dev/null 2>&1; then fail "probe $ref is already local"; fi
+          # 2. cutoff (IPv4 and IPv6)
+          for h in "${HOSTS[@]}"; do printf '0.0.0.0 %s\n:: %s\n' "$h" "$h" | $SUDO tee -a "$HOSTS_FILE" >/dev/null; done
+          # 3. every blocked name resolves only to the unspecified addresses
+          for h in "${HOSTS[@]}"; do
+            a=$(getent ahosts "$h" | awk '{print $1}' | sort -u) || fail "$h: lookup failed"
+            [ -n "$a" ] || fail "$h: no addresses"
+            while read -r x; do [[ $x == 0.0.0.0 || $x == :: ]] || fail "$h still resolves to $x"; done <<<"$a"
+          done
+          # 4. negative controls: the same existing manifest must now fail, client side and daemon side, for a NETWORK reason
+          check() {  # $1 label, $2... command
+            local label=$1; shift; local out
+            if out=$("$@" 2>&1); then fail "$label: registry still reachable"; fi
+            if grep -qiE 'not found|manifest unknown|unauthorized|denied|no matching manifest' <<<"$out"; then fail "$label: failed for a non-network reason: $out"; fi
+            grep -qiE 'connection refused|dial tcp|connect:|no such host|i/o timeout|network is unreachable|cannot assign requested address' <<<"$out" \
+              || fail "$label: unrecognised failure: $out"
+            echo "negative control ok ($label)"
+          }
+          check "client" docker buildx imagetools inspect --raw "$ref"
+          check "daemon" docker pull --platform "linux/$arch" "$ref"
+          echo "REGISTRY CUTOFF PROVEN: ${#HOSTS[@]} hosts blocked; probe $ref ($arch) exists per the pinned index and is unreachable"
+      - name: Local project config (not committed), uniquely named so cleanup touches only this stack
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]]
+          project="myav-int-$GITHUB_RUN_ID"
+          for resource in container volume network; do
+            flags=()
+            if [[ "$resource" = container ]]; then flags=(-a); fi
+            existing=$(docker "$resource" ls -q "${flags[@]}" --filter "label=com.supabase.cli.project=$project")
+            test -z "$existing"
+          done
+          supabase init --force
+          mkdir -p supabase/.temp
+          printf '%s' '17.12.0.002' > supabase/.temp/postgres-version
+          sed -i "s/^project_id = .*/project_id = \"myav-int-${GITHUB_RUN_ID}\"/" supabase/config.toml
+          grep -qx "project_id = \"myav-int-${GITHUB_RUN_ID}\"" supabase/config.toml
+      - name: Dedicated Docker network for this run, publishing ports on 127.0.0.1 only
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]]
+          project="myav-int-$GITHUB_RUN_ID"; net="$project-net"
+          if docker network inspect "$net" >/dev/null 2>&1; then echo "NETWORK REFUSED: $net already exists"; exit 1; fi
+          # Recorded before creation, so teardown removes it even if a later step fails.
+          echo "NETWORK_OWNER=$net" >> "$GITHUB_ENV"
+          docker network create --driver bridge --label "com.supabase.cli.project=$project" \
+            --opt com.docker.network.bridge.host_binding_ipv4=127.0.0.1 "$net"
+          bind=$(docker network inspect -f '{{index .Options "com.docker.network.bridge.host_binding_ipv4"}}' "$net")
+          [ "$bind" = 127.0.0.1 ] || { echo "NETWORK REFUSED: $net default host binding is '$bind', not 127.0.0.1"; exit 1; }
+          echo "network $net created; default host binding 127.0.0.1"
+      - name: Start the throwaway stack on that network (applies every repo migration)
+        run: |
+          set -euo pipefail
+          [ "${NETWORK_OWNER:-}" = "myav-int-$GITHUB_RUN_ID-net" ] || { echo "NETWORK REFUSED: dedicated network not set up"; exit 1; }
+          help=$(supabase start --help)
+          grep -q -- '--network-id' <<<"$help" || { echo "NETWORK REFUSED: this CLI has no --network-id option"; exit 1; }
+          echo "STACK_OWNER=myav-int-$GITHUB_RUN_ID" >> "$GITHUB_ENV"
+          supabase start --network-id "$NETWORK_OWNER" -x studio,imgproxy,mailpit,vector,logflare,supavisor,postgres-meta,edge-runtime
+      - name: Exactly the expected containers, this run's label, verified images
+        run: node tests/integration/image-lock.mjs verify .github/workflow-drafts/supabase-images.lock "myav-int-${GITHUB_RUN_ID}"
+      - name: Export local stack settings (allow-listed, loopback only, masked)
+        run: |
+          set -euo pipefail
+          supabase status -o env > "$RUNNER_TEMP/status.env"
+          node tests/integration/parse-status.mjs < "$RUNNER_TEMP/status.env" | while IFS='=' read -r k v; do echo "::add-mask::$v"; echo "$k=$v" >> "$GITHUB_ENV"; done
+          node tests/e2e/db-url.mjs < "$RUNNER_TEMP/status.env" | while IFS= read -r line; do
+            case "$line" in
+              ::add-mask::*) echo "$line" ;;
+              INT_DB_URL=*) echo "$line" >> "$GITHUB_ENV" ;;
+              *) echo "Unexpected database setting"; exit 1 ;;
+            esac
+          done
+          rm -f "$RUNNER_TEMP/status.env"
+      - name: Dedicated network, loopback-only database, PostgreSQL 17.12, AE migration recorded
+        run: |
+          set -euo pipefail
+          [[ "$INT_DB_URL" =~ ^postgres(ql)?://postgres:[a-zA-Z0-9._~-]+@127\.0\.0\.1:54322/postgres$ ]]
+          # Every host binding of the database port must be loopback: 127.0.0.1 or ::1, on 54322. Anything else
+          # (0.0.0.0, ::, a runner or Docker network address, another port, or no binding at all) stops the run.
+          nets=$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "supabase_db_myav-int-$GITHUB_RUN_ID") || { echo "NETWORK REFUSED: cannot inspect the database container"; exit 1; }
+          [ "$(echo $nets)" = "myav-int-$GITHUB_RUN_ID-net" ] || { echo "NETWORK REFUSED: database container networks are '$nets', expected only myav-int-$GITHUB_RUN_ID-net"; exit 1; }
+          bindings=$(docker port "supabase_db_myav-int-$GITHUB_RUN_ID" 5432/tcp) || { echo "PORT BINDING REFUSED: cannot read the database port bindings"; exit 1; }
+          [ -n "$bindings" ] || { echo "PORT BINDING REFUSED: the database port is not published"; exit 1; }
+          while IFS= read -r b; do
+            case "$b" in
+              127.0.0.1:54322|'[::1]:54322') echo "database port bound to $b (loopback)" ;;
+              *) echo "PORT BINDING REFUSED: database port bound to '$b'; only 127.0.0.1:54322 and [::1]:54322 are allowed"; exit 1 ;;
+            esac
+          done <<<"$bindings"
+          test "$(psql -X "$INT_DB_URL" -Atc 'SHOW server_version_num')" = 170012
+          echo "migrations=$(psql -X "$INT_DB_URL" -Atc 'select count(*) from supabase_migrations.schema_migrations') ae=$(psql -X "$INT_DB_URL" -Atc "select count(*) from supabase_migrations.schema_migrations where version = '20261225001000'")"
+          test "$(psql -X "$INT_DB_URL" -Atc "select count(*) from supabase_migrations.schema_migrations where version = '20261225001000'")" = 1
+      - name: Account Executive database check (70 checks, fictional data, rolled back)
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -v disposable=yes "$INT_DB_URL" -f supabase/tests/account_executives_check.sql 2>&1 | tee "$RUNNER_TEMP/ae-check.log"
+          test "$(grep -c 'NOTICE:  CHECK ' "$RUNNER_TEMP/ae-check.log")" = 70
+          if grep -q 'NOTICE:  CHECK .*: FAIL' "$RUNNER_TEMP/ae-check.log"; then echo "a check failed"; exit 1; fi
+          grep -q 'RESULT: PASS pass=70 fail=0 expected=70' "$RUNNER_TEMP/ae-check.log"
+          echo "AE DATABASE CHECK PASSED: 70/70"
+      - if: always()
+        name: Stop and delete ONLY this run's stack
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]]
+          project="myav-int-$GITHUB_RUN_ID"
+          rc=0
+          if [[ -n "${STACK_OWNER:-}" ]]; then
+            test "$STACK_OWNER" = "$project"
+            # A failed stop is reported, and the network cleanup and leftover checks below still run.
+            supabase stop --no-backup --project-id "$project" || { echo "TEARDOWN FAILED: supabase stop exited non-zero"; rc=1; }
+          fi
+          # The dedicated network is ours, not the CLI's: remove it explicitly, even if the stack never started, but only
+          # after reading its actual project label. A network that is absent, or whose label is not this run's or can't
+          # be read, is left untouched and reported.
+          if [[ -n "${NETWORK_OWNER:-}" ]]; then
+            test "$NETWORK_OWNER" = "$project-net"
+            if ! docker network inspect "$NETWORK_OWNER" >/dev/null 2>&1; then
+              echo "NETWORK NOT PRESENT: $NETWORK_OWNER does not exist (creation failed or it is already gone); nothing removed"
+            elif ! owner=$(docker network inspect -f '{{index .Labels "com.supabase.cli.project"}}' "$NETWORK_OWNER" 2>/dev/null); then
+              echo "TEARDOWN FAILED: could not read the ownership label of $NETWORK_OWNER; left untouched"; rc=1
+            elif [ "$owner" != "$project" ]; then
+              echo "TEARDOWN FAILED: $NETWORK_OWNER is labelled '$owner', not $project; left untouched"; rc=1
+            else
+              docker network rm "$NETWORK_OWNER" || { echo "TEARDOWN FAILED: could not remove $NETWORK_OWNER"; rc=1; }
+              if docker network inspect "$NETWORK_OWNER" >/dev/null 2>&1; then echo "TEARDOWN FAILED: $NETWORK_OWNER still exists"; rc=1; fi
+            fi
+          fi
+          if [[ -n "${STACK_OWNER:-}${NETWORK_OWNER:-}" ]]; then
+            for resource in container volume network; do
+              flags=()
+              if [[ "$resource" = container ]]; then flags=(-a); fi
+              remaining=$(docker "$resource" ls -q "${flags[@]}" --filter "label=com.supabase.cli.project=$project") \
+                || { echo "TEARDOWN FAILED: could not list ${resource}s for $project"; rc=1; continue; }
+              [ -z "$remaining" ] || { echo "TEARDOWN FAILED: $resource left with label $project: $remaining"; rc=1; }
+            done
+            [ "$rc" = 0 ] && echo "TEARDOWN OK: no containers, volumes or networks left for $project"
+          fi
+          exit "$rc"
+      - if: always()
+        name: Discard transient files
+        run: rm -f "$RUNNER_TEMP/status.env" "$RUNNER_TEMP/ae-check.log"
