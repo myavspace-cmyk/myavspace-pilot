@@ -58,6 +58,7 @@ export default function DashboardSchedule({ shows, error, today, month, view, da
       <section id="dashboard-calendar" className="box sec ds-calendar" aria-labelledby="ds-calendar-title">
         <div className="bh ds-heading">
           <div><h2 id="ds-calendar-title">Calendar</h2><p className="small mut">Shows shared with you</p></div>
+          <Link href="/history" className="btn sm" aria-label="History — past shows and notes">History</Link>
         </div>
         <nav className="ds-view-nav" aria-label="Calendar views">
           {([["year", "Year"], ["month", "Month"], ["week", "Week"], ["agenda", "Agenda"]] as [DashboardView, string][]).map(([key, name]) =>
