@@ -58,13 +58,14 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   // Job title from the profile; if blank, the role in the active workspace.
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
-  const [{ data: me }, { data: pref }, { data: adminRows }, { data: offData }, { data: notices }] = user ? await Promise.all([
+  const [{ data: me }, { data: pref }, { data: adminRows }, { data: offData }, { data: notices }, { data: aeAccess }] = user ? await Promise.all([
     sb.from("profiles").select("role_title").eq("id", user.id).maybeSingle(),
     sb.from("user_positions").select("av_positions(acronym, title)").eq("user_id", user.id).eq("is_preferred", true).is("removed_at", null).maybeSingle(),
     sb.rpc("my_admin"),
     sb.rpc("my_features_off"),
     sb.rpc("content_live", { p_kinds: ["banner", "announcement"] }),
-  ]) : [{ data: null }, { data: null }, { data: null }, { data: null }, { data: null }];
+    sb.rpc("ae_access"),
+  ]) : [{ data: null }, { data: null }, { data: null }, { data: null }, { data: null }, { data: false }];
   // Features switched off for this member (MAVS Admin > Feature Management) drop out of the menu.
   const off = new Set((offData as string[] | null) ?? []);
   const FEATURE_OF: Record<string, string> = { "/gigs": "gigs", "/jobs": "jobs", "/classes": "classes", "/bulletin": "bulletin", "/rentals": "rentals", "/warehouse": "warehouse",
@@ -111,6 +112,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/rentals", "Rentals", "rentals", !!seesGear],
     ["/billing", "Billing", "invoices", !free],
     ["/team", "Team & invites", "team", isAdmin],
+    ["/account-executive", "Account Executive", "crew", aeAccess === true],
     ["/admin", "MAVS Admin", "settings", !!adm],
     ["/quiz", "Skills quiz", "classes", kind !== "planner"],
     ["/evaluations", "Evaluations", "classes", kind === "production"],
