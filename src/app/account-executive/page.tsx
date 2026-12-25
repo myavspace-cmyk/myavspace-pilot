@@ -1,6 +1,8 @@
+import { notFound } from "next/navigation";
 import Shell from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
+import { featureOn } from "@/lib/flags";
 import { ONBOARDING } from "@/lib/account-executive";
 import { updateAeAccount } from "./actions";
 type Account = { id: string; name: string; category: string; notes: string | null; follow_up: string | null; onboarding: string | null };
@@ -9,6 +11,7 @@ function Edit({ id, field, children, label }: { id: string; field: string; child
     <input type="hidden" name="field" value={field} />{children}<button className="btn sm">{label}</button></form>;
 }
 export default async function AccountExecutive({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  if (!featureOn("account_executives")) notFound();
   const s = await requireUser(); const sp = await searchParams;
   const { data, error } = await s.supabase.rpc("ae_my_accounts");
   const d = data as { permissions: string[]; accounts: Account[] } | null;

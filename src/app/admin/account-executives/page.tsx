@@ -1,11 +1,14 @@
+import { notFound } from "next/navigation";
 import Shell from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
+import { featureOn } from "@/lib/flags";
 import { AE_PERMISSIONS } from "@/lib/account-executive";
 import { assignAeClient, saveAeStaff } from "./actions";
 type Staff = { id: string; name: string; email: string; active: boolean; permissions: string[]; clients: string[] };
 type Client = { id: string; name: string; email: string; category: string };
 export default async function AccountExecutives({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  if (!featureOn("account_executives")) notFound();
   const s = await requireUser();
   const sp = await searchParams;
   const { data, error } = await s.supabase.rpc("ae_admin_directory");
