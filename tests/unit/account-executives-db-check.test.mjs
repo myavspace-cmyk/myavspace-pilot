@@ -32,7 +32,7 @@ test("everything is rolled back and nothing is committed", () => {
 });
 
 test("fixture uses fictional @example.test accounts only and creates no credentials", () => {
-  const emails = [...fixture.matchAll(/'ae\.' \|\| k \|\| '(@[a-z.]+)'/g)].map((m) => m[1]);
+  const emails = [...fixture.matchAll(/'ae\.' \|\| v_key \|\| '(@[a-z.]+)'/g)].map((m) => m[1]);
   assert.ok(emails.length >= 2 && emails.every((e) => e === "@example.test"), emails.join(","));
   assert.deepEqual([...fixture.matchAll(/array\['super','staff','user','client1','client2'\]/g)].length, 1);
   assert.doesNotMatch(strip(fixture), /encrypted_password|api_key|service_role/i);
@@ -102,4 +102,36 @@ test("fixture invites satisfy pilot_invites_check as the migrations define it", 
     assert.ok(satisfied, `invite (${colList}) sets none of ${cols.join(", ")} (independent defaults to false)`);
     assert.ok(!("platform_admin" in set) || set.platform_admin === "false", "fixture invites never grant platform admin");
   }
+});
+
+test("fixture: v_-prefixed PL/pgSQL variables and alias-qualified columns, so nothing is ambiguous", () => {
+  const body = strip(fixture).match(/do \$fixture\$([\s\S]*?)end \$fixture\$;/)[1];
+  const declared = [...body.match(/declare([\s\S]*?)\bbegin\b/)[1].matchAll(/([a-z_][a-z0-9_]*)\s+(?:uuid|text|jsonb|bigint|integer|int|boolean|record)\b/g)].map((m) => m[1]);
+  const loopVars = [...body.matchAll(/\bforeach\s+([a-z_]\w*)\s+in\b/g)].map((m) => m[1]);
+  assert.deepEqual(declared, ["v_key", "v_uid"]);
+  for (const v of [...declared, ...loopVars]) assert.match(v, /^v_/, `variable ${v} must be v_-prefixed`);
+  // The run that failed on 2026-12-25 (run 51861409414): 'column reference "k" is ambiguous'. No variable may share
+  // a name with a column of the fixture's own temp table.
+  for (const col of ["k", "id"]) assert.ok(!declared.includes(col), `variable named like ae_fx column ${col}`);
+  // Every table in a FROM / UPDATE is given an alias, and every column in WHERE / SELECT / SET lists is alias.column.
+  const sql = body.replace(/'(?:''|[^'])*'/g, "''");
+  for (const m of sql.matchAll(/\b(?:from|update)\s+((?:public|auth|pg_temp)\.)?([a-z_]+)(\s+[a-z_]+)?/g)) {
+    if (m[2] === "array") continue;
+    const alias = (m[3] ?? "").trim();
+    assert.ok(alias && !["where", "set", "on", "join", "loop", "then"].includes(alias), `table ${m[2]} has no alias`);
+  }
+  // Names Postgres requires bare are removed first: the temp table's column definitions, INSERT column lists and
+  // the UPDATE's SET targets.
+  const scan = sql.replace(/create temp table ([a-z_]+)\s*\([^;]*\)/g, "create temp table $1 ()")
+    .replace(/insert into ([a-z_.]+)\s*\([^)]*\)/g, "insert into $1 ()")
+    .replace(/update[\s\S]*?;/g, (u) => u.replace(/(\bset|,)\s+[a-z_]+\s*=/g, "$1 ="));
+  const keywords = new Set(["not", "exists", "null", "true", "false", "and", "or", "select", "from", "where", "is", "in", "like", "then", "coalesce",
+    "gen_random_uuid", "now", "public", "auth", "case", "when", "else", "end", "into"]);
+  const bare = [];
+  for (const m of scan.matchAll(/\b(where|and|or|select|,|=|<>)\s*([a-z_][a-z0-9_]*)\b(?!\s*[.(])/g)) {
+    const w = m[2];
+    if (keywords.has(w) || w.startsWith("v_")) continue;
+    bare.push(`${m[1]} ${w}`);
+  }
+  assert.deepEqual(bare, [], "unqualified column references");
 });
