@@ -64,7 +64,9 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     sb.rpc("my_admin"),
     sb.rpc("my_features_off"),
     sb.rpc("content_live", { p_kinds: ["banner", "announcement"] }),
-    sb.rpc("ae_access"),
+    // Account Executive access ships disabled (MAVS_FEATURES: account_executives) until its migration is applied;
+    // while off, no page asks the database for it.
+    featureOn("account_executives") ? sb.rpc("ae_access") : Promise.resolve({ data: false }),
   ]) : [{ data: null }, { data: null }, { data: null }, { data: null }, { data: null }, { data: false }];
   // Features switched off for this member (MAVS Admin > Feature Management) drop out of the menu.
   const off = new Set((offData as string[] | null) ?? []);
