@@ -38,3 +38,11 @@ test("failed loads do not show an empty calendar", { skip }, () => {
   assert.match(html, /role="alert"/);
   assert.doesNotMatch(html, /class="ds-mini"/);
 });
+
+test("every dashboard calendar view links to history", { skip }, () => {
+  for (const view of ["year", "month", "week", "agenda"]) {
+    const html = page({ view });
+    assert.match(html, /href="\/history"/);
+    assert.match(html, /aria-label="History — past shows and notes"/);
+  }
+});

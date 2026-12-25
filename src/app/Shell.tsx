@@ -29,7 +29,6 @@ const ICON: Record<string, string> = {
   bell: '<path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0"/>',
   gigs: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18"/>',
   find: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
-  history: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   suggest: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0012 3z"/>',
   plans: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
   warehouse: '<path d="M3 9l9-5 9 5v11H3z"/><path d="M7 20v-7h10v7M7 16h10"/>',
@@ -104,7 +103,6 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/jobs", "Jobs", "jobs", kind !== "planner"],
     [kind === "production" ? "/schedule?mode=crew" : "/schedule", "Crew Schedule", "schedule", !tech && (kind === "labor" || kind === "production")],
     ["/invoices", "Invoices", "invoices", free],
-    ["/history", "History", "history", true],
     ["/find-av", "Find AV Services", "find", kind === "planner"],
     ["/requests", "Quote requests", "invoices", kind === "planner" || kind === "production"],
     ["/crew", kind === "labor" ? "Crew Roster" : "Staff Roster", "crew", kind === "labor" || kind === "production"],
@@ -125,7 +123,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   const GROUP = ["/bulletin", "/tasks", "/classes", "/gigs", "/jobs"];
   const grouped = shown.filter((t) => GROUP.includes(t[0]));
   // Help, support and suggestions share a single navigation entry.
-  const navActive = ["/help", "/support", "/suggest"].includes(active) ? "/help" : active;
+  const navActive = active === "/history" ? "/" : ["/help", "/support", "/suggest"].includes(active) ? "/help" : active;
   const mi = ([href, label, icon]: [string, string, string, boolean]) => ({ href, label, icon: ICON[icon] });
   const link = ([href, label, icon]: [string, string, string, boolean]) => (
     <Link key={href} href={href} className={navActive === href || (href === "/schedule?mode=crew" && navActive === "/schedule") || (href === "/admin" && navActive.startsWith("/admin")) ? "on" : ""} aria-current={navActive === href || (href === "/schedule?mode=crew" && navActive === "/schedule") ? "page" : undefined}><Svg k={icon} />{label}</Link>
