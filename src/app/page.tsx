@@ -34,9 +34,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   }
   const sp = await searchParams;
   const s = await requireUser();
-  const { data: events, error: eventsError } = await s.supabase.from("events")
-    .select("id, name, venue, city, start_date, end_date, status, production_org, planner_org, planner:planner_org(name), production:production_org(name), labor:labor_org(name)")
+  const { data: events, error: eventsReadError, count: eventsCount } = await s.supabase.from("events")
+    .select("id, name, venue, city, start_date, end_date, status, production_org, planner_org, planner:planner_org(name), production:production_org(name), labor:labor_org(name)", { count: "exact" })
     .order("start_date");
+  // A capped response cannot represent the complete dashboard calendar.
+  const eventsError = eventsReadError || (eventsCount != null && eventsCount > (events ?? []).length);
   const [{ count: pending }, { data: acts, error: actsError }, { count: unread, error: unreadError }] = await Promise.all([
     s.supabase.from("offers").select("id", { count: "exact", head: true }).eq("freelancer_id", s.user.id).eq("status", "sent"),
     s.supabase.rpc("action_items"),
@@ -62,7 +64,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const { data: wData } = await s.supabase.rpc("content_live", { p_kinds: ["welcome"] });
   const welcome = ((wData ?? []) as { id: string; title: string; body: string | null; link_url: string | null; link_label: string | null }[]).slice(0, 1);
   const clock = platformToday(await s.supabase.rpc("pilot_today"));
-  const dashboard = <DashboardSchedule today={clock.today} clockFallback={clock.fallback} month={sp.month} error={!!eventsError}
+  const dashboard = <DashboardSchedule today={clock.today} clockFallback={clock.fallback} month={sp.month} view={sp.view} date={sp.date} error={!!eventsError}
     shows={list.map((e) => ({ ...e, plannerName: e.planner?.name ?? null, productionName: e.production?.name ?? null,
       laborNames: teams(e).length ? teams(e).filter((name): name is string => !!name) : e.labor?.name ? [e.labor.name] : [] }))} />;
   // Independent freelancers (on a labor roster, no company membership) get the freelancer dashboard; every other role keeps this page.
