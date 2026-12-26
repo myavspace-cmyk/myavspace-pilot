@@ -20,7 +20,7 @@ export default async function AccountExecutives({ searchParams }: { searchParams
     {error || !d ? <div className="empty">Only verified Super Admins can manage Account Executives.</div> : <>
       <section className="box sec"><form method="get" className="form">
         <label className="f">Approved internal staff<select name="staff" defaultValue={staff?.id ?? ""} required>
-          <option value="">Choose staff</option>{d.staff.filter(p => p.id !== s.user.id).map(p => <option key={p.id} value={p.id}>{p.name} ({p.email})</option>)}
+          <option value="">Choose staff</option>{d.staff.map(p => <option key={p.id} value={p.id}>{p.name} ({p.email}){p.id === s.user.id ? " · Myself" : ""}</option>)}
         </select></label><button className="btn">Open staff member</button>
       </form></section>
       {staff && <><section className="box sec"><h2>{staff.name}</h2><form action={saveAeStaff} className="form">
