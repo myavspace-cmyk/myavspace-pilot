@@ -1,15 +1,17 @@
 import AdminIdle from "./AdminIdle";
 import AdminNav from "./admin/AdminNav";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { Membership } from "@/lib/session";
 import Bell from "@/app/Bell";
 import MobileMenu from "@/app/MobileMenu";
 import { createClient } from "@/lib/supabase/server";
 import SiteBanner from "./SiteBanner";
-import { BrandLogo, BrandMark } from "./Brand";
+import { BrandLogo } from "./Brand";
+import HeaderLogo from "./HeaderLogo";
+import "./account-header.css";
 import { featureOn } from "@/lib/flags";
-import { brandCss, logoPath, resolveBrand, type Brand, type OrgBranding } from "@/lib/brand";
+import { brandCss, contrast, logoPath, resolveBrand, type Brand, type OrgBranding } from "@/lib/brand";
 import "./fx.css";
 import "./pd.css";
 
@@ -79,6 +81,10 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   // logo, name, slogan and color for its members; MyAVSpace for freelancers, multi-company members and the MAVS Admin area.
   // Resolved per request from this session only (no client storage), so nothing carries over between accounts.
   const brand: Brand | null = featureOn("company_branding") ? await loadBrand(sb, memberships, inAdmin) : null;
+  // The header and the fixed mobile menu bar share the active company color.
+  const headerColor = brand?.primary ?? "#8208c9";
+  const headerLightInk = contrast(headerColor, "#ffffff") >= contrast(headerColor, "#000000");
+  const headerPlatform = inAdmin || (memberships.length === 0 && isFreelancer);
   // Warehouse shows for production office staff (not in-house technicians).
   const prodOrg = memberships.find((m) => m.orgs.kind === "production")?.org_id;
   const { data: seesGear } = user && prodOrg ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false };
@@ -134,7 +140,8 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     <Link key={href} href={href} className={navActive === href || (href === "/schedule?mode=crew" && navActive === "/schedule") || (href === "/admin" && navActive.startsWith("/admin")) ? "on" : ""} aria-current={navActive === href || (href === "/schedule?mode=crew" && navActive === "/schedule") ? "page" : undefined}><Svg k={icon} />{label}</Link>
   );
   return (
-    <div className="app" data-brand={brand?.kind} data-brand-org={brand?.orgId ?? undefined}>
+    <div className="app" data-brand={brand?.kind} data-brand-org={brand?.orgId ?? undefined}
+      style={{ "--account-header-bg": headerColor, "--account-header-fg": headerLightInk ? "#ffffff" : "#000000" } as CSSProperties}>
       {brand?.kind === "company" && brand.primary && <style data-testid="brand-style" dangerouslySetInnerHTML={{ __html: brandCss(brand.primary) }} />}
       <aside className="side">
         {brand ? <BrandLogo brand={brand} where="side" /> : <div className="logo"><i></i>MyAVSpace <small>Pilot</small></div>}
@@ -152,10 +159,10 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
         </div>
       </aside>
       <div>
-        <header className="top">
-          {brand ? <BrandLogo brand={brand} where="top" /> : <div className="logo mlogo"><i></i>MyAVSpace</div>}
+        <header className="top account-header">
+          <HeaderLogo platform={headerPlatform} lightInk={headerLightInk} />
           {title && <span className="ptitle">{title}</span>}
-          <div className="who">{brand && <BrandMark brand={brand} />}<Bell /><Avatar name={name} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span>
+          <div className="who"><Bell /><Avatar name={name} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span>
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
           </div>
           <MobileMenu active={navActive} name={name} role={jobTitle} barLabel={free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} />}
