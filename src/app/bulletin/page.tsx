@@ -1,3 +1,4 @@
+import { loadPersonPhotos } from "@/lib/person-photos";
 import { companyStaff } from "@/lib/company-scope";
 import { showFreelancerHome } from "@/lib/freelancer-home";
 import ReportLink from "@/app/ReportLink";
@@ -27,6 +28,7 @@ export default async function Bulletin({ searchParams }: { searchParams: Promise
   const ids = [...new Set(posts.map((p) => p.author))];
   const { data: profs } = ids.length ? await s.supabase.rpc("people_names", { p_ids: ids }) : { data: [] };
   const names = new Map(((profs ?? []) as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name]));
+  const photos = await loadPersonPhotos(s.supabase, ids, "bulletin");
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/bulletin" title="Bulletin">
       <div className="head"><div><h1>Bulletin</h1><p className="sub">Industry news, last-minute crew notices and company updates. You see posts meant for you.</p></div></div>
@@ -56,7 +58,7 @@ export default async function Bulletin({ searchParams }: { searchParams: Promise
               <span className="small mut" style={{ marginLeft: "auto" }}>{new Date(p.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span><ReportLink type="post" id={p.id} /></div>
             <h3 style={{ margin: "8px 0 4px" }}>{p.title}</h3>
             {p.body && <p className="small" style={{ margin: 0, whiteSpace: "pre-wrap" }}>{p.body}</p>}
-            <div className="row small mut" style={{ marginTop: 8 }}><Avatar name={names.get(p.author) ?? "?"} />{names.get(p.author) ?? "Someone"} · {p.orgs?.name}{p.events ? ` · ${p.events.name}` : ""}{m?.org_id === p.org_id ? ` · ${AUD[p.audience]}` : ""}</div>
+            <div className="row small mut" style={{ marginTop: 8 }}><Avatar name={names.get(p.author) ?? "?"} photo={photos.get(p.author)} />{names.get(p.author) ?? "Someone"} · {p.orgs?.name}{p.events ? ` · ${p.events.name}` : ""}{m?.org_id === p.org_id ? ` · ${AUD[p.audience]}` : ""}</div>
             {(canManage || p.author === s.user.id) && (
               <div className="row" style={{ marginTop: 8 }}>
                 {canManage && <form action={pinPost}><input type="hidden" name="post" value={p.id} /><input type="hidden" name="pin" value={p.pinned ? "0" : "1"} /><button className="btn sm" data-testid="pin-post">{p.pinned ? "Unpin" : "Pin"}</button></form>}
