@@ -49,8 +49,8 @@ const KIND: Record<string, string> = { planner: "Event Planner", production: "Pr
 // Purely visual: nothing about data, navigation or permissions depends on it.
 // pd: the viewer is production company staff (isProductionMember), so <main> gets the production styles in pd.css, which
 // keep the company's own colors. Visual only, like fx.
-export default async function Shell({ name, memberships, isFreelancer, active, title, children, fx, pd }: {
-  name: string; memberships: Membership[]; isFreelancer: boolean; active: string; title?: string; children: ReactNode; fx?: boolean; pd?: boolean;
+export default async function Shell({ name, memberships, isFreelancer, active, title, children, fx, pd, hideHomeWatermark }: {
+  name: string; memberships: Membership[]; isFreelancer: boolean; active: string; title?: string; children: ReactNode; fx?: boolean; pd?: boolean; hideHomeWatermark?: boolean;
 }) {
   const isAdmin = memberships.some((m) => m.role === "admin");
   const org = memberships[0]?.orgs;
@@ -164,7 +164,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
             group={grouped.map(mi)}
             rest={shown.filter((t) => t[0] !== "/notifications" && t[0] !== "/" && !GROUP.includes(t[0])).map(mi)} />
         </header>
-        {active === "/" && <div className="wm-anchor"><span className="wm" aria-hidden="true" data-testid="watermark" /></div>}
+        {active === "/" && !hideHomeWatermark && <div className="wm-anchor"><span className="wm" aria-hidden="true" data-testid="watermark" /></div>}
         {!inAdmin && <SiteBanner items={(notices ?? []) as { id: string; kind: string; title: string; body: string | null; link_url: string | null; link_label: string | null }[]} />}
         <main className={inAdmin ? undefined : fx ? "fx" : pd && featureOn("production_home") ? "pd" : undefined}>{inAdmin ? <div className="adm-layout"><AdminNav active={active} perms={adm!.permissions} isSuper={adm!.role === "super_admin"} /><div className="adm-main">{children}</div></div> : children}</main>
         {inAdmin && <AdminIdle />}
