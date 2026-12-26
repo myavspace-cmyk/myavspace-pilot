@@ -1,3 +1,4 @@
+import PersonalFaviconEditor from "./PersonalFaviconEditor";
 import { companyStaff } from "@/lib/company-scope";
 import { showFreelancerHome } from "@/lib/freelancer-home";
 import { headers } from "next/headers";
@@ -89,6 +90,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   return (
     <Shell name={p?.name ?? s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/profile" title="My Profile">
       <Flash msg={sp.msg} err={sp.err} />
+      {!s.membershipsError && s.memberships.length !== 1 && !(s.memberships.length === 0 && s.isFreelancer) && <PersonalFaviconEditor />}
       {org?.kind === "planner" && <p className="small mut">Event planner accounts show the same profile to the companies you work with; professional positions are optional.</p>}
       {p ? <ProfileView p={p} today={t} initialTab={sp.tab ?? "overview"} edit={{ skillsEditor, quiz, shareUrl: `${origin}/pro/${p.slug}`, discoverable: !!me?.discoverable }} />
         : <p className="err">Your profile couldn&apos;t load. Refresh the page.</p>}
