@@ -15,7 +15,7 @@ export default async function AccountExecutives({ searchParams }: { searchParams
   const d = data as { staff: Staff[]; clients: Client[] } | null;
   const staff = d?.staff.find(p => p.id === sp.staff);
   return <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/admin/account-executives" title="Account Executives">
-    <div className="head"><div><h1>Account Executives</h1><p className="sub">Approve internal staff access and assign client accounts.</p></div></div>
+    <div className="head"><div><h1>Account Executives</h1><p className="sub">Approve internal staff access and assign client accounts.</p></div><a className="btn" href="/admin/commissions">Sales commissions</a></div>
     <Flash msg={sp.msg} err={sp.err} />
     {error || !d ? <div className="empty">Only verified Super Admins can manage Account Executives.</div> : <>
       <section className="box sec"><form method="get" className="form">

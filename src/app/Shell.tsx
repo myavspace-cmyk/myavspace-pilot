@@ -115,6 +115,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/billing", "Billing", "invoices", !free],
     ["/team", "Team & invites", "team", isAdmin],
     ["/account-executive", "Account Executive", "crew", aeAccess === true],
+    ["/sales-quotes", "Sales quotes", "invoices", featureOn("account_executives") && memberships.some(m => m.orgs.kind === "production" && m.role === "admin")],
     ["/admin", "MAVS Admin", "settings", !!adm],
     ["/quiz", "Skills quiz", "classes", kind !== "planner"],
     ["/evaluations", "Evaluations", "classes", kind === "production"],

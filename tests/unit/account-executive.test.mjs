@@ -5,7 +5,7 @@ import { AE_PERMISSIONS, validAePermissions } from "../../src/lib/account-execut
 
 const sql = readFileSync("supabase/migrations/20261225001000_account_executives.sql", "utf8");
 test("permissions are explicit and require account viewing", () => {
-  assert.deepEqual(Object.keys(AE_PERMISSIONS), ["view_accounts", "notes", "followups", "onboarding"]);
+  assert.deepEqual(Object.keys(AE_PERMISSIONS), ["view_accounts", "notes", "followups", "onboarding", "pipeline", "outreach", "quotes", "commissions"]);
   assert.equal(validAePermissions([]), true);
   assert.equal(validAePermissions(["view_accounts", "notes"]), true);
   assert.equal(validAePermissions(["notes"]), false);

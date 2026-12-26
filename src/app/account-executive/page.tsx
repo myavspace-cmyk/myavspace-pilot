@@ -17,7 +17,7 @@ export default async function AccountExecutive({ searchParams }: { searchParams:
   const d = data as { permissions: string[]; accounts: Account[] } | null;
   const can = (p: string) => !!d?.permissions.includes(p);
   return <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/account-executive" title="Account Executive">
-    <div className="head"><div><h1>Account Executive</h1><p className="sub">Your assigned client accounts.</p></div></div>
+    <div className="head"><div><h1>Account Executive</h1><p className="sub">Your assigned client accounts.</p></div><a className="btn pri" href="/account-executive/sales">Sales workspace</a></div>
     <Flash msg={sp.msg} err={sp.err} />
     {error || !d ? <div className="empty">Account Executive access is not available.</div> :
       !d.accounts.length ? <div className="empty">No client accounts have been assigned.</div> :
