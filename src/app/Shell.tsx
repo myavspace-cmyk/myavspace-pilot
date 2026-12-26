@@ -1,3 +1,5 @@
+import "./person-avatar.css";
+import Avatar from "./PersonAvatar";
 import AdminIdle from "./AdminIdle";
 import AdminNav from "./admin/AdminNav";
 import Link from "next/link";
@@ -36,12 +38,7 @@ const ICON: Record<string, string> = {
   invoices: '<path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
 };
 const Svg = ({ k }: { k: string }) => <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICON[k] }} />;
-const COLORS = ["#e5322d", "#2f5bea", "#0f7d53", "#a44b06", "#7a3fd1", "#0e7490"];
-const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
-export function Avatar({ name }: { name: string }) {
-  const c = COLORS[[...name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % COLORS.length];
-  return <span className="av" style={{ background: c }}>{initials(name) || "?"}</span>;
-}
+export { Avatar };
 
 const KIND: Record<string, string> = { planner: "Event Planner", production: "Production Company", labor: "Labor Provider" };
 
@@ -59,7 +56,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
   const [{ data: me }, { data: pref }, { data: adminRows }, { data: offData }, { data: notices }, { data: aeAccess }] = user ? await Promise.all([
-    sb.from("profiles").select("role_title").eq("id", user.id).maybeSingle(),
+    sb.from("profiles").select("role_title, avatar_path, avatar_pos").eq("id", user.id).maybeSingle(),
     sb.from("user_positions").select("av_positions(acronym, title)").eq("user_id", user.id).eq("is_preferred", true).is("removed_at", null).maybeSingle(),
     sb.rpc("my_admin"),
     sb.rpc("my_features_off"),
@@ -146,7 +143,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
             return link(t);
           })}
         </nav>
-        <div className="side-user"><Avatar name={name} /><div style={{ minWidth: 0 }}><b>{name}</b><span>{typeL}</span></div></div>
+        <div className="side-user"><Avatar name={name} photo={me} /><div style={{ minWidth: 0 }}><b>{name}</b><span>{typeL}</span></div></div>
         <div className="foot">Pilot. Every company, person and show is fictional. Billing is off.
           <form action="/auth/signout" method="post"><button className="so" style={{ marginTop: 10 }}>Sign out</button></form>
         </div>
@@ -155,10 +152,10 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
         <header className="top">
           {brand ? <BrandLogo brand={brand} where="top" /> : <div className="logo mlogo"><i></i>MyAVSpace</div>}
           {title && <span className="ptitle">{title}</span>}
-          <div className="who">{brand && <BrandMark brand={brand} />}<Bell /><Avatar name={name} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span>
+          <div className="who">{brand && <BrandMark brand={brand} />}<Bell /><Avatar name={name} photo={me} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span>
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
           </div>
-          <MobileMenu active={navActive} name={name} role={jobTitle} barLabel={free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} />}
+          <MobileMenu active={navActive} name={name} role={jobTitle} barLabel={free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} photo={me} />}
             logo={brand ? <BrandLogo brand={brand} where="drawer" /> : undefined}
             top={shown.filter((t) => t[0] === "/notifications" || t[0] === "/").map(mi)}
             group={grouped.map(mi)}
