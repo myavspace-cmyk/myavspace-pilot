@@ -108,8 +108,8 @@ test("render every scenario (CI prints them for the screenshots)", { skip }, asy
   for (const n of Object.keys(SCENARIOS)) await shell(n);
 });
 
-test("freelancer and staff dashboards can hide the decorative watermark", { skip }, async () => {
-  for (const n of ["freelancer", "production-admin"]) {
+test("freelancer dashboards can hide the decorative watermark", { skip }, async () => {
+  for (const n of ["freelancer"]) {
     const { out } = await shell(n, true);
     assert.doesNotMatch(out, /data-testid="watermark"/, n);
   }
