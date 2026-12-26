@@ -12,7 +12,7 @@ test("self access retains the existing Super Admin and eligibility checks", () =
   const expected = original.replace("create function", "create or replace function")
     .replace("if p_user = auth.uid() or not public.ae_eligible(p_user) then raise exception 'Choose an approved internal staff member other than yourself'; end if;",
       "if not public.ae_eligible(p_user) then raise exception 'Choose an approved internal staff member'; end if;");
-  assert.ok(next.endsWith(expected + "\n"));
+  assert.ok(next.trimEnd().endsWith(expected));
   assert.match(next, /perform public\.admin_require_super\(true\)/);
   assert.match(next, /perform public\.admin_audit_write/);
 });
