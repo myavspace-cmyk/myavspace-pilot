@@ -1,0 +1,77 @@
+/* The account header stays visible while the page content scrolls. */
+.app .top.account-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 0 12px;
+  min-height: 64px;
+  padding: 6px max(3vw, 16px);
+  background: var(--account-header-bg, #8208c9);
+  color: var(--account-header-fg, #fff);
+  border-bottom: 0;
+}
+.account-header-logo {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(72px, 20vw, 140px);
+  height: 52px;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 700;
+}
+.account-header-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 0 !important;
+}
+.account-header .ptitle { grid-column: 1; grid-row: 1; }
+.account-header .who {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  margin: 0;
+  color: inherit;
+}
+.account-header .who .nm b,
+.account-header .who .nm small,
+.account-header .so { color: inherit; }
+.account-header .so { border-color: currentColor; }
+.account-header a:focus-visible,
+.account-header button:focus-visible,
+.app .tm-bar:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.app .tm-bar {
+  background: var(--account-header-bg, #8208c9);
+  color: var(--account-header-fg, #fff);
+}
+@media (max-width: 760px) {
+  .app .top.account-header { min-height: 64px; padding: 6px 16px; }
+  .account-header .hamb {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+    margin: 0;
+    background: transparent;
+    border-color: transparent;
+    color: inherit;
+  }
+  .account-header .hamb[aria-expanded=true] {
+    background: transparent;
+    border-color: currentColor;
+    color: inherit;
+  }
+  .account-header .mnav {
+    position: absolute;
+    width: 0;
+    height: 0;
+    padding: 0;
+    border: 0;
+  }
+}
