@@ -95,8 +95,17 @@ begin
   perform pg_temp.chk('03_super_grants_view_and_notes', r = 'ok', r);
   r := pg_temp.try(format('select public.ae_assign(%L, %L, true)', sam, c1));
   perform pg_temp.chk('04_super_assigns_client', r = 'ok', r);
+  -- Super Admins can grant themselves access only when independently eligible as internal staff.
+  t := pg_temp.try(format('select public.ae_set_staff(%L, true, array[''view_accounts''])', jamie));
+  execute 'reset role';
+  update public.account_controls set internal_staff = true where user_id = jamie;
+  perform pg_temp.act(jamie, js);
   r := pg_temp.try(format('select public.ae_set_staff(%L, true, array[''view_accounts''])', jamie));
-  perform pg_temp.chk('05_super_cannot_grant_self', r like 'denied%', r);
+  perform pg_temp.chk('05_super_self_grant_requires_eligibility', t like 'denied%' and r = 'ok' and public.ae_access(), t || ' | ' || r);
+  execute 'reset role';
+  delete from public.ae_staff where user_id = jamie;
+  update public.account_controls set internal_staff = false where user_id = jamie;
+  perform pg_temp.act(jamie, js);
   r := pg_temp.try(format('select public.ae_set_staff(%L, true, array[''view_accounts''])', riley));
   perform pg_temp.chk('06_cannot_grant_non_staff', r like 'denied%', r);
   r := pg_temp.try(format('select public.ae_set_staff(%L, true, array[''notes''])', sam));
