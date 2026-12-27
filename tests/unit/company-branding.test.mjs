@@ -83,7 +83,9 @@ test("shell wiring: off = today's header; watermark only on Home; per request, n
   const sh = readFileSync("src/app/Shell.tsx", "utf8"), br = readFileSync("src/app/Brand.tsx", "utf8");
   assert.match(sh, /featureOn\("company_branding"\) \? await loadBrand\(sb, memberships, inAdmin\) : resolveBrand/);
   assert.match(sh, /<BrandLogo brand=\{brand\} where="side" showPlatformLogo=\{showPlatformLogo\}/);
-  assert.match(sh, /const showPlatformLogo = !inAdmin && isFreelancer && memberships.length === 0/);
+  assert.match(sh, /const platformAdmin = adm\?\.role === "super_admin" && adm\.state === "ok"/);
+  assert.match(sh, /\(inAdmin && platformAdmin\)/);
+  assert.match(sh, /memberships.length === 0 && \(isFreelancer \|\| platformAdmin\)/);
   assert.match(sh, /<header className="top account-header">\s*<HeaderLogo companyLogoUrl=\{headerCompanyLogo\}/);
   assert.match(sh, /const headerCompanyLogo = brand\?\.kind === "company" \? brand.logoUrl : null/);
   assert.doesNotMatch(sh, /where="top"|<BrandMark|--account-header-/, "one centered header logo");
