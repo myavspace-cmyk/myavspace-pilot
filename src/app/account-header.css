@@ -114,5 +114,10 @@
   .app .tmenu .tm-row a { min-width: 76px; flex: 1 0 auto; padding-inline: 10px; }
   .has-tm main { padding-bottom: calc(var(--bottom-height, 52px) + 24px + env(safe-area-inset-bottom)); }
 }
-.account-header-logo .custom-platform-header { background: var(--accent-on); padding: 3px 8px; border-radius: 4px !important; }
+/* Platform header logo: the white logo straight on the purple header. No box, padding or rounded corners behind it;
+   the image itself is transparent (src/lib/header-logo.ts) and keeps its 275 x 150 shape inside the logo area. */
+.account-header-logo .custom-platform-header { background: transparent; padding: 0; aspect-ratio: 275 / 150; width: auto; height: auto; max-width: 100%; max-height: 100%; }
+/* The logo area hugs the platform logo (275 x 150 at the logo height), so it never takes room the name and Sign out
+   need beside it, which would make them wrap and the header grow. Company logos keep the wider area. */
+.account-header-logo:has(.custom-platform-header) { width: min(clamp(72px, 24vw, 220px), calc(var(--header-logo-size, 52px) * 275 / 150)); }
 .drawer-install { padding: 12px 18px; border-top: 1px solid var(--line); }

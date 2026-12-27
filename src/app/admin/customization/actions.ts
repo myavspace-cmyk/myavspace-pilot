@@ -7,6 +7,7 @@ import { errMsg } from "@/lib/session";
 import { parseUi } from "@/lib/ui-customization";
 import { bytesToBytea, logoFromUpload, LOGO_FILE_MAX } from "@/lib/logo-check";
 import { isPlatformLogoKind } from "@/lib/platform-logo-assets";
+import { checkHeaderLogoUpload } from "@/lib/header-logo";
 
 const HERE = "/admin/customization";
 const fail = (message: string): never => redirect(HERE + "?" + new URLSearchParams({ err: message }));
@@ -50,7 +51,13 @@ export async function savePlatformLogo(f: FormData) {
     if (file.size > LOGO_FILE_MAX) fail("The logo must be 512 KB or smaller.");
     const p = logoFromUpload(new Uint8Array(await file.arrayBuffer()));
     if (!p.ok) fail(p.error);
-    else pixels = { width: p.width, height: p.height, rgba: bytesToBytea(p.rgba) };
+    else if (kind === "header") {
+      // Header: transparent background (a solid one is removed), light enough for the purple header, and fitted to
+      // the 275 x 150 standard frame (src/lib/header-logo.ts).
+      const h = checkHeaderLogoUpload(p);
+      if (!h.ok) fail(h.error);
+      else pixels = { width: h.pixels.width, height: h.pixels.height, rgba: bytesToBytea(h.pixels.rgba) };
+    } else pixels = { width: p.width, height: p.height, rgba: bytesToBytea(p.rgba) };
   }
   const sb = await createClient();
   const { error } = await sb.rpc("admin_save_platform_logo", {
