@@ -15,5 +15,6 @@ test("browser icons no longer read personal logos", () => {
 test("personal logo writes are revoked without deleting existing data", () => {
   const sql = read("supabase/migrations/20261227090000_ui_customization.sql");
   assert.match(sql, /revoke execute on function public\.set_my_favicon\(integer,integer,bytea\) from authenticated/);
+  assert.match(sql, /to_regprocedure\('public\.set_my_favicon\(integer,integer,bytea\)'\) is not null/);
   assert.doesNotMatch(sql, /drop table.*personal_favicons/i);
 });

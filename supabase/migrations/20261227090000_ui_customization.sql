@@ -126,5 +126,10 @@ grant execute on function public.my_ui_customization(), public.admin_ui_customiz
   public.get_platform_ui_logo(bigint), public.admin_save_ui_customization(bigint,jsonb,integer,integer,bytea,boolean) to authenticated;
 grant execute on function public.app_install_metadata() to anon, authenticated;
 -- Personal logo uploads are no longer available. Existing data is retained.
-revoke execute on function public.set_my_favicon(integer,integer,bytea) from authenticated;
+do $guard$
+begin
+  if to_regprocedure('public.set_my_favicon(integer,integer,bytea)') is not null then
+    execute 'revoke execute on function public.set_my_favicon(integer,integer,bytea) from authenticated';
+  end if;
+end $guard$;
 commit;
