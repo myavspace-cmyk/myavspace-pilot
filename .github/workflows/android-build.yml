@@ -1,0 +1,71 @@
+# PROPOSED workflow, NOT ACTIVE: it lives outside .github/workflows, so GitHub never runs it.
+# Activating it is a CI configuration change that needs separate owner approval: in its own pull request, copy this
+# file unchanged to .github/workflows/android-build.yml (android/ci/README.md has the exact steps and what to check).
+#
+# What it does: builds the Android prototype with the real Android SDK on a GitHub-hosted runner and runs its tests.
+#   - Read-only token, no secrets, no signing key, no deployment, nothing published.
+#   - Debug APK only, signed with the runner's throwaway debug key, kept 7 days as a run artifact for side-loading.
+#     (That key can't pass assetlinks verification, so the app opens as a Custom Tab: phase A of device testing.)
+#   - Free: GitHub-hosted runner minutes cost nothing on a public repository.
+# Versions: AGP 8.7.3 needs Gradle 8.9+, JDK 17 and SDK Build Tools 34+, and supports up to API level 35
+# (developer.android.com AGP 8.7 release notes). SDK packages are installed explicitly so the build doesn't depend on
+# which platforms the runner image happens to ship.
+name: Android prototype build
+# Runs on pull requests (whatever the base branch, so also on the activation PR into #138's branch, which carries the
+# Android code) when they touch the Android code, the shared vectors, the bridge or this workflow itself. While a pull
+# request is a draft the job is skipped, so nothing runs until the owner marks it ready for review.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "android/**"
+      - "tests/fixtures/twa-appearance-messages.tsv"
+      - "src/lib/twa-bridge.ts"
+      - ".github/workflows/android-build.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      # No dependency cache, as in ci.yml: pull-request code must not write a cache that other jobs restore.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+          cache-disabled: true
+      - name: Install Android SDK packages
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+      - name: Device-check tool self-test (no phone)
+        run: python3 -I device-test/check_bars.py selftest
+      - name: Unit tests, debug build, lint
+        run: gradle --no-daemon testDebugUnitTest assembleDebug lintDebug
+      - name: APK facts
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK" | grep -E "^package:|sdkVersion|targetSdkVersion"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | grep -E "SHA-256"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: myavspace-android-debug
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/reports/
+            android/app/build/test-results/
+          retention-days: 7
