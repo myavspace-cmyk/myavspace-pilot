@@ -7,7 +7,9 @@ import Bell from "@/app/Bell";
 import MobileMenu from "@/app/MobileMenu";
 import { createClient } from "@/lib/supabase/server";
 import SiteBanner from "./SiteBanner";
-import { BrandLogo, BrandMark } from "./Brand";
+import { BrandLogo } from "./Brand";
+import HeaderLogo from "./HeaderLogo";
+import "./account-header.css";
 import { featureOn } from "@/lib/flags";
 import { brandCss, logoPath, resolveBrand, type Brand, type OrgBranding } from "@/lib/brand";
 import "./fx.css";
@@ -79,6 +81,9 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   // logo, name, slogan and color for its members; MyAVSpace for freelancers, multi-company members and the MAVS Admin area.
   // Resolved per request from this session only (no client storage), so nothing carries over between accounts.
   const brand: Brand | null = featureOn("company_branding") ? await loadBrand(sb, memberships, inAdmin) : null;
+  // The header and the fixed mobile menu bar both use the shared --pri / --onpri tokens, which follow the active
+  // company color (brandCss below) and otherwise stay MyAVSpace purple.
+  const headerPlatform = inAdmin || (memberships.length === 0 && isFreelancer);
   // Warehouse shows for production office staff (not in-house technicians).
   const prodOrg = memberships.find((m) => m.orgs.kind === "production")?.org_id;
   const { data: seesGear } = user && prodOrg ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false };
@@ -152,10 +157,10 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
         </div>
       </aside>
       <div>
-        <header className="top">
-          {brand ? <BrandLogo brand={brand} where="top" /> : <div className="logo mlogo"><i></i>MyAVSpace</div>}
+        <header className="top account-header">
+          <HeaderLogo platform={headerPlatform} />
           {title && <span className="ptitle">{title}</span>}
-          <div className="who">{brand && <BrandMark brand={brand} />}<Bell /><Avatar name={name} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span>
+          <div className="who"><Bell /><Avatar name={name} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span>
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
           </div>
           <MobileMenu active={navActive} name={name} role={jobTitle} barLabel={free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} />}
