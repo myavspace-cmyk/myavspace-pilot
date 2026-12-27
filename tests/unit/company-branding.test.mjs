@@ -84,8 +84,8 @@ test("shell wiring: off = today's header; watermark only on Home; per request, n
   assert.match(sh, /featureOn\("company_branding"\) \? await loadBrand\(sb, memberships, inAdmin\) : null/);
   assert.match(sh, /<BrandLogo brand=\{brand \?\? PLATFORM\} where="side" \/>/);
   // Top bar (#120): one centered session logo; its colors come from the shared tokens, which brandCss overrides per company.
-  assert.match(sh, /<header className="top account-header">\s*<HeaderLogo platform=\{headerPlatform\} companyLogoUrl=/);
-  assert.match(sh, /memberships\.length > 0 && \(brand\?\.kind !== "company" \|\| !brand\.logoUrl\)/);
+  assert.match(sh, /<header className="top account-header">\s*<HeaderLogo companyLogoUrl=\{headerCompanyLogo\} darkInk=\{headerDarkInk\}/);
+  assert.match(sh, /const headerCompanyLogo = brand\?\.kind === "company" \? brand\.logoUrl : null/);
   assert.doesNotMatch(sh, /where="top"|<BrandMark|--account-header-/, "no second top logo and no header color variables");
   assert.match(sh, /<div className="app" data-brand=\{brand\?\.kind\} data-brand-org=\{brand\?\.orgId \?\? undefined\}>/, "no inline colors on the app shell");
   assert.match(sh, /\{brand\?\.kind === "company" && brand\.primary && <style data-testid="brand-style"/);
