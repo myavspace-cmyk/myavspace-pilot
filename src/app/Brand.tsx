@@ -1,17 +1,21 @@
 import type { Brand } from "@/lib/brand";
 import PlatformLogo from "./PlatformLogo";
 
-export function BrandLogo({ brand, where, showPlatformLogo = false, platformLogoUrl }: {
-  brand: Brand; where: "side" | "top" | "drawer"; showPlatformLogo?: boolean; platformLogoUrl?: string | null;
+export function BrandLogo({ brand, where, showPlatformLogo = false, platformLogoUrl, platformLogoDarkUrl }: {
+  brand: Brand; where: "side" | "top" | "drawer"; showPlatformLogo?: boolean; platformLogoUrl?: string | null; platformLogoDarkUrl?: string | null;
 }) {
   const cls = where === "top" ? "logo mlogo brand-logo" : "logo brand-logo";
   if (showPlatformLogo) return (
     <div className={cls + " brand-platform"} data-testid={`brand-${where}`} data-brand-kind="platform">
-      <span className="platform-logo-tile">
+      <span className={"platform-logo-tile" + (platformLogoDarkUrl ? " platform-logo-light" : "")}>
         {platformLogoUrl ?
           // eslint-disable-next-line @next/next/no-img-element -- validated platform logo
           <img src={platformLogoUrl} alt="MyAVSpace" className="platform-custom-logo" /> : <PlatformLogo tile />}
       </span>
+      {platformLogoDarkUrl && <span className="platform-logo-tile platform-logo-dark">
+        {/* eslint-disable-next-line @next/next/no-img-element -- validated platform logo */}
+        <img src={platformLogoDarkUrl} alt="MyAVSpace" className="platform-custom-logo" />
+      </span>}
     </div>
   );
   return (
