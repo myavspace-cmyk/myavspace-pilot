@@ -10,10 +10,11 @@ import MobileMenu from "@/app/MobileMenu";
 import { createClient } from "@/lib/supabase/server";
 import SiteBanner from "./SiteBanner";
 import { BrandLogo } from "./Brand";
+import "./platform-logo.css";
 import HeaderLogo from "./HeaderLogo";
 import "./account-header.css";
 import { featureOn } from "@/lib/flags";
-import { brandCss, logoPath, resolveBrand, type Brand, type OrgBranding } from "@/lib/brand";
+import { brandCss, logoPath, resolveBrand, PLATFORM, type Brand, type OrgBranding } from "@/lib/brand";
 import "./fx.css";
 import "./pd.css";
 
@@ -80,7 +81,8 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   const brand: Brand | null = featureOn("company_branding") ? await loadBrand(sb, memberships, inAdmin) : null;
   // The header and the fixed mobile menu bar both use the shared --pri / --onpri tokens, which follow the active
   // company color (brandCss below) and otherwise stay MyAVSpace purple.
-  const headerPlatform = inAdmin || (memberships.length === 0 && isFreelancer);
+  const headerPlatform = inAdmin || (memberships.length === 0 && isFreelancer) ||
+    (memberships.length > 0 && (brand?.kind !== "company" || !brand.logoUrl));
   // Warehouse shows for production office staff (not in-house technicians).
   const prodOrg = memberships.find((m) => m.orgs.kind === "production")?.org_id;
   const { data: seesGear } = user && prodOrg ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false };
@@ -139,7 +141,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     <div className="app" data-brand={brand?.kind} data-brand-org={brand?.orgId ?? undefined}>
       {brand?.kind === "company" && brand.primary && <style data-testid="brand-style" dangerouslySetInnerHTML={{ __html: brandCss(brand.primary) }} />}
       <aside className="side">
-        {brand ? <BrandLogo brand={brand} where="side" /> : <div className="logo"><i></i>MyAVSpace <small>Pilot</small></div>}
+        <BrandLogo brand={brand ?? PLATFORM} where="side" />
         <nav className="nav">
           {shown.map((t) => {
             if (grouped.length > 1 && GROUP.includes(t[0])) {
@@ -155,13 +157,13 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
       </aside>
       <div>
         <header className="top account-header">
-          <HeaderLogo platform={headerPlatform} />
+          <HeaderLogo platform={headerPlatform} companyLogoUrl={brand?.kind === "company" ? brand.logoUrl : null} />
           {title && <span className="ptitle">{title}</span>}
           <div className="who"><Bell /><Avatar name={name} photo={me} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span>
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
           </div>
           <MobileMenu active={navActive} name={name} role={jobTitle} barLabel={free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} photo={me} />}
-            logo={brand ? <BrandLogo brand={brand} where="drawer" /> : undefined}
+            logo={<BrandLogo brand={brand ?? PLATFORM} where="drawer" />}
             top={shown.filter((t) => t[0] === "/notifications" || t[0] === "/").map(mi)}
             group={grouped.map(mi)}
             rest={shown.filter((t) => t[0] !== "/notifications" && t[0] !== "/" && !GROUP.includes(t[0])).map(mi)} />
