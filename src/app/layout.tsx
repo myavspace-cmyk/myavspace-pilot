@@ -6,8 +6,13 @@ import { cookies } from "next/headers";
 import "./typography.css";
 import AccountFavicon from "./AccountFavicon";
 import { InstallListener } from "./PwaInstall";
+import { appearanceViewport } from "@/lib/appearance";
 
 export const metadata = { title: "MyAVSpace pilot", robots: { index: false, follow: false }, manifest: "/manifest.webmanifest", icons: { icon: "/api/account-favicon", apple: "/app-icons/192" } };
+
+export async function generateViewport() {
+  return appearanceViewport((await cookies()).get("theme")?.value);
+}
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const t = (await cookies()).get("theme")?.value;
