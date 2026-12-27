@@ -1,0 +1,25 @@
+.customization-section > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.customization-section > summary::-webkit-details-marker { display: none; }
+.customization-section > summary::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  flex: none;
+  margin: 0 4px 4px 0;
+}
+.customization-section[open] > summary::after { transform: rotate(225deg); margin-bottom: 0; }
+.customization-section > summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+.customization-section[open] > summary { margin-bottom: 14px; }
