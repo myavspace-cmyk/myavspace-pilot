@@ -21,6 +21,7 @@ import "./pd.css";
 import { MENU_ICONS as ICON } from "@/lib/menu-icons";
 import { applyMenu, DEFAULT_BOTTOM } from "@/lib/ui-customization";
 import { loadUiSettings } from "@/lib/ui-settings";
+import { platformNavLogoUrl } from "@/lib/platform-logo-assets";
 const Svg = ({ k }: { k: string }) => <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICON[k] }} />;
 export { Avatar };
 
@@ -58,11 +59,14 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   // Resolve company identity even while company branding is off. Logo and color
   // data are read only through the existing membership-checked branding switch.
   const brand: Brand = featureOn("company_branding") ? await loadBrand(sb, memberships, inAdmin) : resolveBrand(memberships, inAdmin, null);
-  const { settings: ui, logoVersion } = user ? await loadUiSettings() : { settings: (await import("@/lib/ui-customization")).DEFAULT_UI, logoVersion: 0 };
+  const { settings: ui, logoVersion, navLogoVersions } = user ? await loadUiSettings() :
+    { settings: (await import("@/lib/ui-customization")).DEFAULT_UI, logoVersion: 0, navLogoVersions: null };
   const platformAdmin = adm?.role === "super_admin" && adm.state === "ok";
   const showPlatformLogo = (inAdmin && platformAdmin) ||
     (memberships.length === 0 && (isFreelancer || platformAdmin));
-  const platformLogoUrl = showPlatformLogo && logoVersion ? `/api/platform-logo?v=${logoVersion}` : null;
+  const navLogoUrl = (kind: "header" | "sidebar" | "sidebar_dark") => !showPlatformLogo ? null : navLogoVersions
+    ? navLogoVersions[kind] ? platformNavLogoUrl(kind, navLogoVersions[kind]) : null
+    : kind !== "sidebar_dark" && logoVersion ? `/api/platform-logo?v=${logoVersion}` : null;
   // Super Admins can preview the platform logo. Company workspaces retain company branding.
   const headerCompanyLogo = brand?.kind === "company" ? brand.logoUrl : null;
   const headerDarkInk = brand?.kind === "company" && brand.primary
@@ -129,7 +133,8 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     } as CSSProperties} data-brand={brand?.kind} data-brand-org={brand?.orgId ?? undefined}>
       {brand?.kind === "company" && brand.primary && <style data-testid="brand-style" dangerouslySetInnerHTML={{ __html: brandCss(brand.primary) }} />}
       <aside className="side">
-        <BrandLogo brand={brand} where="side" showPlatformLogo={showPlatformLogo} platformLogoUrl={platformLogoUrl} />
+        <BrandLogo brand={brand} where="side" showPlatformLogo={showPlatformLogo} platformLogoUrl={navLogoUrl("sidebar")}
+          platformLogoDarkUrl={navLogoUrl("sidebar_dark")} />
         <nav className="nav">{sideItems.map(link)}</nav>
         <Link href="/profile" className="side-user" aria-label={`Open profile for ${name}`}><Avatar name={name} photo={me} /><div style={{ minWidth: 0 }}><b>{name}</b><span>{jobTitle}</span></div></Link>
         <div className="foot">Pilot. Every company, person and show is fictional. Billing is off.
@@ -139,13 +144,14 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
       <div>
         <header className="top account-header">
           <HeaderLogo companyLogoUrl={headerCompanyLogo} darkInk={headerDarkInk} showPlatformLogo={showPlatformLogo}
-            platformLogoUrl={platformLogoUrl} fallbackName={brand.kind === "company" ? brand.name : "Workspace"} />
+            platformLogoUrl={navLogoUrl("header")} fallbackName={brand.kind === "company" ? brand.name : "Workspace"} />
           {title && <span className="ptitle">{title}</span>}
           <div className="who"><Bell /><Avatar name={name} photo={me} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span>
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
           </div>
           <MobileMenu active={navActive} name={name} role={jobTitle} barLabel={free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} photo={me} />}
-            logo={<BrandLogo brand={brand} where="drawer" showPlatformLogo={showPlatformLogo} platformLogoUrl={platformLogoUrl} />}
+            logo={<BrandLogo brand={brand} where="drawer" showPlatformLogo={showPlatformLogo} platformLogoUrl={navLogoUrl("sidebar")}
+              platformLogoDarkUrl={navLogoUrl("sidebar_dark")} />}
             bottom={bottomItems.map(mi)}
             rest={sideItems.map(mi)} />
         </header>

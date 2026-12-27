@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { DEFAULT_UI, DEFAULT_BOTTOM, MENU_CATALOG, MENU_ICON_NAMES, safeMenuHref, type MenuEntry, type UiCustomization } from "@/lib/ui-customization";
 
 type MenuKind = "side" | "bottom";
@@ -52,16 +52,10 @@ function MenuEditor({ kind, value, onChange }: { kind: MenuKind; value: MenuEntr
   </section>;
 }
 
-export default function CustomizationEditor({ initial, version, hasLogo, logoVersion, action }: {
-  initial: UiCustomization; version: number; hasLogo: boolean; logoVersion: number; action: (f: FormData) => void | Promise<void>;
+export default function CustomizationEditor({ initial, version, action }: {
+  initial: UiCustomization; version: number; action: (f: FormData) => void | Promise<void>;
 }) {
   const [ui, setUi] = useState(initial);
-  const [logoFile, setLogoFile] = useState(false);
-  const [clear, setClear] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [previewFailed, setPreviewFailed] = useState(false);
-  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
-  const logoSrc = previewUrl ?? (hasLogo && !clear ? `/api/platform-logo?v=${logoVersion}` : null);
   const set = <K extends keyof UiCustomization>(key: K, value: UiCustomization[K]) => setUi(old => ({ ...old, [key]: value }));
   const size = (key: "headerHeight" | "bottomHeight" | "headerLogoSize" | "sidebarLogoSize", title: string, min: number, max: number) =>
     <label className="f">{title} (px)<input type="number" min={min} max={max} required value={ui[key]}
@@ -76,26 +70,11 @@ export default function CustomizationEditor({ initial, version, hasLogo, logoVer
       {size("sidebarLogoSize", "Sidebar logo height", 20, 140)}
       <p className="small mut full">The header logo fits within the header height. The company color remains on the header and bottom bar.</p>
     </section>
-    <section className="box sec form"><h2 className="full">MyAVSpace logo</h2>
-      <p className="small mut full">Shown to independent freelancers and verified Super Admins. Company accounts use their company branding.</p>
-      {logoSrc && !previewFailed && <div className="full"><p className="small mut">{previewUrl ? "Selected logo preview" : "Saved logo"}</p>
-        {/* eslint-disable-next-line @next/next/no-img-element -- preview of the validated platform logo or selected file */}
-        <img src={logoSrc} alt="MyAVSpace logo preview" onError={() => setPreviewFailed(true)}
-          style={{ display: "block", maxWidth: "100%", width: 180, height: 100, objectFit: "contain", background: "white", border: "1px solid var(--line)" }} /></div>}
-      {previewFailed && <p className="small full">Logo preview could not be loaded. Try selecting the file again or reload this page.</p>}
-      <label className="f full">Upload platform logo (PNG)<input type="file" name="logo" accept="image/png" onChange={e => {
-        const file = e.target.files?.[0];
-        setLogoFile(!!file); setClear(false); setPreviewFailed(false);
-        setPreviewUrl(file ? URL.createObjectURL(file) : null);
-      }} /></label>
-      <p className="small mut full">Up to 512 KB. Images are fitted within 256 × 256 pixels.</p>
-      {hasLogo && <label className="row small full"><input type="checkbox" name="clearLogo" value="1" checked={clear} disabled={logoFile} onChange={e => setClear(e.target.checked)} /> Remove custom logo</label>}
-    </section>
     <section className="box sec form"><h2 className="full">Phone app customization</h2>
       <label className="f">App name<input required maxLength={60} value={ui.appName} onChange={e => set("appName", e.target.value)} /></label>
       <label className="f">Short name<input required maxLength={20} value={ui.appShortName} onChange={e => set("appShortName", e.target.value)} /></label>
       <label className="f">App theme color<input type="color" value={ui.appThemeColor} onChange={e => set("appThemeColor", e.target.value)} /></label>
-      <p className="small mut full">These settings appear in the phone’s install experience. The app uses the bundled MyAVSpace app icon.</p>
+      <p className="small mut full">These settings appear in the phone’s install experience. Set the app icon in Platform logos.</p>
     </section>
     <MenuEditor kind="side" value={ui.side} onChange={v => set("side", v)} />
     <MenuEditor kind="bottom" value={ui.bottom} onChange={v => set("bottom", v)} />

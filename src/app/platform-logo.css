@@ -33,3 +33,10 @@
 }
 .brand-platform, .brand-fallback { flex-wrap: wrap; }
 .side .brand-fallback, .drawer .brand-fallback { flex-direction: column; align-items: flex-start; }
+.platform-logo-dark { display: none; background: var(--side); }
+html:root[data-app-theme=dark] .platform-logo-light { display: none; }
+html:root[data-app-theme=dark] .platform-logo-dark { display: inline-flex; }
+@media (prefers-color-scheme: dark) {
+  html:root:not([data-app-theme=light]) .platform-logo-light { display: none; }
+  html:root:not([data-app-theme=light]) .platform-logo-dark { display: inline-flex; }
+}
