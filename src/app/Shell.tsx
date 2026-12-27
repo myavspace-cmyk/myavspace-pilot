@@ -53,16 +53,17 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   const FEATURE_OF: Record<string, string> = { "/gigs": "gigs", "/jobs": "jobs", "/classes": "classes", "/bulletin": "bulletin", "/rentals": "rentals", "/warehouse": "warehouse",
     "/find-av": "find_av", "/requests": "find_av", "/quiz": "quiz", "/evaluations": "evaluations" };
   // MAVS Admin menu items follow the admin's permissions (the admin area itself re-checks everything on each request).
-  const adm = ((adminRows as { role: string; permissions: string[] }[] | null) ?? [])[0];
+  const adm = ((adminRows as { role: string; permissions: string[]; state?: string }[] | null) ?? [])[0];
   const inAdmin = !!adm && active.startsWith("/admin");
   // Resolve company identity even while company branding is off. Logo and color
   // data are read only through the existing membership-checked branding switch.
   const brand: Brand = featureOn("company_branding") ? await loadBrand(sb, memberships, inAdmin) : resolveBrand(memberships, inAdmin, null);
   const { settings: ui, logoVersion } = user ? await loadUiSettings() : { settings: (await import("@/lib/ui-customization")).DEFAULT_UI, logoVersion: 0 };
-  const showPlatformLogo = !inAdmin && isFreelancer && memberships.length === 0;
+  const platformAdmin = adm?.role === "super_admin" && adm.state === "ok";
+  const showPlatformLogo = (inAdmin && platformAdmin) ||
+    (memberships.length === 0 && (isFreelancer || platformAdmin));
   const platformLogoUrl = showPlatformLogo && logoVersion ? `/api/platform-logo?v=${logoVersion}` : null;
-  // Only independent freelancers see the platform logo in navigation.
-  // Company members use their own checked logo or company name.
+  // Super Admins can preview the platform logo. Company workspaces retain company branding.
   const headerCompanyLogo = brand?.kind === "company" ? brand.logoUrl : null;
   const headerDarkInk = brand?.kind === "company" && brand.primary
     ? tokens(brand.primary, "light").onpri === "#000000" : false;
