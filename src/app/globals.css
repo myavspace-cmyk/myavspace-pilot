@@ -42,6 +42,9 @@ button,.btn,.btn.sm,input[type=submit],input[type=button],.so,.side .so,.top .so
 /* Sidebar items (incl. selected/hover) and clickable dashboard cards share the corner, and so does the .nav-grp outline. */
 .nav-grp,.nav a,.nav a.on,.nav a:hover,.nav-grp a,.mnav a,.mnav .dr-nav a,a.box,a.box.stat,a.box:hover,.home-card{border-radius:var(--r-btn)!important}
 .drawer .dr-user form{margin-left:auto}
+.drawer .dr-user form .btn{color:var(--ink);background:var(--card);border:1px solid var(--line)}
+.drawer .dr-user form .btn:hover{color:var(--ink);background:var(--panel);border-color:var(--mut)}
+.drawer .dr-user form .btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* Home watermark: decorative MyAVSpace logo at the right end of the content, just under the header's Sign out. Dark logo in Light mode, white in Dark. */
 .wm-anchor{position:relative;height:0;z-index:0}
 .wm-anchor~main{position:relative;z-index:1}
