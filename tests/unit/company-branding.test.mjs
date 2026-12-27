@@ -83,10 +83,21 @@ test("shell wiring: off = today's header; watermark only on Home; per request, n
   const sh = readFileSync("src/app/Shell.tsx", "utf8"), br = readFileSync("src/app/Brand.tsx", "utf8");
   assert.match(sh, /featureOn\("company_branding"\) \? await loadBrand\(sb, memberships, inAdmin\) : null/);
   assert.match(sh, /\{brand \? <BrandLogo brand=\{brand\} where="side" \/> : <div className="logo"><i><\/i>MyAVSpace <small>Pilot<\/small><\/div>\}/);
-  assert.match(sh, /\{brand \? <BrandLogo brand=\{brand\} where="top" \/> : <div className="logo mlogo"><i><\/i>MyAVSpace<\/div>\}/);
+  // Top bar (#120): one centered session logo; its colors come from the shared tokens, which brandCss overrides per company.
+  assert.match(sh, /<header className="top account-header">\s*<HeaderLogo platform=\{headerPlatform\} \/>/);
+  assert.match(sh, /const headerPlatform = inAdmin \|\| \(memberships\.length === 0 && isFreelancer\);/);
+  assert.doesNotMatch(sh, /where="top"|<BrandMark|--account-header-/, "no second top logo and no header color variables");
+  assert.match(sh, /<div className="app" data-brand=\{brand\?\.kind\} data-brand-org=\{brand\?\.orgId \?\? undefined\}>/, "no inline colors on the app shell");
   assert.match(sh, /\{brand\?\.kind === "company" && brand\.primary && <style data-testid="brand-style"/);
   assert.equal((sh.match(/data-testid="watermark"/g) || []).length, 1);
-  assert.match(sh, /\{active === "\/" && <div className="wm-anchor"><span className="wm"/);
+  // Home keeps the watermark unless the page opts out (#121): only the independent freelancer dashboard does.
+  assert.match(sh, /\{active === "\/" && !hideHomeWatermark && <div className="wm-anchor"><span className="wm"/);
+  assert.match(sh, /hideHomeWatermark\?: boolean;/, "opt-out is optional, so every other page keeps the watermark");
+  const home = readFileSync("src/app/page.tsx", "utf8");
+  assert.equal((home.match(/hideHomeWatermark/g) || []).length, 1, "exactly one Home view hides it");
+  const at = home.indexOf("if (showFreelancerHome(s)) {");
+  assert.ok(at >= 0, "freelancer dashboard branch exists");
+  assert.match(home.slice(at).match(/<Shell\b[^>]*>/)[0], /^<Shell hideHomeWatermark /, "it is the freelancer dashboard's Shell");
   assert.match(sh, /sb\.rpc\("get_org_branding", \{ p_org: first\.orgId \}\)/, "branding through the checked database function");
   assert.match(sh, /if \(!row \|\| row\.org_id !== first\.orgId\) return first;/, "only this company's row");
   assert.match(sh, /row\.has_logo === true \? logoPath\(first\.orgId, row\.logo_version\) : null/, "logo from this app's route");

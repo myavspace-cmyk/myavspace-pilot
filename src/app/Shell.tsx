@@ -9,7 +9,9 @@ import Bell from "@/app/Bell";
 import MobileMenu from "@/app/MobileMenu";
 import { createClient } from "@/lib/supabase/server";
 import SiteBanner from "./SiteBanner";
-import { BrandLogo, BrandMark } from "./Brand";
+import { BrandLogo } from "./Brand";
+import HeaderLogo from "./HeaderLogo";
+import "./account-header.css";
 import { featureOn } from "@/lib/flags";
 import { brandCss, logoPath, resolveBrand, type Brand, type OrgBranding } from "@/lib/brand";
 import "./fx.css";
@@ -46,8 +48,8 @@ const KIND: Record<string, string> = { planner: "Event Planner", production: "Pr
 // Purely visual: nothing about data, navigation or permissions depends on it.
 // pd: the viewer is production company staff (isProductionMember), so <main> gets the production styles in pd.css, which
 // keep the company's own colors. Visual only, like fx.
-export default async function Shell({ name, memberships, isFreelancer, active, title, children, fx, pd }: {
-  name: string; memberships: Membership[]; isFreelancer: boolean; active: string; title?: string; children: ReactNode; fx?: boolean; pd?: boolean;
+export default async function Shell({ name, memberships, isFreelancer, active, title, children, fx, pd, hideHomeWatermark }: {
+  name: string; memberships: Membership[]; isFreelancer: boolean; active: string; title?: string; children: ReactNode; fx?: boolean; pd?: boolean; hideHomeWatermark?: boolean;
 }) {
   const isAdmin = memberships.some((m) => m.role === "admin");
   const org = memberships[0]?.orgs;
@@ -76,6 +78,9 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   // logo, name, slogan and color for its members; MyAVSpace for freelancers, multi-company members and the MAVS Admin area.
   // Resolved per request from this session only (no client storage), so nothing carries over between accounts.
   const brand: Brand | null = featureOn("company_branding") ? await loadBrand(sb, memberships, inAdmin) : null;
+  // The header and the fixed mobile menu bar both use the shared --pri / --onpri tokens, which follow the active
+  // company color (brandCss below) and otherwise stay MyAVSpace purple.
+  const headerPlatform = inAdmin || (memberships.length === 0 && isFreelancer);
   // Warehouse shows for production office staff (not in-house technicians).
   const prodOrg = memberships.find((m) => m.orgs.kind === "production")?.org_id;
   const { data: seesGear } = user && prodOrg ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false };
@@ -149,10 +154,10 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
         </div>
       </aside>
       <div>
-        <header className="top">
-          {brand ? <BrandLogo brand={brand} where="top" /> : <div className="logo mlogo"><i></i>MyAVSpace</div>}
+        <header className="top account-header">
+          <HeaderLogo platform={headerPlatform} />
           {title && <span className="ptitle">{title}</span>}
-          <div className="who">{brand && <BrandMark brand={brand} />}<Bell /><Avatar name={name} photo={me} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span>
+          <div className="who"><Bell /><Avatar name={name} photo={me} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span>
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
           </div>
           <MobileMenu active={navActive} name={name} role={jobTitle} barLabel={free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} photo={me} />}
@@ -161,7 +166,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
             group={grouped.map(mi)}
             rest={shown.filter((t) => t[0] !== "/notifications" && t[0] !== "/" && !GROUP.includes(t[0])).map(mi)} />
         </header>
-        {active === "/" && <div className="wm-anchor"><span className="wm" aria-hidden="true" data-testid="watermark" /></div>}
+        {active === "/" && !hideHomeWatermark && <div className="wm-anchor"><span className="wm" aria-hidden="true" data-testid="watermark" /></div>}
         {!inAdmin && <SiteBanner items={(notices ?? []) as { id: string; kind: string; title: string; body: string | null; link_url: string | null; link_label: string | null }[]} />}
         <main className={inAdmin ? undefined : fx ? "fx" : pd && featureOn("production_home") ? "pd" : undefined}>{inAdmin ? <div className="adm-layout"><AdminNav active={active} perms={adm!.permissions} isSuper={adm!.role === "super_admin"} /><div className="adm-main">{children}</div></div> : children}</main>
         {inAdmin && <AdminIdle />}
