@@ -3,15 +3,15 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 const read = path => readFile(new URL("../../" + path, import.meta.url), "utf8");
 
-test("company without a logo gets the MyAVSpace wordmark in navigation and header", async () => {
+test("only independent freelancers receive the platform mark in navigation", async () => {
   const shell = await read("src/app/Shell.tsx");
   const brand = await read("src/app/Brand.tsx");
   const header = await read("src/app/HeaderLogo.tsx");
-  assert.match(shell, /const headerCompanyLogo = brand\?\.kind === "company" \? brand\.logoUrl : null/);
-  assert.match(shell, /brand \?\? PLATFORM/);
-  assert.match(brand, /: <PlatformTile \/>/);
-  assert.doesNotMatch(header, /account-favicon/);
-  assert.match(header, /<PlatformLogo darkInk=\{darkInk\}/);
+  assert.match(shell, /!inAdmin && isFreelancer && memberships.length === 0/);
+  assert.match(brand, /if \(showPlatformLogo\)/);
+  assert.match(brand, /brand.kind === "company" \? brand.name : "Workspace"/);
+  assert.match(header, /showPlatformLogo \? <PlatformLogo/);
+  assert.match(header, /header-brand-name/);
 });
 
 test("missing person photos use a silhouette without initials", async () => {

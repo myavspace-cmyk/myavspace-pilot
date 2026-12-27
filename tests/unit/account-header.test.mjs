@@ -53,9 +53,9 @@ test("header uses the company logo or the MyAVSpace wordmark", async () => {
   const mark = await read("src/app/PlatformLogo.tsx");
   const css = await read("src/app/platform-logo.css");
   assert.match(shell, /const headerCompanyLogo = brand\?\.kind === "company" \? brand\.logoUrl : null/);
-  assert.match(shell, /<HeaderLogo companyLogoUrl=\{headerCompanyLogo\} darkInk=\{headerDarkInk\}/);
+  assert.match(shell, /<HeaderLogo companyLogoUrl=\{headerCompanyLogo\} darkInk=\{headerDarkInk\} showPlatformLogo=\{showPlatformLogo\}/);
   assert.doesNotMatch(logo, /account-favicon|personIcon/);
-  assert.match(logo, /<PlatformLogo darkInk=\{darkInk\}/);
+  assert.match(logo, /showPlatformLogo \? <PlatformLogo darkInk=\{darkInk\}/);
   assert.match(mark, /logo-watermark-white\.png/);
   assert.match(mark, /logo-watermark-dark\.png/);
   assert.match(css, /\.platform-logo-mark\.dark-ink img\s*\{\s*filter:\s*brightness\(0\)/);

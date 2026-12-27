@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import Shell from "@/app/Shell";
 import Flash from "@/app/Flash";
+import PwaInstall from "@/app/PwaInstall";
 import { requireUser } from "@/lib/session";
 import { setAdPersonalization, setMessagePrefs, setTheme } from "./actions";
 
@@ -22,6 +23,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/settings" title="Settings">
       <div className="head"><div><h1>Settings</h1><p className="sub">Preferences for {s.profile?.full_name}. They apply on this device.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
+      <section className="box sec"><div className="bh"><h2>Phone app</h2></div>
+        <p className="small mut">Install MyAVSpace on your phone or device for quick access.</p><PwaInstall />
+      </section>
       <div className="grid g2">
         <form action={setTheme} className="box" id="prefs-appearance">
           <div className="bh"><h2>Appearance</h2></div>

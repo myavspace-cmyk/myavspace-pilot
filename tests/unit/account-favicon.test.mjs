@@ -1,30 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { faviconChoice, personIcon } from "../../src/lib/account-favicon.ts";
+import { readFileSync, existsSync } from "node:fs";
+const read = p => readFileSync(p, "utf8");
 
-test("independent freelancers use MyAVSpace and company members use their company", () => {
-  assert.equal(faviconChoice(0, true), "platform");
-  assert.equal(faviconChoice(1, false), "company");
-  assert.equal(faviconChoice(1, true), "company");
+test("browser icons no longer read personal logos", () => {
+  const route = read("src/app/api/account-favicon/route.ts");
+  assert.doesNotMatch(route, /get_my_favicon|personal_favicons/);
+  assert.match(route, /get_org_branding/);
+  assert.match(route, /members\.length === 1/);
+  assert.match(route, /return company\(\)/);
+  assert.equal(existsSync("src/app/profile/PersonalFaviconEditor.tsx"), false);
+  assert.doesNotMatch(read("src/app/profile/page.tsx"), /PersonalFaviconEditor/);
 });
-test("other accounts and ambiguous or failed lookups use personal icons", () => {
-  assert.equal(faviconChoice(0, false), "personal");
-  assert.equal(faviconChoice(2, false), "personal");
-  assert.equal(faviconChoice(1, true, true), "personal");
-});
-test("the fallback person icon contains no initials or user-supplied text", () => {
-  const svg = personIcon();
-  assert.match(svg, /<circle/);
-  assert.doesNotMatch(svg, /<text|script/);
-});
-
-test("personal icon storage is scoped to the signed-in account", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const sql = await readFile(new URL("../../supabase/migrations/20261226080000_personal_favicon.sql", import.meta.url), "utf8");
-  assert.match(sql, /alter table public\.personal_favicons enable row level security/i);
-  assert.match(sql, /revoke all on public\.personal_favicons from public, anon, authenticated, service_role/i);
-  assert.match(sql, /where f\.user_id = auth\.uid\(\)/i);
-  assert.match(sql, /values \(uid, p_width, p_height, p_rgba\)/i);
-  assert.match(sql, /octet_length\(p_rgba\) <> p_width \* p_height \* 4/i);
-  assert.match(sql, /revoke all on function public\.set_my_favicon\(integer, integer, bytea\) from public, anon, authenticated, service_role/i);
+test("personal logo writes are revoked without deleting existing data", () => {
+  const sql = read("supabase/migrations/20261227090000_ui_customization.sql");
+  assert.match(sql, /revoke execute on function public\.set_my_favicon\(integer,integer,bytea\) from authenticated/);
+  assert.doesNotMatch(sql, /drop table.*personal_favicons/i);
 });

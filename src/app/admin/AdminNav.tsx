@@ -35,6 +35,7 @@ export const ADMIN_GROUPS: { title: string; items: Item[] }[] = [
     { label: "Security Center", href: "/admin/security", icon: "shield-check", ok: (_p, s) => s },
     { label: "Integrations", href: "/admin/integrations", icon: "external-link", ok: any("settings", "billing", "communications") },
     { label: "Platform Settings", href: "/admin/settings", icon: "wrench", ok: any("settings") },
+    { label: "Customization", href: "/admin/customization", icon: "wrench", ok: (_p, s) => s },
   ] },
 ];
 
