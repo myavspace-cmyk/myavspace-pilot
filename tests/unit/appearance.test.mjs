@@ -21,7 +21,7 @@ test('system appearance follows the device color preference', () => {
   }
 });
 
-test('browser chrome and launch colors follow appearance while app bars retain brand colors', () => {
+test('browser chrome follows appearance, launch is white and app bars retain brand colors', () => {
   const demo = readFileSync(new URL('../../src/app/demo.css', import.meta.url), 'utf8');
   const header = readFileSync(new URL('../../src/app/account-header.css', import.meta.url), 'utf8');
   assert.ok(demo.includes(`--ld0:${APPEARANCE_BACKGROUNDS.light}`));
@@ -34,7 +34,7 @@ test('browser chrome and launch colors follow appearance while app bars retain b
   assert.doesNotMatch(header, /\.app\[data-brand=(platform|company)\]/);
 });
 
-test('installed app colors: explicit choice only; System adds the dark variant', async () => {
+test('installed app splash is white while system bars follow appearance', async () => {
   const { appearanceManifestColors } = await import('../../src/lib/appearance.ts');
   const { light, dark } = APPEARANCE_BACKGROUNDS;
   assert.deepEqual(appearanceManifestColors('light'), { theme_color: light, background_color: '#FFFFFF' });
