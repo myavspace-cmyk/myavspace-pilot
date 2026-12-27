@@ -6,6 +6,11 @@ export type Appearance = "light" | "dark" | "system";
 export const appearanceFromCookie = (value: string | undefined): Appearance =>
   value === "light" || value === "dark" ? value : "system";
 
+// A manifest has a single color. System mode uses the light launch fallback;
+// the page's media-aware theme-color tags handle the device preference.
+export const appearanceLaunchColor = (value: string | undefined) =>
+  APPEARANCE_BACKGROUNDS[appearanceFromCookie(value) === "dark" ? "dark" : "light"];
+
 export function appearanceViewport(value: string | undefined): Viewport {
   const theme = appearanceFromCookie(value);
   const { light, dark } = APPEARANCE_BACKGROUNDS;
