@@ -50,6 +50,34 @@
 .account-header button:focus-visible,
 .app .tm-bar:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 .app .tmenu .tm-bar { border-radius: 0 !important; }
+/* Platform navigation follows Appearance. */
+.app[data-brand=platform] .top.account-header,
+.app[data-brand=platform] .tmenu .tm-bar {
+  background: var(--bg);
+  color: var(--ink);
+}
+.app[data-brand=platform] .top.account-header { border-bottom: 1px solid var(--line); }
+.app[data-brand=platform] .tmenu .tm-bar { border-top: 1px solid var(--line); }
+/* Company navigation follows Appearance with a tint and border in the
+   company's brand color. Keep uploaded logos on their branded background. */
+.app[data-brand=company] .top.account-header,
+.app[data-brand=company] .tmenu .tm-bar {
+  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) 92%, var(--pri));
+  color: var(--ink);
+}
+.app[data-brand=company] .top.account-header { border-bottom: 2px solid var(--pri); }
+.app[data-brand=company] .tmenu .tm-bar { border-top: 2px solid var(--pri); }
+.app[data-brand=company] .account-header-logo img {
+  background: var(--pri);
+  padding: 3px 8px;
+  border-radius: 4px !important;
+}
+.app[data-brand=platform] .account-header-logo .platform-logo-mark img { filter: brightness(0); }
+html:root[data-app-theme=dark] .app[data-brand=platform] .account-header-logo .platform-logo-mark img { filter: none; }
+@media (prefers-color-scheme: dark) {
+  html:root:not([data-app-theme=light]) .app[data-brand=platform] .account-header-logo .platform-logo-mark img { filter: none; }
+}
 @media (max-width: 760px) {
   .app .top.account-header { min-height: 64px; padding: 6px 16px; }
   .account-header .hamb {
