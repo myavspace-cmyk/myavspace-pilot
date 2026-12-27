@@ -23,7 +23,7 @@ const A = "a0000000-0000-4000-8000-00000000000a", B = "a0000000-0000-4000-8000-0
 const mem = (org_id, name, kind, role = "member") => ({ org_id, role, orgs: { id: org_id, name, kind } });
 // get_org_branding answers with one row (members only, while branding is on in the database); logo_version 3 = a logo.
 const row = (org_id, primary_color, slogan, logo = true) => ok([{ org_id, primary_color, slogan, has_logo: logo, logo_version: logo ? 3 : 0, version: 5 }]);
-const ADMIN = ok([{ role: "super_admin", permissions: ["accounts", "billing", "support", "moderation"] }]);
+const ADMIN = ok([{ role: "super_admin", state: "ok", permissions: ["accounts", "billing", "support", "moderation"] }]);
 
 // A page body that shows the semantic colours next to the brand colour, so the screenshots prove they stay put.
 const body = () => h("div", { className: "card", style: { padding: 16 } },
@@ -44,6 +44,7 @@ const SCENARIOS = {
   "multi-company":       { who: [mem(D, "Test Productions", "production"), mem(E, "Rival", "production", "admin")], active: "/", branding: row(D, "#0e7490", "x") },
   "mavs-admin-area":     { who: [mem(D, "Test Productions", "production")], admin: true, active: "/admin", branding: row(D, "#0e7490", "Sound you can feel") },
   "mavs-admin-elsewhere":{ who: [mem(D, "Test Productions", "production")], admin: true, active: "/", branding: row(D, "#0e7490", "Sound you can feel") },
+  "super-admin-workspace": { who: [], admin: true, freelancer: false, active: "/" },
 };
 
 async function shell(name, hideHomeWatermark = false) {
@@ -52,9 +53,10 @@ async function shell(name, hideHomeWatermark = false) {
   if (s.on !== false) process.env.MAVS_FEATURES = "company_branding"; else delete process.env.MAVS_FEATURES;
   const sb = fakeSupabase({ user: { id: "u1" }, tables: { profiles: ok({ role_title: null }), user_positions: ok(null), notifications: { data: null, count: 2, error: null } },
     rpc: { my_admin: s.admin ? ADMIN : ok([]), my_features_off: ok([]), content_live: ok([]), action_items: ok([]), sees_gear: ok(false), get_org_branding: s.branding ?? ok([]) } });
-  globalThis.__TEST_SESSION__ = { supabase: sb, user: { id: "u1", email: "jordan@example.com" }, profile: { id: "u1", full_name: "Jordan Reyes" }, memberships: s.who, isFreelancer: s.who.length === 0 };
+  const isFreelancer = s.freelancer ?? s.who.length === 0;
+  globalThis.__TEST_SESSION__ = { supabase: sb, user: { id: "u1", email: "jordan@example.com" }, profile: { id: "u1", full_name: "Jordan Reyes" }, memberships: s.who, isFreelancer };
   try {
-    const el = await Shell({ name: "Jordan Reyes", memberships: s.who, isFreelancer: s.who.length === 0, active: s.active, hideHomeWatermark, title: s.active === "/admin" ? "MAVS Admin" : "Home", fx: s.who.length === 0, children: body() });
+    const el = await Shell({ name: "Jordan Reyes", memberships: s.who, isFreelancer, active: s.active, hideHomeWatermark, title: s.active === "/admin" ? "MAVS Admin" : "Home", fx: isFreelancer, children: body() });
     const stream = await renderStream(el);
     await stream.allReady;
     const out = await new Response(stream).text();
@@ -71,11 +73,16 @@ test("switch off: company name remains visible, no branding query", { skip }, as
   assert.doesNotMatch(out, /logo-watermark/);
   assert.ok(!calls.some((c) => c[0] === "rpc" && c[1] === "get_org_branding"), "nothing read while off");
 });
-test("only freelancers see the platform logo", { skip }, async () => {
+test("verified Super Admin without a company sees the platform mark", { skip }, async () => {
+  const { out } = await shell("super-admin-workspace");
+  assert.match(out, /logo-watermark-white/);
+  assert.match(out, /data-brand-kind="platform"/);
+});
+test("freelancers and verified Super Admins in admin see the platform logo", { skip }, async () => {
   for (const n of ["freelancer", "multi-company", "mavs-admin-area"]) {
     const { out, calls } = await shell(n);
     assert.match(out, /data-brand="platform"/, n);
-    if (n === "freelancer") assert.match(out, /logo-watermark-white/);
+    if (n === "freelancer" || n === "mavs-admin-area") assert.match(out, /logo-watermark-white/);
     else assert.doesNotMatch(out, /logo-watermark/);
     assert.doesNotMatch(out, /data-testid="brand-style"/, n);
     assert.ok(!calls.some((c) => c[0] === "rpc" && c[1] === "get_org_branding"), `${n}: no company branding read`);
