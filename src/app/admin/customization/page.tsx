@@ -20,6 +20,7 @@ export default async function Customization({ searchParams }: { searchParams: Pr
     <div className="head"><div><h1>Customization</h1><p className="sub">Manage navigation, logos and phone app settings.</p></div></div>
     <Flash msg={sp.msg} err={sp.err} />
     {error || !row ? <p className="empty">Customization is unavailable. The database update must be applied first.</p> :
-      <CustomizationEditor initial={parseUi(row.settings)} version={row.version} hasLogo={row.logoVersion > 0 && !!(row as { hasLogo?: boolean }).hasLogo} action={saveCustomization} />}
+      <CustomizationEditor initial={parseUi(row.settings)} version={row.version} logoVersion={row.logoVersion}
+        hasLogo={row.logoVersion > 0 && !!(row as { hasLogo?: boolean }).hasLogo} action={saveCustomization} />}
   </Shell>;
 }
