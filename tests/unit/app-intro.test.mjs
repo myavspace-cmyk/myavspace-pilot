@@ -149,3 +149,12 @@ test("the video file ships, is small and is an MP4", () => {
 test("the intro never locks scrolling (if its script failed, the page must still work once the failsafe fades it)", () => {
   assert.doesNotMatch(read("src/app/intro.css").replace(/\/\*[\s\S]*?\*\//g, ""), /overflow/);
 });
+
+test("cover, intro box and video all start on the same first frame, so the launch screen's logo flows into the intro", () => {
+  const c = read("src/app/intro.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(c, /html\[data-intro\]\{--intro-start:url\("data:image\/svg\+xml,/);
+  assert.match(c, /html\[data-intro\]::after\{[^}]*background:#fff var\(--intro-start\) center\/contain no-repeat/);
+  assert.match(c, /\.intro-splash\{[^}]*background:#fff var\(--intro-start\) center\/contain no-repeat/);
+  assert.match(c, /\.intro-splash video\{[^}]*background:transparent/);
+  assert.doesNotMatch(c, /url\(https?:/);   // nothing to download before it shows
+});

@@ -1,5 +1,7 @@
-// App intro: the MyAVSpace logo animation (public/brand/intro/logo-intro.mp4, 5 s, silent) shown once per visit
-// when someone opens the site or the installed app.
+// App intro: the MyAVSpace logo animation (public/brand/intro/logo-intro.mp4, 2.8 s, silent) shown once per visit
+// when someone opens the site or the installed app. The installed app's launch screen already shows the finished
+// logo (it is drawn from the app icon), so the intro opens on that same logo and carries on from it: it grows into
+// place, the dot bounces and a light sweeps across. intro.css shows the same first frame from the first paint.
 //
 // It runs outside React so it starts before the page's JavaScript has loaded and React never has to know about it:
 //  - INTRO_HEAD_SCRIPT (in <head>) decides whether to play and, if so, marks <html data-intro="play">. intro.css then
