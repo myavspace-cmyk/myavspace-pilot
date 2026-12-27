@@ -79,7 +79,8 @@ test("Real Shell + in-house technician: staff dashboard, no schedule in the menu
   const items = nav(h);
   assert.match(h, /data-testid="staff-home"/);
   for (const r of ["/requests", "/crew", "/find", "/billing", "/evaluations", "/warehouse"]) assert.ok(!items.includes(r), `technician menu has no ${r}`);
-  for (const r of ["/", "/notifications", "/profile"]) assert.ok(items.includes(r), `technician menu has ${r}`);
+  for (const r of ["/", "/notifications"]) assert.ok(items.includes(r), `technician menu has ${r}`);
+  assert.ok(!items.includes("/profile")); assert.match(h, /href="\/profile" class="side-user"/);
   noScheduleInMenu(h, "technician");
 });
 test("Real Shell + independent freelancer: freelancer menu (gigs, invoices), no company items", { skip }, async () => {

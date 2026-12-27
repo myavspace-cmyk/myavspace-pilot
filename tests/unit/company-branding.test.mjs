@@ -81,13 +81,13 @@ test("brand CSS: scoped to the company shell, light + dark, only hex values", ()
 // Logo files: see company-branding.media.test.mjs (full validation, shared with the database's org_logo_check).
 test("shell wiring: off = today's header; watermark only on Home; per request, nothing stored in the browser", () => {
   const sh = readFileSync("src/app/Shell.tsx", "utf8"), br = readFileSync("src/app/Brand.tsx", "utf8");
-  assert.match(sh, /featureOn\("company_branding"\) \? await loadBrand\(sb, memberships, inAdmin\) : null/);
-  assert.match(sh, /<BrandLogo brand=\{brand \?\? PLATFORM\} where="side" \/>/);
-  // Top bar (#120): one centered session logo; its colors come from the shared tokens, which brandCss overrides per company.
-  assert.match(sh, /<header className="top account-header">\s*<HeaderLogo companyLogoUrl=\{headerCompanyLogo\} darkInk=\{headerDarkInk\}/);
-  assert.match(sh, /const headerCompanyLogo = brand\?\.kind === "company" \? brand\.logoUrl : null/);
-  assert.doesNotMatch(sh, /where="top"|<BrandMark|--account-header-/, "no second top logo and no header color variables");
-  assert.match(sh, /<div className="app" data-brand=\{brand\?\.kind\} data-brand-org=\{brand\?\.orgId \?\? undefined\}>/, "no inline colors on the app shell");
+  assert.match(sh, /featureOn\("company_branding"\) \? await loadBrand\(sb, memberships, inAdmin\) : resolveBrand/);
+  assert.match(sh, /<BrandLogo brand=\{brand\} where="side" showPlatformLogo=\{showPlatformLogo\}/);
+  assert.match(sh, /const showPlatformLogo = !inAdmin && isFreelancer && memberships.length === 0/);
+  assert.match(sh, /<header className="top account-header">\s*<HeaderLogo companyLogoUrl=\{headerCompanyLogo\}/);
+  assert.match(sh, /const headerCompanyLogo = brand\?\.kind === "company" \? brand.logoUrl : null/);
+  assert.doesNotMatch(sh, /where="top"|<BrandMark|--account-header-/, "one centered header logo");
+  assert.match(sh, /style=\{\{/);
   assert.match(sh, /\{brand\?\.kind === "company" && brand\.primary && <style data-testid="brand-style"/);
   assert.equal((sh.match(/data-testid="watermark"/g) || []).length, 1);
   // Home keeps the watermark unless the page opts out (#121): only the independent freelancer dashboard does.

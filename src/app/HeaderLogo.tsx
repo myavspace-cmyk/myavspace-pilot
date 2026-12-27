@@ -1,21 +1,22 @@
 "use client";
-
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import PlatformLogo from "./PlatformLogo";
 
-export default function HeaderLogo({ companyLogoUrl, darkInk = false }: { companyLogoUrl?: string | null; darkInk?: boolean }) {
+export default function HeaderLogo({ companyLogoUrl, darkInk = false, showPlatformLogo = false, platformLogoUrl, fallbackName }: {
+  companyLogoUrl?: string | null; darkInk?: boolean; showPlatformLogo?: boolean; platformLogoUrl?: string | null; fallbackName: string;
+}) {
   const pathname = usePathname();
   const [failed, setFailed] = useState(false);
-  useEffect(() => { setFailed(false); }, [pathname, companyLogoUrl]);
-
+  useEffect(() => { setFailed(false); }, [pathname, companyLogoUrl, platformLogoUrl]);
+  const src = showPlatformLogo ? platformLogoUrl : companyLogoUrl;
   return (
     <Link href="/" className="account-header-logo" aria-label="Go to dashboard">
-      {companyLogoUrl && !failed ? (
-        // eslint-disable-next-line @next/next/no-img-element -- checked company logo route
-        <img src={companyLogoUrl} alt="Company logo" onError={() => setFailed(true)} />
-      ) : <PlatformLogo darkInk={darkInk} />}
+      {src && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element -- checked logo route
+        <img className={showPlatformLogo ? "custom-platform-header" : undefined} src={src} alt={showPlatformLogo ? "MyAVSpace" : "Company logo"} onError={() => setFailed(true)} />
+      ) : showPlatformLogo ? <PlatformLogo darkInk={darkInk} /> : <span className="header-brand-name">{fallbackName}</span>}
     </Link>
   );
 }

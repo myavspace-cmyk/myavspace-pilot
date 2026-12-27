@@ -1,6 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import PwaInstall from "./PwaInstall";
 import { useEffect, useState } from "react";
 
 export type MItem = { href: string; label: string; icon: string };
@@ -8,13 +9,13 @@ const Ico = ({ html }: { html: string }) => <svg viewBox="0 0 24 24" aria-hidden
 
 // Phone menu: hamburger opens a right-side drawer (menu + Sign out). The work shortcuts live in a collapsible bar at the bottom
 // of the screen instead of the drawer. Only one of the two is open at a time.
-export default function MobileMenu({ active, top, group, rest, name, role, avatar, barLabel, logo }: {
-  active: string; top: MItem[]; group: MItem[]; rest: MItem[]; name: string; role: string; avatar: React.ReactNode; barLabel: string; logo?: ReactNode;
+export default function MobileMenu({ active, bottom, rest, name, role, avatar, barLabel, logo }: {
+  active: string; bottom: MItem[]; rest: MItem[]; name: string; role: string; avatar: React.ReactNode; barLabel: string; logo?: ReactNode;
 }) {
   const [menu, setMenu] = useState<"drawer" | "bar" | null>(null);
   const open = menu === "drawer";
   const setOpen = (v: boolean) => setMenu(v ? "drawer" : null);
-  const hasBar = group.length > 1;
+  const hasBar = bottom.length > 0;
   useEffect(() => { document.body.classList.toggle("has-tm", hasBar); return () => document.body.classList.remove("has-tm"); }, [hasBar]);
   useEffect(() => {
     document.body.classList.toggle("dr-open", open);
@@ -40,17 +41,15 @@ export default function MobileMenu({ active, top, group, rest, name, role, avata
           <div className="dr-h">{logo ?? <div className="logo"><i></i>MyAVSpace</div>}
             <button type="button" className="dr-x" aria-label="Close menu" onClick={() => setOpen(false)} data-testid="drawer-close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
           <div className="dr-nav">
-            {top.map(link)}
-            {group.length === 1 && link(group[0])}
-            <div className="nav-sep" role="presentation" />
             {rest.map(link)}
           </div>
-          <div className="dr-user">{avatar}<div style={{ minWidth: 0, flex: 1 }}><b>{name}</b><span>{role}</span></div>
+          <div className="drawer-install"><PwaInstall /></div>
+          <div className="dr-user"><Link href="/profile" className="drawer-profile" onClick={() => setMenu(null)} aria-label={`Open profile for ${name}`}>{avatar}<div style={{ minWidth: 0, flex: 1 }}><b>{name}</b><span>{role}</span></div></Link>
             <form action="/auth/signout" method="post"><button className="btn sm" data-testid="drawer-signout">Sign out</button></form></div>
         </div>
         {hasBar && (
           <div className="tmenu" data-testid="tmenu">
-            <div className="tm-row" id="tm-row" style={{ ["--n" as string]: group.length }} hidden={menu !== "bar"} role="group" aria-label={barLabel} data-testid="tm-row">{group.map(link)}</div>
+            <div className="tm-row" id="tm-row" style={{ ["--n" as string]: bottom.length }} hidden={menu !== "bar"} role="group" aria-label={barLabel} data-testid="tm-row">{bottom.map(link)}</div>
             <button type="button" className="tm-bar" aria-expanded={menu === "bar"} aria-controls="tm-row" onClick={() => setMenu(menu === "bar" ? null : "bar")} data-testid="tm-bar">
               {barLabel}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
             </button>

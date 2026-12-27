@@ -64,16 +64,19 @@ async function shell(name, hideHomeWatermark = false) {
   } finally { if (prev === undefined) delete process.env.MAVS_FEATURES; else process.env.MAVS_FEATURES = prev; }
 }
 
-test("switch off: today's MyAVSpace header, no branding query", { skip }, async () => {
+test("switch off: company name remains visible, no branding query", { skip }, async () => {
   const { out, calls } = await shell("flag-off");
-  assert.doesNotMatch(out, /data-brand=/);
-  assert.match(out, /src="\/brand\/logo-watermark-dark\.png" alt="MyAVSpace"/);
+  assert.match(out, /data-brand="company"/);
+  assert.match(out, /header-brand-name">Test Productions/);
+  assert.doesNotMatch(out, /logo-watermark/);
   assert.ok(!calls.some((c) => c[0] === "rpc" && c[1] === "get_org_branding"), "nothing read while off");
 });
-test("freelancer, several companies and the MAVS Admin area keep MyAVSpace branding", { skip }, async () => {
+test("only freelancers see the platform logo", { skip }, async () => {
   for (const n of ["freelancer", "multi-company", "mavs-admin-area"]) {
     const { out, calls } = await shell(n);
     assert.match(out, /data-brand="platform"/, n);
+    if (n === "freelancer") assert.match(out, /logo-watermark-white/);
+    else assert.doesNotMatch(out, /logo-watermark/);
     assert.doesNotMatch(out, /data-testid="brand-style"/, n);
     assert.ok(!calls.some((c) => c[0] === "rpc" && c[1] === "get_org_branding"), `${n}: no company branding read`);
   }
@@ -93,8 +96,9 @@ test("a MAVS administrator outside the admin area sees their own company's brand
   const { out } = await shell("mavs-admin-elsewhere");
   assert.match(out, /data-brand="company"/);
 });
-test("no logo: MyAVSpace mark; no settings: company name in MyAVSpace colours", { skip }, async () => {
-  assert.match((await shell("labor-no-logo")).out, /platform-logo-mark/);
+test("companies without a logo show their company name", { skip }, async () => {
+  const labor = (await shell("labor-no-logo")).out;
+  assert.match(labor, /Test Labor/); assert.doesNotMatch(labor, /logo-watermark/);
   const r = await shell("company-no-settings");
   assert.match(r.out, /data-brand="company"/); assert.match(r.out, /Rival/); assert.doesNotMatch(r.out, /data-testid="brand-style"/);
 });
