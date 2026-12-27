@@ -8,6 +8,7 @@ import CustomizationEditor from "./CustomizationEditor";
 import { saveCustomization, savePlatformLogo } from "./actions";
 import PlatformLogoEditor from "./PlatformLogoEditor";
 import { parsePlatformLogoAssets } from "@/lib/platform-logo-assets";
+import "./customization.css";
 
 export const dynamic = "force-dynamic";
 export default async function Customization({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
