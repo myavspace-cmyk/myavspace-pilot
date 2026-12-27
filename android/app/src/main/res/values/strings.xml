@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MyAVSpace</string>
+    <!-- The only site this app opens. Change here (and in assetlinks) if the production domain changes. -->
+    <string name="app_origin" translatable="false">https://myavspace-pilot.vercel.app</string>
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://myavspace-pilot.vercel.app\"}}]</string>
+</resources>
