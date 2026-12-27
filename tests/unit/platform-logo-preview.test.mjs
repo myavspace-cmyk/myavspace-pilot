@@ -29,3 +29,12 @@ test("dark sidebar uses its own asset for explicit and system dark themes", asyn
   assert.match(css, /\[data-app-theme=dark\] \.platform-logo-dark/);
   assert.match(css, /prefers-color-scheme: dark/);
 });
+
+test("header upload guidance uses the 275 by 150 standard and a proportional preview", async () => {
+  const editor = await read("src/app/admin/customization/PlatformLogoEditor.tsx");
+  const assets = await read("src/lib/platform-logo-assets.ts");
+  assert.match(assets, /HEADER_LOGO_SIZE = \{ width: 275, height: 150 \}/);
+  assert.match(editor, /HEADER_LOGO_SIZE\.width} × \$\{HEADER_LOGO_SIZE\.height}/);
+  assert.match(editor, /kind === "header" \? HEADER_LOGO_SIZE\.width \* 0\.4 : 220/);
+  assert.match(editor, /kind === "header" \? HEADER_LOGO_SIZE\.height \* 0\.4 : 76/);
+});
