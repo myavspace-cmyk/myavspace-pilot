@@ -90,7 +90,14 @@ test("shell wiring: off = today's header; watermark only on Home; per request, n
   assert.match(sh, /<div className="app" data-brand=\{brand\?\.kind\} data-brand-org=\{brand\?\.orgId \?\? undefined\}>/, "no inline colors on the app shell");
   assert.match(sh, /\{brand\?\.kind === "company" && brand\.primary && <style data-testid="brand-style"/);
   assert.equal((sh.match(/data-testid="watermark"/g) || []).length, 1);
-  assert.match(sh, /\{active === "\/" && <div className="wm-anchor"><span className="wm"/);
+  // Home keeps the watermark unless the page opts out (#121): only the independent freelancer dashboard does.
+  assert.match(sh, /\{active === "\/" && !hideHomeWatermark && <div className="wm-anchor"><span className="wm"/);
+  assert.match(sh, /hideHomeWatermark\?: boolean;/, "opt-out is optional, so every other page keeps the watermark");
+  const home = readFileSync("src/app/page.tsx", "utf8");
+  assert.equal((home.match(/hideHomeWatermark/g) || []).length, 1, "exactly one Home view hides it");
+  const at = home.indexOf("if (showFreelancerHome(s)) {");
+  assert.ok(at >= 0, "freelancer dashboard branch exists");
+  assert.match(home.slice(at).match(/<Shell\b[^>]*>/)[0], /^<Shell hideHomeWatermark /, "it is the freelancer dashboard's Shell");
   assert.match(sh, /sb\.rpc\("get_org_branding", \{ p_org: first\.orgId \}\)/, "branding through the checked database function");
   assert.match(sh, /if \(!row \|\| row\.org_id !== first\.orgId\) return first;/, "only this company's row");
   assert.match(sh, /row\.has_logo === true \? logoPath\(first\.orgId, row\.logo_version\) : null/, "logo from this app's route");

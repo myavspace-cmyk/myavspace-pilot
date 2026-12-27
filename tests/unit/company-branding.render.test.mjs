@@ -46,7 +46,7 @@ const SCENARIOS = {
   "mavs-admin-elsewhere":{ who: [mem(D, "Test Productions", "production")], admin: true, active: "/", branding: row(D, "#0e7490", "Sound you can feel") },
 };
 
-async function shell(name) {
+async function shell(name, hideHomeWatermark = false) {
   const s = SCENARIOS[name];
   const prev = process.env.MAVS_FEATURES;
   if (s.on !== false) process.env.MAVS_FEATURES = "company_branding"; else delete process.env.MAVS_FEATURES;
@@ -54,7 +54,7 @@ async function shell(name) {
     rpc: { my_admin: s.admin ? ADMIN : ok([]), my_features_off: ok([]), content_live: ok([]), action_items: ok([]), sees_gear: ok(false), get_org_branding: s.branding ?? ok([]) } });
   globalThis.__TEST_SESSION__ = { supabase: sb, user: { id: "u1", email: "jordan@example.com" }, profile: { id: "u1", full_name: "Jordan Reyes" }, memberships: s.who, isFreelancer: s.who.length === 0 };
   try {
-    const el = await Shell({ name: "Jordan Reyes", memberships: s.who, isFreelancer: s.who.length === 0, active: s.active, title: s.active === "/admin" ? "MAVS Admin" : "Home", fx: s.who.length === 0, children: body() });
+    const el = await Shell({ name: "Jordan Reyes", memberships: s.who, isFreelancer: s.who.length === 0, active: s.active, hideHomeWatermark, title: s.active === "/admin" ? "MAVS Admin" : "Home", fx: s.who.length === 0, children: body() });
     const stream = await renderStream(el);
     await stream.allReady;
     const out = await new Response(stream).text();
@@ -98,7 +98,7 @@ test("no logo: monogram; no settings: company name in MyAVSpace colours", { skip
   const r = await shell("company-no-settings");
   assert.match(r.out, /data-brand="company"/); assert.match(r.out, /Rival/); assert.doesNotMatch(r.out, /data-testid="brand-style"/);
 });
-test("watermark only on Home, in every account", { skip }, async () => {
+test("watermark is limited to Home by default", { skip }, async () => {
   for (const n of Object.keys(SCENARIOS)) {
     const { out } = await shell(n);
     assert.equal((out.match(/data-testid="watermark"/g) || []).length, SCENARIOS[n].active === "/" ? 1 : 0, n);
@@ -106,4 +106,12 @@ test("watermark only on Home, in every account", { skip }, async () => {
 });
 test("render every scenario (CI prints them for the screenshots)", { skip }, async () => {
   for (const n of Object.keys(SCENARIOS)) await shell(n);
+});
+
+test("freelancer dashboards can hide the decorative watermark", { skip }, async () => {
+  for (const n of ["freelancer"]) {
+    const { out } = await shell(n, true);
+    assert.doesNotMatch(out, /data-testid="watermark"/, n);
+  }
+  assert.match((await shell("production-admin")).out, /data-testid="watermark"/);
 });
