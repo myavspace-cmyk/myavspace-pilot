@@ -21,26 +21,26 @@ test('system appearance follows the device color preference', () => {
   }
 });
 
-test('browser chrome and launch colors follow appearance while app bars retain brand colors', () => {
+test('browser chrome follows appearance, launch is white and app bars retain brand colors', () => {
   const demo = readFileSync(new URL('../../src/app/demo.css', import.meta.url), 'utf8');
   const header = readFileSync(new URL('../../src/app/account-header.css', import.meta.url), 'utf8');
   assert.ok(demo.includes(`--ld0:${APPEARANCE_BACKGROUNDS.light}`));
   assert.ok(demo.includes(`--ld0:${APPEARANCE_BACKGROUNDS.dark}`));
-  assert.equal(appearanceLaunchColor('light'), APPEARANCE_BACKGROUNDS.light);
-  assert.equal(appearanceLaunchColor('dark'), APPEARANCE_BACKGROUNDS.dark);
-  assert.equal(appearanceLaunchColor('system'), APPEARANCE_BACKGROUNDS.light);
+  assert.equal(appearanceLaunchColor('light'), '#FFFFFF');
+  assert.equal(appearanceLaunchColor('dark'), '#FFFFFF');
+  assert.equal(appearanceLaunchColor('system'), '#FFFFFF');
   assert.match(header, /\.app \.top\.account-header\s*\{[^}]*background: var\(--pri\);\s*color: var\(--onpri\)/);
   assert.match(demo, /\.tm-bar\{[^}]*background:var\(--pri\);color:var\(--onpri\)/);
   assert.doesNotMatch(header, /\.app\[data-brand=(platform|company)\]/);
 });
 
-test('installed app colors: explicit choice only; System adds the dark variant', async () => {
+test('installed app splash is white while system bars follow appearance', async () => {
   const { appearanceManifestColors } = await import('../../src/lib/appearance.ts');
   const { light, dark } = APPEARANCE_BACKGROUNDS;
-  assert.deepEqual(appearanceManifestColors('light'), { theme_color: light, background_color: light });
-  assert.deepEqual(appearanceManifestColors('dark'), { theme_color: dark, background_color: dark });
+  assert.deepEqual(appearanceManifestColors('light'), { theme_color: light, background_color: '#FFFFFF' });
+  assert.deepEqual(appearanceManifestColors('dark'), { theme_color: dark, background_color: '#FFFFFF' });
   for (const v of [undefined, 'system', 'bogus']) {
-    assert.deepEqual(appearanceManifestColors(v), { theme_color: light, background_color: light, color_scheme_dark: { theme_color: dark, background_color: dark } });
+    assert.deepEqual(appearanceManifestColors(v), { theme_color: light, background_color: '#FFFFFF', color_scheme_dark: { theme_color: dark, background_color: '#FFFFFF' } });
   }
   const route = readFileSync(new URL('../../src/app/manifest.webmanifest/route.ts', import.meta.url), 'utf8');
   assert.match(route, /const colors = appearanceManifestColors\(\(await cookies\(\)\)\.get\("theme"\)\?\.value\);/);
@@ -84,7 +84,8 @@ test('system bars are synced live without touching the brand header or bottom me
 test('draft Android wrapper keeps system bars on the appearance colors, not the brand purple', () => {
   const twa = JSON.parse(readFileSync(new URL('../../native/android-twa/twa-manifest.json', import.meta.url), 'utf8'));
   const { light, dark } = APPEARANCE_BACKGROUNDS;
-  for (const k of ['themeColor', 'backgroundColor', 'navigationColor', 'navigationDividerColor']) assert.equal(twa[k], light, k);
+  for (const k of ['themeColor', 'navigationColor', 'navigationDividerColor']) assert.equal(twa[k], light, k);
+  assert.equal(twa.backgroundColor, '#FFFFFF', 'pure white launch background');
   for (const k of ['themeColorDark', 'navigationColorDark', 'navigationDividerColorDark']) assert.equal(twa[k], dark, k);
   assert.match(twa._comment, /DRAFT/);
 });

@@ -7,9 +7,10 @@ Appearance colors: light `#f4f4f6` (dark icons), dark `#0a090f` (light icons).
 ## What the web app does
 - **Server rendering:** `theme-color` tags for the saved choice. In System mode there is one tag per `prefers-color-scheme`, plus a light fallback.
 - **`SystemBars` (client):** keeps the tags matched to the screen. It updates live after an in-app switch and when the phone changes mode while System is chosen, and recreates dropped tags. A Light or Dark choice always wins over the phone.
+- **Launch background:** the installed app splash uses pure white (`#FFFFFF`) in all appearance modes. System bar colors still follow appearance.
 - **Manifest:** `<link rel="manifest" crossorigin="use-credentials">`.
   - Without that attribute, browsers send no cookies with the manifest request. The `theme` cookie never reached the manifest route, so every installed app got the System colors. This was verified in headless Chrome (below).
-  - Light or Dark get only that choice's colors. System gets light base colors plus `color_scheme_dark` with the dark ones.
+  - Light or Dark get that choice's system bar colors. System gets light base colors plus `color_scheme_dark` with the dark system bar color. The splash remains white.
 - **iPhone:** `apple-mobile-web-app-status-bar-style: default`, a solid bar.
 - **Safe areas:** unchanged. No `viewport-fit=cover`, no `black-translucent`, and the bottom menu keeps its `env(safe-area-inset-bottom)` padding.
 
