@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import {
   APPLY_WINDOW_MS, EARLY_CAPTURE_SCRIPT, TWA_HELLO, appearanceIntentUrl, appearanceMessage, bridgeMode,
-  connectAppearanceBridge, parseAppearanceMessage, relaunchPath,
+  connectAppearanceBridge, parseAppearanceMessage, parsePendingMessage, relaunchPath,
 } from '../../src/lib/twa-bridge.ts';
 
 const ORIGIN = 'https://myavspace-pilot.vercel.app';
@@ -131,6 +131,33 @@ test('after a Settings save the page opens the app link once; never without the 
   }
 });
 
+test('fallback: the app says the bars do not match yet, so the page offers an apply link (both report orders)', async () => {
+  assert.equal(parsePendingMessage('mavs-appearance-pending/1 dark'), 'dark');
+  for (const bad of ['mavs-appearance-pending/1 Dark', 'mavs-appearance-pending/2 dark', 'mavs-appearance-pending/1 dark /', 'mavs-appearance-pending/1', 7]) {
+    assert.equal(parsePendingMessage(bad), null, String(bad));
+  }
+  const win = fakeWindow({ activation: false }), doc = fakeDocument();   // the automatic link was not possible
+  let choice = 'light';
+  const seen = [];
+  const bridge = connectAppearanceBridge(win, doc, () => choice, Date.now, (link) => seen.push(link));
+  const { port1: app, port2: page } = new MessageChannel();
+  const wait = () => new Promise((r) => setTimeout(r, 20));
+  win.emit({ origin: ORIGIN, data: TWA_HELLO, ports: [page] });
+  assert.equal(await next(app), 'mavs-appearance/1 light /settings');
+  doc.submit('prefs-appearance'); choice = 'dark'; bridge.report();
+  assert.equal(await next(app), 'mavs-appearance/1 dark /settings', 'the report reaches the app');
+  assert.deepEqual(win.location.assigned, [], 'no automatic link without activation');
+  app.postMessage('mavs-appearance-pending/1 light'); await wait();       // stale: the page shows Dark now
+  assert.deepEqual(seen.filter(Boolean), [], 'a pending message for another mode is ignored');
+  app.postMessage('mavs-appearance-pending/1 dark'); await wait();
+  assert.equal(seen.at(-1), 'intent://appearance?mode=dark&path=%2Fsettings#Intent;scheme=myavspace-app;package=com.myavspace.app;end');
+  choice = 'system'; bridge.report(); await next(app);
+  assert.equal(seen.at(-1), null, 'another switch clears the old apply link');
+  bridge.dispose();
+  assert.equal(seen.at(-1), null, 'closing the bridge clears it too');
+  app.close(); page.close();
+});
+
 test('outside the Android app the bridge stays silent', () => {
   const win = fakeWindow();
   const bridge = connectAppearanceBridge(win, fakeDocument(), () => 'dark');
@@ -146,7 +173,9 @@ test('wiring: early capture runs before React with the CSP nonce; SystemBars han
   assert.match(layout, /<script nonce=\{nonce\} suppressHydrationWarning dangerouslySetInnerHTML=\{\{ __html: EARLY_CAPTURE_SCRIPT \}\} \/>/);
   assert.ok(layout.indexOf('EARLY_CAPTURE_SCRIPT }}') < layout.indexOf('<body>'), 'in <head>, before the app');
   assert.match(layout, /\/'nonce-\(\[\^'\]\+\)'\/\.exec\(h\.get\("content-security-policy"\)/);
-  assert.match(comp, /const bridge = connectAppearanceBridge\(window, document, choice\);/);
+  assert.match(comp, /const bridge = connectAppearanceBridge\(window, document, choice, Date\.now, setApplyLink\);/);
+  assert.match(comp, /<a className="btn pri" href=\{applyLink\}/, 'fallback is a plain link the person taps');
+  assert.match(comp, /env\(safe-area-inset-bottom\)/, 'fallback stays clear of the bottom menu and navigation area');
   assert.match(comp, /switched\.observe\(document\.documentElement, \{ attributes: true, attributeFilter: \["data-app-theme"\] \}\);/);
   assert.match(comp, /bridge\.dispose\(\);/);
   assert.match(settings, /id="prefs-appearance"/, 'the Settings form the bridge watches');
@@ -173,7 +202,10 @@ test('Android prototype: no background starts, no relaunch from messages, no lin
   assert.doesNotMatch(launcher, /finish\(\)/, 'launcher waits for Chrome; TwaController closes it');
   assert.match(launcher, /launch\(this, "\/"\)/, 'home screen always opens the start page');
   assert.match(link, /parseLink\(data\.getQueryParameter\("mode"\), data\.getQueryParameter\("path"\)\)/);
-  assert.match(link, /needsRelaunch\(twa\.savedMode\(\), request\.mode\)\) \{ finish\(\); return; \}/);
+  assert.match(link, /if \(request == null \|\| !twa\.applyFromLink\(request\.mode\)\) \{ finish\(\); return; \}/, 'link decides by the applied scheme');
+  assert.doesNotMatch(link + ctrl, /savedMode\(\)|needsRelaunch/, 'no decision compares against the saved mode');
+  assert.match(ctrl, /from\.startActivity\(intent\);\s*state\.onLaunched\(mode\);/, 'applied scheme recorded only when Chrome is started');
+  assert.match(onPost, /session\.postMessage\(AppearancePolicy\.pendingMessage\(request\.mode\), null\)/, 'mismatch is reported back to the page');
   assert.match(ctrl, /private final Runnable timeout = this::connectTimedOut;/);
   assert.doesNotMatch(ctrl.replace('private final Runnable timeout = this::connectTimedOut;', ''), /this::connectTimedOut/, 'timeout cancellable');
   assert.doesNotMatch(ctrl, /--pri|7a12c9|9333ea|8208c9/i, 'brand colors stay on the page header and bottom menu');

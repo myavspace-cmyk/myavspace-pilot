@@ -9,6 +9,11 @@
 //   2. Right after the person saves a theme in Settings (while their tap still counts as user activation), the page
 //      opens the app's appearance link. Chrome is in front, so Android lets it start the app, which then reopens the
 //      Trusted Web Activity with the new colors from a foreground activity.
+//   3. If the bars still don't match (Chrome blocked the link, or the save took too long), the app says so:
+//        app -> page   "mavs-appearance-pending/1 <mode>"
+//      and the page shows an "Apply to navigation bar" button, a plain link to the same appearance link. Tapping it is
+//      a fresh user action, so Chrome lets it open the app. The app decides by the scheme the running TWA was started
+//      with, not the saved mode, so the order of the report and the link doesn't matter.
 // The hello can arrive before React hydrates, so an inline script in the root layout (EARLY_CAPTURE_SCRIPT) queues
 // the port, and the bridge takes it over. The app also re-sends the hello until it gets a reply.
 // Only a hello from the page's own origin is answered. Nothing but the mode and a path without query crosses over.
@@ -17,6 +22,7 @@
 
 export const TWA_HELLO = "mavs-appearance-hello/1";
 export const TWA_MESSAGE_PREFIX = "mavs-appearance/1";
+export const TWA_PENDING_PREFIX = "mavs-appearance-pending/1";
 export const TWA_PACKAGE = "com.myavspace.app";          // placeholder package name, see android/README.md
 export const TWA_APPEARANCE_SCHEME = "myavspace-app";
 export const APPEARANCE_FORM_ID = "prefs-appearance";
@@ -54,6 +60,13 @@ export function parseAppearanceMessage(message: unknown): { mode: BridgeMode; pa
   return { mode: mode as BridgeMode, path };
 }
 
+/** The app's "bars don't match yet" message, or null. */
+export function parsePendingMessage(message: unknown): BridgeMode | null {
+  if (typeof message !== "string" || message.length > 60) return null;
+  const parts = message.split(" ");
+  return parts.length === 2 && parts[0] === TWA_PENDING_PREFIX && (MODES as readonly string[]).includes(parts[1]) ? parts[1] as BridgeMode : null;
+}
+
 // Runs before React (inline in the root layout, with the CSP nonce). Queues the app's hello port so a hello that
 // arrives before hydration isn't lost. Same rules as the bridge: own origin, exact text, a port.
 export const EARLY_CAPTURE_SCRIPT =
@@ -70,7 +83,12 @@ type BridgeDocument = Pick<Document, "addEventListener" | "removeEventListener">
 /** How long after a Settings theme save the page may open the app to apply the new bar colors. */
 export const APPLY_WINDOW_MS = 10_000;
 
-export function connectAppearanceBridge(win: BridgeWindow, doc: BridgeDocument | null, currentChoice: () => string | null, now: () => number = Date.now) {
+/**
+ * `onPending` receives the apply link when the app says the bars don't show the current mode yet, and null when that
+ * no longer holds (the mode changed again, or the bridge closed).
+ */
+export function connectAppearanceBridge(win: BridgeWindow, doc: BridgeDocument | null, currentChoice: () => string | null,
+  now: () => number = Date.now, onPending: (link: string | null) => void = () => {}) {
   let port: MessagePort | null = null;
   let sent: string | null = null;
   let savedAt = -Infinity;
@@ -82,6 +100,7 @@ export function connectAppearanceBridge(win: BridgeWindow, doc: BridgeDocument |
     if (!force && mode === sent) return;
     const changed = sent !== null && mode !== sent;
     sent = mode;
+    if (changed) onPending(null);       // an older "pending" no longer applies
     port.postMessage(m);
     // A switch the person just saved in Settings: open the app so it can reopen Chrome with the new colors.
     // Only while their tap still counts as user activation (Chrome requires it to open an app from a link).
@@ -95,7 +114,12 @@ export function connectAppearanceBridge(win: BridgeWindow, doc: BridgeDocument |
     if (port === p) return;
     port = p;
     sent = null;                       // a new channel (launch or relaunch) gets the current mode once
-    p.onmessage = (e: MessageEvent) => { if (e.data === TWA_HELLO) send(true); };   // a repeated hello on the port
+    p.onmessage = (e: MessageEvent) => {
+      if (e.data === TWA_HELLO) { send(true); return; }   // a repeated hello on the port
+      const pending = parsePendingMessage(e.data);
+      // Only for the mode this page shows now; a stale one (from before another switch) is ignored.
+      if (pending && pending === sent) onPending(appearanceIntentUrl(pending, win.location.pathname));
+    };
     send(true);
   };
   const onMessage = (event: MessageEvent) => {
@@ -117,6 +141,7 @@ export function connectAppearanceBridge(win: BridgeWindow, doc: BridgeDocument |
       doc?.removeEventListener("submit", onSubmit, true);
       if (port) port.onmessage = null;
       port = null;
+      onPending(null);
     },
   };
 }

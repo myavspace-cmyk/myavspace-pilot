@@ -1,7 +1,6 @@
 package com.myavspace.app;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -55,13 +54,9 @@ public class AppearancePolicyTest {
     }
 
     @Test
-    public void relaunchOnlyOnChange() {
-        for (AppearancePolicy.Mode saved : AppearancePolicy.Mode.values()) {
-            for (AppearancePolicy.Mode requested : AppearancePolicy.Mode.values()) {
-                assertEquals(saved != requested, AppearancePolicy.needsRelaunch(saved, requested));
-            }
-            assertFalse(AppearancePolicy.needsRelaunch(saved, null));
-        }
+    public void pendingMessage() {
+        assertEquals("mavs-appearance-pending/1 dark", AppearancePolicy.pendingMessage(AppearancePolicy.Mode.DARK));
+        assertEquals("mavs-appearance-pending/1 system", AppearancePolicy.pendingMessage(AppearancePolicy.Mode.SYSTEM));
     }
 
     @Test

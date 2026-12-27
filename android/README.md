@@ -14,6 +14,8 @@ The installed web app (WebAPK) takes the navigation-bar color from the manifest 
 2. **In-app switch.**
    - **Mode sync:** the page keeps the app's saved mode in step over the TWA postMessage channel (Chrome 115+), protocol version 1 in `src/lib/twa-bridge.ts`. That alone fixes the colors from the **next launch**.
    - **Applying now:** right after you save a theme in Settings, while your tap still counts as user activation, the page opens `myavspace-app://appearance?mode=…&path=…`. Chrome is in front, so Android lets it start `AppearanceActivity`. That activity is visible, saves the mode and reopens the TWA on the same page with the new colors.
+   - **Saved versus applied:** the app keeps two values (`AppearanceState.java`): the **saved** mode (your choice) and the **applied** scheme (the one the running TWA was started with, recorded only when the app starts Chrome). The page sends its report just before opening the link, so the report usually arrives first and has already saved the new mode. The reopen decision therefore compares with the applied scheme, never the saved mode. Either order reopens exactly once, and repeats do nothing.
+   - **Fallback when Chrome blocks the link** (or the save outlasted the ~5 s activation window): whenever the page reports a mode the running TWA doesn't show, the app replies `mavs-appearance-pending/1 <mode>`. The page then shows an **Apply to navigation bar** button above the bottom menu, a plain link to the same appearance link, and tapping it is a fresh user action. The page ignores a pending message for a mode it no longer shows, and clears the button on the next switch. If nothing is tapped, the colors apply on the next launch.
 3. **System.** The TWA is launched with `COLOR_SCHEME_SYSTEM`, so Chrome picks the light or dark params as the phone changes mode. The page sends nothing for phone changes.
 4. **Brand untouched.** The header and bottom menu are page content and keep MyAVSpace purple and company colors.
 
@@ -70,9 +72,11 @@ The installed web app (WebAPK) takes the navigation-bar color from the manifest 
 ## Verification status
 
 ### Simulated (done here, without the Android SDK or a device)
-- **Java logic** (`AppearancePolicy`, `Handshake`):
+- **Java logic** (`AppearancePolicy`, `Handshake`, `AppearanceState`):
   - compiled with `-Xlint:all -Werror`;
-  - 14 JUnit tests pass, via a minimal JUnit stand-in: shared vectors, query stripping, protected paths, app-link parsing, event ordering both ways, failed verification, hello retries and their limit.
+  - 19 JUnit tests pass, via a minimal JUnit stand-in: shared vectors, query stripping, protected paths, app-link parsing, handshake ordering both ways, failed verification, hello retries and their limit;
+  - **report-before-link and link-before-report** both reopen exactly once; a blocked link keeps the page's "pending"; an unknown applied scheme reopens.
+  - Negative control: restoring the original saved-mode comparison fails these tests.
 - **Android glue** (`TwaController`, `LauncherActivity`, `AppearanceActivity`, `MavsApplication`): compiled with `-Xlint:all -Werror` against stand-ins of the Android and AndroidX classes, written from the official reference signatures. This catches Java errors, not real-SDK differences.
 - **TypeScript unit tests:**
   - shared vectors;
@@ -80,6 +84,7 @@ The installed web app (WebAPK) takes the navigation-bar color from the manifest 
   - port takeover after late hydration;
   - repeated hello;
   - the app link only after a Settings save, within the time window and with activation;
+  - the pending fallback (stale messages ignored, cleared on the next switch and on close);
   - static checks: no background starts, no relaunch from messages, a cancellable timeout, no link capture.
 - **Headless Chrome (real browser):**
   - a hello before hydration is answered;
@@ -87,6 +92,7 @@ The installed web app (WebAPK) takes the navigation-bar color from the manifest 
   - after a real click and a 1.5 s save, the app link opens;
   - without a tap, there's no link;
   - after a real click and a 6 s save, activation has expired and there's no link;
+  - the app's pending message for the current mode offers the apply link, a stale one doesn't, and the next switch clears it;
   - a cross-origin frame is ignored.
 
 ### Device verification (none done yet)
@@ -104,6 +110,7 @@ The installed web app (WebAPK) takes the navigation-bar color from the manifest 
    - Each save should reopen the same page with matching bars, and **no Android prompt** to open the app.
    - No loop.
    - Check logcat for "Background activity launch blocked": there should be none.
+   - Fallback: make the automatic link fail (save on a slow connection so it takes over 5 s). The **Apply to navigation bar** button should appear above the bottom menu; tapping it should reopen with matching bars, and the button shouldn't come back.
 6. **Slow network:** use throttling or a weak signal. The mode should still sync (bars correct after the next launch at the latest).
 7. **Sign-in safety:** switch the theme while on `/reset-password` or an `/auth/…` page. The app should reopen the start page, not the link.
 8. **Brand and safe areas:** the header and bottom menu stay purple, or the company color, in every mode, and the bottom menu stays clear of the navigation bar.

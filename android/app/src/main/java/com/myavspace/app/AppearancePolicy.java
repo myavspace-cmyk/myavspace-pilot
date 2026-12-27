@@ -6,13 +6,16 @@ import java.util.regex.Pattern;
  * Appearance rules for the MyAVSpace Android app. Plain Java with no Android imports, so it is unit-tested on any JVM.
  *
  * Protocol version 1, shared with src/lib/twa-bridge.ts and tests/fixtures/twa-appearance-messages.tsv:
- *   app to page: "mavs-appearance-hello/1"; page to app: "mavs-appearance/1 <light|dark|system> <path>".
+ *   app to page: "mavs-appearance-hello/1", and "mavs-appearance-pending/1 <mode>" when the bars don't match yet;
+ *   page to app: "mavs-appearance/1 <light|dark|system> <path>".
  * Only the mode and a same-origin path without query are accepted. Sign-in, reset, invitation, unsubscribe and API
  * paths are never reopened, so a relaunch can't replay a one-time link or callback.
  */
 public final class AppearancePolicy {
     public static final String HELLO = "mavs-appearance-hello/1";
     public static final String MESSAGE_PREFIX = "mavs-appearance/1";
+    /** App to page: the running TWA's bars don't show this mode yet, so the page may offer an apply button. */
+    public static final String PENDING_PREFIX = "mavs-appearance-pending/1";
 
     /** Appearance backgrounds, same as APPEARANCE_BACKGROUNDS in src/lib/appearance.ts. */
     public static final int LIGHT_BACKGROUND = 0xFFF4F4F6;
@@ -94,9 +97,9 @@ public final class AppearancePolicy {
         }
     }
 
-    /** A relaunch is needed only when the mode actually changed, so repeated links or replies can't loop. */
-    public static boolean needsRelaunch(Mode saved, Mode requested) {
-        return requested != null && saved != requested;
+    /** The app-to-page "pending" message for a mode. */
+    public static String pendingMessage(Mode mode) {
+        return PENDING_PREFIX + " " + mode.wire;
     }
 
     /** URL to open: always the app's own origin and a safe path. */

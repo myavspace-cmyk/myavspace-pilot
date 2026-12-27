@@ -43,6 +43,7 @@ final class TwaController {
     private final SharedPreferences prefs;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Handshake handshake = new Handshake();
+    private final AppearanceState state;
     private CustomTabsSession session;
     private boolean binding;
     private WeakReference<Activity> waiting = new WeakReference<>(null);
@@ -53,14 +54,22 @@ final class TwaController {
         this.app = context.getApplicationContext();
         this.origin = Uri.parse(origin);
         this.prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        this.state = new AppearanceState(AppearancePolicy.savedOrSystem(prefs.getString(KEY_MODE, null)));
     }
 
-    AppearancePolicy.Mode savedMode() {
-        return AppearancePolicy.savedOrSystem(prefs.getString(KEY_MODE, null));
+    private void persist() {
+        prefs.edit().putString(KEY_MODE, state.saved().wire).apply();
     }
 
-    void saveMode(AppearancePolicy.Mode mode) {
-        prefs.edit().putString(KEY_MODE, mode.wire).apply();
+    /**
+     * The appearance link arrived (AppearanceActivity). Saves the mode and returns true if the running TWA was
+     * started with a different scheme, so it must be reopened. Compares with the applied scheme, not the saved one,
+     * so a page report that arrived first can't make this look unchanged.
+     */
+    boolean applyFromLink(AppearancePolicy.Mode mode) {
+        boolean reopen = state.onAppearanceLink(mode);
+        persist();
+        return reopen;
     }
 
     /** Opens the site from a visible activity, which this closes once Chrome has been started. */
@@ -158,7 +167,11 @@ final class TwaController {
             main.post(() -> {
                 handshake.onReply();
                 // Keep the saved mode in step with the page, for the next launch. Never start anything from here.
-                if (AppearancePolicy.needsRelaunch(savedMode(), request.mode)) saveMode(request.mode);
+                boolean mismatch = state.onPageReport(request.mode);
+                persist();
+                // The bars don't show this mode yet (for example Chrome blocked the appearance link): let the page
+                // offer an apply button, which the person can tap.
+                if (mismatch && session != null) session.postMessage(AppearancePolicy.pendingMessage(request.mode), null);
             });
         }
     };
@@ -173,7 +186,7 @@ final class TwaController {
 
     /** Starts the Trusted Web Activity from a visible activity of this app. */
     private void open(Activity from, String path) {
-        AppearancePolicy.Mode mode = savedMode();
+        AppearancePolicy.Mode mode = state.saved();
         Intent intent = new TrustedWebActivityIntentBuilder(Uri.parse(AppearancePolicy.launchUrl(origin.toString(), path)))
                 .setColorScheme(AppearancePolicy.colorScheme(mode))
                 .setDefaultColorSchemeParams(bars(AppearancePolicy.LIGHT_BACKGROUND))
@@ -185,5 +198,6 @@ final class TwaController {
         // physical-device check (android/README.md).
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         from.startActivity(intent);
+        state.onLaunched(mode);
     }
 }
