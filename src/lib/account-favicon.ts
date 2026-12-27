@@ -8,11 +8,7 @@ export function faviconChoice(membershipCount: number, isFreelancer: boolean, lo
   return "personal";
 }
 
-// Generate a small, inert fallback for accounts without an uploaded logo.
-export function initialsIcon(name: string): string {
-  const words = name.match(/[\p{L}\p{N}]+/gu) ?? [];
-  const first = words[0] ?? "", last = words[words.length - 1] ?? "";
-  const initials = (words.length > 1 ? [[...first][0] ?? "", [...last][0] ?? ""] : [...first].slice(0, 2))
-    .join("").toUpperCase().replace(/[^\p{L}\p{N}]/gu, "") || "?";
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#8208c9"/><text x="32" y="42" text-anchor="middle" font-family="Arial,sans-serif" font-size="28" font-weight="bold" fill="white">' + initials + '</text></svg>';
+// Neutral browser icon when no personal logo has been uploaded.
+export function personIcon(): string {
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#8208c9"/><g fill="white"><circle cx="32" cy="23" r="10"/><path d="M12 55v-3a20 20 0 0 1 40 0v3z"/></g></svg>';
 }

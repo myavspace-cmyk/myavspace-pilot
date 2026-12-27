@@ -3,3 +3,6 @@
   display: block;
   border-radius: inherit !important;
 }
+
+.person-avatar-empty { background: var(--pribg); color: var(--prit); }
+.person-silhouette { display: block; width: 65%; height: 65%; }

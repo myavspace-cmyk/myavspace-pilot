@@ -82,10 +82,10 @@ test("brand CSS: scoped to the company shell, light + dark, only hex values", ()
 test("shell wiring: off = today's header; watermark only on Home; per request, nothing stored in the browser", () => {
   const sh = readFileSync("src/app/Shell.tsx", "utf8"), br = readFileSync("src/app/Brand.tsx", "utf8");
   assert.match(sh, /featureOn\("company_branding"\) \? await loadBrand\(sb, memberships, inAdmin\) : null/);
-  assert.match(sh, /\{brand \? <BrandLogo brand=\{brand\} where="side" \/> : <div className="logo"><i><\/i>MyAVSpace <small>Pilot<\/small><\/div>\}/);
+  assert.match(sh, /<BrandLogo brand=\{brand \?\? PLATFORM\} where="side" \/>/);
   // Top bar (#120): one centered session logo; its colors come from the shared tokens, which brandCss overrides per company.
-  assert.match(sh, /<header className="top account-header">\s*<HeaderLogo platform=\{headerPlatform\} \/>/);
-  assert.match(sh, /const headerPlatform = inAdmin \|\| \(memberships\.length === 0 && isFreelancer\);/);
+  assert.match(sh, /<header className="top account-header">\s*<HeaderLogo platform=\{headerPlatform\} companyLogoUrl=/);
+  assert.match(sh, /memberships\.length > 0 && \(brand\?\.kind !== "company" \|\| !brand\.logoUrl\)/);
   assert.doesNotMatch(sh, /where="top"|<BrandMark|--account-header-/, "no second top logo and no header color variables");
   assert.match(sh, /<div className="app" data-brand=\{brand\?\.kind\} data-brand-org=\{brand\?\.orgId \?\? undefined\}>/, "no inline colors on the app shell");
   assert.match(sh, /\{brand\?\.kind === "company" && brand\.primary && <style data-testid="brand-style"/);

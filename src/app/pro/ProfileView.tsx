@@ -1,3 +1,4 @@
+import PersonSilhouette from "../PersonSilhouette";
 import Link from "next/link";
 import Ico from "./icons";
 import { Editor, ProTabs, TabLink, PictureEditor, ResumeEditor, MediaField, ShareTools } from "./client";
@@ -125,7 +126,7 @@ export default function ProfileView({ p, edit, admin, today, initialTab = "overv
       <img className="pro-cover" src={coverUrl(p)} alt="" style={{ objectPosition: p.cover_pos }} />
       <div className="pro-hero-in">
         <div className="pro-avatar">
-          {p.avatar ? <img src={mediaUrl(p.avatar)!} alt={p.name} style={{ objectPosition: p.avatar_pos }} /> : <span className="pro-initials">{p.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}</span>}
+          {p.avatar ? <img src={mediaUrl(p.avatar)!} alt={p.name} style={{ objectPosition: p.avatar_pos }} /> : <span className="pro-photo-placeholder"><PersonSilhouette /></span>}
           {avail === "available" && <span className="pro-online" title="Available for work" />}
           {own && <Editor id="photo" title="Profile picture" label="Change profile picture"><PictureEditor kind="avatar" url={mediaUrl(p.avatar)} pos={p.avatar_pos} fallback="/brand/logo-watermark-white.png" /></Editor>}
         </div>

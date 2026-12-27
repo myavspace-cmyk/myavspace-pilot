@@ -50,12 +50,13 @@ test("company branding recolors the shared header tokens with accessible ink", (
 test("header uses session-aware logos and refreshes after a personal logo change", async () => {
   const shell = await read("src/app/Shell.tsx");
   const logo = await read("src/app/HeaderLogo.tsx");
-  assert.match(shell, /const headerPlatform = inAdmin \|\| \(memberships\.length === 0 && isFreelancer\);/);
-  assert.match(shell, /<HeaderLogo platform=\{headerPlatform\} \/>/);
+  assert.match(shell, /memberships\.length > 0 && \(brand\?\.kind !== "company" \|\| !brand\.logoUrl\)/);
+  assert.match(shell, /<HeaderLogo platform=\{headerPlatform\} companyLogoUrl=/);
   assert.match(logo, /\/api\/account-favicon/);
   assert.match(logo, /mavs-favicon-refresh/);
-  // The platform header is never company-branded, and tokens.css keeps its ink white, so the white watermark fits.
-  assert.match(logo, /platform \? "\/brand\/logo-watermark-white\.png"/);
+  assert.match(logo, /platform \|\| failed \? <PlatformLogo/);
+  const marks = await read("src/app/platform-logo.css");
+  assert.match(marks, /logo-watermark-white\.png/);
   const tokens = await read("src/app/tokens.css");
   assert.match(tokens, /--accent-on:#ffffff/);
   assert.equal((tokens.match(/--accent-on:/g) || []).length, 1, "no theme overrides the default ink");

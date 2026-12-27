@@ -4,7 +4,7 @@ import ReportLink from "@/app/ReportLink";
 import AdSlot from "@/app/AdSlot";
 import { loadPeoplePro, posLabel, underName } from "@/lib/positions";
 import EvalBadge from "@/app/EvalBadge";
-import Shell, { Avatar, Chip } from "@/app/Shell";
+import Shell, { Chip } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { applyJob, closeJob, saveJob, setApplicant, withdrawJob } from "./actions";
@@ -65,7 +65,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
         const apps = applicants.get(j.id) ?? [];
         return (
           <div key={j.id} className="box gig" data-testid="job" data-title={j.title}>
-            <div className="row"><Avatar name={j.orgs?.name ?? "?"} /><div><b>{j.orgs?.name}</b><div className="small mut">{j.location}</div></div>
+            <div className="row"><span className="av person-avatar-empty" aria-hidden="true"><svg className="person-silhouette" viewBox="0 0 24 24" fill="currentColor"><path d="M4 22V4h12v7h4v11h-6v-5H9v5zm3-14v2h2V8zm5 0v2h2V8zm-5 4v2h2v-2zm5 0v2h2v-2z" /></svg></span><div><b>{j.orgs?.name}</b><div className="small mut">{j.location}</div></div>
               <span className={`chip ${/full/i.test(j.job_type) ? "green" : "blue"}`} style={{ marginLeft: "auto" }}>{j.job_type}</span><ReportLink type="job" id={j.id} /></div>
             <h3 style={{ margin: "8px 0 4px" }}>{j.title}{j.status === "closed" && <span className="chip" style={{ marginLeft: 8 }}>Closed</span>}</h3>
             {j.av_positions && <details className="small req-detail" style={{ margin: "0 0 6px" }} data-testid="job-dir-position"><summary>{posLabel(j.av_positions)} · responsibilities</summary>

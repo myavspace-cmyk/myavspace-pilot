@@ -67,7 +67,7 @@ async function shell(name, hideHomeWatermark = false) {
 test("switch off: today's MyAVSpace header, no branding query", { skip }, async () => {
   const { out, calls } = await shell("flag-off");
   assert.doesNotMatch(out, /data-brand=/);
-  assert.match(out, /MyAVSpace <!-- -->?<small>Pilot<\/small>|MyAVSpace <small>Pilot<\/small>/);
+  assert.match(out, /class="platform-logo-mark" role="img" aria-label="MyAVSpace"/);
   assert.ok(!calls.some((c) => c[0] === "rpc" && c[1] === "get_org_branding"), "nothing read while off");
 });
 test("freelancer, several companies and the MAVS Admin area keep MyAVSpace branding", { skip }, async () => {
@@ -93,8 +93,8 @@ test("a MAVS administrator outside the admin area sees their own company's brand
   const { out } = await shell("mavs-admin-elsewhere");
   assert.match(out, /data-brand="company"/);
 });
-test("no logo: monogram; no settings: company name in MyAVSpace colours", { skip }, async () => {
-  assert.match((await shell("labor-no-logo")).out, /brand-mono/);
+test("no logo: MyAVSpace mark; no settings: company name in MyAVSpace colours", { skip }, async () => {
+  assert.match((await shell("labor-no-logo")).out, /platform-logo-mark/);
   const r = await shell("company-no-settings");
   assert.match(r.out, /data-brand="company"/); assert.match(r.out, /Rival/); assert.doesNotMatch(r.out, /data-testid="brand-style"/);
 });

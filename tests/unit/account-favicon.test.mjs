@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { faviconChoice, initialsIcon } from "../../src/lib/account-favicon.ts";
+import { faviconChoice, personIcon } from "../../src/lib/account-favicon.ts";
 
 test("independent freelancers use MyAVSpace and company members use their company", () => {
   assert.equal(faviconChoice(0, true), "platform");
@@ -12,11 +12,10 @@ test("other accounts and ambiguous or failed lookups use personal icons", () => 
   assert.equal(faviconChoice(2, false), "personal");
   assert.equal(faviconChoice(1, true, true), "personal");
 });
-test("initials cannot inject SVG markup", () => {
-  const svg = initialsIcon('<script>alert("x")</script>');
-  assert.ok(!svg.includes("<script>"));
-  assert.ok(svg.includes(">SS</text>"));
-  assert.ok(initialsIcon("").includes(">?</text>"));
+test("the fallback person icon contains no initials or user-supplied text", () => {
+  const svg = personIcon();
+  assert.match(svg, /<circle/);
+  assert.doesNotMatch(svg, /<text|script/);
 });
 
 test("personal icon storage is scoped to the signed-in account", async () => {
