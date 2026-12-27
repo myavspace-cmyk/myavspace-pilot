@@ -16,3 +16,6 @@ export function parsePlatformLogoAssets(v: unknown): PlatformLogoAssets | null {
 }
 export const platformNavLogoUrl = (kind: "header" | "sidebar" | "sidebar_dark", version: number) =>
   `/api/platform-logo?kind=${kind}&v=${version}`;
+
+// Recommended source dimensions for the platform header logo.
+export const HEADER_LOGO_SIZE = { width: 275, height: 150 } as const;

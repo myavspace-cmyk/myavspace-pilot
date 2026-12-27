@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { byteaToBytes, encodePng, validPixels } from "@/lib/logo-check";
+import { normalizeHeaderLogo } from "@/lib/header-logo";
 
 export const dynamic = "force-dynamic";
 const headers = {
@@ -21,5 +22,8 @@ export async function GET(req: Request) {
   if (!row) return new Response(null, { status: 404, headers });
   const pixels = { width: row.width, height: row.height, rgba: byteaToBytes(row.rgba) };
   if (!validPixels(pixels)) return new Response(null, { status: 404, headers });
-  return new Response(encodePng(pixels) as unknown as BodyInit, { headers: { ...headers, "Content-Type": "image/png" } });
+  // Header logos are always served transparent on the standard frame, including ones saved before uploads were
+  // normalized (a solid background behind the logo is removed here, so no box shows on the purple header).
+  const out = kind === "header" ? normalizeHeaderLogo(pixels) : pixels;
+  return new Response(encodePng(out) as unknown as BodyInit, { headers: { ...headers, "Content-Type": "image/png" } });
 }
