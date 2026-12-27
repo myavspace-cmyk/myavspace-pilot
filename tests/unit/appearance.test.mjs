@@ -81,14 +81,6 @@ test('system bars are synced live without touching the brand header or bottom me
   assert.doesNotMatch(sync, /--pri|--onpri|account-header|tm-bar|style\./, 'sync only changes theme-color tags');
 });
 
-test('draft Android wrapper keeps system bars on the appearance colors, not the brand purple', () => {
-  const twa = JSON.parse(readFileSync(new URL('../../native/android-twa/twa-manifest.json', import.meta.url), 'utf8'));
-  const { light, dark } = APPEARANCE_BACKGROUNDS;
-  for (const k of ['themeColor', 'backgroundColor', 'navigationColor', 'navigationDividerColor']) assert.equal(twa[k], light, k);
-  for (const k of ['themeColorDark', 'navigationColorDark', 'navigationDividerColorDark']) assert.equal(twa[k], dark, k);
-  assert.match(twa._comment, /DRAFT/);
-});
-
 test('manifest is requested with cookies so the installed app gets the saved appearance', () => {
   const layout = readFileSync(new URL('../../src/app/layout.tsx', import.meta.url), 'utf8');
   // Browsers omit cookies on manifest requests unless the link asks for them (verified in headless Chrome).
