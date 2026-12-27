@@ -24,3 +24,8 @@ iOS and browsers without a prompt show Add to Home Screen instructions.
 Installation requires HTTPS. The manifest uses the bundled app icon and
 Super Admin's app name, short name and theme color. The service worker does
 not store authenticated pages or API responses.
+
+The personal favicon migration may be absent in production. The UI migration
+checks whether its write function exists before revoking access. Do not run a
+broad migration push to fill unrelated migration gaps. Reconcile the migration
+history using the approved release procedure.
