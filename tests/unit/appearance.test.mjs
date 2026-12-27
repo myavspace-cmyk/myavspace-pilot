@@ -33,3 +33,58 @@ test('browser chrome and launch colors follow appearance while app bars retain b
   assert.match(demo, /\.tm-bar\{[^}]*background:var\(--pri\);color:var\(--onpri\)/);
   assert.doesNotMatch(header, /\.app\[data-brand=(platform|company)\]/);
 });
+
+test('installed app colors: explicit choice only; System adds the dark variant', async () => {
+  const { appearanceManifestColors } = await import('../../src/lib/appearance.ts');
+  const { light, dark } = APPEARANCE_BACKGROUNDS;
+  assert.deepEqual(appearanceManifestColors('light'), { theme_color: light, background_color: light });
+  assert.deepEqual(appearanceManifestColors('dark'), { theme_color: dark, background_color: dark });
+  for (const v of [undefined, 'system', 'bogus']) {
+    assert.deepEqual(appearanceManifestColors(v), { theme_color: light, background_color: light, color_scheme_dark: { theme_color: dark, background_color: dark } });
+  }
+  const route = readFileSync(new URL('../../src/app/manifest.webmanifest/route.ts', import.meta.url), 'utf8');
+  assert.match(route, /const colors = appearanceManifestColors\(\(await cookies\(\)\)\.get\("theme"\)\?\.value\);/);
+  assert.match(route, /\.\.\.info, start_url: "\/", scope: "\/", display: "standalone",\s*\.\.\.colors,/);
+  assert.doesNotMatch(route, /#8208c9[\s\S]*theme_color: launch/, 'the brand purple is never the installed app system-bar color');
+});
+
+test('theme-color tags follow the saved choice, or each tag its media query in System mode', async () => {
+  const { themeColorForTag } = await import('../../src/lib/appearance.ts');
+  const { light, dark } = APPEARANCE_BACKGROUNDS;
+  const L = '(prefers-color-scheme: light)', D = '(prefers-color-scheme: dark)';
+  for (const media of [L, D, null]) for (const phoneDark of [false, true]) {
+    assert.equal(themeColorForTag('light', media, phoneDark), light, 'Light wins over the phone');
+    assert.equal(themeColorForTag('dark', media, phoneDark), dark, 'Dark wins over the phone');
+  }
+  for (const phoneDark of [false, true]) {
+    assert.equal(themeColorForTag(null, L, phoneDark), light, 'System keeps a light-query tag light');
+    assert.equal(themeColorForTag(null, D, phoneDark), dark, 'System keeps a dark-query tag dark');
+    assert.equal(themeColorForTag(undefined, '(prefers-color-scheme:dark)', phoneDark), dark);
+  }
+  // An untagged tag left over from a Light or Dark page follows the phone in System mode (found in the Chrome test).
+  assert.equal(themeColorForTag(null, null, false), light);
+  assert.equal(themeColorForTag(null, null, true), dark);
+});
+
+test('system bars are synced live without touching the brand header or bottom menu', () => {
+  const comp = readFileSync(new URL('../../src/app/SystemBars.tsx', import.meta.url), 'utf8');
+  const layout = readFileSync(new URL('../../src/app/layout.tsx', import.meta.url), 'utf8');
+  const lib = readFileSync(new URL('../../src/lib/appearance.ts', import.meta.url), 'utf8');
+  assert.match(comp, /^"use client";/);
+  assert.match(comp, /matchMedia\("\(prefers-color-scheme: dark\)"\)/);
+  assert.match(comp, /attributeFilter: \["data-app-theme"\]/);
+  assert.match(comp, /removeEventListener\("change", sync\); seen\.disconnect\(\);/, 'listeners cleaned up');
+  assert.match(layout, /<body><InstallListener \/><SystemBars \/>/);
+  assert.match(layout, /appleWebApp: \{ capable: true, statusBarStyle: "default" as const \}/, 'solid iPhone status bar, never black-translucent');
+  assert.doesNotMatch(layout + comp, /viewportFit|viewport-fit|black-translucent/, 'no content behind the status bar: safe areas unchanged');
+  const sync = lib.slice(lib.indexOf('export function syncThemeColorTags'), lib.indexOf('export function appearanceViewport'));
+  assert.doesNotMatch(sync, /--pri|--onpri|account-header|tm-bar|style\./, 'sync only changes theme-color tags');
+});
+
+test('draft Android wrapper keeps system bars on the appearance colors, not the brand purple', () => {
+  const twa = JSON.parse(readFileSync(new URL('../../native/android-twa/twa-manifest.json', import.meta.url), 'utf8'));
+  const { light, dark } = APPEARANCE_BACKGROUNDS;
+  for (const k of ['themeColor', 'backgroundColor', 'navigationColor', 'navigationDividerColor']) assert.equal(twa[k], light, k);
+  for (const k of ['themeColorDark', 'navigationColorDark', 'navigationDividerColorDark']) assert.equal(twa[k], dark, k);
+  assert.match(twa._comment, /DRAFT/);
+});
