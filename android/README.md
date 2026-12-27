@@ -78,7 +78,7 @@ The installed web app (WebAPK) takes the navigation-bar color from the manifest 
    - 6 fresh launches: Light, Dark and System, on a light and a dark phone;
    - 5 reopens of the open Chrome view.
    
-   Logs are read from the test's start time (never cleared), any "background activity launch blocked" fails the run, and the phone's original setting is restored even after a failure.
+   Logs are read from the test's start time (never cleared), any "background activity launch blocked" fails the run, and the phone's original setting is restored even after a failure. A restore that doesn't take is reported with a banner and the command to fix it, also after a crash, and the run exits 3.
    
    Without assetlinks, Chrome shows a Custom Tab, which takes the same color parameters. So phase A shows whether Chrome **paints** the requested colors at launch and on reopen, which the app's "launched" state can only assume. **It does not test** switching in MyAVSpace Settings, the page-to-app channel, the Apply fallback or full TWA behavior.
 3. **Phase B = TWA test (needs the decisions below).** Your own signing key plus `assetlinks.json` gives the real TWA and message channel. Run `check_bars.py run --phase B`, then do the manual checklist below: **real Settings switching, the fallback button, sign-in and email links, safe areas**.
@@ -93,6 +93,7 @@ The installed web app (WebAPK) takes the navigation-bar color from the manifest 
   - a phone that ignores the mode switch fails;
   - a background-launch block during the test fails, but one from before the start is ignored;
   - an adb failure mid-run still restores the phone's setting (negative control confirmed);
+  - a restore that doesn't take, an unrestorable schedule, and a crash combined with a failed restore all give the banner and exit 3 (negative control confirmed);
   - logs are never cleared.
   
   Its PNG decoder matched PIL on real Chrome screenshots. Not yet run on a phone.
