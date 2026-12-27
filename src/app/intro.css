@@ -1,0 +1,22 @@
+/* App intro (src/lib/intro.ts). Always a white frame (the video's own background), in light and dark mode alike;
+   colors use --brand / --brand-hover, which tokens.css keeps the same in both modes. Only active while <html data-intro> is set; otherwise none of this applies. */
+
+/* White cover from the first paint, so the page never shows before the intro. It fades out on its own at 7 s
+   even if the intro script never runs. */
+html[data-intro]::after{content:"";position:fixed;inset:0;z-index:2147483000;background:#fff;pointer-events:none;
+  animation:intro-failsafe .4s ease 7s forwards}
+html[data-intro="done"]::after{opacity:0;transition:opacity .4s ease;animation:none}
+
+.intro-splash{position:fixed;inset:0;z-index:2147483001;background:#fff;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;animation:intro-failsafe .4s ease 7s forwards}
+/* The video is a vertical white frame; "contain" on a white box looks the same on phones, tablets and desktops. */
+.intro-splash video{width:100%;height:100%;object-fit:contain;background:#fff;pointer-events:none}
+html[data-intro="done"] .intro-splash{opacity:0;transition:opacity .4s ease;pointer-events:none}
+
+.intro-skip{position:absolute;right:max(16px, env(safe-area-inset-right));bottom:max(20px, env(safe-area-inset-bottom));
+  font:500 14px/1 var(--font-body, Inter, system-ui, sans-serif);color:var(--brand-hover);background:color-mix(in srgb, var(--brand) 8%, #fff);
+  border:1px solid color-mix(in srgb, var(--brand) 25%, #fff);border-radius:999px;padding:10px 16px;cursor:pointer}
+.intro-skip:hover{background:color-mix(in srgb, var(--brand) 14%, #fff)}
+.intro-skip:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+@keyframes intro-failsafe{to{opacity:0;visibility:hidden;pointer-events:none}}
