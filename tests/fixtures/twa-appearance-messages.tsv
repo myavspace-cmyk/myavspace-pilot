@@ -1,10 +1,23 @@
 # Shared vectors for the page <-> Android appearance bridge (protocol version 1).
 # Columns, tab-separated: message, then the expected result: "mode path", or REJECT.
 # Read by tests/unit/twa-bridge.test.mjs (TypeScript) and android/.../AppearancePolicyTest.java (Java).
+# Paths carry no query (it could hold tokens), and sign-in, reset, invitation, unsubscribe and API paths are refused.
 mavs-appearance/1 dark /	dark /
-mavs-appearance/1 light /settings?msg=Theme+saved.	light /settings?msg=Theme+saved.
+mavs-appearance/1 light /settings	light /settings
 mavs-appearance/1 system /team/access	system /team/access
-mavs-appearance/1 dark /gigs?id=5&tab=crew	dark /gigs?id=5&tab=crew
+mavs-appearance/1 dark /gigs/5/crew	dark /gigs/5/crew
+mavs-appearance/1 dark /p/jordan-reyes	dark /p/jordan-reyes
+mavs-appearance/1 light /settings?msg=Theme+saved.	REJECT
+mavs-appearance/1 dark /auth/callback	REJECT
+mavs-appearance/1 dark /auth	REJECT
+mavs-appearance/1 dark /login	REJECT
+mavs-appearance/1 dark /signup	REJECT
+mavs-appearance/1 dark /reset-password	REJECT
+mavs-appearance/1 dark /forgot-password	REJECT
+mavs-appearance/1 dark /mavs-admin/accept	REJECT
+mavs-appearance/1 dark /unsubscribe	REJECT
+mavs-appearance/1 dark /api/account-favicon	REJECT
+mavs-appearance/1 dark /authors	dark /authors
 mavs-appearance/1 Dark /	REJECT
 mavs-appearance/1 sepia /	REJECT
 mavs-appearance/2 dark /	REJECT

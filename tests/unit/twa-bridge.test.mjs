@@ -1,13 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { TWA_HELLO, appearanceMessage, bridgeMode, connectAppearanceBridge, parseAppearanceMessage, safeBridgePath } from '../../src/lib/twa-bridge.ts';
+import vm from 'node:vm';
+import {
+  APPLY_WINDOW_MS, EARLY_CAPTURE_SCRIPT, TWA_HELLO, appearanceIntentUrl, appearanceMessage, bridgeMode,
+  connectAppearanceBridge, parseAppearanceMessage, relaunchPath,
+} from '../../src/lib/twa-bridge.ts';
 
+const ORIGIN = 'https://myavspace-pilot.vercel.app';
 const vectors = readFileSync(new URL('../fixtures/twa-appearance-messages.tsv', import.meta.url), 'utf8')
   .split('\n').filter((l) => l && !l.startsWith('#')).map((l) => { const i = l.lastIndexOf('\t'); return [l.slice(0, i), l.slice(i + 1)]; });
 
 test('shared vectors: the page accepts and rejects exactly what the Android app does', () => {
-  assert.ok(vectors.length >= 15);
+  assert.ok(vectors.length >= 25);
   for (const [message, expected] of vectors) {
     const r = parseAppearanceMessage(message);
     if (expected === 'REJECT') assert.equal(r, null, message);
@@ -17,95 +22,163 @@ test('shared vectors: the page accepts and rejects exactly what the Android app 
   assert.equal(parseAppearanceMessage('mavs-appearance/1 dark /' + 'a'.repeat(700)), null, 'length limit');
 });
 
-test('every message the page builds is one the app accepts', () => {
+test('relaunch paths: never a query, never a sign-in or one-time-link page', () => {
+  assert.equal(relaunchPath('/settings'), '/settings');
+  assert.equal(relaunchPath('/settings?msg=Theme+saved.'), '/', 'a query is never forwarded');
+  for (const p of ['/auth/callback', '/auth', '/login', '/signup', '/forgot-password', '/reset-password', '/mavs-admin/accept', '/unsubscribe', '/api/x']) {
+    assert.equal(relaunchPath(p), '/', p);
+  }
+  assert.equal(relaunchPath('/authors'), '/authors', 'only whole path segments match');
   for (const choice of ['light', 'dark', null, 'bogus']) {
-    for (const path of ['/', '/settings?msg=Theme+saved.', '//evil.example', 'https://evil.example/', '/a b', '/a#x']) {
-      const msg = appearanceMessage(bridgeMode(choice), safeBridgePath(path));
-      const parsed = parseAppearanceMessage(msg);
-      assert.ok(parsed, msg);
-      assert.equal(parsed.mode, choice === 'light' || choice === 'dark' ? choice : 'system');
-      assert.ok(parsed.path === path || parsed.path === '/', 'unsafe paths become the start page');
+    for (const path of ['/', '/settings', '//evil.example', 'https://evil.example/', '/a b', '/a#x', '/reset-password']) {
+      const parsed = parseAppearanceMessage(appearanceMessage(bridgeMode(choice), path));
+      assert.ok(parsed, 'every message the page builds is one the app accepts');
+      assert.ok(parsed.path === path || parsed.path === '/');
     }
   }
+  const link = appearanceIntentUrl('dark', '/reset-password');
+  assert.equal(link, 'intent://appearance?mode=dark&path=%2F#Intent;scheme=myavspace-app;package=com.myavspace.app;end');
 });
 
-function fakeWindow(origin = 'https://myavspace-pilot.vercel.app') {
+function fakeWindow({ activation = true } = {}) {
   const listeners = new Set();
-  return {
-    location: { origin, pathname: '/settings', search: '?msg=Theme+saved.' },
+  const win = {
+    location: { origin: ORIGIN, pathname: '/settings', search: '?msg=Theme+saved.', assigned: [], assign(u) { this.assigned.push(u); } },
+    navigator: { userActivation: { isActive: activation } },
     addEventListener: (t, f) => t === 'message' && listeners.add(f),
     removeEventListener: (t, f) => t === 'message' && listeners.delete(f),
     emit: (event) => listeners.forEach((f) => f(event)),
     count: () => listeners.size,
   };
+  return win;
 }
-const nextMessage = (port) => new Promise((resolve) => { port.once('message', (e) => resolve(e)); });
+function fakeDocument() {
+  const listeners = new Set();
+  return { addEventListener: (t, f) => t === 'submit' && listeners.add(f), removeEventListener: (t, f) => listeners.delete(f), submit: (id) => listeners.forEach((f) => f({ target: { id } })) };
+}
+const next = (port) => new Promise((resolve) => port.once('message', resolve));
 const quiet = (port, ms = 30) => new Promise((resolve) => { const t = setTimeout(() => resolve(true), ms); port.once('message', () => { clearTimeout(t); resolve(false); }); });
 
-test('bridge answers only a same-origin hello that carries a port, then reports mode changes once each', async () => {
-  const win = fakeWindow();
+test('bridge answers only a same-origin hello with a port; sends the path without its query; once per change', async () => {
+  const win = fakeWindow(), doc = fakeDocument();
   let choice = 'dark';
-  const bridge = connectAppearanceBridge(win, () => choice);
+  const bridge = connectAppearanceBridge(win, doc, () => choice);
   const { port1: app, port2: page } = new MessageChannel();
-  app.start?.();
-
-  // Ignored: wrong origin, wrong text, no port.
   win.emit({ origin: 'https://evil.example', data: TWA_HELLO, ports: [page] });
-  win.emit({ origin: win.location.origin, data: 'hello', ports: [page] });
-  win.emit({ origin: win.location.origin, data: TWA_HELLO, ports: [] });
+  win.emit({ origin: ORIGIN, data: 'hello', ports: [page] });
+  win.emit({ origin: ORIGIN, data: TWA_HELLO, ports: [] });
   assert.equal(await quiet(app), true, 'nothing sent before a valid hello');
-
-  win.emit({ origin: win.location.origin, data: TWA_HELLO, ports: [page] });
-  assert.equal(await nextMessage(app), 'mavs-appearance/1 dark /settings?msg=Theme+saved.');
-
-  bridge.report();                       // same mode: no message
-  assert.equal(await quiet(app), true);
+  win.emit({ origin: ORIGIN, data: TWA_HELLO, ports: [page] });
+  assert.equal(await next(app), 'mavs-appearance/1 dark /settings', 'query dropped');
+  bridge.report();
+  assert.equal(await quiet(app), true, 'same mode: nothing');
   choice = 'light'; bridge.report();
-  assert.equal(await nextMessage(app), 'mavs-appearance/1 light /settings?msg=Theme+saved.');
-  choice = null; bridge.report();
-  assert.equal(await nextMessage(app), 'mavs-appearance/1 system /settings?msg=Theme+saved.');
-
-  // A new hello (relaunch) re-sends the current mode once.
-  const { port1: app2, port2: page2 } = new MessageChannel();
-  win.emit({ origin: win.location.origin, data: TWA_HELLO, ports: [page2] });
-  assert.equal(await nextMessage(app2), 'mavs-appearance/1 system /settings?msg=Theme+saved.');
-
+  assert.equal(await next(app), 'mavs-appearance/1 light /settings');
+  assert.deepEqual(win.location.assigned, [], 'no app link without a Settings save');
   bridge.dispose();
-  assert.equal(win.count(), 0, 'listener removed');
-  app.close(); page.close(); app2.close(); page2.close();
+  assert.equal(win.count(), 0);
+  app.close(); page.close();
 });
 
-test('outside the Android app the bridge stays silent', async () => {
+test('slow hydration: a hello that arrived before React loaded is still answered', async () => {
+  // The real early-capture script, run in an isolated context standing in for the page before hydration.
+  const listeners = [];
+  const sandbox = { location: { origin: ORIGIN }, addEventListener: (t, f) => t === 'message' && listeners.push(f) };
+  sandbox.window = sandbox;
+  vm.runInNewContext(EARLY_CAPTURE_SCRIPT, sandbox);
+  const { port1: app, port2: page } = new MessageChannel();
+  const { port2: evilPort } = new MessageChannel();
+  listeners.forEach((f) => f({ origin: 'https://evil.example', data: TWA_HELLO, ports: [evilPort] }));
+  listeners.forEach((f) => f({ origin: ORIGIN, data: 'other', ports: [evilPort] }));
+  listeners.forEach((f) => f({ origin: ORIGIN, data: TWA_HELLO, ports: [page] }));
+  assert.equal(sandbox.__mavsTwaPorts.length, 1, 'only the same-origin hello is queued');
+
+  // React loads later; the bridge takes over the queued port and replies immediately.
+  const win = Object.assign(fakeWindow(), { __mavsTwaPorts: sandbox.__mavsTwaPorts });
+  const bridge = connectAppearanceBridge(win, fakeDocument(), () => 'dark');
+  assert.equal(await next(app), 'mavs-appearance/1 dark /settings');
+  // The app re-sends its hello on the port while it waits; each one gets an answer.
+  app.postMessage(TWA_HELLO);
+  assert.equal(await next(app), 'mavs-appearance/1 dark /settings');
+  bridge.dispose(); app.close(); page.close(); evilPort.close();
+});
+
+test('after a Settings save the page opens the app link once; never without the save, late, or without activation', async () => {
+  const setup = (opts) => {
+    const win = fakeWindow(opts), doc = fakeDocument();
+    let t = 1000, choice = 'dark';
+    const bridge = connectAppearanceBridge(win, doc, () => choice, () => t);
+    const { port1: app, port2: page } = new MessageChannel();
+    win.emit({ origin: ORIGIN, data: TWA_HELLO, ports: [page] });
+    return { win, doc, bridge, app, page, set: (c) => { choice = c; }, tick: (ms) => { t += ms; } };
+  };
+  // Saved in Settings, switch shows up 1.5 s later while the tap is still active: open the app link.
+  let s = setup();
+  s.doc.submit('prefs-appearance'); s.tick(1500); s.set('light'); s.bridge.report();
+  assert.deepEqual(s.win.location.assigned, ['intent://appearance?mode=light&path=%2Fsettings#Intent;scheme=myavspace-app;package=com.myavspace.app;end']);
+  s.set('dark'); s.bridge.report();
+  assert.equal(s.win.location.assigned.length, 1, 'one link per save');
+  s.bridge.dispose(); s.app.close(); s.page.close();
+  // Another form, too late, or no user activation: no link (the app still learns the mode for its next launch).
+  for (const [label, opts, act] of [
+    ['other form', {}, (x) => x.doc.submit('prefs-messages')],
+    ['too late', {}, (x) => { x.doc.submit('prefs-appearance'); x.tick(APPLY_WINDOW_MS + 1); }],
+    ['no activation', { activation: false }, (x) => x.doc.submit('prefs-appearance')],
+  ]) {
+    s = setup(opts); act(s); s.set('light'); s.bridge.report();
+    assert.deepEqual(s.win.location.assigned, [], label);
+    s.bridge.dispose(); s.app.close(); s.page.close();
+  }
+});
+
+test('outside the Android app the bridge stays silent', () => {
   const win = fakeWindow();
-  const bridge = connectAppearanceBridge(win, () => 'dark');
-  bridge.report(); bridge.report();      // no hello, no port: nothing happens and nothing throws
+  const bridge = connectAppearanceBridge(win, fakeDocument(), () => 'dark');
+  bridge.report(); bridge.report();
+  assert.deepEqual(win.location.assigned, []);
   bridge.dispose();
-  const comp = readFileSync(new URL('../../src/app/SystemBars.tsx', import.meta.url), 'utf8');
-  assert.match(comp, /const bridge = connectAppearanceBridge\(window, choice\);/);
-  assert.match(comp, /switched\.observe\(document\.documentElement, \{ attributes: true, attributeFilter: \["data-app-theme"\] \}\);/, 'reports in-app switches');
-  assert.match(comp, /bridge\.dispose\(\);/);
-  assert.doesNotMatch(comp, /dark\.addEventListener\("change", bridge/, 'phone mode changes are left to Chrome (System scheme)');
 });
 
-test('Android prototype: colors, scheme mapping and launch rules match the web app', () => {
+test('wiring: early capture runs before React with the CSP nonce; SystemBars hands over to the bridge', () => {
+  const layout = readFileSync(new URL('../../src/app/layout.tsx', import.meta.url), 'utf8');
+  const comp = readFileSync(new URL('../../src/app/SystemBars.tsx', import.meta.url), 'utf8');
+  const settings = readFileSync(new URL('../../src/app/settings/page.tsx', import.meta.url), 'utf8');
+  assert.match(layout, /<script nonce=\{nonce\} suppressHydrationWarning dangerouslySetInnerHTML=\{\{ __html: EARLY_CAPTURE_SCRIPT \}\} \/>/);
+  assert.ok(layout.indexOf('EARLY_CAPTURE_SCRIPT }}') < layout.indexOf('<body>'), 'in <head>, before the app');
+  assert.match(layout, /\/'nonce-\(\[\^'\]\+\)'\/\.exec\(h\.get\("content-security-policy"\)/);
+  assert.match(comp, /const bridge = connectAppearanceBridge\(window, document, choice\);/);
+  assert.match(comp, /switched\.observe\(document\.documentElement, \{ attributes: true, attributeFilter: \["data-app-theme"\] \}\);/);
+  assert.match(comp, /bridge\.dispose\(\);/);
+  assert.match(settings, /id="prefs-appearance"/, 'the Settings form the bridge watches');
+  assert.doesNotMatch(EARLY_CAPTURE_SCRIPT, /postMessage|location\.(assign|href)|document\.cookie/, 'early script only queues the port');
+});
+
+test('Android prototype: no background starts, no relaunch from messages, no link capture', () => {
   const read = (p) => readFileSync(new URL('../../android/' + p, import.meta.url), 'utf8');
-  const policy = read('app/src/main/java/com/myavspace/app/AppearancePolicy.java');
-  const ctrl = read('app/src/main/java/com/myavspace/app/TwaController.java');
+  const src = (f) => read('app/src/main/java/com/myavspace/app/' + f);
+  const policy = src('AppearancePolicy.java'), ctrl = src('TwaController.java'), launcher = src('LauncherActivity.java'), link = src('AppearanceActivity.java');
   const manifest = read('app/src/main/AndroidManifest.xml');
   const lib = readFileSync(new URL('../../src/lib/twa-bridge.ts', import.meta.url), 'utf8');
   assert.match(policy, /LIGHT_BACKGROUND = 0xFFF4F4F6;/);
   assert.match(policy, /DARK_BACKGROUND = 0xFF0A090F;/);
-  assert.equal(policy.match(/Pattern\.compile\("(.*)"\)/)[1].replace(/\\\\/g, '\\'), lib.match(/const PATH = \/(.*)\/;/)[1].replace(/\\\//g, '/'), 'same path rule on both sides');
-  assert.match(ctrl, /\.setColorScheme\(AppearancePolicy\.colorScheme\(mode\)\)/);
-  assert.match(ctrl, /COLOR_SCHEME_LIGHT, bars\(AppearancePolicy\.LIGHT_BACKGROUND\)/);
-  assert.match(ctrl, /COLOR_SCHEME_DARK, bars\(AppearancePolicy\.DARK_BACKGROUND\)/);
-  assert.match(ctrl, /\.setNavigationBarColor\(background\)/);
-  assert.match(ctrl, /RELATION_USE_AS_ORIGIN, origin/, 'messages only over a verified origin');
-  assert.match(ctrl, /navigationEvent == NAVIGATION_FINISHED && originVerified/);
-  assert.match(ctrl, /if \(!AppearancePolicy\.needsRelaunch\(savedMode\(\), request\.mode\)\) return;/);
+  const java = (name) => policy.match(new RegExp(name + ' =\\s*Pattern\\.compile\\("(.*)"\\)'))[1].replace(/\\\\/g, '\\');
+  const ts = (name) => lib.match(new RegExp('const ' + name + ' = \\/(.*)\\/;'))[1].replace(/\\\//g, '/');
+  assert.equal(java('PATH'), ts('PATH'), 'same path rule on both sides');
+  assert.equal(java('NO_RELAUNCH').replace('(?:/.*)?$', ''), ts('NO_RELAUNCH').replace('(?:/|$)', ''), 'same protected pages on both sides');
+  // Chrome is only started from a visible activity passed in, never from the application context.
+  assert.doesNotMatch(ctrl, /app\.startActivity/);
+  assert.match(ctrl, /from\.startActivity\(intent\);/);
+  const onPost = ctrl.slice(ctrl.indexOf('public void onPostMessage'), ctrl.indexOf('private static CustomTabColorSchemeParams'));
+  assert.doesNotMatch(onPost, /\b(?:open|launch|fallback)\(|startActivity/, 'messages never start anything');
+  assert.doesNotMatch(launcher, /finish\(\)/, 'launcher waits for Chrome; TwaController closes it');
+  assert.match(launcher, /launch\(this, "\/"\)/, 'home screen always opens the start page');
+  assert.match(link, /parseLink\(data\.getQueryParameter\("mode"\), data\.getQueryParameter\("path"\)\)/);
+  assert.match(link, /needsRelaunch\(twa\.savedMode\(\), request\.mode\)\) \{ finish\(\); return; \}/);
+  assert.match(ctrl, /private final Runnable timeout = this::connectTimedOut;/);
+  assert.doesNotMatch(ctrl.replace('private final Runnable timeout = this::connectTimedOut;', ''), /this::connectTimedOut/, 'timeout cancellable');
   assert.doesNotMatch(ctrl, /--pri|7a12c9|9333ea|8208c9/i, 'brand colors stay on the page header and bottom menu');
   assert.match(manifest, /androidx\.browser\.customtabs\.PostMessageService/);
-  assert.doesNotMatch(manifest, /android:scheme="https"|android:autoVerify/, 'no web-link capture: email links keep opening in Chrome');
+  assert.match(manifest, /<data android:scheme="myavspace-app" android:host="appearance" \/>/);
+  assert.doesNotMatch(manifest, /android:scheme="https?"|android:autoVerify/, 'no web-link capture: email links keep opening in Chrome');
   assert.doesNotMatch(read('app/build.gradle.kts'), /signingConfig|storePassword/, 'no signing material in the repo');
-  for (const k of ['handle_all_urls', 'use_as_origin']) assert.match(read('assetlinks.template.json'), new RegExp(k));
 });

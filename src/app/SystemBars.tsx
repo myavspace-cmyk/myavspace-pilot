@@ -11,7 +11,7 @@ export default function SystemBars() {
   useEffect(() => {
     const dark = window.matchMedia("(prefers-color-scheme: dark)");
     const choice = () => document.documentElement.getAttribute("data-app-theme");
-    const bridge = connectAppearanceBridge(window, choice);
+    const bridge = connectAppearanceBridge(window, document, choice);
     const sync = () => syncThemeColorTags(document, dark.matches);
     sync();
     dark.addEventListener("change", sync);

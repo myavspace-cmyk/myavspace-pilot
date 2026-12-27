@@ -25,7 +25,7 @@ Appearance colors: light `#f4f4f6` (dark icons), dark `#0a090f` (light icons).
 | iPhone iOS 15–18 Home Screen app: status bar | In-app (`theme-color`) | Immediately for in-app switches; a phone switch shows after relaunch | Docs and bug reports; device check pending |
 | iPhone iOS 26 Home Screen app: status bar | **Neither.** WebKit picks a color from the page: the sticky brand header (purple or the company color), else the body background | When the page changes | Bug reports; no official spec; device check pending |
 | iPhone status-bar style (`default`) | Read when the app is added to the Home Screen | Re-add to apply | WebKit bug 260508 |
-| Android app prototype (`android/`, TWA), if built: status and navigation bars | In-app (System: phone) | On in-app switch, by relaunching the same page; System follows the phone live | Official API docs; page side tested; app not built or run |
+| Android app prototype (`android/`, TWA), if built: status and navigation bars | In-app (System: phone) | Right after a Settings save, by reopening the same page; otherwise on the next launch. System follows the phone live | Official API docs; simulated tests only; app not built or run |
 | Native iPhone wrapper, if built: status bar | In-app (native code can follow it) | Immediately | Official API docs; not built |
 
 ### Android navigation bar details
@@ -40,7 +40,7 @@ Chrome paints the installed app's navigation bar from the manifest copy stored i
 - **What it is:** an Android app that opens the site full screen in the user's Chrome (Chrome 72+), verified with Digital Asset Links. If verification fails, the site opens as a Custom Tab with browser UI.
 - **Authentication preserved:** the site runs in Chrome and shares cookies and stored data with it, so a user signed in in Chrome is also signed in in the app. Email sign-in and reset links keep working in Chrome.
 - **Bar colors:** `TrustedWebActivityIntentBuilder.setDefaultColorSchemeParams` / `setColorSchemeParams(COLOR_SCHEME_DARK, …)` take `CustomTabColorSchemeParams` with toolbar (status bar), navigation bar and divider colors per scheme. The prototype in `android/` uses them directly (no Bubblewrap).
-- **Following the in-app choice:** the `android/` prototype receives the page's Light, Dark or System choice over the TWA postMessage channel (Chrome 115+) and relaunches the TWA with that color scheme. See `android/README.md` for the design, its security rules and the device checks.
+- **Following the in-app choice:** the `android/` prototype keeps its saved mode in step with the page over the TWA postMessage channel (Chrome 115+). Right after a Settings save, the page opens the app's appearance link, so a visible app activity reopens the TWA with the new colors; Android doesn't let a background app do that. See `android/README.md` for the design, its security rules and the device checks.
 - **Steps:**
   1. Install JDK 17, the Android command-line tools and Bubblewrap on a computer (free). This workspace can't install them.
   2. `bubblewrap init --manifest=<site>/manifest.webmanifest`, then apply the draft colors.

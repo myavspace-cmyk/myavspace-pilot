@@ -32,6 +32,22 @@
                  exactly as today, and Chrome shares the sign-in with this app. -->
         </activity>
 
+        <!-- Opened by the page right after a theme save (myavspace-app://appearance?mode=...&path=...), so the app
+             can reopen Chrome with the new bar colors from a visible activity. Custom scheme only: it can't capture
+             https links, and it only ever selects a mode and a safe path on the app's own origin. -->
+        <activity
+            android:name=".AppearanceActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="myavspace-app" android:host="appearance" />
+            </intent-filter>
+        </activity>
+
         <!-- Receives the page's messages (PostMessage for TWA, Chrome 115+). -->
         <service
             android:name="androidx.browser.customtabs.PostMessageService"

@@ -1,0 +1,35 @@
+# PROPOSED workflow, not active: it lives outside .github/workflows, so GitHub never runs it.
+# Activating it is a CI configuration change that needs separate review and approval: copy it to
+# .github/workflows/android-build.yml in its own pull request.
+#
+# Purpose: build the Android prototype with the real Android SDK on a GitHub-hosted runner (the Ubuntu image ships
+# an Android SDK and JDK 17), and run its JUnit tests. Read-only token, no secrets, no signing, nothing published.
+# On a public repository, GitHub-hosted runner minutes are free.
+name: Android prototype build
+on:
+  pull_request:
+    paths: ["android/**", "tests/fixtures/twa-appearance-messages.tsv"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      # The runner's Gradle generates the wrapper; no wrapper JAR is committed to the repository.
+      - run: gradle wrapper --gradle-version 8.9
+      - run: ./gradlew --no-daemon testDebugUnitTest assembleDebug lintDebug
+      # Debug APK for side-loading on a test phone; signed only with the runner's throwaway debug key.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: myavspace-android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7

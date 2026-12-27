@@ -75,9 +75,34 @@ public class AppearancePolicyTest {
     @Test
     public void launchStaysOnTheAppOrigin() {
         String o = "https://myavspace-pilot.vercel.app";
-        assertEquals(o + "/settings?msg=x", AppearancePolicy.launchUrl(o, "/settings?msg=x"));
+        assertEquals(o + "/settings", AppearancePolicy.launchUrl(o, "/settings"));
         assertEquals(o + "/", AppearancePolicy.launchUrl(o, "//evil.example/"));
         assertEquals(o + "/", AppearancePolicy.launchUrl(o, "https://evil.example/"));
         assertEquals(o + "/", AppearancePolicy.launchUrl(o, null));
+    }
+
+    /** Relaunch never forwards a query (it can hold tokens) and never reopens sign-in or one-time-link pages. */
+    @Test
+    public void relaunchDropsQueriesAndAuthPages() {
+        assertEquals("/", AppearancePolicy.relaunchPath("/settings?msg=Theme+saved."));
+        assertEquals("/", AppearancePolicy.relaunchPath("/auth/callback?code=abc"));
+        for (String p : new String[] {"/auth", "/auth/callback", "/login", "/signup", "/forgot-password", "/reset-password",
+                "/mavs-admin/accept", "/mavs-admin/login", "/unsubscribe", "/api/unsubscribe"}) {
+            assertEquals(p, "/", AppearancePolicy.relaunchPath(p));
+        }
+        assertEquals("/authors", AppearancePolicy.relaunchPath("/authors"));
+        assertEquals("/settings", AppearancePolicy.relaunchPath("/settings"));
+    }
+
+    @Test
+    public void appearanceLink() {
+        AppearancePolicy.Request r = AppearancePolicy.parseLink("dark", "/settings");
+        assertEquals(AppearancePolicy.Mode.DARK, r.mode);
+        assertEquals("/settings", r.path);
+        assertEquals("/", AppearancePolicy.parseLink("light", "/reset-password").path);
+        assertEquals("/", AppearancePolicy.parseLink("system", "https://evil.example").path);
+        assertEquals("/", AppearancePolicy.parseLink("system", null).path);
+        assertNull("bad mode", AppearancePolicy.parseLink("sepia", "/"));
+        assertNull("no mode", AppearancePolicy.parseLink(null, "/"));
     }
 }

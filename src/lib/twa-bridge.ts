@@ -1,29 +1,48 @@
 // Appearance bridge between the page and the MyAVSpace Android app (a Trusted Web Activity, see android/).
 //
-// The app can't change Chrome's system bars from inside a running page, so on an in-app Light / Dark / System switch
-// the page tells the app the new mode, and the app relaunches the Trusted Web Activity with that color scheme.
-// Protocol, version 1 (plain strings, so both sides can validate them strictly):
-//   app -> page   "mavs-appearance-hello/1"            first message; it carries the MessagePort to reply on
-//   page -> app   "mavs-appearance/1 <mode> <path>"    mode: light | dark | system; path: this page, same origin
-// The page only answers a hello from its own origin (the app speaks as the site's origin through Digital Asset
-// Links `use_as_origin`), and the message carries nothing but the mode and a path. In a normal browser tab or the
-// installed web app there is no hello, so this does nothing. The Java side is android/.../AppearancePolicy.java.
+// Android stops a background app from opening activities, so the app can't reopen Chrome on its own when the page
+// reports a switch. Instead:
+//   1. postMessage (Chrome 115+) keeps the app's saved mode in step with the page, so the next launch has the right
+//      bar colors. Protocol version 1, plain strings so both sides validate them strictly:
+//        app -> page   "mavs-appearance-hello/1"          carries the MessagePort to reply on (first message only)
+//        page -> app   "mavs-appearance/1 <mode> <path>"  mode: light | dark | system; path: same-origin, no query
+//   2. Right after the person saves a theme in Settings (while their tap still counts as user activation), the page
+//      opens the app's appearance link. Chrome is in front, so Android lets it start the app, which then reopens the
+//      Trusted Web Activity with the new colors from a foreground activity.
+// The hello can arrive before React hydrates, so an inline script in the root layout (EARLY_CAPTURE_SCRIPT) queues
+// the port, and the bridge takes it over. The app also re-sends the hello until it gets a reply.
+// Only a hello from the page's own origin is answered. Nothing but the mode and a path without query crosses over.
+// In a normal browser tab or the installed web app there is no hello, so all of this stays idle.
+// The Java side is android/app/src/main/java/com/myavspace/app/AppearancePolicy.java.
 
 export const TWA_HELLO = "mavs-appearance-hello/1";
 export const TWA_MESSAGE_PREFIX = "mavs-appearance/1";
+export const TWA_PACKAGE = "com.myavspace.app";          // placeholder package name, see android/README.md
+export const TWA_APPEARANCE_SCHEME = "myavspace-app";
+export const APPEARANCE_FORM_ID = "prefs-appearance";
 export type BridgeMode = "light" | "dark" | "system";
 
-// Same-origin path with an optional query, no fragment, no scheme-relative "//", printable URL characters only.
-const PATH = /^\/(?!\/)[A-Za-z0-9\-._~%!$&'()*+,;=:@\/?]{0,511}$/;
+// Same-origin path, no query, no fragment, no scheme-relative "//", printable URL characters only.
+const PATH = /^\/(?!\/)[A-Za-z0-9\-._~%!$&'()*+,;=:@\/]{0,511}$/;
+// Pages that handle sign-in, sign-up, password reset, invitations, unsubscribe links or API calls are never reopened:
+// reloading them could replay a one-time link or callback. The app opens the start page instead.
+const NO_RELAUNCH = /^\/(?:auth|login|signup|forgot-password|reset-password|mavs-admin|unsubscribe|api)(?:\/|$)/;
 const MODES: readonly BridgeMode[] = ["light", "dark", "system"];
 
 export const bridgeMode = (choice: string | null | undefined): BridgeMode =>
   choice === "light" || choice === "dark" ? choice : "system";
 
-export const safeBridgePath = (path: string): string => (PATH.test(path) ? path : "/");
+/** The path to send: the page's path only (its query is dropped), or "/" when it isn't safe to reopen. */
+export const relaunchPath = (pathname: string): string =>
+  PATH.test(pathname) && !NO_RELAUNCH.test(pathname) ? pathname : "/";
 
-export const appearanceMessage = (mode: BridgeMode, path: string): string =>
-  `${TWA_MESSAGE_PREFIX} ${mode} ${safeBridgePath(path)}`;
+export const appearanceMessage = (mode: BridgeMode, pathname: string): string =>
+  `${TWA_MESSAGE_PREFIX} ${mode} ${relaunchPath(pathname)}`;
+
+/** Link that opens the app's appearance activity (Chrome intent syntax), carrying only the mode and a safe path. */
+export const appearanceIntentUrl = (mode: BridgeMode, pathname: string): string =>
+  `intent://appearance?mode=${mode}&path=${encodeURIComponent(relaunchPath(pathname))}` +
+  `#Intent;scheme=${TWA_APPEARANCE_SCHEME};package=${TWA_PACKAGE};end`;
 
 // Mirror of AppearancePolicy.parse, kept for the shared test vectors.
 export function parseAppearanceMessage(message: unknown): { mode: BridgeMode; path: string } | null {
@@ -31,30 +50,73 @@ export function parseAppearanceMessage(message: unknown): { mode: BridgeMode; pa
   const parts = message.split(" ");
   if (parts.length !== 3 || parts[0] !== TWA_MESSAGE_PREFIX) return null;
   const [, mode, path] = parts;
-  if (!(MODES as readonly string[]).includes(mode) || !PATH.test(path)) return null;
+  if (!(MODES as readonly string[]).includes(mode) || !PATH.test(path) || NO_RELAUNCH.test(path)) return null;
   return { mode: mode as BridgeMode, path };
 }
 
-type BridgeWindow = Pick<Window, "addEventListener" | "removeEventListener"> & { location: Pick<Location, "origin" | "pathname" | "search"> };
+// Runs before React (inline in the root layout, with the CSP nonce). Queues the app's hello port so a hello that
+// arrives before hydration isn't lost. Same rules as the bridge: own origin, exact text, a port.
+export const EARLY_CAPTURE_SCRIPT =
+  `(function(){var q=window.__mavsTwaPorts=window.__mavsTwaPorts||[];addEventListener("message",function(e){` +
+  `if(e.origin===location.origin&&e.data===${JSON.stringify(TWA_HELLO)}&&e.ports&&e.ports[0])q.push(e.ports[0]);});})();`;
 
-// Waits for the app's hello, then reports the current mode and again on every in-app switch (call `report`).
-export function connectAppearanceBridge(win: BridgeWindow, currentChoice: () => string | null) {
+type BridgeWindow = Pick<Window, "addEventListener" | "removeEventListener"> & {
+  location: Pick<Location, "origin" | "pathname" | "search" | "assign">;
+  __mavsTwaPorts?: MessagePort[];
+  navigator?: { userActivation?: { isActive: boolean } };
+};
+type BridgeDocument = Pick<Document, "addEventListener" | "removeEventListener">;
+
+/** How long after a Settings theme save the page may open the app to apply the new bar colors. */
+export const APPLY_WINDOW_MS = 10_000;
+
+export function connectAppearanceBridge(win: BridgeWindow, doc: BridgeDocument | null, currentChoice: () => string | null, now: () => number = Date.now) {
   let port: MessagePort | null = null;
   let sent: string | null = null;
-  const report = () => {
+  let savedAt = -Infinity;
+  const message = () => appearanceMessage(bridgeMode(currentChoice()), win.location.pathname);
+  const send = (force: boolean) => {
     if (!port) return;
-    const message = appearanceMessage(bridgeMode(currentChoice()), win.location.pathname + win.location.search);
-    const mode = message.split(" ")[1];
-    if (mode === sent) return;   // the app only cares about mode changes
+    const m = message();
+    const mode = m.split(" ")[1];
+    if (!force && mode === sent) return;
+    const changed = sent !== null && mode !== sent;
     sent = mode;
-    port.postMessage(message);
+    port.postMessage(m);
+    // A switch the person just saved in Settings: open the app so it can reopen Chrome with the new colors.
+    // Only while their tap still counts as user activation (Chrome requires it to open an app from a link).
+    const active = win.navigator?.userActivation ? win.navigator.userActivation.isActive : true;
+    if (changed && now() - savedAt <= APPLY_WINDOW_MS && active) {
+      savedAt = -Infinity;
+      win.location.assign(appearanceIntentUrl(mode as BridgeMode, win.location.pathname));
+    }
+  };
+  const attach = (p: MessagePort) => {
+    if (port === p) return;
+    port = p;
+    sent = null;                       // a new channel (launch or relaunch) gets the current mode once
+    p.onmessage = (e: MessageEvent) => { if (e.data === TWA_HELLO) send(true); };   // a repeated hello on the port
+    send(true);
   };
   const onMessage = (event: MessageEvent) => {
     if (event.origin !== win.location.origin || event.data !== TWA_HELLO || !event.ports?.[0]) return;
-    port = event.ports[0];
-    sent = null;                 // a new channel (fresh launch or relaunch) gets the current mode once
-    report();
+    attach(event.ports[0]);
+  };
+  const onSubmit = (event: Event) => {
+    const form = event.target as { id?: string } | null;
+    if (form?.id === APPEARANCE_FORM_ID) savedAt = now();
   };
   win.addEventListener("message", onMessage as EventListener);
-  return { report, dispose: () => { win.removeEventListener("message", onMessage as EventListener); port = null; } };
+  doc?.addEventListener("submit", onSubmit, true);
+  const early = win.__mavsTwaPorts;
+  if (early?.length) attach(early[early.length - 1]);   // the hello came before hydration
+  return {
+    report: () => send(false),
+    dispose: () => {
+      win.removeEventListener("message", onMessage as EventListener);
+      doc?.removeEventListener("submit", onSubmit, true);
+      if (port) port.onmessage = null;
+      port = null;
+    },
+  };
 }

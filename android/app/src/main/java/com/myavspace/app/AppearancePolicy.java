@@ -7,7 +7,8 @@ import java.util.regex.Pattern;
  *
  * Protocol version 1, shared with src/lib/twa-bridge.ts and tests/fixtures/twa-appearance-messages.tsv:
  *   app to page: "mavs-appearance-hello/1"; page to app: "mavs-appearance/1 <light|dark|system> <path>".
- * Only the mode and a same-origin path are accepted; anything else is ignored.
+ * Only the mode and a same-origin path without query are accepted. Sign-in, reset, invitation, unsubscribe and API
+ * paths are never reopened, so a relaunch can't replay a one-time link or callback.
  */
 public final class AppearancePolicy {
     public static final String HELLO = "mavs-appearance-hello/1";
@@ -22,7 +23,9 @@ public final class AppearancePolicy {
     public static final int COLOR_SCHEME_LIGHT = 1;
     public static final int COLOR_SCHEME_DARK = 2;
 
-    private static final Pattern PATH = Pattern.compile("^/(?!/)[A-Za-z0-9\\-._~%!$&'()*+,;=:@/?]{0,511}$");
+    private static final Pattern PATH = Pattern.compile("^/(?!/)[A-Za-z0-9\\-._~%!$&'()*+,;=:@/]{0,511}$");
+    private static final Pattern NO_RELAUNCH =
+            Pattern.compile("^/(?:auth|login|signup|forgot-password|reset-password|mavs-admin|unsubscribe|api)(?:/.*)?$");
 
     private AppearancePolicy() {}
 
@@ -40,12 +43,21 @@ public final class AppearancePolicy {
         }
     }
 
-    /** A validated page-to-app message. */
+    /** A validated request: a mode and a path that is safe to reopen. */
     public static final class Request {
         public final Mode mode;
         public final String path;
 
         Request(Mode mode, String path) { this.mode = mode; this.path = path; }
+    }
+
+    static boolean safePath(String path) {
+        return path != null && PATH.matcher(path).matches() && !NO_RELAUNCH.matcher(path).matches();
+    }
+
+    /** Path to reopen: the given path when safe, otherwise the start page. Queries and fragments are never kept. */
+    public static String relaunchPath(String path) {
+        return safePath(path) ? path : "/";
     }
 
     /** Parses a page-to-app message, or returns null for anything that isn't exactly protocol version 1. */
@@ -54,8 +66,17 @@ public final class AppearancePolicy {
         String[] parts = message.split(" ", -1);
         if (parts.length != 3 || !MESSAGE_PREFIX.equals(parts[0])) return null;
         Mode mode = Mode.fromWire(parts[1]);
-        if (mode == null || !PATH.matcher(parts[2]).matches()) return null;
+        if (mode == null || !safePath(parts[2])) return null;
         return new Request(mode, parts[2]);
+    }
+
+    /**
+     * Parses the appearance link (myavspace-app://appearance?mode=...&path=...), already URL-decoded by Android.
+     * Any app or page can open that link, so it only ever picks a mode and a path on the app's own origin.
+     */
+    public static Request parseLink(String mode, String path) {
+        Mode m = Mode.fromWire(mode);
+        return m == null ? null : new Request(m, relaunchPath(path));
     }
 
     /** Saved mode read back from storage; anything unknown means System, like the web app's cookie. */
@@ -73,13 +94,13 @@ public final class AppearancePolicy {
         }
     }
 
-    /** A relaunch is needed only when the mode actually changed, so a reply on every page load can't loop. */
+    /** A relaunch is needed only when the mode actually changed, so repeated links or replies can't loop. */
     public static boolean needsRelaunch(Mode saved, Mode requested) {
         return requested != null && saved != requested;
     }
 
-    /** URL to open: always the app's own origin; an invalid path falls back to the start page. */
+    /** URL to open: always the app's own origin and a safe path. */
     public static String launchUrl(String origin, String path) {
-        return origin + (path != null && PATH.matcher(path).matches() ? path : "/");
+        return origin + relaunchPath(path);
     }
 }

@@ -3,71 +3,112 @@
 **Status: prototype for review. Not built with the Android SDK, not signed, not published, not run on a device.**
 
 ## Why this exists
-The installed web app (WebAPK) takes the navigation-bar color from the manifest copy Chrome built into it. That copy is refreshed only when Chrome updates the app, so the page can't switch the bar live (see `docs/mobile-system-bars.md`). This app opens the same site in the user's Chrome as a Trusted Web Activity (TWA) and sets the bar colors itself.
+The installed web app (WebAPK) takes the navigation-bar color from the manifest copy Chrome built into it, and refreshes that copy only when Chrome updates the app. So the page can't switch the bar live (see `docs/mobile-system-bars.md`). This app opens the same site in the user's Chrome as a Trusted Web Activity (TWA) and sets the bar colors itself.
 
 ## How it works
-1. **Launch.** `LauncherActivity` → `TwaController` opens the site in a TWA:
-   - `setColorScheme(saved mode)`: Light, Dark, or System (Chrome follows the phone);
+1. **Home screen.** `LauncherActivity` (transparent) asks `TwaController` to open the start page:
+   - `setColorScheme(saved mode)`;
    - `setColorSchemeParams` with light `#f4f4f6` and dark `#0a090f` for the status bar, navigation bar and divider.
-2. **In-app switch.** On Light, Dark or System in Settings, the page reports the mode over the TWA postMessage channel (Chrome 115+), using protocol version 1 in `src/lib/twa-bridge.ts`. The app saves it and reopens the same page with the new scheme.
+   
+   The launcher **stays open until Chrome has been started**, then closes. If Chrome's service doesn't connect within 4 s, it opens the site in the browser instead.
+2. **In-app switch.**
+   - **Mode sync:** the page keeps the app's saved mode in step over the TWA postMessage channel (Chrome 115+), protocol version 1 in `src/lib/twa-bridge.ts`. That alone fixes the colors from the **next launch**.
+   - **Applying now:** right after you save a theme in Settings, while your tap still counts as user activation, the page opens `myavspace-app://appearance?mode=…&path=…`. Chrome is in front, so Android lets it start `AppearanceActivity`. That activity is visible, saves the mode and reopens the TWA on the same page with the new colors.
 3. **System.** The TWA is launched with `COLOR_SCHEME_SYSTEM`, so Chrome picks the light or dark params as the phone changes mode. The page sends nothing for phone changes.
-4. **Brand untouched.** The app header and bottom menu are page content and keep MyAVSpace purple and company colors. The app only sets the phone's bars.
+4. **Brand untouched.** The header and bottom menu are page content and keep MyAVSpace purple and company colors.
+
+## Android background-activity limits (why it's built this way)
+- Since Android 10, an app in the background can't start activities. Since Android 14, a service bound by a visible app (Chrome binds this app's `PostMessageService`) no longer exempts it unless the binding app opts in. Chrome makes that choice, not us.
+- So **page messages never start anything**: they only update the saved mode.
+- Chrome is started only from one of this app's visible activities: `LauncherActivity` or `AppearanceActivity`.
+- The first draft did otherwise in two places, both fixed:
+  - the launcher finished before the async connection opened Chrome;
+  - the app reopened Chrome from a page message, while it was in the background.
+
+## Handshake timing
+- **Order of Chrome's events:** origin verification and navigation completion can arrive in either order. The channel is requested once both have happened, and again after each later navigation (`Handshake.java`).
+- **Slow page loads:** the page may not have hydrated when the first hello arrives. Two safeguards:
+  - An inline script in the root layout (with the CSP nonce) queues the hello's port before React loads, and the bridge takes it over.
+  - The app re-sends the hello at 0, 0.5, 1.5, 3.5 and 7.5 s until the page replies; the page answers a repeated hello on the port.
 
 ## Can a TWA switch live?
-- **Messaging:** yes. Since Chrome 115, the app and page can exchange messages, so the app learns about an in-app switch immediately. Verified here for the page side only.
-- **Applying new colors:** not in place. Colors are part of the launch intent, and no API changes them on a running TWA. The prototype relaunches the TWA on the same page, which is a short reload, not a seamless switch.
-  - Whether Chrome applies new colors when it reuses the open TWA, or only in a fresh task, **must be verified on a device**.
-  - If it reuses without applying them, the fix is in `TwaController.open()`: start a fresh task, for example with `FLAG_ACTIVITY_CLEAR_TASK` from the launcher activity. That is still a TWA, so sign-in is unchanged.
-- **If no TWA relaunch works,** the smallest secure alternative is a native **WebView** app:
-  - It sets the bars directly and switches live (`WindowInsetsControllerCompat.setAppearanceLightNavigationBars` plus the window's bar colors).
-  - **Costs:** WebView doesn't share Chrome's sign-in, so users sign in again in the app. Email links (sign-in, reset) open in Chrome unless the app also claims those links with verified App Links and handles them safely.
-  - It loses Chrome autofill and password-manager integration, and the page-to-app bridge must be restricted to the site's origin.
-  - For those reasons it is documented, not built.
+- **Mostly.** Mode sync is immediate, and the bars change through a quick reopen of the same page, which is a reload, not a seamless switch.
+- **When the page can't open the app** (the save takes longer than Chrome's ~5 s user-activation window, or Chrome declines to open the link), the new colors apply on the next launch. No reload loop: the app reopens only when the mode changed.
+- **Device checks still needed:**
+  - Does Chrome open the app link from a TWA without a prompt?
+  - Does reopening apply the new colors to the reused TWA? If not, `TwaController.open()` should start a fresh task (`FLAG_ACTIVITY_CLEAR_TASK`); that's still a TWA.
+- **If neither works,** the smallest secure alternative is a native WebView app:
+  - **Benefit:** it sets bars directly and switches live.
+  - **Cost:** users sign in again (WebView doesn't share Chrome's cookies), and email links need verified App Links plus safe handling in the app.
+  - It also loses Chrome autofill and password-manager integration.
+  - Documented, not built.
 
 ## Security
-- **Origin check (app):** messages are used only after Chrome verifies the app may speak as the site's origin (`use_as_origin` in assetlinks). Without verification there is no channel, and the app keeps its saved mode.
-- **Origin check (page):** the page answers only a hello from its own origin that carries a port. A cross-origin frame is ignored (tested).
-- **Strict messages:** a single exact format. Only `light`, `dark` or `system`, plus a same-origin path (no `//`, scheme, fragment, spaces or quotes), and at most 600 characters. Both sides use the same rules and the same test vectors (`tests/fixtures/twa-appearance-messages.tsv`).
-- **No secrets cross the bridge:** cookies stay in Chrome, and the app never reads them.
-- **No relaunch loop:** the app relaunches only when the mode changed.
-- **No link capture:** no web-URL intent filter, so email links keep opening in Chrome exactly as today.
+- **Origin check (app):** messages are used only after Chrome verifies the app may speak as the site's origin (`use_as_origin`).
+- **Origin check (page):** the early script and the bridge only accept a hello from the page's own origin that carries a port. A cross-origin frame is ignored.
+- **Strict messages:** a single exact format. Mode `light`, `dark` or `system`, plus a same-origin path with **no query string**, no `//`, scheme, fragment, spaces or quotes. Both sides use the same rules and test vectors (`tests/fixtures/twa-appearance-messages.tsv`).
+- **No replayed links:** sign-in, sign-up, password reset, invitation (`/mavs-admin/…`), unsubscribe and `/api` paths are never reopened; the app opens the start page instead. The home-screen launch always opens the start page.
+- **App link:** `myavspace-app://appearance` can be opened by any page or app, so it only selects a mode and reopens the app's own origin at a safe path. It does nothing unless the mode changed.
+- **No link capture:** custom scheme only, with no `https` intent filter, so email links keep opening in Chrome as today.
+- **No secrets cross the bridge:** cookies stay in Chrome.
 - **No signing material in the repo.**
 
 ## Authentication and email links
-- A TWA runs in the user's Chrome and shares its cookies, so a Chrome sign-in carries over and nothing in the sign-in flow changes.
-- Email links open in Chrome, as they do now; afterwards the app is signed in too, because the cookies are shared.
+- The TWA runs in the user's Chrome and shares its cookies, so a Chrome sign-in carries over and the sign-in flow is unchanged.
+- Email links open in Chrome as now. The app never reopens a sign-in, reset or invitation page.
 
 ## Decisions needed (none taken)
-- **Package name:** `com.myavspace.app` is a placeholder. Confirm it before creating a signing key, because it can't change later on Play.
-- **Signing key:** create one locally (free) and keep it out of the repo. With Play App Signing, Google adds a second fingerprint.
-- **assetlinks.json:** publish `/.well-known/assetlinks.json` (template: `assetlinks.template.json`) with the key's SHA-256. **This is a production deployment and needs your approval.** Without it, Chrome shows the site as a Custom Tab with browser UI, and the postMessage channel stays closed.
-- **Distribution:** side-loading the APK for testing is free. The Play Store needs a Google Play developer account (one-time fee; not authorized).
+- **Package name:** `com.myavspace.app` is a placeholder, used in `src/lib/twa-bridge.ts` and the Gradle file. Confirm it before creating a key.
+- **Signing key:** create one locally (free) and keep it out of the repo.
+- **assetlinks.json:** publish `/.well-known/assetlinks.json` (template: `assetlinks.template.json`) with the key's SHA-256. **This is a production deployment and needs your approval.** Without it, there's no TWA (Chrome shows a Custom Tab with browser UI) and no message channel.
+- **CI build:** `android/ci/android-build.yml.proposed` would build and test the app with the real Android SDK on GitHub's runners (free on this public repo). It is **not active**; activating it is a workflow change for separate review. Its debug build uses a throwaway key, so it can't pass assetlinks verification. For TWA testing, build with your own key.
+- **Distribution:** side-loading for testing is free. The Play Store needs a developer account with a one-time fee, which is not authorized.
 
-## Build and test (on a computer with Android tools; free)
-1. Install Android Studio, or JDK 17 plus the Android command-line tools.
-2. `cd android && gradle wrapper && ./gradlew testDebugUnitTest assembleDebug`. The AGP 8.7.3, androidx.browser 1.8.0 and SDK 35 versions are untested here; adjust them if the build asks.
-3. Install with `adb install app/build/outputs/apk/debug/app-debug.apk`. A debug build uses the debug key, so assetlinks needs the debug key's fingerprint for the test. A staging copy of assetlinks can be used if you prefer not to touch production.
+## Build (on a computer with Android tools, or the proposed CI job)
+`cd android && gradle wrapper && ./gradlew testDebugUnitTest assembleDebug`, then `adb install app/build/outputs/apk/debug/app-debug.apk`. The AGP 8.7.3, androidx.browser 1.8.0 and SDK 35 versions are untested.
 
-### Physical-device checks (none done yet)
-1. With Chrome 115+, open the app.
-   - It shows no URL bar. A URL bar means assetlinks verification failed.
-   - You're already signed in if Chrome is.
-2. With **Dark** selected: dark navigation bar with light buttons.
-3. With **Light** selected: light navigation bar with dark buttons.
-4. With **System**: switch the phone between light and dark mode while the app is open. The bar should follow, and the app should not reload.
-5. In Settings, switch Light → Dark → System → Light. Each switch should reload the same page with matching bars, with no reload loop.
-6. Confirm the header and bottom menu stay purple, or the company color for a company account, in all modes.
-7. Open a sign-in or password-reset email link. It should work in Chrome as today, and the app should be signed in afterwards.
-8. Check that safe areas are unchanged: the bottom menu stays clear of the navigation bar, in both gesture and 3-button navigation.
-9. Force-stop the app with the TWA open, then switch the theme. Expected: no crash. The bar updates on the next app launch, because the channel is gone.
-10. Repeat on a second phone maker (for example Samsung, alongside Pixel) and on a phone whose default browser isn't Chrome. Without TWA support, the app falls back to a Custom Tab.
+## Verification status
 
-## Tested so far (in the cloud workspace, without the Android SDK)
-- **`AppearancePolicy` (Java):** compiled with `-Xlint:all -Werror`; its JUnit tests pass, including the shared vectors, via a minimal JUnit stand-in.
-- **`TwaController`, `LauncherActivity`, `MavsApplication`:** compiled with `-Xlint:all` against stand-ins of the Android and AndroidX classes, written from the official reference signatures. This catches Java errors, not real-SDK differences.
-- **Page side:** unit tests, plus headless Chrome with a real `MessageChannel`:
-  - hello and reply;
-  - Light, Dark and System switches;
-  - no duplicate messages and no message on phone-only changes;
-  - cross-origin frame ignored;
-  - relaunch hello.
+### Simulated (done here, without the Android SDK or a device)
+- **Java logic** (`AppearancePolicy`, `Handshake`):
+  - compiled with `-Xlint:all -Werror`;
+  - 14 JUnit tests pass, via a minimal JUnit stand-in: shared vectors, query stripping, protected paths, app-link parsing, event ordering both ways, failed verification, hello retries and their limit.
+- **Android glue** (`TwaController`, `LauncherActivity`, `AppearanceActivity`, `MavsApplication`): compiled with `-Xlint:all -Werror` against stand-ins of the Android and AndroidX classes, written from the official reference signatures. This catches Java errors, not real-SDK differences.
+- **TypeScript unit tests:**
+  - shared vectors;
+  - the real early-capture script run in an isolated context;
+  - port takeover after late hydration;
+  - repeated hello;
+  - the app link only after a Settings save, within the time window and with activation;
+  - static checks: no background starts, no relaunch from messages, a cancellable timeout, no link capture.
+- **Headless Chrome (real browser):**
+  - a hello before hydration is answered;
+  - a repeated hello is answered;
+  - after a real click and a 1.5 s save, the app link opens;
+  - without a tap, there's no link;
+  - after a real click and a 6 s save, activation has expired and there's no link;
+  - a cross-origin frame is ignored.
+
+### Device verification (none done yet)
+1. **Build** with the real SDK. Fix any API or version differences the stand-ins couldn't catch.
+2. **Launch** on Chrome 115+:
+   - no URL bar (a URL bar means assetlinks failed);
+   - signed in if Chrome is;
+   - the launcher closes after Chrome opens, with no blank screen left behind.
+3. **Colors:**
+   - Dark: dark navigation bar with light buttons.
+   - Light: light bar with dark buttons.
+   - Check both gesture and 3-button navigation.
+4. **System:** switch the phone's mode with the app open. The bar should follow, with no reload.
+5. **In-app switch:** save Light → Dark → System → Light in Settings.
+   - Each save should reopen the same page with matching bars, and **no Android prompt** to open the app.
+   - No loop.
+   - Check logcat for "Background activity launch blocked": there should be none.
+6. **Slow network:** use throttling or a weak signal. The mode should still sync (bars correct after the next launch at the latest).
+7. **Sign-in safety:** switch the theme while on `/reset-password` or an `/auth/…` page. The app should reopen the start page, not the link.
+8. **Brand and safe areas:** the header and bottom menu stay purple, or the company color, in every mode, and the bottom menu stays clear of the navigation bar.
+9. **Email links:** sign-in and reset links work in Chrome as today, and the app is signed in afterwards.
+10. **Edge cases:**
+    - Force-stop the app while the TWA is open, then switch the theme: no crash, and the bar is right on the next launch.
+    - A phone whose default browser isn't Chrome: falls back to a Custom Tab or the browser.
+    - A second phone maker, for example Samsung alongside Pixel.
