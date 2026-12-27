@@ -47,17 +47,19 @@ test("company branding recolors the shared header tokens with accessible ink", (
   assert.match(brandCss("#1b5e20"), /\.app\[data-brand=company\]\{[^}]*--onpri:#ffffff/, "a dark company color gets light ink");
 });
 
-test("header uses session-aware logos and refreshes after a personal logo change", async () => {
+test("header uses the company logo or the MyAVSpace wordmark", async () => {
   const shell = await read("src/app/Shell.tsx");
   const logo = await read("src/app/HeaderLogo.tsx");
-  assert.match(shell, /memberships\.length > 0 && \(brand\?\.kind !== "company" \|\| !brand\.logoUrl\)/);
-  assert.match(shell, /<HeaderLogo platform=\{headerPlatform\} companyLogoUrl=/);
-  assert.match(logo, /\/api\/account-favicon/);
-  assert.match(logo, /mavs-favicon-refresh/);
-  assert.match(logo, /platform \|\| failed \? <PlatformLogo/);
-  const marks = await read("src/app/platform-logo.css");
-  assert.match(marks, /logo-watermark-white\.png/);
+  const mark = await read("src/app/PlatformLogo.tsx");
+  const css = await read("src/app/platform-logo.css");
+  assert.match(shell, /const headerCompanyLogo = brand\?\.kind === "company" \? brand\.logoUrl : null/);
+  assert.match(shell, /<HeaderLogo companyLogoUrl=\{headerCompanyLogo\} darkInk=\{headerDarkInk\}/);
+  assert.doesNotMatch(logo, /account-favicon|personIcon/);
+  assert.match(logo, /<PlatformLogo darkInk=\{darkInk\}/);
+  assert.match(mark, /logo-watermark-white\.png/);
+  assert.match(mark, /logo-watermark-dark\.png/);
+  assert.match(css, /\.platform-logo-mark\.dark-ink img\s*\{\s*filter:\s*brightness\(0\)/);
+  assert.match(shell, /tokens\(brand\.primary, "light"\)\.onpri === "#000000"/);
   const tokens = await read("src/app/tokens.css");
   assert.match(tokens, /--accent-on:#ffffff/);
-  assert.equal((tokens.match(/--accent-on:/g) || []).length, 1, "no theme overrides the default ink");
 });
