@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import vm from 'node:vm';
 import {
   APPLY_WINDOW_MS, EARLY_CAPTURE_SCRIPT, TWA_HELLO, appearanceIntentUrl, appearanceMessage, bridgeMode,
@@ -213,4 +213,27 @@ test('Android prototype: no background starts, no relaunch from messages, no lin
   assert.match(manifest, /<data android:scheme="myavspace-app" android:host="appearance" \/>/);
   assert.doesNotMatch(manifest, /android:scheme="https?"|android:autoVerify/, 'no web-link capture: email links keep opening in Chrome');
   assert.doesNotMatch(read('app/build.gradle.kts'), /signingConfig|storePassword/, 'no signing material in the repo');
+});
+
+test('Android CI stays a proposal: inactive, read-only, no secrets, no signing, no publishing', () => {
+  const wf = readdirSync(new URL('../../.github/workflows/', import.meta.url));
+  assert.ok(!wf.some((f) => /android/i.test(f)), 'no Android workflow is active');
+  const p = readFileSync(new URL('../../android/ci/android-build.yml.proposed', import.meta.url), 'utf8');
+  assert.match(p, /^permissions:\n  contents: read$/m);
+  assert.doesNotMatch(p, /secrets\.|pull_request_target|contents: write|id-token|keystore|signingConfig|play publish|vercel/i);
+  assert.match(p, /gradle-version: "8\.9"/, 'AGP 8.7 needs Gradle 8.9+');
+  assert.match(p, /"platforms;android-35"/, 'AGP 8.7 supports up to API 35');
+  assert.match(p, /check_bars\.py selftest/);
+  assert.match(p, /retention-days: 7/);
+});
+
+test('device check: the tool measures the bars itself; "launched" is only an assumption', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const r = spawnSync('python3', ['-I', new URL('../../android/device-test/check_bars.py', import.meta.url).pathname, 'selftest'], { encoding: 'utf8', timeout: 120000 });
+  if (r.error) return;   // no python3 here: the proposed Android CI job runs the same self-test
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /SELFTEST OK/);
+  const state = readFileSync(new URL('../../android/app/src/main/java/com/myavspace/app/AppearanceState.java', import.meta.url), 'utf8');
+  assert.match(state, /LAUNCH ASSUMPTION/);
+  assert.doesNotMatch(state, /\bapplied\b/, 'no wording that claims the bars were applied');
 });

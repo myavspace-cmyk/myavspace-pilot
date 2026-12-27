@@ -14,7 +14,7 @@ The installed web app (WebAPK) takes the navigation-bar color from the manifest 
 2. **In-app switch.**
    - **Mode sync:** the page keeps the app's saved mode in step over the TWA postMessage channel (Chrome 115+), protocol version 1 in `src/lib/twa-bridge.ts`. That alone fixes the colors from the **next launch**.
    - **Applying now:** right after you save a theme in Settings, while your tap still counts as user activation, the page opens `myavspace-app://appearance?mode=…&path=…`. Chrome is in front, so Android lets it start `AppearanceActivity`. That activity is visible, saves the mode and reopens the TWA on the same page with the new colors.
-   - **Saved versus applied:** the app keeps two values (`AppearanceState.java`): the **saved** mode (your choice) and the **applied** scheme (the one the running TWA was started with, recorded only when the app starts Chrome). The page sends its report just before opening the link, so the report usually arrives first and has already saved the new mode. The reopen decision therefore compares with the applied scheme, never the saved mode. Either order reopens exactly once, and repeats do nothing.
+   - **Saved versus launched:** the app keeps two values (`AppearanceState.java`): the **saved** mode (your choice) and the **launched** scheme (the one the app asked Chrome to use when it started the running TWA, recorded only then). The launched scheme is an **assumption** about the bars, not proof: only device testing shows Chrome actually painted them. The page sends its report just before opening the link, so the report usually arrives first and has already saved the new mode. The reopen decision therefore compares with the launched scheme, never the saved mode. Either order reopens exactly once, and repeats do nothing.
    - **Fallback when Chrome blocks the link** (or the save outlasted the ~5 s activation window): whenever the page reports a mode the running TWA doesn't show, the app replies `mavs-appearance-pending/1 <mode>`. The page then shows an **Apply to navigation bar** button above the bottom menu, a plain link to the same appearance link, and tapping it is a fresh user action. The page ignores a pending message for a mode it no longer shows, and clears the button on the next switch. If nothing is tapped, the colors apply on the next launch.
 3. **System.** The TWA is launched with `COLOR_SCHEME_SYSTEM`, so Chrome picks the light or dark params as the phone changes mode. The page sends nothing for phone changes.
 4. **Brand untouched.** The header and bottom menu are page content and keep MyAVSpace purple and company colors.
@@ -63,19 +63,34 @@ The installed web app (WebAPK) takes the navigation-bar color from the manifest 
 - **Package name:** `com.myavspace.app` is a placeholder, used in `src/lib/twa-bridge.ts` and the Gradle file. Confirm it before creating a key.
 - **Signing key:** create one locally (free) and keep it out of the repo.
 - **assetlinks.json:** publish `/.well-known/assetlinks.json` (template: `assetlinks.template.json`) with the key's SHA-256. **This is a production deployment and needs your approval.** Without it, there's no TWA (Chrome shows a Custom Tab with browser UI) and no message channel.
-- **CI build:** `android/ci/android-build.yml.proposed` would build and test the app with the real Android SDK on GitHub's runners (free on this public repo). It is **not active**; activating it is a workflow change for separate review. Its debug build uses a throwaway key, so it can't pass assetlinks verification. For TWA testing, build with your own key.
+- **CI build:** `android/ci/android-build.yml.proposed` would build and test the app with the real Android SDK on GitHub's runners (free on this public repo). It is **not active**; activating it is a workflow change for separate approval (`android/ci/README.md`). Its debug build uses a throwaway key, which is fine for phase A but can't pass assetlinks verification. Phase B needs your own key.
 - **Distribution:** side-loading for testing is free. The Play Store needs a developer account with a one-time fee, which is not authorized.
 
-## Build (on a computer with Android tools, or the proposed CI job)
-`cd android && gradle wrapper && ./gradlew testDebugUnitTest assembleDebug`, then `adb install app/build/outputs/apk/debug/app-debug.apk`. The AGP 8.7.3, androidx.browser 1.8.0 and SDK 35 versions are untested.
+## Build and device-testing process
+1. **Real-SDK build (needs approval to activate CI).** `android/ci/android-build.yml.proposed` builds with the real Android SDK on GitHub's runners (free here) and runs the Java tests, lint and the device-tool self-test. Activation steps and the approval scope are in `android/ci/README.md`. A local alternative is `cd android && gradle wrapper && ./gradlew testDebugUnitTest assembleDebug` with JDK 17 and the Android SDK.
+2. **Phone test, phase A (no production change).** Side-load the debug APK and run `python3 android/device-test/check_bars.py run --phase A` with the phone on USB debugging. For each case, the tool:
+   - sets the phone's light or dark mode;
+   - opens the app's appearance link;
+   - screenshots;
+   - **measures the navigation-bar pixels** against `#f4f4f6` or `#0a090f`.
+   
+   The cases:
+   - 6 **fresh launches**: Light, Dark and System, on a light and a dark phone;
+   - 5 **reopens** of the already open Chrome view: Light → Dark → Light → System → Dark.
+   
+   It also records the app in front, logcat "background activity launch blocked" lines, and the nav-bar appearance dump, and saves the screenshots and `report.json`.
+   
+   Without assetlinks this runs as a Custom Tab, which takes the same color parameters. So it answers whether Chrome really paints the requested colors at launch and on reopen, the thing the app's "launched" state can only assume.
+3. **Phone test, phase B (needs the decisions below).** Your own signing key plus `assetlinks.json` gives the real TWA and message channel. Repeat `check_bars.py run --phase B`, then do the manual checklist below.
 
 ## Verification status
 
 ### Simulated (done here, without the Android SDK or a device)
+- **Device-check tool** (`device-test/check_bars.py`): its self-test decodes PNGs (all filter types) and samples past a gesture handle. It runs the full 11-case device procedure against a fake `adb`, both a phone that paints the right colors (passes) and one that keeps a light bar under Dark (fails). Its PNG decoder matched PIL on real Chrome screenshots and measured `#0a090f` and `#f4f4f6` bars exactly. Not yet run on a phone.
 - **Java logic** (`AppearancePolicy`, `Handshake`, `AppearanceState`):
   - compiled with `-Xlint:all -Werror`;
   - 19 JUnit tests pass, via a minimal JUnit stand-in: shared vectors, query stripping, protected paths, app-link parsing, handshake ordering both ways, failed verification, hello retries and their limit;
-  - **report-before-link and link-before-report** both reopen exactly once; a blocked link keeps the page's "pending"; an unknown applied scheme reopens.
+  - **report-before-link and link-before-report** both reopen exactly once; a blocked link keeps the page's "pending"; an unknown launched scheme reopens.
   - Negative control: restoring the original saved-mode comparison fails these tests.
 - **Android glue** (`TwaController`, `LauncherActivity`, `AppearanceActivity`, `MavsApplication`): compiled with `-Xlint:all -Werror` against stand-ins of the Android and AndroidX classes, written from the official reference signatures. This catches Java errors, not real-SDK differences.
 - **TypeScript unit tests:**

@@ -30,7 +30,7 @@ public class AppearanceStateTest {
         AppearanceState s = runningLight();
         assertTrue(s.onAppearanceLink(Mode.DARK));
         s.onLaunched(Mode.DARK);
-        assertFalse("the late report is already applied", s.onPageReport(Mode.DARK));
+        assertFalse("the late report matches the launched scheme", s.onPageReport(Mode.DARK));
         assertFalse("a repeated link does nothing", s.onAppearanceLink(Mode.DARK));
     }
 
@@ -38,13 +38,13 @@ public class AppearanceStateTest {
     public void reportWithoutLinkAsksThePageToOfferTheButton() {
         AppearanceState s = runningLight();
         assertTrue("blocked link: bars still Light, so the page gets 'pending'", s.onPageReport(Mode.DARK));
-        assertTrue("and keeps getting it until applied", s.onPageReport(Mode.DARK));
-        assertEquals(Mode.LIGHT, s.applied());
+        assertTrue("and keeps getting it until relaunched", s.onPageReport(Mode.DARK));
+        assertEquals(Mode.LIGHT, s.launched());
         assertEquals(Mode.DARK, s.saved());
     }
 
     @Test
-    public void unknownAppliedSchemeReopens() {
+    public void unknownLaunchedSchemeReopens() {
         AppearanceState s = new AppearanceState(Mode.DARK);  // e.g. the app process restarted while Chrome stayed open
         assertTrue(s.onAppearanceLink(Mode.DARK));
         assertTrue(s.onPageReport(Mode.DARK));

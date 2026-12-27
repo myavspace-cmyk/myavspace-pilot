@@ -63,7 +63,7 @@ final class TwaController {
 
     /**
      * The appearance link arrived (AppearanceActivity). Saves the mode and returns true if the running TWA was
-     * started with a different scheme, so it must be reopened. Compares with the applied scheme, not the saved one,
+     * launched with a different scheme, so it must be reopened. Compares with the launched scheme, not the saved one,
      * so a page report that arrived first can't make this look unchanged.
      */
     boolean applyFromLink(AppearancePolicy.Mode mode) {
@@ -198,6 +198,6 @@ final class TwaController {
         // physical-device check (android/README.md).
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         from.startActivity(intent);
-        state.onLaunched(mode);
+        state.onLaunched(mode);  // a launch assumption: that Chrome painted these bars is a device check
     }
 }
