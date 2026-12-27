@@ -88,3 +88,13 @@ test('draft Android wrapper keeps system bars on the appearance colors, not the 
   for (const k of ['themeColorDark', 'navigationColorDark', 'navigationDividerColorDark']) assert.equal(twa[k], dark, k);
   assert.match(twa._comment, /DRAFT/);
 });
+
+test('manifest is requested with cookies so the installed app gets the saved appearance', () => {
+  const layout = readFileSync(new URL('../../src/app/layout.tsx', import.meta.url), 'utf8');
+  // Browsers omit cookies on manifest requests unless the link asks for them (verified in headless Chrome).
+  assert.match(layout, /<link rel="manifest" href="\/manifest\.webmanifest" crossOrigin="use-credentials" \/>/);
+  assert.equal((layout.match(/rel="manifest"/g) || []).length, 1, 'one manifest link');
+  assert.doesNotMatch(layout.slice(layout.indexOf('export const metadata'), layout.indexOf('export async function generateViewport')), /manifest:/, 'no second link from metadata');
+  const sw = readFileSync(new URL('../../public/sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /event\.respondWith\(fetch\(event\.request\)\)/, 'service worker passes the request (and its credentials mode) through');
+});
