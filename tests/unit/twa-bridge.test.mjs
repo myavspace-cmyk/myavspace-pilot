@@ -245,7 +245,10 @@ test('device check: the tool measures the bars itself; "launched" is only an ass
   assert.doesNotMatch(tool, /"logcat", "-c"|logcat -c/, 'logs are never cleared');
   assert.match(tool, /return adb\("shell", " "\.join\(shlex\.quote\(a\) for a in argv\)\)/, 'every shell argument quoted for the phone');
   assert.doesNotMatch(tool, /adb\("shell", "am"|adb\("shell", "cmd"/, 'no unquoted shell calls');
-  assert.match(tool, /finally:\n        restored = original/, 'phone setting restored even on failure');
+  assert.match(tool, /finally:\n        report\["restore"\] = restore_phone_mode\(original\)/, 'phone setting restored even on failure');
+  assert.match(tool, /if not report\["restore"\]\["ok"\]:\n            print_restore_problem/, 'a failed restore is announced, also after a crash');
+  assert.match(tool, /if not report\["restore"\]\["ok"\]:\n        return 3/, 'a failed restore never exits 0');
+  assert.match(tool, /PHONE APPEARANCE NOT RESTORED/);
   assert.match(tool, /checks = \{"phone_mode": got_night == want_night, "browser_in_front": front\.split\("\/", 1\)\[0\] == browser, "bar_color": close\(got, want\)\}/);
   assert.match(tool, /PHASE A = CUSTOM TAB COLOR TEST/);
   assert.match(tool, /choices=\["A", "B"\], required=True/, 'the phase must be chosen explicitly');

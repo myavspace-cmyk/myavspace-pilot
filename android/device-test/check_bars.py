@@ -20,8 +20,10 @@ colors at launch and on reopen. It does NOT test switching in MyAVSpace Settings
 checklist in android/README.md.
 
 Logs are read from the test's start time (logcat -t), never cleared. The phone's original light or dark setting is
-restored afterwards, also when the test fails or is interrupted. Standard library only.
-Exit status 0 only if every case passed and no background activity launch was blocked.
+restored afterwards, also when the test fails or is interrupted, and the restore is checked. If it can't be
+restored, a banner with the command to fix it is printed (also on a crash) and the exit status is 3.
+Exit status: 0 every case passed and no background activity launch was blocked; 1 a case failed or a launch was
+blocked; 3 the phone's appearance setting was not restored (takes precedence). Standard library only.
 """
 import argparse, json, os, shlex, struct, subprocess, sys, tempfile, time, zlib
 
@@ -170,12 +172,8 @@ def run(args):
             why = ", ".join(k for k, v in checks.items() if not v)
             print("%-4s %-28s expected %s measured %s%s" % (case["result"], name, case["expected"], case["measured"], "  (failed: %s)" % why if why else ""))
     finally:
-        restored = original if original in ("yes", "no", "auto") else "auto"
-        try:
-            set_night(restored)
-            report["restored_night_mode"] = night_mode()
-        except Exception as e:  # report it, but never hide the original error
-            report["restored_night_mode"] = "FAILED: %s" % e
+        report["restore"] = restore_phone_mode(original)
+        report["restored_night_mode"] = report["restore"]["now"]
         try:
             lines = logs_since(start)
             report["background_launch_blocked"] = [l for l in lines if "Background activity launch blocked" in l or "Abort background activity start" in l]
@@ -184,13 +182,47 @@ def run(args):
             report["background_launch_blocked"] = ["(could not read logs: %s)" % e]
         with open(os.path.join(args.out, "report.json"), "w") as f:
             json.dump(report, f, indent=2)
+        if not report["restore"]["ok"]:
+            print_restore_problem(report["restore"])   # printed even when the run itself failed
     bad = [c for c in report["cases"] if c["result"] != "PASS"]
     print("\n%s: %s %s on %s (Android %s). %d of %d cases passed; %d background-launch blocks; phone mode restored to %s."
           % (label, browser, report["browser_version"], report["device"], report["android"], len(report["cases"]) - len(bad),
              len(report["cases"]), len(report["background_launch_blocked"]), report["restored_night_mode"]))
     print("Not covered here: %s." % report["not_covered"])
     print("Also look at the screenshots: button/handle contrast, brand header and menu, safe areas.")
+    if not report["restore"]["ok"]:
+        return 3
     return 0 if not bad and not report["background_launch_blocked"] else 1
+
+SETTABLE = ("yes", "no", "auto")
+
+def restore_phone_mode(original):
+    """Puts the phone's light/dark setting back and checks that it took. Never raises."""
+    target = original if original in SETTABLE else "auto"
+    r = {"original": original, "target": target, "now": None, "ok": False, "problem": None}
+    try:
+        set_night(target)
+        r["now"] = night_mode()
+    except Exception as e:
+        r["problem"] = "could not set or read the phone's appearance: %s" % e
+        return r
+    if original not in SETTABLE:
+        r["problem"] = "the original setting %r can't be set from adb; it was set to 'auto' instead" % original
+    elif r["now"] != target:
+        r["problem"] = "the phone reports %r after restoring, not %r" % (r["now"], target)
+    else:
+        r["ok"] = True
+    return r
+
+def print_restore_problem(r):
+    lines = ["", "!" * 72, "!! PHONE APPEARANCE NOT RESTORED: %s" % r["problem"],
+             "!! It was %r before the test. Put it back yourself:" % r["original"],
+             "!!   adb shell cmd uimode night %s" % (r["original"] if r["original"] in SETTABLE else "auto"),
+             "!! or in the phone's Settings > Display > Dark theme (and its schedule, if you used one).",
+             "!" * 72, ""]
+    text = "\n".join(lines)
+    print(text)
+    print(text, file=sys.stderr)
 
 # ---------- offline self-test ----------
 def selftest():
@@ -259,10 +291,23 @@ def selftest():
     assert r.returncode == 1 and any(not c["checks"]["phone_mode"] for c in rep["cases"]), "phone mode is verified"
     r, rep, st = scenario(blocked_after_start=True)
     assert r.returncode == 1 and len(rep["background_launch_blocked"]) == 1, "a block during the test fails it"
-    r, rep, st = scenario(crash_at=3, night="no")  # adb fails mid-run
-    assert r.returncode != 0 and st["night"] == "no", "phone setting restored after a failure"
-    assert rep is not None and rep["restored_night_mode"] == "no" and len(rep["cases"]) == 2
-    print("SELFTEST OK: PNG decoding (all filters) and bar sampling; remote-shell quoting; device run against a fake adb:"
+    r, rep, st = scenario(crash_at=3, night="yes")  # adb fails mid-run, while the test has the phone in light mode
+    assert r.returncode != 0 and st["night"] == "yes", "phone setting restored after a failure"
+    assert rep is not None and rep["restore"]["ok"] and rep["restored_night_mode"] == "yes" and len(rep["cases"]) == 2
+    assert "PHONE APPEARANCE NOT RESTORED" not in r.stdout
+    r, rep, st = scenario(restore_ignored=True)       # the phone stops accepting the switch at the end
+    assert r.returncode == 3, (r.returncode, r.stdout[-400:])
+    assert "PHONE APPEARANCE NOT RESTORED" in r.stdout and "PHONE APPEARANCE NOT RESTORED" in r.stderr
+    assert "adb shell cmd uimode night auto" in r.stdout and rep["restore"]["ok"] is False
+    assert all(c["result"] == "PASS" for c in rep["cases"]), "a passing run still exits 3 when the phone isn't restored"
+    r, rep, st = scenario(night="custom")             # a schedule adb can't reproduce
+    assert r.returncode == 3 and "can't be set from adb" in r.stdout and st["night"] == "auto"
+    r, rep, st = scenario(crash_at=3, night="yes", restore_ignored=True)   # crash and failed restore together
+    assert r.returncode != 0 and st["night"] == "no", "the phone really was left in light mode"
+    assert "PHONE APPEARANCE NOT RESTORED" in r.stdout and "adb shell cmd uimode night yes" in r.stdout
+    assert "device offline" in r.stderr, "the original error is still shown"
+    assert rep["restore"]["ok"] is False
+    print("SELFTEST OK: restore problems are reported (banner, exit 3, also after a crash); PNG decoding (all filters) and bar sampling; remote-shell quoting; device run against a fake adb:"
           " pass, wrong bar color, browser not in front, phone mode not applied, background-launch block, failure mid-run"
           " (phone setting restored, logs never cleared)")
     return 0
@@ -298,7 +343,9 @@ if a[:1] == ["shell"]:
     s["log"].append(words)
     if words[:3] == ["cmd", "uimode", "night"]:
         if len(words) == 3: print("Night mode: " + s["night"])
-        elif not s.get("stuck_night"): s["night"] = words[3]
+        elif s.get("stuck_night"): pass
+        elif s.get("restore_ignored") and (s["shots"] >= 11 or (s.get("crash_at") and s["shots"] >= s["crash_at"])): pass
+        else: s["night"] = words[3]
     elif words[:2] == ["am", "start"]:
         url = words[words.index("-d") + 1]; s["urls"].append(url)
         s["mode"] = url.split("mode=")[1].split("&")[0]

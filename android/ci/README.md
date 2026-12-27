@@ -39,7 +39,7 @@ python3 android/device-test/check_bars.py run --phase A --out bar-check-A
 - **Why a Custom Tab:** without `assetlinks.json`, Chrome opens a Custom Tab (with a URL bar), which takes the same navigation-bar color parameters.
 - **What phase A shows:** whether Chrome actually **paints** the requested colors, at launch and when the app reopens it.
 - **When a case passes:** only if the phone reported the requested light or dark mode, Chrome was the app in front, and the measured bar color matched.
-- **Logs and phone settings:** logs are read from the test's start, never cleared, and the phone's original setting is restored, even after a failure.
+- **Logs and phone settings:** logs are read from the test's start, never cleared, and the phone's original setting is restored, even after a failure. **If the restore doesn't take**, a banner prints the exact command to fix it (`adb shell cmd uimode night …`), also after a crash, and the run exits **3** even if every case passed. A setting adb can't reproduce, such as a dark-theme schedule, counts as not restored.
 - **What it does not test:** switching in MyAVSpace Settings, the page-to-app channel, the "Apply to navigation bar" fallback or full TWA behavior.
 
 ## Phase B = TWA test (needs more decisions)
