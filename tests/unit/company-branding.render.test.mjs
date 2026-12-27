@@ -67,7 +67,7 @@ async function shell(name, hideHomeWatermark = false) {
 test("switch off: today's MyAVSpace header, no branding query", { skip }, async () => {
   const { out, calls } = await shell("flag-off");
   assert.doesNotMatch(out, /data-brand=/);
-  assert.match(out, /class="platform-logo-mark" role="img" aria-label="MyAVSpace"/);
+  assert.match(out, /src="\/brand\/logo-watermark-dark\.png" alt="MyAVSpace"/);
   assert.ok(!calls.some((c) => c[0] === "rpc" && c[1] === "get_org_branding"), "nothing read while off");
 });
 test("freelancer, several companies and the MAVS Admin area keep MyAVSpace branding", { skip }, async () => {
