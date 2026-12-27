@@ -8,10 +8,14 @@ const headers = {
   "Cross-Origin-Resource-Policy": "same-origin",
 };
 export async function GET(req: Request) {
-  const version = new URL(req.url).searchParams.get("v") ?? "";
+  const params = new URL(req.url).searchParams;
+  const version = params.get("v") ?? "", kind = params.get("kind");
   if (!/^[1-9][0-9]{0,14}$/.test(version)) return new Response(null, { status: 404, headers });
+  if (kind !== null && kind !== "header" && kind !== "sidebar" && kind !== "sidebar_dark") return new Response(null, { status: 404, headers });
   const sb = await createClient();
-  const { data, error } = await sb.rpc("get_platform_ui_logo", { p_version: Number(version) });
+  const { data, error } = kind
+    ? await sb.rpc("get_platform_nav_logo", { p_kind: kind, p_version: Number(version) })
+    : await sb.rpc("get_platform_ui_logo", { p_version: Number(version) });
   const row = !error && Array.isArray(data) && data.length === 1
     ? data[0] as { width: number; height: number; rgba: string } : null;
   if (!row) return new Response(null, { status: 404, headers });
