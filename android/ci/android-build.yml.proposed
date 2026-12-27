@@ -11,9 +11,17 @@
 # (developer.android.com AGP 8.7 release notes). SDK packages are installed explicitly so the build doesn't depend on
 # which platforms the runner image happens to ship.
 name: Android prototype build
+# Runs on pull requests (whatever the base branch, so also on the activation PR into #138's branch, which carries the
+# Android code) when they touch the Android code, the shared vectors, the bridge or this workflow itself. While a pull
+# request is a draft the job is skipped, so nothing runs until the owner marks it ready for review.
 on:
   pull_request:
-    paths: ["android/**", "tests/fixtures/twa-appearance-messages.tsv", "src/lib/twa-bridge.ts"]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "android/**"
+      - "tests/fixtures/twa-appearance-messages.tsv"
+      - "src/lib/twa-bridge.ts"
+      - ".github/workflows/android-build.yml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,6 +30,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:

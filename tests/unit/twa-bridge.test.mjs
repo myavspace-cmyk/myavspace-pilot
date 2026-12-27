@@ -216,9 +216,17 @@ test('Android prototype: no background starts, no relaunch from messages, no lin
 });
 
 test('Android CI stays a proposal: inactive, read-only, no secrets, no signing, no publishing', () => {
-  const wf = readdirSync(new URL('../../.github/workflows/', import.meta.url));
-  assert.ok(!wf.some((f) => /android/i.test(f)), 'no Android workflow is active');
   const p = readFileSync(new URL('../../android/ci/android-build.yml.proposed', import.meta.url), 'utf8');
+  // Only the reviewed proposal may ever be active, byte for byte (the activation PR copies it unchanged).
+  for (const f of readdirSync(new URL('../../.github/workflows/', import.meta.url)).filter((x) => /android/i.test(x))) {
+    assert.equal(f, 'android-build.yml', f);
+    assert.equal(readFileSync(new URL('../../.github/workflows/' + f, import.meta.url), 'utf8'), p, 'active Android workflow is exactly the proposal');
+  }
+  assert.match(p, /- "\.github\/workflows\/android-build\.yml"/, 'triggers on changes to itself');
+  assert.match(p, /- "android\/\*\*"/);
+  assert.doesNotMatch(p, /branches:/, 'runs whatever the base branch, so also on the PR into #138');
+  assert.match(p, /types: \[opened, synchronize, reopened, ready_for_review\]/);
+  assert.match(p, /if: github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.draft == false/, 'nothing runs while the PR is a draft');
   assert.match(p, /^permissions:\n  contents: read$/m);
   assert.doesNotMatch(p, /secrets\.|pull_request_target|contents: write|id-token|keystore|signingConfig|play publish|vercel/i);
   assert.match(p, /gradle-version: "8\.9"/, 'AGP 8.7 needs Gradle 8.9+');
@@ -233,6 +241,14 @@ test('device check: the tool measures the bars itself; "launched" is only an ass
   if (r.error) return;   // no python3 here: the proposed Android CI job runs the same self-test
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /SELFTEST OK/);
+  const tool = readFileSync(new URL('../../android/device-test/check_bars.py', import.meta.url), 'utf8');
+  assert.doesNotMatch(tool, /"logcat", "-c"|logcat -c/, 'logs are never cleared');
+  assert.match(tool, /return adb\("shell", " "\.join\(shlex\.quote\(a\) for a in argv\)\)/, 'every shell argument quoted for the phone');
+  assert.doesNotMatch(tool, /adb\("shell", "am"|adb\("shell", "cmd"/, 'no unquoted shell calls');
+  assert.match(tool, /finally:\n        restored = original/, 'phone setting restored even on failure');
+  assert.match(tool, /checks = \{"phone_mode": got_night == want_night, "browser_in_front": front\.split\("\/", 1\)\[0\] == browser, "bar_color": close\(got, want\)\}/);
+  assert.match(tool, /PHASE A = CUSTOM TAB COLOR TEST/);
+  assert.match(tool, /choices=\["A", "B"\], required=True/, 'the phase must be chosen explicitly');
   const state = readFileSync(new URL('../../android/app/src/main/java/com/myavspace/app/AppearanceState.java', import.meta.url), 'utf8');
   assert.match(state, /LAUNCH ASSUMPTION/);
   assert.doesNotMatch(state, /\bapplied\b/, 'no wording that claims the bars were applied');

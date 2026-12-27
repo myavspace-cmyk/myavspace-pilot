@@ -1,24 +1,29 @@
 #!/usr/bin/env python3
-"""Physical-device check: does Chrome actually paint the navigation bar the app asked for?
+"""Phone check of the Android prototype's navigation-bar colors (USB debugging, one phone connected).
 
-The app records the scheme it *asked* Chrome to use (AppearanceState "launched"). That is only an assumption about
-the screen. This script checks the screen itself, on a phone connected with USB debugging:
+  python3 check_bars.py run --phase A [--out DIR] [--package com.myavspace.app] [--browser com.android.chrome]
+  python3 check_bars.py selftest        # offline: synthetic screenshots and a fake adb, no phone needed
 
-  python3 check_bars.py run [--out DIR] [--package com.myavspace.app] [--phase A|B]
-  python3 check_bars.py selftest            # offline: synthetic screenshots and a fake adb (no phone needed)
+The app records the scheme it *asked* Chrome to use (AppearanceState "launched"); that is only an assumption about
+the screen. This script checks the screen itself. For each case it sets the phone's light or dark mode and
+confirms the phone reports it, then opens the app's appearance link (myavspace-app://appearance, the link the page
+opens after a Settings save). It requires the browser (Chrome) to be the app in front, takes a screenshot, and
+measures the navigation-bar strip away from the centre. A case passes only when the phone mode was confirmed, the
+browser is in front and the bar color matches.
+  fresh-*    app force-stopped first, so the link always starts the browser view (launch colors)
+  reopen-*   Light, Dark, Light, System, Dark without stopping (new colors applied to the open browser view)
 
-For each case it sets the phone's light/dark mode (`cmd uimode night`), opens the app's appearance link
-(myavspace-app://appearance, the same link the page opens after a Settings save), takes a screenshot, and measures
-the bottom navigation-bar strip away from the centre (where a gesture handle or buttons sit). Cases:
-  fresh-*    app force-stopped first, so the link always starts the TWA (launch colors)
-  reopen-*   Light -> Dark -> Light -> System without stopping: Chrome must apply new colors to the reused TWA
-It also records which activity is in front and any "background activity launch blocked" lines in logcat.
+PHASE A = CUSTOM TAB COLOR TEST. Without assetlinks.json, Chrome opens a Custom Tab (with a URL bar), not a Trusted
+Web Activity. It takes the same color-scheme parameters, so phase A shows whether Chrome paints the requested bar
+colors at launch and on reopen. It does NOT test switching in MyAVSpace Settings, the page-to-app channel, the
+"Apply to navigation bar" fallback or full TWA behavior; those are phase B (own key plus assetlinks) and the manual
+checklist in android/README.md.
 
-Phase A needs no production change: without assetlinks.json Chrome opens a Custom Tab (with a URL bar) instead of a
-TWA, which still takes the same color-scheme parameters. Phase B is the full TWA after assetlinks is published.
-Standard library only. Exit status 0 only if every bar color matched.
+Logs are read from the test's start time (logcat -t), never cleared. The phone's original light or dark setting is
+restored afterwards, also when the test fails or is interrupted. Standard library only.
+Exit status 0 only if every case passed and no background activity launch was blocked.
 """
-import argparse, json, os, struct, subprocess, sys, tempfile, time, zlib
+import argparse, json, os, shlex, struct, subprocess, sys, tempfile, time, zlib
 
 LIGHT, DARK = (0xF4, 0xF4, 0xF6), (0x0A, 0x09, 0x0F)
 TOLERANCE = 10          # per channel; screenshots are exact, this only allows for display color processing
@@ -80,62 +85,111 @@ def adb(*args, binary=False):
         raise RuntimeError("adb %s failed: %s" % (" ".join(args), out.stderr.decode(errors="replace").strip()))
     return out.stdout if binary else out.stdout.decode(errors="replace")
 
-def front_activity():
-    for line in adb("shell", "dumpsys", "activity", "activities").splitlines():
-        if "topResumedActivity" in line or "mResumedActivity" in line:
-            return line.strip()
-    return "unknown"
+def shell(*argv):
+    """Runs one command on the phone. `adb shell` hands its arguments to the phone's own shell as one command line,
+    so every argument is quoted for that shell (a URL's "&" would otherwise end the command there)."""
+    return adb("shell", " ".join(shlex.quote(a) for a in argv))
 
-def open_link(pkg, mode):
-    adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-p", pkg,
-        "-d", "myavspace-app://appearance?mode=%s&path=%%2F" % mode)
+def appearance_url(mode):
+    return "myavspace-app://appearance?mode=%s&path=%%2F" % mode
+
+def night_mode():
+    """The phone's light/dark setting as `cmd uimode night` reports it: yes, no, auto, custom, ..."""
+    out = shell("cmd", "uimode", "night").strip()
+    return out.split(":", 1)[1].strip().lower() if ":" in out else out.lower()
+
+def set_night(value):
+    shell("cmd", "uimode", "night", value)
+
+def front_component():
+    """Package/activity of the activity in front (topResumedActivity, or mResumedActivity on older Android)."""
+    for line in shell("dumpsys", "activity", "activities").splitlines():
+        if "topResumedActivity" in line or "mResumedActivity" in line:
+            for word in line.split():
+                if "/" in word and "{" not in word:
+                    return word.rstrip("}")
+    return ""
+
+def device_epoch():
+    return int(shell("date", "+%s").strip())
+
+def logs_since(start):
+    """Log lines from `start` (device epoch seconds) on, without clearing anything."""
+    try:
+        text = adb("logcat", "-d", "-v", "epoch", "-t", "%d.000" % start)
+    except RuntimeError:  # older logcat: dump all and filter below
+        text = adb("logcat", "-d", "-v", "epoch")
+    keep = []
+    for line in text.splitlines():
+        head = line.strip().split(" ", 1)[0]
+        try:
+            if float(head) >= start:
+                keep.append(line)
+        except ValueError:
+            pass
+    return keep
 
 def run(args):
     os.makedirs(args.out, exist_ok=True)
-    pkg = args.package
+    pkg, browser = args.package, args.browser
     devices = [l for l in adb("devices").splitlines()[1:] if l.strip().endswith("device")]
     if len(devices) != 1:
         sys.exit("Connect exactly one phone with USB debugging (found %d)." % len(devices))
-    chrome = adb("shell", "dumpsys", "package", "com.android.chrome")
-    report = {"phase": args.phase, "device": adb("shell", "getprop", "ro.product.model").strip(),
-              "android": adb("shell", "getprop", "ro.build.version.release").strip(),
-              "chrome": next((l.split("=", 1)[1].strip() for l in chrome.splitlines() if "versionName=" in l), "not installed"),
+    label = "Custom Tab color test (phase A)" if args.phase == "A" else "Trusted Web Activity color test (phase B)"
+    browser_info = shell("dumpsys", "package", browser)
+    report = {"test": label, "phase": args.phase, "device": shell("getprop", "ro.product.model").strip(),
+              "android": shell("getprop", "ro.build.version.release").strip(),
+              "browser": browser, "browser_version": next((l.split("=", 1)[1].strip() for l in browser_info.splitlines() if "versionName=" in l), "not installed"),
+              "not_covered": "MyAVSpace Settings switching, the page-to-app channel and the Apply fallback (phase B manual checklist)"
+                             if args.phase == "A" else "Settings switching and the Apply fallback (manual checklist in android/README.md)",
               "cases": []}
-    adb("logcat", "-c")
-    cases = []
-    for phone in ("light", "dark"):
-        for mode in ("light", "dark", "system"):
-            cases.append(("fresh-%s-phone-%s" % (mode, phone), phone, mode, True))
-    for i, mode in enumerate(("light", "dark", "light", "system", "dark")):
-        cases.append(("reopen-%d-%s-phone-light" % (i + 1, mode), "light", mode, i == 0))
-    for name, phone, mode, fresh in cases:
-        adb("shell", "cmd", "uimode", "night", "yes" if phone == "dark" else "no")
-        if fresh:
-            adb("shell", "am", "force-stop", pkg)
-        open_link(pkg, mode)
-        time.sleep(SETTLE_S)
-        png = adb("exec-out", "screencap", "-p", binary=True)
-        with open(os.path.join(args.out, name + ".png"), "wb") as f:
-            f.write(png)
-        want = DARK if mode == "dark" or (mode == "system" and phone == "dark") else LIGHT
-        got = nav_bar_color(png)
-        case = {"case": name, "phone": phone, "mode": mode, "expected": hexc(want), "measured": hexc(got),
-                "result": "PASS" if close(got, want) else "FAIL", "front": front_activity()}
-        report["cases"].append(case)
-        print("%-4s %-28s expected %s measured %s" % (case["result"], name, case["expected"], case["measured"]))
-    log = adb("logcat", "-d")
-    report["background_launch_blocked"] = [l for l in log.splitlines()
-        if "Background activity launch blocked" in l or "Abort background activity start" in l]
-    report["nav_bar_appearance_dump"] = [l.strip() for l in adb("shell", "dumpsys", "window").splitlines()
-        if "LIGHT_NAVIGATION_BARS" in l][:20]
-    adb("shell", "cmd", "uimode", "night", "auto")
-    with open(os.path.join(args.out, "report.json"), "w") as f:
-        json.dump(report, f, indent=2)
+    original = night_mode()
+    report["original_night_mode"] = original
+    start = device_epoch()
+    cases = [("fresh-%s-phone-%s" % (mode, phone), phone, mode, True) for phone in ("light", "dark") for mode in ("light", "dark", "system")]
+    cases += [("reopen-%d-%s-phone-light" % (i + 1, mode), "light", mode, i == 0) for i, mode in enumerate(("light", "dark", "light", "system", "dark"))]
+    try:
+        for name, phone, mode, fresh in cases:
+            want_night = "yes" if phone == "dark" else "no"
+            set_night(want_night)
+            got_night = night_mode()
+            if fresh:
+                shell("am", "force-stop", pkg)
+            shell("am", "start", "-W", "-a", "android.intent.action.VIEW", "-p", pkg, "-d", appearance_url(mode))
+            time.sleep(args.settle)
+            front = front_component()
+            png = adb("exec-out", "screencap", "-p", binary=True)
+            with open(os.path.join(args.out, name + ".png"), "wb") as f:
+                f.write(png)
+            want = DARK if mode == "dark" or (mode == "system" and phone == "dark") else LIGHT
+            got = nav_bar_color(png)
+            checks = {"phone_mode": got_night == want_night, "browser_in_front": front.split("/", 1)[0] == browser, "bar_color": close(got, want)}
+            case = {"case": name, "phone": phone, "mode": mode, "phone_mode_reported": got_night, "front": front or "unknown",
+                    "expected": hexc(want), "measured": hexc(got), "checks": checks, "result": "PASS" if all(checks.values()) else "FAIL"}
+            report["cases"].append(case)
+            why = ", ".join(k for k, v in checks.items() if not v)
+            print("%-4s %-28s expected %s measured %s%s" % (case["result"], name, case["expected"], case["measured"], "  (failed: %s)" % why if why else ""))
+    finally:
+        restored = original if original in ("yes", "no", "auto") else "auto"
+        try:
+            set_night(restored)
+            report["restored_night_mode"] = night_mode()
+        except Exception as e:  # report it, but never hide the original error
+            report["restored_night_mode"] = "FAILED: %s" % e
+        try:
+            lines = logs_since(start)
+            report["background_launch_blocked"] = [l for l in lines if "Background activity launch blocked" in l or "Abort background activity start" in l]
+            report["nav_bar_appearance_dump"] = [l.strip() for l in shell("dumpsys", "window").splitlines() if "LIGHT_NAVIGATION_BARS" in l][:20]
+        except Exception as e:
+            report["background_launch_blocked"] = ["(could not read logs: %s)" % e]
+        with open(os.path.join(args.out, "report.json"), "w") as f:
+            json.dump(report, f, indent=2)
     bad = [c for c in report["cases"] if c["result"] != "PASS"]
-    print("\nChrome %s on %s (Android %s), phase %s: %d of %d bar colors matched; %d background-launch blocks."
-          % (report["chrome"], report["device"], report["android"], args.phase, len(report["cases"]) - len(bad),
-             len(report["cases"]), len(report["background_launch_blocked"])))
-    print("Also look at the screenshots: button/handle contrast, URL bar (phase A only), brand header and menu, safe areas.")
+    print("\n%s: %s %s on %s (Android %s). %d of %d cases passed; %d background-launch blocks; phone mode restored to %s."
+          % (label, browser, report["browser_version"], report["device"], report["android"], len(report["cases"]) - len(bad),
+             len(report["cases"]), len(report["background_launch_blocked"]), report["restored_night_mode"]))
+    print("Not covered here: %s." % report["not_covered"])
+    print("Also look at the screenshots: button/handle contrast, brand header and menu, safe areas.")
     return 0 if not bad and not report["background_launch_blocked"] else 1
 
 # ---------- offline self-test ----------
@@ -159,23 +213,58 @@ def selftest():
         for y in range(h):
             for x in range(w):
                 assert px(x, y) == tuple(rows[y][x * 4:x * 4 + 3]), "filter %d" % f
-    # End to end against a fake adb: a phone where Chrome paints what was asked, then one that keeps a light bar.
-    for honest, want_status in ((True, 0), (False, 1)):
-        d = tempfile.mkdtemp()
-        state = os.path.join(d, "state.json")
-        json.dump({"night": "no", "mode": "light", "honest": honest}, open(state, "w"))
-        fake = os.path.join(d, "adb")
-        with open(fake, "w") as f:
-            f.write("#!/usr/bin/env python3\n" + FAKE_ADB % {"state": state, "here": os.path.abspath(__file__)})
-        os.chmod(fake, 0o755)
-        env = dict(os.environ, PATH=d + os.pathsep + os.environ["PATH"])
-        out = subprocess.run([sys.executable, os.path.abspath(__file__), "run", "--out", os.path.join(d, "out")], env=env, capture_output=True, text=True)
-        assert out.returncode == want_status, (honest, out.stdout, out.stderr)
-        rep = json.load(open(os.path.join(d, "out", "report.json")))
-        assert len(rep["cases"]) == 11
-        if not honest:
-            assert any(c["result"] == "FAIL" and c["mode"] == "dark" for c in rep["cases"]), "a light bar under Dark is caught"
-    print("SELFTEST OK: PNG decoding (all filters), bar sampling past the gesture handle, and the device run against a fake adb (pass and fail)")
+    # The fake adb joins shell arguments into one command line and splits it like the phone's shell, so quoting
+    # mistakes show up exactly as on a real phone.
+    d = tempfile.mkdtemp()
+    fake = os.path.join(d, "adb")
+    with open(fake, "w") as f:
+        f.write("#!/usr/bin/env python3\n" + FAKE_ADB % {"here": os.path.abspath(__file__)})
+    os.chmod(fake, 0o755)
+
+    def scenario(**phone):
+        state = os.path.join(d, "state-%d.json" % len(os.listdir(d)))
+        base = {"night": "auto", "mode": None, "honest": True, "front": "com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity",
+                "stuck_night": False, "crash_at": None, "blocked_after_start": False, "now": 1000, "shots": 0, "log": [], "urls": [], "cleared": False}
+        base.update(phone)
+        json.dump(base, open(state, "w"))
+        out = os.path.join(d, "out-%d" % len(os.listdir(d)))
+        env = dict(os.environ, PATH=d + os.pathsep + os.environ["PATH"], FAKE_ADB_STATE=state)
+        r = subprocess.run([sys.executable, os.path.abspath(__file__), "run", "--phase", "A", "--settle", "0", "--out", out], env=env, capture_output=True, text=True)
+        rep = json.load(open(os.path.join(out, "report.json"))) if os.path.exists(os.path.join(out, "report.json")) else None
+        return r, rep, json.load(open(state))
+
+    # Quoting: the old call style (URL as a separate argument) loses "&path=..." on the phone; shell() keeps it.
+    state = os.path.join(d, "state-q.json")
+    json.dump({"night": "no", "log": [], "urls": []}, open(state, "w"))
+    env = dict(os.environ, FAKE_ADB_STATE=state)
+    subprocess.run([fake, "shell", "am", "start", "-d", appearance_url("dark")], env=env, check=True)
+    subprocess.run([fake, "shell", " ".join(shlex.quote(a) for a in ["am", "start", "-d", appearance_url("dark")])], env=env, check=True)
+    urls = json.load(open(state))["urls"]
+    assert urls == ["myavspace-app://appearance?mode=dark", appearance_url("dark")], urls
+
+    r, rep, st = scenario()
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert len(rep["cases"]) == 11 and all(c["result"] == "PASS" for c in rep["cases"])
+    assert rep["test"].startswith("Custom Tab color test") and "Settings switching" in rep["not_covered"]
+    assert not st["cleared"], "logs are never cleared"
+    assert all(u.endswith("&path=%2F") for u in st["urls"]) and len(st["urls"]) == 11, "every link reached the phone whole"
+    assert rep["background_launch_blocked"] == [], "a blocked line from before the test start is ignored"
+    assert st["night"] == "auto" and rep["restored_night_mode"] == "auto", "original phone setting restored"
+
+    r, rep, st = scenario(honest=False)            # Chrome keeps a light bar
+    assert r.returncode == 1 and any(not c["checks"]["bar_color"] and c["mode"] == "dark" for c in rep["cases"])
+    r, rep, st = scenario(front="com.myavspace.app/.LauncherActivity")   # a light screen that isn't the browser view
+    assert r.returncode == 1 and all(not c["checks"]["browser_in_front"] for c in rep["cases"]), "the browser must be in front"
+    r, rep, st = scenario(stuck_night=True)        # the phone ignores the light/dark switch
+    assert r.returncode == 1 and any(not c["checks"]["phone_mode"] for c in rep["cases"]), "phone mode is verified"
+    r, rep, st = scenario(blocked_after_start=True)
+    assert r.returncode == 1 and len(rep["background_launch_blocked"]) == 1, "a block during the test fails it"
+    r, rep, st = scenario(crash_at=3, night="no")  # adb fails mid-run
+    assert r.returncode != 0 and st["night"] == "no", "phone setting restored after a failure"
+    assert rep is not None and rep["restored_night_mode"] == "no" and len(rep["cases"]) == 2
+    print("SELFTEST OK: PNG decoding (all filters) and bar sampling; remote-shell quoting; device run against a fake adb:"
+          " pass, wrong bar color, browser not in front, phone mode not applied, background-launch block, failure mid-run"
+          " (phone setting restored, logs never cleared)")
     return 0
 
 def encode(row, prev, f, bpp):
@@ -194,28 +283,55 @@ def encode(row, prev, f, bpp):
     return bytes(out)
 
 FAKE_ADB = r'''
-import json, sys, importlib.util
+import json, os, shlex, sys, importlib.util
 spec = importlib.util.spec_from_file_location("cb", %(here)r); cb = importlib.util.module_from_spec(spec); spec.loader.exec_module(cb)
-s = json.load(open(%(state)r)); a = sys.argv[1:]
-def save(): json.dump(s, open(%(state)r, "w"))
-if a[:1] == ["devices"]: print("List of devices attached\nFAKE123\tdevice")
-elif a[:3] == ["shell", "cmd", "uimode"]: s["night"] = a[4]; save()
-elif a[:2] == ["shell", "am"] and "start" in a:
-    s["mode"] = [x for x in a if x.startswith("myavspace-app://")][0].split("mode=")[1].split("&")[0]; save()
+path = os.environ["FAKE_ADB_STATE"]; s = json.load(open(path)); a = sys.argv[1:]
+def save(): json.dump(s, open(path, "w"))
+def fail(msg): save(); sys.stderr.write(msg + "\n"); sys.exit(1)
+if a[:1] == ["shell"]:
+    # Like adb: one command line for the phone's shell; "&", ";" and "|" end the command there.
+    lex = shlex.shlex(" ".join(a[1:]), posix=True, punctuation_chars=True); lex.whitespace_split = True
+    words = []
+    for t in lex:
+        if t in ("&", "&&", ";", "|", "||"): break
+        words.append(t)
+    s["log"].append(words)
+    if words[:3] == ["cmd", "uimode", "night"]:
+        if len(words) == 3: print("Night mode: " + s["night"])
+        elif not s.get("stuck_night"): s["night"] = words[3]
+    elif words[:2] == ["am", "start"]:
+        url = words[words.index("-d") + 1]; s["urls"].append(url)
+        s["mode"] = url.split("mode=")[1].split("&")[0]
+    elif words[:2] == ["am", "force-stop"]: pass
+    elif words[:3] == ["dumpsys", "activity", "activities"]: print("  topResumedActivity=ActivityRecord{9 u0 %%s t7}" %% s["front"])
+    elif words[:2] == ["dumpsys", "package"]: print("    versionName=131.0.6778.39")
+    elif words[:2] == ["dumpsys", "window"]: pass
+    elif words[:1] == ["getprop"]: print("Pixel 8" if "model" in words[1] else "15")
+    elif words[:1] == ["date"]: print(s["now"])
+    save()
+elif a[:1] == ["devices"]: print("List of devices attached\nFAKE123\tdevice")
+elif a[:1] == ["logcat"]:
+    if "-c" in a: s["cleared"] = True; save()
+    else:
+        print("990.100  1000  1000 W ActivityTaskManager: Background activity launch blocked (before the test)")
+        print("1003.200  1000  1000 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW}")
+        if s.get("blocked_after_start"): print("1005.300  1000  1000 W ActivityTaskManager: Background activity launch blocked")
 elif a[:2] == ["exec-out", "screencap"]:
+    s["shots"] += 1
+    if s.get("crash_at") and s["shots"] >= s["crash_at"]: fail("device offline")
+    save()
     dark = s["mode"] == "dark" or (s["mode"] == "system" and s["night"] == "yes")
     bar = (cb.DARK if dark else cb.LIGHT) if s["honest"] else cb.LIGHT
     sys.stdout.buffer.write(cb.write_png(60, 100, lambda x, y: bar if y >= 90 else (0x7A, 0x12, 0xC9)))
-elif a[:3] == ["shell", "dumpsys", "package"]: print("    versionName=131.0.6778.39")
-elif a[:3] == ["shell", "dumpsys", "activity"]: print("  topResumedActivity=ActivityRecord{1 u0 com.android.chrome/.CustomTabActivity}")
-elif a[:2] == ["shell", "getprop"]: print("Pixel 8" if "model" in a[2] else "15")
 '''
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run"); r.add_argument("--out", default="bar-check"); r.add_argument("--package", default="com.myavspace.app")
-    r.add_argument("--phase", choices=["A", "B"], default="A")
+    r.add_argument("--browser", default="com.android.chrome")
+    r.add_argument("--settle", type=float, default=SETTLE_S, help="seconds to wait after each link before the screenshot")
+    r.add_argument("--phase", choices=["A", "B"], required=True, help="A: Custom Tab color test (no assetlinks); B: TWA color test")
     sub.add_parser("selftest")
     a = p.parse_args()
     sys.exit(run(a) if a.cmd == "run" else selftest())

@@ -67,26 +67,35 @@ The installed web app (WebAPK) takes the navigation-bar color from the manifest 
 - **Distribution:** side-loading for testing is free. The Play Store needs a developer account with a one-time fee, which is not authorized.
 
 ## Build and device-testing process
-1. **Real-SDK build (needs approval to activate CI).** `android/ci/android-build.yml.proposed` builds with the real Android SDK on GitHub's runners (free here) and runs the Java tests, lint and the device-tool self-test. Activation steps and the approval scope are in `android/ci/README.md`. A local alternative is `cd android && gradle wrapper && ./gradlew testDebugUnitTest assembleDebug` with JDK 17 and the Android SDK.
-2. **Phone test, phase A (no production change).** Side-load the debug APK and run `python3 android/device-test/check_bars.py run --phase A` with the phone on USB debugging. For each case, the tool:
-   - sets the phone's light or dark mode;
+1. **Real-SDK build (needs approval to activate CI).** `android/ci/android-build.yml.proposed` builds with the real Android SDK on GitHub's runners (free here) and runs the Java tests, lint and the device-tool self-test. Activation is a draft pull request into #138's branch that runs once marked ready for review; see `android/ci/README.md`. A local alternative is `cd android && gradle wrapper && ./gradlew testDebugUnitTest assembleDebug` with JDK 17 and the Android SDK.
+2. **Phase A = Custom Tab color test (no production change).** Side-load the debug APK and run `python3 android/device-test/check_bars.py run --phase A`. For each of 11 cases, the tool:
+   - sets the phone's light or dark mode **and confirms the phone reports it**;
    - opens the app's appearance link;
-   - screenshots;
-   - **measures the navigation-bar pixels** against `#f4f4f6` or `#0a090f`.
+   - **requires Chrome to be the app in front**;
+   - screenshots and measures the navigation-bar pixels against `#f4f4f6` / `#0a090f`.
    
    The cases:
-   - 6 **fresh launches**: Light, Dark and System, on a light and a dark phone;
-   - 5 **reopens** of the already open Chrome view: Light → Dark → Light → System → Dark.
+   - 6 fresh launches: Light, Dark and System, on a light and a dark phone;
+   - 5 reopens of the open Chrome view.
    
-   It also records the app in front, logcat "background activity launch blocked" lines, and the nav-bar appearance dump, and saves the screenshots and `report.json`.
+   Logs are read from the test's start time (never cleared), any "background activity launch blocked" fails the run, and the phone's original setting is restored even after a failure.
    
-   Without assetlinks this runs as a Custom Tab, which takes the same color parameters. So it answers whether Chrome really paints the requested colors at launch and on reopen, the thing the app's "launched" state can only assume.
-3. **Phone test, phase B (needs the decisions below).** Your own signing key plus `assetlinks.json` gives the real TWA and message channel. Repeat `check_bars.py run --phase B`, then do the manual checklist below.
+   Without assetlinks, Chrome shows a Custom Tab, which takes the same color parameters. So phase A shows whether Chrome **paints** the requested colors at launch and on reopen, which the app's "launched" state can only assume. **It does not test** switching in MyAVSpace Settings, the page-to-app channel, the Apply fallback or full TWA behavior.
+3. **Phase B = TWA test (needs the decisions below).** Your own signing key plus `assetlinks.json` gives the real TWA and message channel. Run `check_bars.py run --phase B`, then do the manual checklist below: **real Settings switching, the fallback button, sign-in and email links, safe areas**.
 
 ## Verification status
 
 ### Simulated (done here, without the Android SDK or a device)
-- **Device-check tool** (`device-test/check_bars.py`): its self-test decodes PNGs (all filter types) and samples past a gesture handle. It runs the full 11-case device procedure against a fake `adb`, both a phone that paints the right colors (passes) and one that keeps a light bar under Dark (fails). Its PNG decoder matched PIL on real Chrome screenshots and measured `#0a090f` and `#f4f4f6` bars exactly. Not yet run on a phone.
+- **Device-check tool** (`device-test/check_bars.py`): its self-test decodes PNGs (all filter types) and samples past a gesture handle. Its fake `adb` passes shell arguments to a shell exactly as `adb shell` does, which catches unquoted URLs; a negative control confirmed it. It runs the 11-case procedure and checks:
+  - an honest phone passes;
+  - a light bar under Dark fails;
+  - the browser not in front fails;
+  - a phone that ignores the mode switch fails;
+  - a background-launch block during the test fails, but one from before the start is ignored;
+  - an adb failure mid-run still restores the phone's setting (negative control confirmed);
+  - logs are never cleared.
+  
+  Its PNG decoder matched PIL on real Chrome screenshots. Not yet run on a phone.
 - **Java logic** (`AppearancePolicy`, `Handshake`, `AppearanceState`):
   - compiled with `-Xlint:all -Werror`;
   - 19 JUnit tests pass, via a minimal JUnit stand-in: shared vectors, query stripping, protected paths, app-link parsing, handshake ordering both ways, failed verification, hello retries and their limit;
