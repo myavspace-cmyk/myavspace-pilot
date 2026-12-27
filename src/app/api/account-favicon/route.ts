@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { featureOn } from "@/lib/flags";
-import { faviconChoice, initialsIcon } from "@/lib/account-favicon";
+import { faviconChoice, personIcon } from "@/lib/account-favicon";
 import { logoPath } from "@/lib/brand";
 import { byteaToBytes, decodePng, encodePng, validPixels } from "@/lib/logo-check";
 
@@ -12,7 +12,7 @@ const headers = {
   "Content-Security-Policy": "default-src 'none'; sandbox",
   "Cross-Origin-Resource-Policy": "same-origin",
 };
-const fallback = (name: string) => new Response(initialsIcon(name), {
+const fallback = () => new Response(personIcon(), {
   headers: { ...headers, "Content-Type": "image/svg+xml; charset=utf-8" },
 });
 const platform = (req: Request) => new Response(null, {
@@ -23,15 +23,14 @@ export async function GET(req: Request) {
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return platform(req);
-  const [members, roster, profile] = await Promise.all([
-    sb.from("memberships").select("org_id, orgs(id, name)").eq("user_id", user.id),
+  const [members, roster] = await Promise.all([
+    sb.from("memberships").select("org_id").eq("user_id", user.id),
     sb.from("labor_roster").select("user_id").eq("user_id", user.id).limit(1),
-    sb.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
   ]);
   const choice = faviconChoice((members.data ?? []).length, (roster.data ?? []).length > 0, !!members.error || !!roster.error);
   if (choice === "platform") return platform(req);
   if (choice === "company") {
-    const member = (members.data ?? [])[0] as unknown as { org_id: string; orgs: { name: string } | null };
+    const member = (members.data ?? [])[0] as { org_id: string };
     if (featureOn("company_branding")) {
       const { data, error } = await sb.rpc("get_org_branding", { p_org: member.org_id });
       const row = !error && Array.isArray(data) && data.length === 1
@@ -40,7 +39,7 @@ export async function GET(req: Request) {
       // Existing company-logo route rechecks membership and the branding switch on every request.
       if (path) return new Response(null, { status: 307, headers: { ...headers, Location: new URL(path, req.url).toString() } });
     }
-    return fallback(member.orgs?.name ?? "Company");
+    return platform(req);
   }
   const { data, error } = await sb.rpc("get_my_favicon");
   const row = !error && Array.isArray(data) && data.length === 1
@@ -52,5 +51,5 @@ export async function GET(req: Request) {
       if (decodePng(png).ok) return new Response(png as unknown as BodyInit, { headers: { ...headers, "Content-Type": "image/png" } });
     }
   }
-  return fallback(profile.data?.full_name ?? "Personal");
+  return fallback();
 }
