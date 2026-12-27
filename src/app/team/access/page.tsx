@@ -1,3 +1,4 @@
+import { loadPersonPhotos } from "@/lib/person-photos";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import Shell, { Avatar } from "@/app/Shell";
@@ -40,6 +41,7 @@ export default async function AccessAdmin({ searchParams }: { searchParams: Prom
   const { data: profiles } = ids.length ? await s.supabase.from("profiles").select("id, full_name").in("id", ids) : { data: [] };
   const name = new Map(((profiles ?? []) as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name]));
   const nm = (id: string) => name.get(id) ?? "Someone";
+  const photos = await loadPersonPhotos(s.supabase, ids);
 
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/team" title="Finance and pay access">
@@ -60,7 +62,7 @@ export default async function AccessAdmin({ searchParams }: { searchParams: Prom
                 const g = (grants[k] ?? []).find((y) => y.org_id === m.org_id && y.user_id === x.user_id);
                 return (
                   <div key={x.user_id} className="li" data-testid="access-row" data-kind={k} data-name={nm(x.user_id)} data-granted={g ? "1" : "0"} style={{ flexWrap: "wrap", gap: 8 }}>
-                    <Avatar name={nm(x.user_id)} /><b>{nm(x.user_id)}</b>
+                    <Avatar name={nm(x.user_id)} photo={photos.get(x.user_id)} /><b>{nm(x.user_id)}</b>
                     {g ? <span className="chip green">Granted {when(g.granted_at)}: {g.reason}</span> : <span className="chip">No access</span>}
                     <form action={changeAccess} className="row" style={{ gap: 6, marginLeft: "auto" }}>
                       <input type="hidden" name="kind" value={k} /><input type="hidden" name="org" value={m.org_id} />

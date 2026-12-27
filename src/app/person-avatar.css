@@ -1,0 +1,5 @@
+/* Keep uploaded photos within the existing avatar shape. */
+.av > img {
+  display: block;
+  border-radius: inherit !important;
+}

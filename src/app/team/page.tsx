@@ -1,3 +1,4 @@
+import { loadPersonPhotos } from "@/lib/person-photos";
 import { companyStaff } from "@/lib/company-scope";
 import { redirect } from "next/navigation";
 import BrandingEditor, { type BrandingRow, type BrandingStatus } from "./BrandingEditor";
@@ -27,6 +28,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
   const ids = [...new Set([...(members ?? []).map((m) => m.user_id), ...(crew ?? []).map((c) => c.user_id)])];
   const { data: profiles } = ids.length ? await s.supabase.from("profiles").select("id, full_name, email").in("id", ids) : { data: [] };
   const pn = new Map((profiles ?? []).map((p) => [p.id, p]));
+  const photos = await loadPersonPhotos(s.supabase, ids);
   // Company branding (company_branding switch): company admins only. Read through the database functions, which answer
   // only while branding is on in the database; a missing function means the database update isn't applied.
   const brandOrgs = admin.filter((m) => ["production", "labor", "planner"].includes(m.orgs.kind)).map((m) => ({ org_id: m.org_id, name: m.orgs.name }));
@@ -85,7 +87,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
                 const inHouse = (crew ?? []).some((c) => c.labor_org === m.org_id && c.user_id === x.user_id && c.staff);
                 return (
                 <div key={x.user_id} data-testid="member-row" data-name={pn.get(x.user_id)?.full_name ?? ""}>
-                  <div className="li"><Avatar name={pn.get(x.user_id)?.full_name ?? "?"} /><b>{pn.get(x.user_id)?.full_name}</b>
+                  <div className="li"><Avatar name={pn.get(x.user_id)?.full_name ?? "?"} photo={photos.get(x.user_id)} /><b>{pn.get(x.user_id)?.full_name}</b>
                     <span className="row" style={{ gap: 4, flexWrap: "wrap" }}><span className="chip">{x.role}</span>{x.department && <span className="chip blue">{x.department === "labor" ? "Labor" : "Warehouse"}</span>}{inHouse && <span className="chip green" data-testid="in-house-chip">In-house crew</span>}</span></div>
                   {m.orgs.kind === "labor" && x.role !== "admin" && (
                     <div className="row" style={{ gap: 6, flexWrap: "wrap", margin: "0 0 10px 42px" }}>
@@ -117,7 +119,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
                 </div>
               ); })}</div>
               {m.orgs.kind !== "planner" && (crew ?? []).some((c) => c.labor_org === m.org_id && !c.staff) && <><h3 style={{ margin: "14px 0 4px" }}>{m.orgs.kind === "labor" ? "Crew list" : "Freelancers on our crew list"}</h3><div className="list">{(crew ?? []).filter((c) => c.labor_org === m.org_id && !c.staff).map((c) => (
-                <div key={c.user_id} className="li"><Avatar name={pn.get(c.user_id)?.full_name ?? "?"} /><b>{pn.get(c.user_id)?.full_name}</b><span className="chip blue">Freelancer</span></div>
+                <div key={c.user_id} className="li"><Avatar name={pn.get(c.user_id)?.full_name ?? "?"} photo={photos.get(c.user_id)} /><b>{pn.get(c.user_id)?.full_name}</b><span className="chip blue">Freelancer</span></div>
               ))}</div></>}
             </section>
           ))}
