@@ -10,6 +10,11 @@ const block = (css, selector) => {
   return css.slice(at, css.indexOf("}", at));
 };
 
+test("the fixed bottom menu bar has square corners", async () => {
+  const css = await read("src/app/account-header.css");
+  assert.match(css, /\.app \.tmenu \.tm-bar\s*\{\s*border-radius:\s*0\s*!important\s*;/);
+});
+
 test("account header stays at the top with the session logo centered", async () => {
   const css = await read("src/app/account-header.css");
   const header = block(css, ".app .top.account-header");
