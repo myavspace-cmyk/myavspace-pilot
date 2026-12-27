@@ -6,7 +6,9 @@ import { useEffect, useState } from "react";
 
 // The account favicon endpoint serves session-authorized logos and initials.
 // Refresh it after navigation and after a personal logo is saved.
-export default function HeaderLogo({ platform, lightInk }: { platform: boolean; lightInk: boolean }) {
+// The platform header (MAVS Admin area, independent freelancers) is never company-branded, so it sits on the default
+// --pri fill with --onpri ink, which tokens.css keeps white in light and dark themes: the white watermark always fits.
+export default function HeaderLogo({ platform }: { platform: boolean }) {
   const pathname = usePathname();
   const [revision, setRevision] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -17,9 +19,7 @@ export default function HeaderLogo({ platform, lightInk }: { platform: boolean; 
     return () => window.removeEventListener("mavs-favicon-refresh", refresh);
   }, [pathname]);
 
-  const src = platform
-    ? (lightInk ? "/brand/logo-watermark-white.png" : "/brand/logo-watermark-dark.png")
-    : "/api/account-favicon" + (revision ? "?v=" + revision : "");
+  const src = platform ? "/brand/logo-watermark-white.png" : "/api/account-favicon" + (revision ? "?v=" + revision : "");
   return (
     <Link href="/" className="account-header-logo" aria-label="Go to dashboard">
       {failed ? <span>{platform ? "MyAVSpace" : "Dashboard"}</span> : (

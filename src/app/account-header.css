@@ -1,4 +1,6 @@
-/* The account header stays visible while the page content scrolls. */
+/* The account header stays visible while the page content scrolls. Its fill and ink are the shared brand tokens
+   (tokens.css): MyAVSpace purple by default, the active company's contrast-checked color when company branding
+   is on (brandCss in src/lib/brand.ts). The fixed mobile menu bar (.tm-bar in demo.css) uses the same tokens. */
 .app .top.account-header {
   position: sticky;
   top: 0;
@@ -9,8 +11,8 @@
   gap: 0 12px;
   min-height: 64px;
   padding: 6px max(3vw, 16px);
-  background: var(--account-header-bg, #8208c9);
-  color: var(--account-header-fg, #fff);
+  background: var(--pri);
+  color: var(--onpri);
   border-bottom: 0;
 }
 .account-header-logo {
@@ -47,10 +49,6 @@
 .account-header a:focus-visible,
 .account-header button:focus-visible,
 .app .tm-bar:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
-.app .tm-bar {
-  background: var(--account-header-bg, #8208c9);
-  color: var(--account-header-fg, #fff);
-}
 @media (max-width: 760px) {
   .app .top.account-header { min-height: 64px; padding: 6px 16px; }
   .account-header .hamb {
