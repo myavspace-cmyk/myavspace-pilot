@@ -2,7 +2,7 @@ import type { Brand } from "@/lib/brand";
 import PlatformLogo from "./PlatformLogo";
 
 function PlatformTile() {
-  return <span className="platform-logo-tile"><PlatformLogo /></span>;
+  return <span className="platform-logo-tile"><PlatformLogo tile /></span>;
 }
 
 export function BrandLogo({ brand, where }: { brand: Brand; where: "side" | "top" | "drawer" }) {

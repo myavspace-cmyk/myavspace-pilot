@@ -7,10 +7,11 @@ test("company without a logo gets the MyAVSpace wordmark in navigation and heade
   const shell = await read("src/app/Shell.tsx");
   const brand = await read("src/app/Brand.tsx");
   const header = await read("src/app/HeaderLogo.tsx");
-  assert.match(shell, /!brand\.logoUrl/);
+  assert.match(shell, /const headerCompanyLogo = brand\?\.kind === "company" \? brand\.logoUrl : null/);
   assert.match(shell, /brand \?\? PLATFORM/);
   assert.match(brand, /: <PlatformTile \/>/);
-  assert.match(header, /platform \|\| failed \? <PlatformLogo \/>/);
+  assert.doesNotMatch(header, /account-favicon/);
+  assert.match(header, /<PlatformLogo darkInk=\{darkInk\}/);
 });
 
 test("missing person photos use a silhouette without initials", async () => {
