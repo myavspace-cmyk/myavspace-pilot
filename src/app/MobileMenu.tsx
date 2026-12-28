@@ -5,13 +5,13 @@ import PwaInstall from "./PwaInstall";
 import UnreadBadge from "./UnreadBadge";
 import { useEffect, useState } from "react";
 
-export type MItem = { href: string; label: string; icon: string };
+export type MItem = { href: string; label: string; icon: string; group?: string };
 const Ico = ({ html }: { html: string }) => <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />;
 
 // Phone menu: hamburger opens a right-side drawer (menu + Sign out). The work shortcuts live in a collapsible bar at the bottom
 // of the screen instead of the drawer. Only one of the two is open at a time.
-export default function MobileMenu({ active, bottom, rest, name, role, avatar, barLabel, logo, unread = 0, unreadAt = "" }: {
-  active: string; bottom: MItem[]; rest: MItem[]; name: string; role: string; avatar: React.ReactNode; barLabel: string; logo?: ReactNode; unread?: number; unreadAt?: string;
+export default function MobileMenu({ active, bottom, rest, name, role, avatar, barLabel, logo, unread = 0, unreadAt = "", workstation }: {
+  active: string; bottom: MItem[]; rest: MItem[]; name: string; role: string; avatar: React.ReactNode; barLabel: string; logo?: ReactNode; unread?: number; unreadAt?: string; workstation?: string;
 }) {
   const [menu, setMenu] = useState<"drawer" | "bar" | null>(null);
   const open = menu === "drawer";
@@ -42,7 +42,13 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
           <div className="dr-h">{logo ?? <div className="logo"><i></i>MyAVSpace</div>}
             <button type="button" className="dr-x" aria-label="Close menu" onClick={() => setOpen(false)} data-testid="drawer-close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
           <div className="dr-nav">
-            {rest.map(link)}
+            {workstation && <div className="ws-head m" data-testid="ws-head-m"><span className="ws-k">{workstation}</span></div>}
+            {rest.map((i, n) => (
+              <span key={i.href} style={{ display: "contents" }}>
+                {i.group && i.group !== rest[n - 1]?.group && <span className="ws-k ws-gh" role="heading" aria-level={2}>{i.group}</span>}
+                {link(i)}
+              </span>
+            ))}
           </div>
           <div className="drawer-install"><PwaInstall /></div>
           <div className="dr-user"><Link href="/profile" className="drawer-profile" onClick={() => setMenu(null)} aria-label={`Open profile for ${name}`}>{avatar}<div style={{ minWidth: 0, flex: 1 }}><b>{name}</b><span>{role}</span></div></Link>

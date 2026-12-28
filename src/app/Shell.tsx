@@ -1,5 +1,6 @@
 import PushPrompt from "./PushPrompt";
 import UnreadBadge from "./UnreadBadge";
+import { currentWorkstation, PLATFORM_ROUTES, workstations, type Workstation } from "@/lib/workstation";
 import "./person-avatar.css";
 import Avatar from "./PersonAvatar";
 import AdminIdle from "./AdminIdle";
@@ -127,8 +128,26 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   const sideItems = applyMenu(shown, ui.side);
   const bottomItems = ui.bottom === null ? shown.filter(t => DEFAULT_BOTTOM.includes(t[0])) : applyMenu(shown, ui.bottom);
   // Help, support and suggestions share a single navigation entry.
+  // Account workstations (docs/plans/workstations.md). Ships disabled (MAVS_FEATURES: workstations); while off, the menu
+  // and its queries are exactly as before. Display only: every page and function keeps its own access checks.
+  const wsOn = featureOn("workstations") && !!user;
+  let ws: Workstation[] = [];
+  if (wsOn) {
+    const { data: deptRows } = await sb.from("memberships").select("org_id, department").eq("user_id", user!.id);
+    const dept = new Map(((deptRows ?? []) as { org_id: string; department: string | null }[]).map((r) => [r.org_id, r.department]));
+    ws = workstations({ isFreelancer, inhouseTech: tech, admin: adm ? { role: adm.role, state: adm.state } : null, platformAe: aeAccess === true,
+      memberships: memberships.map((m) => ({ org_id: m.org_id, role: m.role, department: dept.get(m.org_id) ?? null, orgs: m.orgs })) });
+  }
+  const here = wsOn ? currentWorkstation(ws, active) : null;
+  const platformWs = ws.find((w) => w.key === "platform");
+  // Platform items leave the company menu and get their own group; "/admin" reads "Super Admin" for Super Admins.
+  const relabel = (t: [string, string, string, boolean]): [string, string, string, boolean] =>
+    wsOn && t[0] === "/admin" && platformWs?.subs.some((x) => x.key === "super_admin") ? ["/admin", "Super Admin", t[2], t[3]] : t;
+  const companySide = wsOn ? sideItems.filter((t) => !PLATFORM_ROUTES.has(t[0])) : sideItems;
+  const platformSide = wsOn ? sideItems.filter((t) => PLATFORM_ROUTES.has(t[0])).map(relabel) : [];
   const navActive = active === "/history" ? "/" : ["/help", "/support", "/suggest"].includes(active) ? "/help" : active;
-  const mi = ([href, label, icon]: [string, string, string, boolean]) => ({ href, label, icon: ICON[icon] });
+  const mi = (t: [string, string, string, boolean]) => { const [href, label, icon] = relabel(t);
+    return { href, label, icon: ICON[icon], group: wsOn && PLATFORM_ROUTES.has(href) ? "Platform Administration" : undefined }; };
   const link = ([href, label, icon]: [string, string, string, boolean]) => (
     <Link key={href} href={href} className={navActive === href || (href === "/schedule?mode=crew" && navActive === "/schedule") || (href === "/admin" && navActive.startsWith("/admin")) ? "on" : ""} aria-current={navActive === href || (href === "/schedule?mode=crew" && navActive === "/schedule") ? "page" : undefined}><Svg k={icon} />{label}{href === "/notifications" && <UnreadBadge initial={unread} at={unreadAt} />}</Link>
   );
@@ -141,7 +160,13 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
       <aside className="side">
         <BrandLogo brand={brand} where="side" showPlatformLogo={showPlatformLogo} platformLogoUrl={navLogoUrl("sidebar")}
           platformLogoDarkUrl={navLogoUrl("sidebar_dark")} />
-        <nav className="nav">{sideItems.map(link)}</nav>
+        {here && <div className="ws-head" data-testid="ws-head"><span className="ws-k">{here.label}</span>
+          {here.orgName && <span className="ws-o">{here.orgName}</span>}
+          {here.key !== "platform" && here.subs.length > 0 && <span className="ws-subs">{here.subs.map((x) =>
+            <Link key={x.key} href={x.href} className="ws-sub" data-testid={`ws-sub-${x.key}`}>{x.label}</Link>)}</span>}</div>}
+        <nav className="nav" aria-label={here ? `${here.label} menu` : undefined}>{companySide.map(link)}
+          {platformSide.length > 0 && <div className="ws-grp" role="group" aria-label="Platform Administration" data-testid="ws-platform">
+            <span className="ws-k">Platform Administration</span>{platformSide.map(link)}</div>}</nav>
         <Link href="/profile" className="side-user" aria-label={`Open profile for ${name}`}><Avatar name={name} photo={me} /><div style={{ minWidth: 0 }}><b>{name}</b><span>{jobTitle}</span></div></Link>
         <div className="foot">Pilot. Every company, person and show is fictional. Billing is off.
           <form action="/auth/signout" method="post"><button className="so" style={{ marginTop: 10 }}>Sign out</button></form>
@@ -160,7 +185,8 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
               platformLogoDarkUrl={navLogoUrl("sidebar_dark")} />}
             unread={unread} unreadAt={unreadAt}
             bottom={bottomItems.map(mi)}
-            rest={sideItems.map(mi)} />
+            rest={(wsOn ? [...companySide, ...sideItems.filter((t) => PLATFORM_ROUTES.has(t[0]))] : sideItems).map(mi)}
+            workstation={here ? [here.label, here.orgName].filter(Boolean).join(" · ") : undefined} />
         </header>
         {active === "/" && !hideHomeWatermark && <div className="wm-anchor"><span className="wm" aria-hidden="true" data-testid="watermark" /></div>}
         {!inAdmin && <SiteBanner items={(notices ?? []) as { id: string; kind: string; title: string; body: string | null; link_url: string | null; link_label: string | null }[]} />}
