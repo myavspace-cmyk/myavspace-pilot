@@ -67,5 +67,6 @@ test("menu changes ship disabled and keep every link's own access checks", () =>
   assert.match(shell, /if \(wsOn\) \{\s*const \{ data: deptRows \}/); // the extra query runs only when on
   // The Platform group only re-arranges links that were already eligible for this person.
   assert.match(shell, /sideItems\.filter\(\(t\) => PLATFORM_ROUTES\.has\(t\[0\]\)\)/);
-  assert.match(mobile, /i\.group && i\.group !== rest\[n - 1\]\?\.group/);
+  assert.match(mobile, /i\.group && i\.group !== ordered\[n - 1\]\?\.group/);
+  assert.match(mobile, /const ordered = \[\.\.\.rest\.filter\(\(i\) => !i\.group\), \.\.\.rest\.filter\(\(i\) => i\.group\)\];/);
 });

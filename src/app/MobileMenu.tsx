@@ -17,6 +17,8 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
   const open = menu === "drawer";
   const setOpen = (v: boolean) => setMenu(v ? "drawer" : null);
   const hasBar = bottom.length > 0;
+  // Grouped items (Platform Administration, when workstations are on) follow the workstation's own items.
+  const ordered = [...rest.filter((i) => !i.group), ...rest.filter((i) => i.group)];
   useEffect(() => { document.body.classList.toggle("has-tm", hasBar); return () => document.body.classList.remove("has-tm"); }, [hasBar]);
   useEffect(() => {
     document.body.classList.toggle("dr-open", open);
@@ -43,9 +45,9 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
             <button type="button" className="dr-x" aria-label="Close menu" onClick={() => setOpen(false)} data-testid="drawer-close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
           <div className="dr-nav">
             {workstation && <div className="ws-head m" data-testid="ws-head-m"><span className="ws-k">{workstation}</span></div>}
-            {rest.map((i, n) => (
+            {ordered.map((i, n) => (
               <span key={i.href} style={{ display: "contents" }}>
-                {i.group && i.group !== rest[n - 1]?.group && <span className="ws-k ws-gh" role="heading" aria-level={2}>{i.group}</span>}
+                {i.group && i.group !== ordered[n - 1]?.group && <span className="ws-k ws-gh" role="heading" aria-level={2}>{i.group}</span>}
                 {link(i)}
               </span>
             ))}

@@ -185,7 +185,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
               platformLogoDarkUrl={navLogoUrl("sidebar_dark")} />}
             unread={unread} unreadAt={unreadAt}
             bottom={bottomItems.map(mi)}
-            rest={(wsOn ? [...companySide, ...sideItems.filter((t) => PLATFORM_ROUTES.has(t[0]))] : sideItems).map(mi)}
+            rest={sideItems.map(mi)}
             workstation={here ? [here.label, here.orgName].filter(Boolean).join(" · ") : undefined} />
         </header>
         {active === "/" && !hideHomeWatermark && <div className="wm-anchor"><span className="wm" aria-hidden="true" data-testid="watermark" /></div>}
