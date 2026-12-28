@@ -43,6 +43,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <span className="mut">Workspace</span><span>{org ? org.name : "Freelancer"}</span>
           </div>
           <p className="small mut" style={{ marginTop: 10 }}>Edit your name, phone and skills on your <Link href="/profile">profile</Link>. Company members and invites are under {org ? <Link href="/team">Team &amp; invites</Link> : "your company's Team page"}.</p>
+          <p style={{ marginTop: 10 }}><Link className="btn" href="/reset-password">Change password</Link></p>
           <form action="/auth/signout" method="post" style={{ marginTop: 10 }}><button className="btn">Sign out</button></form>
           <p className="small mut" style={{ marginTop: 14 }}>Closing an account is handled by the pilot team during the pilot. Ask the pilot team to remove an account.</p>
         </div>
