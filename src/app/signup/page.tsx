@@ -89,6 +89,8 @@ export default async function Signup({ searchParams }: { searchParams: Promise<R
             <label className="f" style={{ flex: 1 }}>Phone (optional)<input name="phone" maxLength={40} autoComplete="tel" defaultValue={keep("phone")} /></label>
             <label className="f" style={{ flex: 1 }}>City<input name="city" maxLength={120} defaultValue={keep("city")} /></label></div>
           <label className="f">{kind === "freelancer" ? "Your positions and experience" : kind === "company" ? "What your company does" : "Note for your admins (optional)"}<textarea name="note" rows={3} maxLength={1000} defaultValue={keep("note")} placeholder={kind === "freelancer" ? "e.g. A1 and V1, 8 years, Chicago and Milwaukee" : ""} /></label>
+          <label className="f">Password<input name="password" type="password" required minLength={8} autoComplete="new-password" /></label>
+          <label className="f">Confirm password<input name="password2" type="password" required minLength={8} autoComplete="new-password" /></label>
           <button className="btn pri" data-testid="signup-submit">Send request</button>
         </form>)}
       {kind === "join" && q.length >= 3 && matches.length === 0 && <p className="small mut" data-testid="signup-nomatch">No company matches “{q}”. Check the spelling, or choose “My company is new to MyAVSpace”.</p>}
