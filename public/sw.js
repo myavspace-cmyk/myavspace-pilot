@@ -32,7 +32,13 @@ async function showWaiting() {
   }
 }
 
-self.addEventListener("push", event => event.waitUntil(showWaiting()));
+// Tell open MyAVSpace tabs a notification arrived, so the menu's unread badge updates right away.
+async function tellTabs() {
+  const tabs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  for (const c of tabs) c.postMessage({ type: "mavs-notify" });
+}
+
+self.addEventListener("push", event => event.waitUntil(Promise.all([showWaiting(), tellTabs()])));
 
 self.addEventListener("notificationclick", event => {
   event.notification.close();

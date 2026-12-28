@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import PwaInstall from "./PwaInstall";
+import UnreadBadge from "./UnreadBadge";
 import { useEffect, useState } from "react";
 
 export type MItem = { href: string; label: string; icon: string };
@@ -9,8 +10,8 @@ const Ico = ({ html }: { html: string }) => <svg viewBox="0 0 24 24" aria-hidden
 
 // Phone menu: hamburger opens a right-side drawer (menu + Sign out). The work shortcuts live in a collapsible bar at the bottom
 // of the screen instead of the drawer. Only one of the two is open at a time.
-export default function MobileMenu({ active, bottom, rest, name, role, avatar, barLabel, logo }: {
-  active: string; bottom: MItem[]; rest: MItem[]; name: string; role: string; avatar: React.ReactNode; barLabel: string; logo?: ReactNode;
+export default function MobileMenu({ active, bottom, rest, name, role, avatar, barLabel, logo, unread = 0, unreadAt = "" }: {
+  active: string; bottom: MItem[]; rest: MItem[]; name: string; role: string; avatar: React.ReactNode; barLabel: string; logo?: ReactNode; unread?: number; unreadAt?: string;
 }) {
   const [menu, setMenu] = useState<"drawer" | "bar" | null>(null);
   const open = menu === "drawer";
@@ -27,7 +28,7 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
   useEffect(() => { setMenu(null); }, [active]);
   const link = (i: MItem) => (
     <Link key={i.href} href={i.href} className={(active === i.href || (i.href === "/schedule?mode=crew" && active === "/schedule")) ? "on" : ""} aria-current={(active === i.href || (i.href === "/schedule?mode=crew" && active === "/schedule")) ? "page" : undefined} onClick={() => setMenu(null)}>
-      <Ico html={i.icon} />{i.label}
+      <Ico html={i.icon} />{i.label}{i.href === "/notifications" && <UnreadBadge initial={unread} at={unreadAt} />}
     </Link>
   );
   return (
