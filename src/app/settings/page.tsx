@@ -6,7 +6,9 @@ import Shell from "@/app/Shell";
 import Flash from "@/app/Flash";
 import PwaInstall from "@/app/PwaInstall";
 import { requireUser } from "@/lib/session";
-import { setAdPersonalization, setMessagePrefs, setTheme } from "./actions";
+import PushDevice from "./PushDevice";
+import PushZone from "./PushZone";
+import { sendTestPing, setAdPersonalization, setMessagePrefs, setPushPrefs, setTheme } from "./actions";
 
 const THEMES: [string, string, string][] = [["light", "Light", "Bright background"], ["dark", "Dark", "Easier on the eyes at load-out"], ["system", "System", "Follow this device"]];
 
@@ -18,6 +20,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const { data: adPref } = await s.supabase.from("profiles").select("ad_personalization").eq("id", s.user.id).maybeSingle();
   const { data: cp } = await s.supabase.rpc("my_comm_prefs");
   const prefs = { marketing_in_app: true, marketing_email: false, email_reminders: true, ...(cp ?? {}) } as { marketing_in_app: boolean; marketing_email: boolean; email_reminders: boolean };
+  const { data: pp } = await s.supabase.rpc("my_push_prefs");
+  const push = { level: "urgent", quiet_on: true, quiet_start: "22:00", quiet_end: "07:00", urgent_in_quiet: true, tz: "America/New_York", devices: 0, service_on: false, ...(pp ?? {}) } as
+    { level: string; quiet_on: boolean; quiet_start: string; quiet_end: string; urgent_in_quiet: boolean; tz: string; devices: number; service_on: boolean };
   const personal = (adPref as { ad_personalization?: boolean } | null)?.ad_personalization !== false;
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/settings" title="Settings">
@@ -57,6 +62,33 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <button className="btn" style={{ marginTop: 10 }}>Save choices</button>
           <p className="small mut"><Link href="/messages">See your messages</Link></p>
         </form>
+        <section className="box" id="alerts" style={{ alignSelf: "start" }} data-testid="push-prefs">
+          <div className="bh"><h2>Phone alerts</h2></div>
+          <p className="small" style={{ marginTop: 0 }}>A ping on your phone, like a text, for the notifications you choose. Alerts only say what happened; details stay in the app. Free, no phone number needed.</p>
+          <PushDevice serviceOn={push.service_on} />
+          <form action={setPushPrefs} style={{ marginTop: 12 }}>
+            <p className="small" style={{ margin: "0 0 4px" }}><b>Ping me for:</b></p>
+            {([["urgent", "Urgent only", "Call-time and schedule changes, cancellations, new booking offers, check-in reminders, crew dropping out"],
+               ["work", "Urgent + work updates", "Also quotes, staffing requests, crew replies, hours, invoices, rentals, tasks and messages"],
+               ["all", "Everything", "Every in-app notification"]] as const).map(([v, l, d]) => (
+              <label key={v} className="row small" style={{ gap: 8, marginTop: 4, alignItems: "flex-start" }}>
+                <input type="radio" name="level" value={v} defaultChecked={push.level === v} style={{ width: "auto" }} data-testid={`push-level-${v}`} />
+                <span><b>{l}</b><span className="mut"> · {d}</span></span>
+              </label>))}
+            <p className="small" style={{ margin: "12px 0 4px" }}><b>Quiet hours</b></p>
+            <label className="row small" style={{ gap: 8 }}><input type="checkbox" name="quiet_on" value="1" defaultChecked={push.quiet_on} style={{ width: "auto" }} data-testid="push-quiet" /> Hold pings during quiet hours</label>
+            <div className="row small" style={{ gap: 8, marginTop: 6, flexWrap: "wrap" }}>
+              <label>From <input type="time" name="quiet_start" defaultValue={push.quiet_start} required style={{ width: "auto" }} /></label>
+              <label>to <input type="time" name="quiet_end" defaultValue={push.quiet_end} required style={{ width: "auto" }} /></label>
+            </div>
+            <label className="row small" style={{ gap: 8, marginTop: 6 }}><input type="checkbox" name="urgent_in_quiet" value="1" defaultChecked={push.urgent_in_quiet} style={{ width: "auto" }} data-testid="push-urgent-quiet" /> Let urgent pings through during quiet hours</label>
+            <PushZone saved={push.tz} />
+            <p className="small mut" style={{ marginTop: 4 }}>Held pings arrive when quiet hours end. Your phone&apos;s silent mode and Do Not Disturb still apply.</p>
+            <button className="btn" style={{ marginTop: 8 }} data-testid="push-save">Save alert choices</button>
+          </form>
+          {push.devices > 0 && <form action={sendTestPing} style={{ marginTop: 8 }}><button className="btn" data-testid="push-test">Send me a test ping</button>
+            <span className="small mut"> {push.devices} device{push.devices === 1 ? "" : "s"} with alerts on</span></form>}
+        </section>
         <form action={setAdPersonalization} className="box" style={{ alignSelf: "start" }} data-testid="ad-pref">
           <div className="bh"><h2>Sponsored messages</h2></div>
           <p className="small" style={{ marginTop: 0 }}>Free plans show a few clearly labelled sponsored messages from AV-industry companies. Paid plans never show them.</p>
