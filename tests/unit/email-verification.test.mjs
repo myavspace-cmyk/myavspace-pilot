@@ -149,8 +149,13 @@ test("every live boolean helper that reads memberships or labor_roster for the c
   assert.deepEqual(helpers, ["can_see_post", "is_inhouse_tech", "is_labor_coordinator", "is_member", "is_org_admin", "is_production_user", "is_warehouse", "sees_crew_pay", "sees_discoverable"]);
 });
 
-test("recovery is labelled as a reset even when the reset arrives as a typed code", () => {
-  assert.match(code, /recovered := public\.session_method_since\(array\['recovery'\], since\)\s*or exists \(select 1 from auth\.users u where u\.id = uid and u\.recovery_sent_at is not null/);
+test("audit label comes only from the session's recorded sign-in method (never recovery_sent_at)", () => {
+  assert.match(code, /recovered := public\.session_method_since\(array\['recovery'\], since\);/);
+  assert.doesNotMatch(code, /recovery_sent_at/);
+  assert.match(sql, /A reset typed as a code is\s*\n\s*--\s*recorded by the sign-in service as 'otp', indistinguishable from any emailed code/);
+  // The label never feeds an access decision: nothing reads email_verifications.method or via_recovery except recording it.
+  const uses = code.split("\n").filter((l) => /\bmethod\b|via_recovery/.test(l) && !/^\s*(--|method text|via_recovery boolean)/.test(l));
+  for (const l of uses) assert.match(l, /insert into|values|excluded\.method|on conflict|case when t\.via_recovery|recovered\)|p_method|finish_verification\(uid|jsonb_build_object/, l.trim());
 });
 
 // ---- app wiring ----

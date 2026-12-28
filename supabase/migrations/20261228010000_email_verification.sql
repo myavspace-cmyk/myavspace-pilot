@@ -182,9 +182,10 @@ begin
   if (select count(*) from public.email_verification_tokens t where t.user_id = uid and t.created_at > now() - interval '1 hour') >= 10 then
     raise exception 'Too many attempts. Try again in an hour.';
   end if;
-  -- Audit label only: a reset link records 'recovery', a typed reset code records 'otp' (the reset request time tells them apart).
-  recovered := public.session_method_since(array['recovery'], since)
-    or exists (select 1 from auth.users u where u.id = uid and u.recovery_sent_at is not null and u.recovery_sent_at >= since - interval '45 minutes');
+  -- Audit label only (never used for access): taken solely from the sign-in method the sign-in service recorded for THIS
+  -- session (auth.mfa_amr_claims). A reset link records 'recovery' -> 'reset_and_password'. A reset typed as a code is
+  -- recorded by the sign-in service as 'otp', indistinguishable from any emailed code, so it is labelled 'code_and_password'.
+  recovered := public.session_method_since(array['recovery'], since);
   tok := encode(extensions.gen_random_bytes(32), 'hex');
   insert into public.email_verification_tokens (token_hash, user_id, email, expires_at, via_recovery)
   values (encode(extensions.digest(tok, 'sha256'), 'hex'), uid, em, now() + interval '15 minutes', recovered);
