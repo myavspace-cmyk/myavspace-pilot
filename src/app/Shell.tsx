@@ -1,4 +1,5 @@
 import PushPrompt from "./PushPrompt";
+import UnreadBadge from "./UnreadBadge";
 import "./person-avatar.css";
 import Avatar from "./PersonAvatar";
 import AdminIdle from "./AdminIdle";
@@ -117,6 +118,10 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/plans", "Plans & Billing", "plans", true],
     ["/settings", "Settings", "settings", true],
   ];
+  // Unread notifications for the menu badge: this person's own rows only (same query as the header bell).
+  const { count: unreadCount } = user ? await sb.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("read_at", null) : { count: 0 };
+  const unread = unreadCount ?? 0;
+  const unreadAt = new Date().toISOString();
   const eligible = tabs.filter((t) => t[3] && !(FEATURE_OF[t[0]] && off.has(FEATURE_OF[t[0]])) && !(tech && OFFICE_ONLY.has(t[0])));
   const shown = eligible.filter(t => t[0] !== "/profile");
   const sideItems = applyMenu(shown, ui.side);
@@ -125,7 +130,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   const navActive = active === "/history" ? "/" : ["/help", "/support", "/suggest"].includes(active) ? "/help" : active;
   const mi = ([href, label, icon]: [string, string, string, boolean]) => ({ href, label, icon: ICON[icon] });
   const link = ([href, label, icon]: [string, string, string, boolean]) => (
-    <Link key={href} href={href} className={navActive === href || (href === "/schedule?mode=crew" && navActive === "/schedule") || (href === "/admin" && navActive.startsWith("/admin")) ? "on" : ""} aria-current={navActive === href || (href === "/schedule?mode=crew" && navActive === "/schedule") ? "page" : undefined}><Svg k={icon} />{label}</Link>
+    <Link key={href} href={href} className={navActive === href || (href === "/schedule?mode=crew" && navActive === "/schedule") || (href === "/admin" && navActive.startsWith("/admin")) ? "on" : ""} aria-current={navActive === href || (href === "/schedule?mode=crew" && navActive === "/schedule") ? "page" : undefined}><Svg k={icon} />{label}{href === "/notifications" && <UnreadBadge initial={unread} at={unreadAt} />}</Link>
   );
   return (
     <div className="app" style={{
@@ -153,6 +158,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
           <MobileMenu active={navActive} name={name} role={jobTitle} barLabel={free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} photo={me} />}
             logo={<BrandLogo brand={brand} where="drawer" showPlatformLogo={showPlatformLogo} platformLogoUrl={navLogoUrl("sidebar")}
               platformLogoDarkUrl={navLogoUrl("sidebar_dark")} />}
+            unread={unread} unreadAt={unreadAt}
             bottom={bottomItems.map(mi)}
             rest={sideItems.map(mi)} />
         </header>

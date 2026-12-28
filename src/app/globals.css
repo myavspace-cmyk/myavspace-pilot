@@ -427,3 +427,11 @@ html:root[data-app-theme=dark] .brand-mark.native{background-image:url(/brand/lo
 @media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]) .brand-mark.native{background-image:url(/brand/logo-watermark-white.png)}}
 .top .brand-logo.mlogo .brand-name{font-size:15px;color:var(--ink)}
 @media (max-width:760px){.top .who .brand-mark{display:none}}
+
+/* Unread notifications badge beside "Notifications" in the sidebar, phone drawer and bottom bar (UnreadBadge.tsx).
+   Purple circle, bold white number centered; widens into a pill for 2-3 characters ("12", "99+"). Same in light and dark. */
+.nav-badge{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;min-width:20px;height:20px;padding:0 6px;margin-left:auto;border-radius:999px;background:#7c3aed;color:#fff;font:700 11px/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:0;box-shadow:0 0 0 2px rgba(124,58,237,.18)}
+.nav a.on .nav-badge,.mnav a.on .nav-badge{background:#7c3aed;color:#fff}
+.mnav .tm-row a{position:relative}
+.mnav .tm-row a .nav-badge{position:absolute;top:4px;left:calc(50% + 6px);margin:0;min-width:18px;height:18px;padding:0 5px;font-size:10px}
+@media (forced-colors:active){.nav-badge{border:1px solid CanvasText}}
