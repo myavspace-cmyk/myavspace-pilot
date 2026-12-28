@@ -12,6 +12,11 @@
 --   * Gigs, jobs, offers, paid evaluations, promo codes, plans, classes, the freelancer directory and platform-admin
 --     invites require a verified email.
 --
+--   * Fix 2 (review): a verification token records the email it was proved for; finishing requires the account's email to
+--     still be that one, and any email change invalidates open tokens and earlier inbox proofs.
+--   * Fix 3 (review): protected actions, company access (is_member / is_org_admin) and reads of every row-level-secured
+--     table require the request's session to still exist, so a signed-out or revoked session can't use a token it still holds.
+--
 -- ORDER: apply this BEFORE turning email confirmation off. The backfill below counts every account confirmed under the
 -- current setting (confirmation on) as verified; after the switch, "confirmed" would no longer mean anything.
 
@@ -29,6 +34,7 @@ revoke all on public.email_verifications from public, anon, authenticated;
 create table public.email_verification_tokens (
   token_hash text primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
+  email text not null check (email = lower(email)),       -- the address the inbox proof was for
   created_at timestamptz not null default now(),
   expires_at timestamptz not null,
   via_recovery boolean not null default false,
@@ -37,6 +43,14 @@ create table public.email_verification_tokens (
 alter table public.email_verification_tokens enable row level security;
 revoke all on public.email_verification_tokens from public, anon, authenticated;
 create index email_verification_tokens_user_idx on public.email_verification_tokens (user_id);
+
+-- Last email change per account: inbox proofs older than this never count.
+create table public.email_address_changes (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  changed_at timestamptz not null default now()
+);
+alter table public.email_address_changes enable row level security;
+revoke all on public.email_address_changes from public, anon, authenticated;
 
 -- Backfill: accounts confirmed while confirmation was required really proved their inbox.
 insert into public.email_verifications (user_id, email, verified_at, method)
@@ -52,9 +66,26 @@ language sql stable security definer set search_path = '' as $$
                  where v.user_id = p_user and v.email = lower(u.email));
 $$;
 
+-- The request's session still exists for this user (not signed out, revoked or expired). JWTs stay valid until they expire;
+-- this makes a removed session stop working at once.
+create or replace function public.session_active() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select auth.uid() is not null and exists (select 1 from auth.sessions s where s.id = public.jwt_session() and s.user_id = auth.uid()
+    and (s.not_after is null or s.not_after > now()));
+$$;
+
+create or replace function public.require_active_session() returns void
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if auth.uid() is not null and not public.session_active() then
+    raise exception 'Your session has ended. Sign in again.' using errcode = 'P0001';
+  end if;
+end $$;
+
 create or replace function public.require_verified_email() returns void
 language plpgsql stable security definer set search_path = '' as $$
 begin
+  perform public.require_active_session();
   if auth.uid() is not null and not public.user_email_verified(auth.uid()) then
     raise exception 'Verify your email first: enter the code we emailed you (Settings > Verify email).' using errcode = 'P0001';
   end if;
@@ -63,7 +94,7 @@ end $$;
 -- For the app: is the signed-in person verified?
 create or replace function public.my_email_verified() returns boolean
 language sql stable security definer set search_path = '' as $$
-  select auth.uid() is not null and public.user_email_verified(auth.uid());
+  select auth.uid() is not null and public.session_active() and public.user_email_verified(auth.uid());
 $$;
 
 -- For company admins' views: a join request is shown only when its email belongs to a verified account.
@@ -117,6 +148,7 @@ $$;
 create or replace function public.finish_verification(p_user uuid, p_method text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
+  perform public.require_active_session();
   insert into public.email_verifications (user_id, email, method)
   select u.id, lower(u.email), p_method from auth.users u where u.id = p_user
   on conflict (user_id) do update set email = excluded.email, verified_at = now(), method = excluded.method;
@@ -130,14 +162,17 @@ end $$;
 -- Accounts without a password are verified here. Accounts with one get a one-time token for step 2.
 create or replace function public.begin_email_verification() returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare uid uuid := auth.uid(); has_pw boolean; tok text; recovered boolean;
+declare uid uuid := auth.uid(); has_pw boolean; tok text; recovered boolean; em text; since timestamptz;
 begin
   if uid is null then raise exception 'Sign in first'; end if;
+  perform public.require_active_session();
   if public.user_email_verified(uid) then return jsonb_build_object('status', 'verified'); end if;
-  if not public.session_method_since(array['otp', 'magiclink', 'recovery', 'invite', 'email/signup'], now() - interval '15 minutes') then
+  -- The proof must be recent AND newer than the account's last email change (a proof is for the address it went to).
+  since := greatest(now() - interval '15 minutes', coalesce((select c.changed_at from public.email_address_changes c where c.user_id = uid), '-infinity'));
+  if not public.session_method_since(array['otp', 'magiclink', 'recovery', 'invite', 'email/signup'], since) then
     raise exception 'Enter the code from your email first.';
   end if;
-  select coalesce(u.encrypted_password, '') <> '' into has_pw from auth.users u where u.id = uid;
+  select coalesce(u.encrypted_password, '') <> '', lower(u.email) into has_pw, em from auth.users u where u.id = uid;
   if not has_pw then
     perform public.finish_verification(uid, 'link_no_password');
     return jsonb_build_object('status', 'verified');
@@ -147,8 +182,8 @@ begin
   end if;
   recovered := public.session_method_since(array['recovery'], now() - interval '15 minutes');
   tok := encode(extensions.gen_random_bytes(32), 'hex');
-  insert into public.email_verification_tokens (token_hash, user_id, expires_at, via_recovery)
-  values (encode(extensions.digest(tok, 'sha256'), 'hex'), uid, now() + interval '15 minutes', recovered);
+  insert into public.email_verification_tokens (token_hash, user_id, email, expires_at, via_recovery)
+  values (encode(extensions.digest(tok, 'sha256'), 'hex'), uid, em, now() + interval '15 minutes', recovered);
   return jsonb_build_object('status', 'needs_password', 'token', tok, 'recovery', recovered);
 end $$;
 
@@ -164,6 +199,10 @@ begin
   if not found or t.user_id <> uid or t.used_at is not null or t.expires_at < now() then
     raise exception 'That verification expired. Request a new code.';
   end if;
+  perform public.require_active_session();
+  if t.email is distinct from (select lower(u.email) from auth.users u where u.id = uid) then
+    raise exception 'Your email address changed. Request a new code for the new address.';
+  end if;
   if not public.session_method_since(array['password'], t.created_at) then
     raise exception 'Sign in with your password to finish verifying.';
   end if;
@@ -171,8 +210,24 @@ begin
   return jsonb_build_object('status', 'verified');
 end $$;
 
+-- An email change invalidates open tokens and earlier inbox proofs (the verification row already stops matching).
+create or replace function public.email_verification_email_changed() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.email_address_changes (user_id, changed_at) values (new.id, now())
+  on conflict (user_id) do update set changed_at = excluded.changed_at;
+  update public.email_verification_tokens set used_at = now() where user_id = new.id and used_at is null;
+  return new;
+end $$;
+create trigger email_verification_email_changed after update of email on auth.users
+  for each row when (lower(old.email) is distinct from lower(new.email)) execute function public.email_verification_email_changed();
+
 revoke all on function public.user_email_verified(uuid), public.require_verified_email(), public.grant_verified_access(uuid),
-  public.session_method_since(text[], timestamptz), public.finish_verification(uuid, text) from public, anon, authenticated;
+  public.session_method_since(text[], timestamptz), public.finish_verification(uuid, text), public.require_active_session(),
+  public.email_verification_email_changed() from public, anon, authenticated;
+-- Used inside row-level policies, which run as the caller.
+revoke all on function public.session_active() from public, anon;
+grant execute on function public.session_active() to authenticated;
 revoke all on function public.my_email_verified(), public.signup_request_ready(uuid), public.begin_email_verification(),
   public.finish_email_verification(text) from public, anon;
 grant execute on function public.my_email_verified(), public.signup_request_ready(uuid), public.begin_email_verification(),
@@ -263,15 +318,15 @@ end $$;
 -- People acting for themselves: gigs, jobs, offers, paid things, classes.
 select pg_temp.guard(f, 'perform public.require_verified_email();') from unnest(array[
   'public.apply_gig(uuid,text)', 'public.apply_job(uuid,text)', 'public.respond_offer(uuid,boolean)',
-  'public.request_evaluation(uuid,uuid,text)', 'public.redeem_promo(text)', 'public.choose_sandbox_plan(text)',
+  'public.request_evaluation(uuid,uuid,text)', 'public.redeem_promo(text)', 'public.choose_sandbox_plan(text,text)',
   'public.register_class(uuid,boolean)']) f;
 -- Companies acting on a person: that person must be verified.
-select pg_temp.guard('public.send_offer(uuid,uuid,numeric)', 'if not public.user_email_verified(p_freelancer) then raise exception ''That person hasn''''t verified their email yet.''; end if;');
-select pg_temp.guard('public.add_team_member(uuid,uuid)', 'if not public.user_email_verified(p_user) then raise exception ''That person hasn''''t verified their email yet.''; end if;');
-select pg_temp.guard('public.add_to_roster(uuid,uuid)', 'if not public.user_email_verified(p_user) then raise exception ''That person hasn''''t verified their email yet.''; end if;');
-select pg_temp.guard('public.select_applicant(uuid,uuid)', 'if not public.user_email_verified(p_user) then raise exception ''That person hasn''''t verified their email yet.''; end if;');
+select pg_temp.guard('public.send_offer(uuid,uuid,numeric)', 'perform public.require_active_session(); if not public.user_email_verified(p_freelancer) then raise exception ''That person hasn''''t verified their email yet.''; end if;');
+select pg_temp.guard('public.add_team_member(uuid,uuid)', 'perform public.require_active_session(); if not public.user_email_verified(p_user) then raise exception ''That person hasn''''t verified their email yet.''; end if;');
+select pg_temp.guard('public.add_to_roster(uuid,uuid)', 'perform public.require_active_session(); if not public.user_email_verified(p_user) then raise exception ''That person hasn''''t verified their email yet.''; end if;');
+select pg_temp.guard('public.select_applicant(uuid,uuid)', 'perform public.require_active_session(); if not public.user_email_verified(p_user) then raise exception ''That person hasn''''t verified their email yet.''; end if;');
 -- Open gigs (with pay) are listed only to verified people; unverified freelancers never appear in the directory.
-select pg_temp.patch('public.open_gigs()', 'where auth.uid() is not null', 'where auth.uid() is not null and public.user_email_verified(auth.uid())');
+select pg_temp.patch('public.open_gigs()', 'where auth.uid() is not null', 'where auth.uid() is not null and public.my_email_verified()');
 select pg_temp.patch('public.sees_discoverable(uuid)', 'p.discoverable and', 'p.discoverable and public.user_email_verified(p.id) and');
 -- Admin dashboard action items: no join reviews for unverified requesters.
 select pg_temp.patch('public.action_items()', 'where s.status = ''pending'' and s.kind = ''join'' and public.is_org_admin(s.org_id)',
@@ -292,4 +347,24 @@ language plpgsql security definer set search_path = '' as $$
 begin
   if coalesce(p_on, false) then perform public.require_verified_email(); end if;
   update public.profiles set discoverable = coalesce(p_on, false) where id = auth.uid();
+end $$;
+
+-- 9. Fix 3: company access and protected table reads need a live session -------------------------------------------------
+create or replace function public.is_member(p_org uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.memberships m where m.org_id = p_org and m.user_id = auth.uid()) and public.session_active();
+$$;
+create or replace function public.is_org_admin(p_org uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.memberships m where m.org_id = p_org and m.user_id = auth.uid() and m.role = 'admin') and public.session_active();
+$$;
+-- Every row-level-secured table in public: signed-in requests must come from a live session (restrictive: it only narrows
+-- what the existing policies allow; anonymous access and server-side functions are unaffected).
+do $$ declare t record; n int := 0; begin
+  for t in select c.relname from pg_class c join pg_namespace ns on ns.oid = c.relnamespace
+           where ns.nspname = 'public' and c.relkind in ('r', 'p') and c.relrowsecurity order by c.relname loop
+    execute format('create policy session_required on public.%I as restrictive for all to authenticated using ((select public.session_active())) with check ((select public.session_active()))', t.relname);
+    n := n + 1;
+  end loop;
+  raise notice 'session_required added to % tables', n;
 end $$;

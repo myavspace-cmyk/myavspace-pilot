@@ -24,7 +24,7 @@ test("verification records and tokens are private: no table access, internal fun
     assert.match(code, new RegExp(`alter table public\\.${t} enable row level security;\\nrevoke all on public\\.${t} from public, anon, authenticated;`));
     assert.doesNotMatch(code, new RegExp(`grant [a-z, ]+ on public\\.${t}`));
   }
-  assert.match(code, /revoke all on function public\.user_email_verified\(uuid\), public\.require_verified_email\(\), public\.grant_verified_access\(uuid\),\s*public\.session_method_since\(text\[\], timestamptz\), public\.finish_verification\(uuid, text\) from public, anon, authenticated;/);
+  assert.match(code, /revoke all on function public\.user_email_verified\(uuid\), public\.require_verified_email\(\), public\.grant_verified_access\(uuid\),\s*public\.session_method_since\(text\[\], timestamptz\), public\.finish_verification\(uuid, text\), public\.require_active_session\(\),\s*public\.email_verification_email_changed\(\) from public, anon, authenticated;/);
   assert.match(code, /grant execute on function public\.my_email_verified\(\), public\.signup_request_ready\(uuid\), public\.begin_email_verification\(\),\s*public\.finish_email_verification\(text\) to authenticated;/);
   assert.match(code, /token_hash text primary key/);                       // only the hash of a token is stored
 });
@@ -34,7 +34,7 @@ test("verified means the account's CURRENT email (an email change needs verifyin
 });
 
 test("two proofs: inbox (code or link, 15 min) then password session after the token, with the token", () => {
-  assert.match(code, /session_method_since\(array\['otp', 'magiclink', 'recovery', 'invite', 'email\/signup'\], now\(\) - interval '15 minutes'\)/);
+  assert.match(code, /session_method_since\(array\['otp', 'magiclink', 'recovery', 'invite', 'email\/signup'\], since\)/);
   assert.match(code, /if not public\.session_method_since\(array\['password'\], t\.created_at\) then/);
   assert.match(code, /t\.user_id <> uid or t\.used_at is not null or t\.expires_at < now\(\)/);
   assert.match(code, /interval '1 hour'\) >= 10 then/);                    // attempt limit
@@ -65,10 +65,11 @@ test("company admins never see or decide requests from unverified people", () =>
 
 test("every gated function gets its check", () => {
   for (const f of ["apply_gig(uuid,text)", "apply_job(uuid,text)", "respond_offer(uuid,boolean)", "request_evaluation(uuid,uuid,text)",
-    "redeem_promo(text)", "choose_sandbox_plan(text)", "register_class(uuid,boolean)"]) assert.ok(code.includes(`'public.${f}'`), f);
+    "redeem_promo(text)", "choose_sandbox_plan(text,text)", "register_class(uuid,boolean)"]) assert.ok(code.includes(`'public.${f}'`), f);
+  assert.ok(!code.includes("'public.choose_sandbox_plan(text)'"), "old one-argument signature (dropped in 20261207205758)");
   for (const [f, who] of [["send_offer(uuid,uuid,numeric)", "p_freelancer"], ["add_team_member(uuid,uuid)", "p_user"], ["add_to_roster(uuid,uuid)", "p_user"], ["select_applicant(uuid,uuid)", "p_user"]])
-    assert.match(code, new RegExp(`pg_temp\\.guard\\('public\\.${f.replace(/[()]/g, "\\$&")}', 'if not public\\.user_email_verified\\(${who}\\)`), f);
-  assert.match(code, /pg_temp\.patch\('public\.open_gigs\(\)', 'where auth\.uid\(\) is not null', 'where auth\.uid\(\) is not null and public\.user_email_verified\(auth\.uid\(\)\)'\)/);
+    assert.match(code, new RegExp(`pg_temp\\.guard\\('public\\.${f.replace(/[()]/g, "\\$&")}', 'perform public\\.require_active_session\\(\\); if not public\\.user_email_verified\\(${who}\\)`), f);
+  assert.match(code, /pg_temp\.patch\('public\.open_gigs\(\)', 'where auth\.uid\(\) is not null', 'where auth\.uid\(\) is not null and public\.my_email_verified\(\)'\)/);
   assert.match(code, /pg_temp\.patch\('public\.sees_discoverable\(uuid\)', 'p\.discoverable and', 'p\.discoverable and public\.user_email_verified\(p\.id\) and'\)/);
   assert.match(code, /if coalesce\(p_on, false\) then perform public\.require_verified_email\(\); end if;/);
   // Platform admin: verified replaces "email confirmed" (meaningless once confirmation is off).
@@ -76,6 +77,47 @@ test("every gated function gets its check", () => {
   assert.match(code, /pg_temp\.patch\('public\.admin_claim_invite\(text\)'/);
   // In-place changes refuse to apply unless the reviewed text is found exactly once.
   assert.match(code, /if n <> 1 then raise exception/);
+});
+
+test("fix 1: every guarded function signature exists in the latest migrations (drop-then-create followed)", () => {
+  const files = readdirSync(new URL("../../supabase/migrations/", import.meta.url)).filter((f) => f.endsWith(".sql") && f < "20261228010000").sort();
+  const live = new Set();
+  const norm = (args) => args.split(",").map((a) => a.trim()).filter(Boolean).map((a) => a.replace(/\s+default\s+.*$/i, "").split(/\s+/).at(-1).toLowerCase()).join(",");
+  for (const f of files) {
+    const s = read(`supabase/migrations/${f}`);
+    for (const m of s.matchAll(/\b(create(?:\s+or\s+replace)?\s+function|drop\s+function(?:\s+if\s+exists)?)\s+public\.([a-z0-9_]+)\s*\(([^)]*)\)/gi)) {
+      const sig = `${m[2]}(${norm(m[3])})`;
+      if (/^drop/i.test(m[1])) live.delete(sig); else live.add(sig);
+    }
+  }
+  const used = [...code.matchAll(/'public\.([a-z_]+\([a-z0-9_,\[\]]*\))'/g)].map((m) => m[1]);
+  assert.ok(used.length >= 17, `found ${used.length}`);
+  for (const sig of used) assert.ok(live.has(sig), `${sig} is not a live function`);
+});
+
+test("fix 2: tokens are bound to the proved email; an email change invalidates open tokens and earlier proofs", () => {
+  assert.match(code, /email text not null check \(email = lower\(email\)\),\s*\n\s*created_at timestamptz not null default now\(\),/);
+  assert.match(code, /insert into public\.email_verification_tokens \(token_hash, user_id, email, expires_at, via_recovery\)/);
+  assert.match(code, /if t\.email is distinct from \(select lower\(u\.email\) from auth\.users u where u\.id = uid\) then/);
+  assert.match(code, /since := greatest\(now\(\) - interval '15 minutes', coalesce\(\(select c\.changed_at from public\.email_address_changes c where c\.user_id = uid\), '-infinity'\)\);/);
+  assert.match(code, /create trigger email_verification_email_changed after update of email on auth\.users\s*for each row when \(lower\(old\.email\) is distinct from lower\(new\.email\)\)/);
+  assert.match(code, /update public\.email_verification_tokens set used_at = now\(\) where user_id = new\.id and used_at is null;/);
+  assert.match(code, /revoke all on public\.email_address_changes from public, anon, authenticated;/);
+});
+
+test("fix 3: protected actions, company access and protected table reads need the request's session to still exist", () => {
+  assert.match(code, /exists \(select 1 from auth\.sessions s where s\.id = public\.jwt_session\(\) and s\.user_id = auth\.uid\(\)\s*and \(s\.not_after is null or s\.not_after > now\(\)\)\)/);
+  const req = code.slice(code.indexOf("create or replace function public.require_verified_email"), code.indexOf("create or replace function public.my_email_verified"));
+  assert.match(req, /perform public\.require_active_session\(\);/);
+  assert.match(code, /select auth\.uid\(\) is not null and public\.session_active\(\) and public\.user_email_verified\(auth\.uid\(\)\);/);
+  for (const fn of ["begin_email_verification", "finish_email_verification", "finish_verification"]) {
+    const body = code.slice(code.indexOf(`create or replace function public.${fn}(`)); assert.match(body.slice(0, 1400), /perform public\.require_active_session\(\);/, fn);
+  }
+  assert.match(code, /m\.user_id = auth\.uid\(\)\) and public\.session_active\(\);\n\$\$;/);                 // is_member
+  assert.match(code, /m\.role = 'admin'\) and public\.session_active\(\);\n\$\$;/);                            // is_org_admin
+  assert.match(code, /create policy session_required on public\.%I as restrictive for all to authenticated using \(\(select public\.session_active\(\)\)\) with check \(\(select public\.session_active\(\)\)\)/);
+  assert.match(code, /c\.relkind in \('r', 'p'\) and c\.relrowsecurity/);
+  assert.match(code, /grant execute on function public\.session_active\(\) to authenticated;/);  // policies run as the caller
 });
 
 // ---- app wiring ----
