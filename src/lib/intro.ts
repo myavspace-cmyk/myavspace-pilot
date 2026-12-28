@@ -14,7 +14,7 @@
 export const INTRO_SRC = "/brand/intro/logo-intro.mp4";
 export const INTRO_SEEN_KEY = "mavs-intro-seen";
 /** Sign-in, password, admin, unsubscribe and other utility pages never show the intro. */
-export const INTRO_SKIP_PATHS = ["/auth", "/login", "/signup", "/forgot-password", "/reset-password", "/reset", "/verify",
+export const INTRO_SKIP_PATHS = ["/auth", "/login", "/signup", "/forgot-password", "/reset-password", "/reset", "/verify", "/verify-email",
   "/accept", "/invite", "/mavs-admin", "/unsubscribe", "/api", "/account-status", "/maintenance", "/legal"];
 
 export function introSkippedPath(path: string): boolean {

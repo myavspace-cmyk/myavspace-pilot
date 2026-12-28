@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { completeEmailVerification } from "@/lib/email-verification";
 
 // Magic-link sign-in (PKCE). The link must be opened in the same browser that requested it.
 export async function GET(request: NextRequest) {
@@ -18,7 +19,16 @@ export async function GET(request: NextRequest) {
     // Only admin-invite pages may be a return address (keeps this from becoming an open redirect).
     const next = searchParams.get("next") ?? "";
     const back = /^\/mavs-admin\/accept\?token=[a-f0-9]{1,64}$/.test(next) || next === "/reset-password" ? next : "/";
-    if (!error) return NextResponse.redirect(`${origin}${back}`);
+    if (!error) {
+      // The link proved this inbox. Accounts without a password are verified now; accounts with one choose their
+      // password next (that also takes the account back if someone else registered this email first).
+      if (back !== "/reset-password") {
+        const { data: { user } } = await supabase.auth.getUser();
+        const r = user?.email ? await completeEmailVerification(supabase, user.email) : { ok: true as const };
+        if (!r.ok && r.needsPassword) return NextResponse.redirect(`${origin}/reset-password?verify=1`);
+      }
+      return NextResponse.redirect(`${origin}${back}`);
+    }
   }
   return NextResponse.redirect(`${origin}/login?err=${encodeURIComponent("That sign-in link expired or was opened in a different browser. Request a new one here.")}`);
 }

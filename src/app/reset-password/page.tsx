@@ -14,7 +14,8 @@ export default async function ResetPassword({ searchParams }: { searchParams: Pr
   if (!user) redirect(`/forgot-password?err=${encodeURIComponent("That reset link expired. Request a new one.")}`);
   const look = await loginLook();
   return (
-    <AuthShell look={look} heading="Choose a new password" subtitle={`For ${user.email}`}>
+    <AuthShell look={look} heading={sp.verify ? "Choose your password" : "Choose a new password"}
+      subtitle={sp.verify ? `To finish verifying ${user.email}` : `For ${user.email}`}>
       {sp.err && <p className="lg-msg lg-err" role="alert">{sp.err}</p>}
       <form action={setNewPassword} className="lg-form">
         <label className="lg-label" htmlFor="np1">New password</label>
