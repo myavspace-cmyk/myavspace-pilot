@@ -1,0 +1,128 @@
+# One-time mirror of the 7 pinned Supabase images into this repository's own GitHub container registry, so isolated
+# database checks can pull them without public ECR's anonymous download cap (owner-approved; Issue #12).
+# Copies BY DIGEST with `skopeo copy --all --preserve-digests` (refuses to change any manifest), then verifies every
+# mirrored image two independent ways: the stored manifest bytes hash to the pinned digest, and the registry's own API
+# reports that digest. Uses only this workflow's token (packages: write); no stored credentials, no spending.
+# Runs only when a draft PR from claude/image-mirror-001 into main, in this repository, is OPENED, on run attempt 1.
+name: Supabase image mirror (one-time, digest-preserving)
+on:
+  pull_request:
+    types: [opened]
+permissions:
+  contents: read
+concurrency:
+  group: image-mirror-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  MIRROR: ghcr.io/myavspace-cmyk/supabase-mirror
+  CHECKOUT_SHA: "3d3c42e5aac5ba805825da76410c181273ba90b1"   # actions/checkout v7.0.1
+jobs:
+  mirror:
+    if: >-
+      github.run_attempt == '1' &&
+      github.event.action == 'opened' &&
+      github.event.pull_request.draft == true &&
+      github.head_ref == 'claude/image-mirror-001' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write          # push to this repository's own package; nothing else
+    steps:
+      - name: Re-verify the pinned checkout action against its official tag
+        run: |
+          set -euo pipefail
+          got=$(git ls-remote https://github.com/actions/checkout 'refs/tags/v7.0.1^{}' | awk '{print $1}')
+          [ -n "$got" ] || got=$(git ls-remote https://github.com/actions/checkout refs/tags/v7.0.1 | awk '{print $1}')
+          [ "$got" = "$CHECKOUT_SHA" ] || { echo "actions/checkout@v7.0.1 is $got, pinned $CHECKOUT_SHA"; exit 1; }
+      - name: Check out the PR head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1 (re-verified above)
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Pin the reviewed tree (one run only)
+        env:
+          EXPECTED_PARENT: 939c55c59a7815065c58bc88ed4b81de9d3d228a        # fixed PR #147 head
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          fail() { echo "NOT PINNED: $1"; exit 1; }
+          [ "${GITHUB_RUN_ATTEMPT:-}" = 1 ] || fail "re-runs are refused"
+          [ "$(git rev-parse HEAD)" = "$PR_HEAD_SHA" ] || fail "checkout is not the PR head"
+          [ "$(git rev-list --parents -n 1 HEAD | wc -w)" -eq 2 ] || fail "HEAD must have one parent"
+          [ "$(git rev-parse HEAD^)" = "$EXPECTED_PARENT" ] || fail "parent is not $EXPECTED_PARENT"
+          [ "$(git diff --no-renames --name-status HEAD^ HEAD)" = "$(printf 'A\t.github/workflows/supabase-image-mirror.yml')" ] || fail "commit must only add this workflow"
+          [ "$(git rev-parse HEAD:.github/workflow-drafts/supabase-images.lock)" = 179945902158444d801424bc38396b1d34f40315 ] || fail "image lock changed"
+          node tests/integration/image-lock.mjs check .github/workflow-drafts/supabase-images.lock
+          echo "PINNED head=$(git rev-parse HEAD) parent=$EXPECTED_PARENT lock=179945902158444d801424bc38396b1d34f40315"
+      - name: skopeo (preinstalled, or from Ubuntu's own archive)
+        run: |
+          set -euo pipefail
+          command -v skopeo >/dev/null || { sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends skopeo; }
+          skopeo --version
+      - name: Sign in to this repository's package registry with the workflow token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: printf '%s' "$GH_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Copy each image BY DIGEST, digests preserved (Supabase's GHCR copy first, then public ECR with bounded retry)
+        shell: bash --noprofile --norc {0}
+        run: |
+          set -uo pipefail
+          limit='data limit exceeded|too many requests|toomanyrequests|rate limit|HTTP 429|status 429|429 Too Many|503 service unavailable|i/o timeout|connection reset|TLS handshake timeout'
+          fail=0
+          while read -r name tag digest; do
+            dest="$MIRROR/$name"
+            if out=$(skopeo inspect --raw "docker://$dest@$digest" 2>/dev/null) && [ "sha256:$(printf '%s' "$out" | sha256sum | cut -c1-64)" = "$digest" ]; then
+              echo "ALREADY MIRRORED $name $digest"; continue
+            fi
+            done_one=0
+            for src in "ghcr.io/supabase/$name" "public.ecr.aws/supabase/$name"; do
+              for attempt in 1 2 3; do
+                out=$(skopeo copy --all --preserve-digests "docker://$src@$digest" "docker://$dest:$tag" 2>&1); rc=$?
+                if [ $rc = 0 ]; then echo "COPIED $name $digest from $src (attempt $attempt)"; done_one=1; break; fi
+                printf '%s\n' "$out" | tail -3
+                if [ "$attempt" -lt 3 ] && grep -qiE "$limit" <<<"$out"; then
+                  echo "registry limit or temporary error from $src on attempt $attempt; waiting $((attempt * 120))s"; sleep $((attempt * 120)); continue
+                fi
+                echo "source $src did not provide $name@$digest"; break
+              done
+              [ $done_one = 1 ] && break
+            done
+            [ $done_one = 1 ] || { echo "MIRROR FAILED for $name $digest"; fail=1; }
+          done < <(grep -v '^\s*#' .github/workflow-drafts/supabase-images.lock | grep -v '^\s*$')
+          exit $fail
+      - name: Verify every mirrored image two independent ways (manifest bytes and the registry API)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ACCEPT='application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json'
+          n=0
+          while read -r name tag digest; do
+            dest="$MIRROR/$name"
+            raw=$(skopeo inspect --raw "docker://$dest@$digest")
+            a="sha256:$(printf '%s' "$raw" | sha256sum | cut -c1-64)"
+            [ "$a" = "$digest" ] || { echo "MISMATCH bytes $name: $a"; exit 1; }
+            child=$(printf '%s' "$raw" | jq -r '[.manifests[]? | select(.platform.os=="linux" and .platform.architecture=="amd64")][0].digest // empty')
+            if [ -n "$child" ]; then
+              c=$(skopeo inspect --raw "docker://$dest@$child"); [ "sha256:$(printf '%s' "$c" | sha256sum | cut -c1-64)" = "$child" ] || { echo "MISMATCH amd64 manifest $name"; exit 1; }
+            fi
+            tok=$(curl -fsS -u "$GITHUB_ACTOR:$GH_TOKEN" "https://ghcr.io/token?scope=repository:${dest#ghcr.io/}:pull" | jq -r .token)
+            echo "::add-mask::$tok"
+            b=$(curl -fsSI -H "Authorization: Bearer $tok" -H "Accept: $ACCEPT" "https://ghcr.io/v2/${dest#ghcr.io/}/manifests/$digest" | tr -d '\r' | awk -F': ' 'tolower($1)=="docker-content-digest"{print $2}')
+            [ "$b" = "$digest" ] || { echo "MISMATCH registry-api $name: $b"; exit 1; }
+            t=$(curl -fsSI -H "Authorization: Bearer $tok" -H "Accept: $ACCEPT" "https://ghcr.io/v2/${dest#ghcr.io/}/manifests/$tag" | tr -d '\r' | awk -F': ' 'tolower($1)=="docker-content-digest"{print $2}')
+            [ "$t" = "$digest" ] || { echo "MISMATCH tag $name:$tag -> $t"; exit 1; }
+            echo "MIRROR VERIFIED $name $tag $digest (bytes, registry API, tag; amd64 manifest ${child:-n/a})"
+            n=$((n+1))
+          done < <(grep -v '^\s*#' .github/workflow-drafts/supabase-images.lock | grep -v '^\s*$')
+          [ "$n" = 7 ] || { echo "expected 7 images, verified $n"; exit 1; }
+          echo "MIRROR COMPLETE: 7/7 images at $MIRROR, digests identical to the lock"
+      - if: always()
+        name: Sign out of the registry
+        run: skopeo logout ghcr.io || true
