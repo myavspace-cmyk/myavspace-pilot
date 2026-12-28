@@ -8,7 +8,9 @@ const sql = readFileSync("supabase/migrations/20261229010000_push_notifications.
 const worker = readFileSync("supabase/functions/send-push/index.ts", "utf8");
 const route = readFileSync("src/app/api/push/route.ts", "utf8");
 const sw = readFileSync("public/sw.js", "utf8");
-const device = readFileSync("src/app/settings/PushDevice.tsx", "utf8");
+const device = readFileSync("src/app/settings/PushDevice.tsx", "utf8") + readFileSync("src/lib/push-client.ts", "utf8");
+const prompt = readFileSync("src/app/PushPrompt.tsx", "utf8");
+const shell = readFileSync("src/app/Shell.tsx", "utf8");
 const page = readFileSync("src/app/settings/page.tsx", "utf8");
 const code = (s) => s.replace(/^\s*--.*$/gm, "");
 
@@ -99,4 +101,21 @@ test("Settings shows the Phone alerts section with level, quiet hours and a test
   }
   assert.match(device, /userVisibleOnly: true/);
   assert.match(device, /Add to Home Screen/);
+});
+
+test("home-page prompt offers urgent alerts only where they aren't on, and never asks without a tap", () => {
+  assert.match(shell, /active === "\/" && <PushPrompt \/>/);
+  assert.match(prompt, /setHidden\(!\(s === "off" \|\| s === "needs-install"\)\)/);
+  assert.doesNotMatch(prompt.split("const turnOn")[0], /turnOnPush\(|requestPermission/);
+  assert.match(prompt, /onClick=\{turnOn\}/);
+  assert.match(prompt, /onClick=\{notNow\}/);
+  assert.match(prompt, /DAYS = 30/);
+  assert.match(prompt, /try \{ localStorage\.setItem/);
+  assert.match(prompt, /Add to Home Screen/);
+  assert.doesNotMatch(prompt, /VAPID_PRIVATE_KEY|PUSH_WORKER_SECRET/);
+});
+
+test("new members default to urgent only without any setting", () => {
+  assert.match(sql, /mine := coalesce\(\(select level from public\.push_prefs where user_id = new\.user_id\), 'urgent'\)/);
+  assert.match(sql, /insert into public\.push_prefs \(user_id\) values \(auth\.uid\(\)\) on conflict \(user_id\) do nothing;/);
 });
