@@ -16,6 +16,11 @@
 --     still be that one, and any email change invalidates open tokens and earlier inbox proofs.
 --   * Fix 3 (review): protected actions, company access (is_member / is_org_admin) and reads of every row-level-secured
 --     table require the request's session to still exist, so a signed-out or revoked session can't use a token it still holds.
+--   * E02 (run-005): company and roster access also require a verified email, so an account that holds old membership or
+--     roster rows but never verified (for example one created unconfirmed) gets nothing from them: is_member, is_org_admin,
+--     the other membership/roster helpers, and a restrictive rule on memberships and labor_roster.
+--   * Link-only accounts (no password chosen) also finish by choosing a password: the sign-in service stores a password
+--     hash even for them, so every account verifies with an inbox proof plus a password sign-in.
 --
 -- ORDER: apply this BEFORE turning email confirmation off. The backfill below counts every account confirmed under the
 -- current setting (confirmation on) as verified; after the switch, "confirmed" would no longer mean anything.
@@ -159,10 +164,11 @@ begin
 end $$;
 
 -- Step 1, in the session created by the emailed code, sign-in link or password-reset link (proves the inbox, <= 15 min).
--- Accounts without a password are verified here. Accounts with one get a one-time token for step 2.
+-- Returns a one-time token for step 2. Every account, including one created by a sign-in link, finishes with a password
+-- (the app asks link-only people to choose one first).
 create or replace function public.begin_email_verification() returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare uid uuid := auth.uid(); has_pw boolean; tok text; recovered boolean; em text; since timestamptz;
+declare uid uuid := auth.uid(); tok text; recovered boolean; em text; since timestamptz;
 begin
   if uid is null then raise exception 'Sign in first'; end if;
   perform public.require_active_session();
@@ -172,15 +178,13 @@ begin
   if not public.session_method_since(array['otp', 'magiclink', 'recovery', 'invite', 'email/signup'], since) then
     raise exception 'Enter the code from your email first.';
   end if;
-  select coalesce(u.encrypted_password, '') <> '', lower(u.email) into has_pw, em from auth.users u where u.id = uid;
-  if not has_pw then
-    perform public.finish_verification(uid, 'link_no_password');
-    return jsonb_build_object('status', 'verified');
-  end if;
+  select lower(u.email) into em from auth.users u where u.id = uid;
   if (select count(*) from public.email_verification_tokens t where t.user_id = uid and t.created_at > now() - interval '1 hour') >= 10 then
     raise exception 'Too many attempts. Try again in an hour.';
   end if;
-  recovered := public.session_method_since(array['recovery'], now() - interval '15 minutes');
+  -- Audit label only: a reset link records 'recovery', a typed reset code records 'otp' (the reset request time tells them apart).
+  recovered := public.session_method_since(array['recovery'], since)
+    or exists (select 1 from auth.users u where u.id = uid and u.recovery_sent_at is not null and u.recovery_sent_at >= since - interval '45 minutes');
   tok := encode(extensions.gen_random_bytes(32), 'hex');
   insert into public.email_verification_tokens (token_hash, user_id, email, expires_at, via_recovery)
   values (encode(extensions.digest(tok, 'sha256'), 'hex'), uid, em, now() + interval '15 minutes', recovered);
@@ -349,14 +353,14 @@ begin
   update public.profiles set discoverable = coalesce(p_on, false) where id = auth.uid();
 end $$;
 
--- 9. Fix 3: company access and protected table reads need a live session -------------------------------------------------
+-- 9. Fix 3 + E02: company access needs a verified email and a live session; protected table reads need a live session -------------------------------------------------
 create or replace function public.is_member(p_org uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.memberships m where m.org_id = p_org and m.user_id = auth.uid()) and public.session_active();
+  select exists (select 1 from public.memberships m where m.org_id = p_org and m.user_id = auth.uid()) and public.my_email_verified();
 $$;
 create or replace function public.is_org_admin(p_org uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.memberships m where m.org_id = p_org and m.user_id = auth.uid() and m.role = 'admin') and public.session_active();
+  select exists (select 1 from public.memberships m where m.org_id = p_org and m.user_id = auth.uid() and m.role = 'admin') and public.my_email_verified();
 $$;
 -- Every row-level-secured table in public: signed-in requests must come from a live session (restrictive: it only narrows
 -- what the existing policies allow; anonymous access and server-side functions are unaffected).
@@ -368,3 +372,29 @@ do $$ declare t record; n int := 0; begin
   end loop;
   raise notice 'session_required added to % tables', n;
 end $$;
+
+-- 10. E02: the other membership / roster helpers, and the membership and roster rows themselves -----------------------------
+-- Single-statement SQL helpers: the whole answer also requires a verified email (and so a live session).
+create function pg_temp.and_verified(p_fn text) returns void language plpgsql as $$
+declare d text; src text; body text; n int;
+begin
+  select prosrc into src from pg_proc where oid = p_fn::regprocedure;
+  if position('public.my_email_verified()' in src) > 0 then raise exception 'email verification: % already checks verification', p_fn; end if;
+  body := regexp_replace(src, ';\s*$', '');
+  if body !~* '^\s*select\s' then raise exception 'email verification: % is not a single select', p_fn; end if;
+  d := pg_get_functiondef(p_fn::regprocedure);
+  n := (length(d) - length(replace(d, src, ''))) / greatest(length(src), 1);
+  if n <> 1 then raise exception 'email verification: % body found % times', p_fn, n; end if;
+  execute replace(d, src, E'\n  select coalesce((' || body || E'), false) and public.my_email_verified();\n');
+end $$;
+select pg_temp.and_verified(f) from unnest(array['public.is_labor_coordinator(uuid)', 'public.is_inhouse_tech(uuid)', 'public.is_production_user()',
+  'public.is_warehouse(uuid)', 'public.sees_crew_pay(uuid)', 'public.sees_discoverable(uuid)']) f;
+-- can_see_post: posts for everyone stay visible to anyone signed in; only the crew-roster clause needs a verified email.
+select pg_temp.patch('public.can_see_post(uuid,text)', 'where r.labor_org = p_org and r.user_id = auth.uid())',
+  'where r.labor_org = p_org and r.user_id = auth.uid() and public.my_email_verified())');
+-- An unverified person's own membership and roster rows grant nothing, including through table rules that read them directly
+-- (orgs_select and profiles_select join memberships / labor_roster on auth.uid()).
+create policy verified_own_rows on public.memberships as restrictive for select to authenticated
+  using (user_id is distinct from auth.uid() or (select public.my_email_verified()));
+create policy verified_own_rows on public.labor_roster as restrictive for select to authenticated
+  using (user_id is distinct from auth.uid() or (select public.my_email_verified()));

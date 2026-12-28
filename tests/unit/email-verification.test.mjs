@@ -38,8 +38,9 @@ test("two proofs: inbox (code or link, 15 min) then password session after the t
   assert.match(code, /if not public\.session_method_since\(array\['password'\], t\.created_at\) then/);
   assert.match(code, /t\.user_id <> uid or t\.used_at is not null or t\.expires_at < now\(\)/);
   assert.match(code, /interval '1 hour'\) >= 10 then/);                    // attempt limit
-  // Accounts with no password can't have one known to someone else: the inbox proof alone is enough.
-  assert.match(code, /if not has_pw then\s*perform public\.finish_verification\(uid, 'link_no_password'\);/);
+  // Link-only accounts also finish with a password (the sign-in service stores a hash even for them): no inbox-only shortcut.
+  assert.doesNotMatch(code, /perform public\.finish_verification\(uid, 'link_no_password'\)/);
+  assert.doesNotMatch(code, /has_pw/);
   // Success signs out every other session of the account.
   assert.match(code, /delete from auth\.sessions where user_id = p_user and id is distinct from public\.jwt_session\(\);/);
 });
@@ -90,6 +91,8 @@ test("fix 1: every guarded function signature exists in the latest migrations (d
       if (/^drop/i.test(m[1])) live.delete(sig); else live.add(sig);
     }
   }
+  // Functions this migration creates itself are live too (they're referenced by name inside the in-place changes).
+  for (const m of code.matchAll(/create or replace function public\.([a-z0-9_]+)\s*\(([^)]*)\)/gi)) live.add(`${m[1]}(${norm(m[2])})`);
   const used = [...code.matchAll(/'public\.([a-z_]+\([a-z0-9_,\[\]]*\))'/g)].map((m) => m[1]);
   assert.ok(used.length >= 17, `found ${used.length}`);
   for (const sig of used) assert.ok(live.has(sig), `${sig} is not a live function`);
@@ -113,11 +116,41 @@ test("fix 3: protected actions, company access and protected table reads need th
   for (const fn of ["begin_email_verification", "finish_email_verification", "finish_verification"]) {
     const body = code.slice(code.indexOf(`create or replace function public.${fn}(`)); assert.match(body.slice(0, 1400), /perform public\.require_active_session\(\);/, fn);
   }
-  assert.match(code, /m\.user_id = auth\.uid\(\)\) and public\.session_active\(\);\n\$\$;/);                 // is_member
-  assert.match(code, /m\.role = 'admin'\) and public\.session_active\(\);\n\$\$;/);                            // is_org_admin
+  // is_member / is_org_admin: verified email, which itself includes the live session.
+  assert.match(code, /m\.user_id = auth\.uid\(\)\) and public\.my_email_verified\(\);\n\$\$;/);
+  assert.match(code, /m\.role = 'admin'\) and public\.my_email_verified\(\);\n\$\$;/);
   assert.match(code, /create policy session_required on public\.%I as restrictive for all to authenticated using \(\(select public\.session_active\(\)\)\) with check \(\(select public\.session_active\(\)\)\)/);
   assert.match(code, /c\.relkind in \('r', 'p'\) and c\.relrowsecurity/);
   assert.match(code, /grant execute on function public\.session_active\(\) to authenticated;/);  // policies run as the caller
+});
+
+test("E02: membership and roster access need a verified email in every helper and in the rows themselves", () => {
+  for (const f of ["is_labor_coordinator(uuid)", "is_inhouse_tech(uuid)", "is_production_user()", "is_warehouse(uuid)", "sees_crew_pay(uuid)", "sees_discoverable(uuid)"])
+    assert.ok(code.includes(`'public.${f}'`), f);
+  assert.match(code, /execute replace\(d, src, E'\\n  select coalesce\(\(' \|\| body \|\| E'\), false\) and public\.my_email_verified\(\);\\n'\);/);
+  assert.match(code, /pg_temp\.patch\('public\.can_see_post\(uuid,text\)', 'where r\.labor_org = p_org and r\.user_id = auth\.uid\(\)\)',\s*'where r\.labor_org = p_org and r\.user_id = auth\.uid\(\) and public\.my_email_verified\(\)\)'\);/);
+  for (const tbl of ["memberships", "labor_roster"])
+    assert.match(code, new RegExp(`create policy verified_own_rows on public\\.${tbl} as restrictive for select to authenticated\\s*using \\(user_id is distinct from auth\\.uid\\(\\) or \\(select public\\.my_email_verified\\(\\)\\)\\);`), tbl);
+  const my = code.slice(code.indexOf("create or replace function public.my_email_verified"), code.indexOf("create or replace function public.signup_request_ready"));
+  assert.match(my, /public\.session_active\(\) and public\.user_email_verified\(auth\.uid\(\)\)/);   // verified implies a live session
+});
+
+test("every live boolean helper that reads memberships or labor_roster for the caller is covered by E02", () => {
+  const files = readdirSync(new URL("../../supabase/migrations/", import.meta.url)).filter((f) => f.endsWith(".sql") && f < "20261228010000").sort();
+  const live = new Map();
+  for (const f of files) {
+    const s = read(`supabase/migrations/${f}`);
+    for (const m of s.matchAll(/\b(create(?:\s+or\s+replace)?\s+function|drop\s+function(?:\s+if\s+exists)?)\s+public\.([a-z0-9_]+)\s*\(([^)]*)\)([\s\S]*?)(\$[a-z_]*\$)([\s\S]*?)\5/gi)) {
+      if (/^drop/i.test(m[1])) { live.delete(m[2]); continue; }
+      live.set(m[2], { hdr: m[4], body: m[6] });
+    }
+  }
+  const helpers = [...live].filter(([, v]) => /returns\s+boolean/i.test(v.hdr) && /auth\.uid\(\)/.test(v.body) && /public\.(memberships|labor_roster)\b/.test(v.body)).map(([n]) => n).sort();
+  assert.deepEqual(helpers, ["can_see_post", "is_inhouse_tech", "is_labor_coordinator", "is_member", "is_org_admin", "is_production_user", "is_warehouse", "sees_crew_pay", "sees_discoverable"]);
+});
+
+test("recovery is labelled as a reset even when the reset arrives as a typed code", () => {
+  assert.match(code, /recovered := public\.session_method_since\(array\['recovery'\], since\)\s*or exists \(select 1 from auth\.users u where u\.id = uid and u\.recovery_sent_at is not null/);
 });
 
 // ---- app wiring ----
