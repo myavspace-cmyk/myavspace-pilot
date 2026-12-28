@@ -25,13 +25,13 @@ export async function submitSignup(f: FormData) {
   if (error) { keep.set("err", errMsg(error)); redirect(`/signup?${keep}`); }
   const h = await headers();
   const origin = h.get("origin") ?? `https://${h.get("host")}`;
-  const { data, error } = await sb.auth.signUp({
+  const { data, error: signupError } = await sb.auth.signUp({
     email: v(f, "email").toLowerCase(),
     password,
     options: { emailRedirectTo: `${origin}/auth/callback` },
   });
-  if (error) {
-    keep.set("err", error.message);
+  if (signupError) {
+    keep.set("err", signupError.message);
     redirect(`/signup?${keep}`);
   }
   if (data.session) redirect("/");
