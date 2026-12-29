@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clientType, clientQuery, matchesClient, clientPage, CLIENT_PAGE_SIZE } from "../../src/lib/ae-client-directory.ts";
+import { clientType, clientQuery, clientFilterUrl, matchesClient, clientPage, CLIENT_PAGE_SIZE } from "../../src/lib/ae-client-directory.ts";
 
 const production = { id: "1", name: "Áudio North", email: "admin@example.test", category: "production" };
 const labor = { id: "2", name: "Crew One", email: "crew@example.test", category: "labor" };
@@ -28,3 +28,11 @@ test("pagination bounds invalid and out-of-range pages", () => {
   assert.deepEqual(clientPage([], "2"), { items: [], page: 1, pages: 1, total: 0 });
 });
 
+
+test("automatic filters retain staff, encode search and reset pagination", () => {
+  assert.equal(clientFilterUrl("staff-1", " North AV ", "planner"),
+    "/admin/account-executives?staff=staff-1&client_q=North+AV&client_type=planner");
+  assert.equal(clientFilterUrl("staff-1", "", "all"), "/admin/account-executives?staff=staff-1");
+  assert.equal(clientFilterUrl("staff-1", "A&B", "__proto__"),
+    "/admin/account-executives?staff=staff-1&client_q=A%26B");
+});
