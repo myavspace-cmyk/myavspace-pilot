@@ -137,7 +137,7 @@ test("Network diagram: Warehouse Management separate, Transportation & Logistics
   const h = page("diagram", { ...LIVE, ecosystem: SEED.ecosystem });
   assert.equal(count(h, "lp-eco-node"), 9); assert.match(h, /aria-label="MyAVSpace connects [^"]*Warehouse Management[^"]*Transportation &amp; Logistics/);
   assert.doesNotMatch(h, />Logistics</, "no standalone Logistics label");
-  assert.match(h, /<image href="\/brand\/logo-watermark-white\.png"/, "logo unchanged");
+  assert.match(h, /<image href="\/brand-logo\/header\.png"/, "logo from the Super Admin upload (stable address)");
 });
 test("Join headline: OPEN MARKETPLACE is sized to stay on one line", { skip }, () => {
   const h = page("join-fit", LIVE);
@@ -325,7 +325,10 @@ test("Published v3 content: renders unchanged copy with all approved photos, eve
   assert.match(t, /Warehouse Management/);
   const imgs = [...h.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
   assert.ok(imgs.length >= 16, "hero, 9 category and 6 strip photos");
-  for (const i of imgs) { const src = / src="([^"]*)"/.exec(i)?.[1] ?? ""; assert.match(src, /^\/brand\/[A-Za-z0-9_.-]+$/, `built-in photo: ${src}`); assert.ok(existsSync(join("public", src)), `${src} exists`); }
+  for (const i of imgs) { const src = / src="([^"]*)"/.exec(i)?.[1] ?? "";
+    // The logo comes from the Super Admin upload through its stable address (src/app/brand-logo/[file]/route.ts).
+    if (/^\/brand-logo\/(header|watermark|watermark-dark|favicon)\.png$/.test(src)) { assert.ok(existsSync("src/app/brand-logo/[file]/route.ts"), "logo route exists"); continue; }
+    assert.match(src, /^\/brand\/[A-Za-z0-9_.-]+$/, `built-in photo: ${src}`); assert.ok(existsSync(join("public", src)), `${src} exists`); }
   for (const i of imgs) for (const m of (/ srcSet="([^"]*)"/.exec(i)?.[1] ?? "").matchAll(/(\/brand\/[^\s,]+)/g)) assert.ok(existsSync(join("public", m[1])), `${m[1]} exists`);
   for (const l of hrefs(h)) {
     if (l.startsWith("#")) assert.ok(h.includes(` id="${l.slice(1)}"`), `anchor ${l} has a target`);
