@@ -32,6 +32,7 @@ export const ADMIN_GROUPS: { title: string; items: Item[] }[] = [
     { label: "Feature Management", href: "/admin/features", icon: "lightbulb", ok: any("settings") },
     { label: "Reports & Analytics", href: "/admin/reports", icon: "presentation", ok: any("analytics") },
     { label: "Support & Moderation", href: "/admin/support", icon: "headphones", ok: any("support", "moderation") },
+    { label: "Test accounts", href: "/admin/test-accounts", icon: "users", ok: (p, s) => (s || p.includes("support")) && featureOn("test_accounts") },
     { label: "Security Center", href: "/admin/security", icon: "shield-check", ok: (_p, s) => s },
     { label: "Integrations", href: "/admin/integrations", icon: "external-link", ok: any("settings", "billing", "communications") },
     { label: "Platform Settings", href: "/admin/settings", icon: "wrench", ok: any("settings") },

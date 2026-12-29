@@ -13,7 +13,7 @@ const sql = read(MIG), code = sql.replace(/--[^\n]*/g, "");
 test("runs after the company signup approval migration, and backfills before anything else changes", () => {
   const files = readdirSync(new URL("../../supabase/migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort();
   assert.ok(files.indexOf("20261227210000_company_signup_approval.sql") < files.indexOf("20261228010000_email_verification.sql"));
-  assert.equal(files.at(-1), "20261228010000_email_verification.sql");
+  // Later migrations (push notifications, job costing, test accounts) may sort after it; it only has to follow signup approval.
   const backfill = code.indexOf("insert into public.email_verifications (user_id, email, verified_at, method)\nselect u.id, lower(u.email), u.email_confirmed_at, 'confirmed_before_change'");
   assert.ok(backfill > 0 && backfill < code.indexOf("create or replace function public.accept_pilot_invite()"));
   assert.match(sql, /ORDER: apply this BEFORE turning email confirmation off/);
