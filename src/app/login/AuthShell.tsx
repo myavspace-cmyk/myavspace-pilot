@@ -15,7 +15,7 @@ export default function AuthShell({ look, heading, subtitle, children }: { look:
     <div className="lg">
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Merriweather:wght@700;900&display=swap" precedence="default" />
       <main className="lg-main">
-        <a href="/" className="lg-logo-link" aria-label="MyAVSpace home"><img src={look.logo || "/brand/logo-watermark-white.png"} alt="MyAVSpace, MAVS Ventures" className="lg-logo" /></a>
+        <a href="/" className="lg-logo-link" aria-label="MyAVSpace home"><img src={look.logo || "/brand-logo/header.png"} alt="MyAVSpace, MAVS Ventures" className="lg-logo" /></a>
         <h1 className="lg-h1">{heading}</h1>
         {subtitle && <p className="lg-sub">{subtitle}</p>}
         {children}

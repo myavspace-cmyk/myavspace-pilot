@@ -60,7 +60,7 @@ function render(j: Job) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f2f7"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
 <tr><td style="background:#0d0b14;border-radius:6px 6px 0 0;padding:18px 24px">
-<img src="${APP_URL}/brand/logo-watermark-white.png" alt="${esc(name)}" height="28" style="height:28px;width:auto;border:0;display:inline-block;vertical-align:middle">
+<img src="${APP_URL}/brand-logo/header.png" alt="${esc(name)}" height="28" style="height:28px;width:auto;border:0;display:inline-block;vertical-align:middle">
 <span style="font:700 17px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#ece9f5;vertical-align:middle;margin-left:8px">${esc(name)}</span></td></tr>
 <tr><td style="background:#ffffff;padding:28px 24px 8px;font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1d1a24">
 ${md(j.body)}
