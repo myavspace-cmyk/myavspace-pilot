@@ -462,3 +462,33 @@ html:root[data-app-theme=dark] .brand-mark.native{background-image:url(/brand/lo
 .jc-queue { margin: 10px 0; }
 .jc-queue ul { margin: 6px 0 0 18px; }
 .jc-queue .err { color: #b91c1c; }
+
+/* Workstations menu (switch: workstations). Agreed on Issue #12: the sidebar follows Light/Dark, with a line
+   between the sidebar and the page. Dark keeps today's dark sidebar; Light (chosen, or the device default) is light. */
+.side.ws-side{border-right:1px solid rgba(255,255,255,.12)}
+html:root[data-app-theme=light] .side.ws-side{background:var(--card);color:var(--ink);border-right:1px solid var(--line)}
+html:root[data-app-theme=light] .side.ws-side .nav a{color:var(--mut)}
+html:root[data-app-theme=light] .side.ws-side .nav a:hover{background:var(--panel);color:var(--ink)}
+html:root[data-app-theme=light] .side.ws-side .nav a.on{background:var(--pri);color:var(--onpri)}
+html:root[data-app-theme=light] .side.ws-side .nav-grp{border-color:color-mix(in srgb,var(--ink) 22%,transparent)}
+html:root[data-app-theme=light] .side.ws-side .ws-grp{border-top-color:var(--line)}
+html:root[data-app-theme=light] .side.ws-side .ws-k{color:var(--mut)}
+html:root[data-app-theme=light] .side.ws-side .side-user{border-top-color:var(--line)}
+html:root[data-app-theme=light] .side.ws-side .side-user b{color:var(--ink)}
+html:root[data-app-theme=light] .side.ws-side .side-user div span,html:root[data-app-theme=light] .side.ws-side .foot{color:var(--mut)}
+html:root[data-app-theme=light] .side.ws-side .so,html:root[data-app-theme=light] .side.ws-side .foot button{border-color:var(--line);color:var(--ink)}
+html:root[data-app-theme=light] .side.ws-side .so:hover,html:root[data-app-theme=light] .side.ws-side .foot button:hover{border-color:var(--mut)}
+@media (prefers-color-scheme:light){
+  html:root:not([data-app-theme=dark]) .side.ws-side{background:var(--card);color:var(--ink);border-right:1px solid var(--line)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .nav a{color:var(--mut)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .nav a:hover{background:var(--panel);color:var(--ink)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .nav a.on{background:var(--pri);color:var(--onpri)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .nav-grp{border-color:color-mix(in srgb,var(--ink) 22%,transparent)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .ws-grp{border-top-color:var(--line)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .ws-k{color:var(--mut)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .side-user{border-top-color:var(--line)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .side-user b{color:var(--ink)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .side-user div span,html:root:not([data-app-theme=dark]) .side.ws-side .foot{color:var(--mut)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .so,html:root:not([data-app-theme=dark]) .side.ws-side .foot button{border-color:var(--line);color:var(--ink)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .so:hover,html:root:not([data-app-theme=dark]) .side.ws-side .foot button:hover{border-color:var(--mut)}
+}

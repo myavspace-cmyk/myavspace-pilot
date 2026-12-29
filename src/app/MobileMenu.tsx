@@ -18,7 +18,11 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
   const setOpen = (v: boolean) => setMenu(v ? "drawer" : null);
   const hasBar = bottom.length > 0;
   // Grouped items (Platform Administration, when workstations are on) follow the workstation's own items.
-  const ordered = [...rest.filter((i) => !i.group), ...rest.filter((i) => i.group)];
+  // With workstations on, Notifications, Dashboard and Messages always come first, in that order (agreed on Issue #12).
+  const FIXED = workstation ? ["/notifications", "/", "/messages"] : [];
+  const own = rest.filter((i) => !i.group);
+  const ordered = [...FIXED.map((h) => own.find((i) => i.href === h)).filter((i): i is MItem => !!i),
+    ...own.filter((i) => !FIXED.includes(i.href)), ...rest.filter((i) => i.group)];
   useEffect(() => { document.body.classList.toggle("has-tm", hasBar); return () => document.body.classList.remove("has-tm"); }, [hasBar]);
   useEffect(() => {
     document.body.classList.toggle("dr-open", open);

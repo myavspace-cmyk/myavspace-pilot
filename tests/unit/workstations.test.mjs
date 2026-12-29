@@ -68,5 +68,6 @@ test("menu changes ship disabled and keep every link's own access checks", () =>
   // The Platform group only re-arranges links that were already eligible for this person.
   assert.match(shell, /sideItems\.filter\(\(t\) => PLATFORM_ROUTES\.has\(t\[0\]\)\)/);
   assert.match(mobile, /i\.group && i\.group !== ordered\[n - 1\]\?\.group/);
-  assert.match(mobile, /const ordered = \[\.\.\.rest\.filter\(\(i\) => !i\.group\), \.\.\.rest\.filter\(\(i\) => i\.group\)\];/);
+  assert.match(mobile, /const FIXED = workstation \? \["\/notifications", "\/", "\/messages"\] : \[\];/);
+  assert.match(mobile, /\.\.\.own\.filter\(\(i\) => !FIXED\.includes\(i\.href\)\), \.\.\.rest\.filter\(\(i\) => i\.group\)\]/);
 });

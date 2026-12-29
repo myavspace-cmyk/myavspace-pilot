@@ -83,3 +83,24 @@ Functions:
 4. Decide what a company AE can do (section 4 open question). Then approve building and isolated-testing the company-AE migration.
 5. Apply that migration to production, after its own review and isolated test.
 6. Turn on `account_executives` if it isn't already, for the platform AE workspace.
+
+## Menu layout (agreed with the owner on Issue #12, 2026-12-28)
+Behind the same `workstations` switch. Rules: `src/lib/workstation-menu.ts` (tests: `tests/unit/workstation-menu.test.mjs`).
+- The sidebar follows Light/Dark (a light sidebar in Light, today's dark sidebar in Dark), with a line between it and the page.
+- Notifications, Dashboard and Messages stay at the top, in that order, for every account (sidebar and phone menu).
+- The outlined box holds each account's own shortcuts: its phone bar minus those three.
+- The phone bottom bar for each account:
+
+| Account | Bar |
+|---|---|
+| Freelancers | Bulletin, Tasks, Classes, Gigs, Jobs |
+| Staff | Bulletin, Tasks, Classes, My Schedule (Check-in when built) |
+| Labor Providers | Crew Schedule, Tasks, Coordinator, Staff (Data when built) |
+| Production | Crew Schedule, Quote requests, Staff Roster (Companies and Labor Department when built) |
+| Labor Department | Crew Schedule, Staff Roster, Find freelancers, Tasks, Messages |
+| Event Planners | Shows, Find AV Services, Quote requests, Messages, Notifications |
+| Super Admin | Super Admin, Account Executive, Messages, Sign-ups, Support |
+| Platform AE | Account Executive, Messages, Notifications |
+
+- A shortcut shows only when that page is already in the account's menu. If a Super Admin has set a custom bottom
+  menu (Admin → Customization), that menu is kept on phones.
