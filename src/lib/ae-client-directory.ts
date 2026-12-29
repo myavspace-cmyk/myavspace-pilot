@@ -35,3 +35,12 @@ export function clientPage<T>(items: T[], rawPage: string | undefined) {
   return { items: items.slice((page - 1) * CLIENT_PAGE_SIZE, page * CLIENT_PAGE_SIZE), page, pages, total: items.length };
 }
 
+
+export function clientFilterUrl(staffId: string, query: string, type: string): string {
+  const params = new URLSearchParams({ staff: staffId });
+  const cleaned = clientQuery(query);
+  const selected = clientType(type);
+  if (cleaned) params.set("client_q", cleaned);
+  if (selected !== "all") params.set("client_type", selected);
+  return "/admin/account-executives?" + params.toString();
+}

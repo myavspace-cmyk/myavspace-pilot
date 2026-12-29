@@ -7,6 +7,7 @@ import { AE_PERMISSIONS } from "@/lib/account-executive";
 import { CLIENT_TYPES, clientType, clientQuery, matchesClient, clientPage } from "@/lib/ae-client-directory";
 import { companyOptions, matchesCompany, type CompanyLink } from "@/lib/ae-company-options";
 import styles from "./client-directory.module.css";
+import ClientAccountFilters from "./ClientAccountFilters";
 import { assignAeClient, saveAeStaff } from "./actions";
 type Staff = { id: string; name: string; email: string; active: boolean; permissions: string[]; clients: string[] };
 type Client = { id: string; name: string; email: string; category: string };
@@ -72,17 +73,7 @@ export default async function AccountExecutives({ searchParams }: { searchParams
         <button className="btn pri">Save permissions</button>
       </form></section>
       <section className={`box sec ${styles.directory}`}><h2>Assigned client accounts</h2>
-        <form method="get" className={`form ${styles.form}`}>
-          <input type="hidden" name="staff" value={staff.id} />
-          <label className="f">Search client accounts<input name="client_q" type="search" maxLength={120}
-            defaultValue={query} placeholder="Company name, name or email" /></label>
-          <label className="f">Account type<select name="client_type" defaultValue={type}>
-            <option value="all">All three account types</option>
-            {Object.entries(CLIENT_TYPES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-          </select></label>
-          <div className={`row full ${styles.actions}`}><button className="btn">Search</button>
-            <a className="btn" href={"/admin/account-executives?staff=" + encodeURIComponent(staff.id)}>Clear search</a></div>
-        </form>
+        <ClientAccountFilters key={staff.id} staffId={staff.id} query={query} type={type} className={`form ${styles.form}`} />
         <div className={styles.group}><h3>Currently assigned</h3>
         {assignedPage.items.length ? assignedPage.items.map(c => <form key={c.id} action={assignAeClient} className="row">
           <input type="hidden" name="staff" value={staff.id} /><input type="hidden" name="client" value={c.id} />
