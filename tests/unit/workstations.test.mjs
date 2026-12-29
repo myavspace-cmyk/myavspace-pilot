@@ -63,10 +63,12 @@ test("menu changes ship disabled and keep every link's own access checks", () =>
   assert.match(shell, /const wsOn = featureOn\("workstations"\) && !!user;/);
   assert.match(shell, /const companySide = wsOn \? sideItems\.filter\(\(t\) => !PLATFORM_ROUTES\.has\(t\[0\]\)\) : sideItems;/);
   assert.match(shell, /const platformSide = wsOn \?/);
-  assert.match(shell, /\{here && <div className="ws-head"/);
+  assert.match(shell, /\{here && here.key !== "platform" && <div className="ws-head"/);
   assert.match(shell, /if \(wsOn\) \{\s*const \{ data: deptRows \}/); // the extra query runs only when on
   // The Platform group only re-arranges links that were already eligible for this person.
-  assert.match(shell, /sideItems\.filter\(\(t\) => PLATFORM_ROUTES\.has\(t\[0\]\)\)/);
+  assert.match(shell, /sideItems\.filter\(\(t\) => PLATFORM_ROUTES\.has\(t\[0\]\) && !isPlatformSub/);
+  assert.match(shell, /aria-label="Subaccounts"/);
+  assert.match(mobile, /subaccounts\.map\(link\)/);
   assert.match(mobile, /i\.group && i\.group !== ordered\[n - 1\]\?\.group/);
   assert.match(mobile, /const FIXED = workstation \? \["\/notifications", "\/", "\/messages"\] : \[\];/);
   assert.match(mobile, /\.\.\.own\.filter\(\(i\) => !FIXED\.includes\(i\.href\)\), \.\.\.rest\.filter\(\(i\) => i\.group\)\]/);

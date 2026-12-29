@@ -151,15 +151,27 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   // Platform items leave the company menu and get their own group; "/admin" reads "Super Admin" for Super Admins.
   const relabel = (t: [string, string, string, boolean]): [string, string, string, boolean] =>
     wsOn && t[0] === "/admin" && platformWs?.subs.some((x) => x.key === "super_admin") ? ["/admin", "Super Admin", t[2], t[3]] : t;
+  // Subaccounts are navigation shortcuts to already available workspaces. Their pages retain their own access checks.
+  const routeKey = (href: string) => href.split("?")[0];
+  const subDefs = wsOn ? [...(here?.subs ?? []), ...(platformWs?.subs ?? [])] : [];
+  const subItems: [string, string, string, boolean][] = [];
+  for (const sub of subDefs) {
+    const item = shown.find((t) => routeKey(t[0]) === routeKey(sub.href));
+    if (item && !subItems.some((t) => routeKey(t[0]) === routeKey(sub.href))) {
+      subItems.push([sub.href, sub.label, item[2], true]);
+    }
+  }
+  const subKeys = new Set(subItems.map((t) => routeKey(t[0])));
+  const isPlatformSub = (href: string) => PLATFORM_ROUTES.has(href) && subKeys.has(routeKey(href));
   const companySide = wsOn ? sideItems.filter((t) => !PLATFORM_ROUTES.has(t[0])) : sideItems;
-  const platformSide = wsOn ? sideItems.filter((t) => PLATFORM_ROUTES.has(t[0])).map(relabel) : [];
-  // Agreed layout (Issue #12 demo): fixed top three, an outlined box with this account's own shortcuts (its phone bar),
-  // then everything else. The phone bar uses the same shortcuts unless a Super Admin has set a custom bottom menu.
+  const platformSide = wsOn ? sideItems.filter((t) => PLATFORM_ROUTES.has(t[0]) && !isPlatformSub(t[0])).map(relabel) : [];
+  // Keep ordinary shortcuts in the outlined box and put platform subaccounts at the bottom.
   const hereMem = here?.orgId ? memberships.find((m) => m.org_id === here.orgId) : undefined;
   const bar = wsOn ? accountBar(barKey(here, hereMem ? { role: hereMem.role, department: dept.get(hereMem.org_id) ?? null } : undefined), shown.map((t) => t[0])) : [];
-  const layout = wsOn ? sidebarLayout(companySide, bar) : null;
-  const boxItems = bar.filter((b) => !(FIXED_TOP as readonly string[]).includes(b.href)).map((b): [string, string, string, boolean] => [b.href, b.label, b.icon, true]);
-  const platformRest = layout ? platformSide.filter((t) => !layout.inBox(t[0])) : platformSide;
+  const sidebarBar = bar.filter((b) => !isPlatformSub(b.href));
+  const layout = wsOn ? sidebarLayout(companySide, sidebarBar) : null;
+  const boxItems = sidebarBar.filter((b) => !(FIXED_TOP as readonly string[]).includes(b.href)).map((b): [string, string, string, boolean] => [b.href, b.label, b.icon, true]);
+  const platformRest = platformSide;
   const wsBottom = wsOn && ui.bottom === null && bar.length > 0 ? bar.map((b) => ({ href: b.href, label: b.label, icon: ICON[b.icon] })) : null;
   const navActive = active === "/history" ? "/" : ["/help", "/support", "/suggest"].includes(active) ? "/help" : active;
   const mi = (t: [string, string, string, boolean]) => { const [href, label, icon] = relabel(t);
@@ -176,15 +188,15 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
       <aside className={wsOn ? "side ws-side" : "side"} data-testid={wsOn ? "ws-side" : undefined}>
         <BrandLogo brand={brand} where="side" showPlatformLogo={showPlatformLogo} platformLogoUrl={navLogoUrl("sidebar")}
           platformLogoDarkUrl={navLogoUrl("sidebar_dark")} />
-        {here && <div className="ws-head" data-testid="ws-head"><span className="ws-k">{here.label}</span>
-          {here.orgName && <span className="ws-o">{here.orgName}</span>}
-          {here.key !== "platform" && here.subs.length > 0 && <span className="ws-subs">{here.subs.map((x) =>
-            <Link key={x.key} href={x.href} className="ws-sub" data-testid={`ws-sub-${x.key}`}>{x.label}</Link>)}</span>}</div>}
+        {here && here.key !== "platform" && <div className="ws-head" data-testid="ws-head"><span className="ws-k">{here.label}</span>
+          {here.orgName && <span className="ws-o">{here.orgName}</span>}</div>}
         <nav className="nav" aria-label={here ? `${here.label} menu` : undefined}>{layout ? <>{layout.top.map(link)}
           {boxItems.length > 0 && <div className="nav-grp" role="group" aria-label="Your shortcuts" data-testid="ws-box">{boxItems.map(link)}</div>}
           {layout.rest.map(link)}</> : companySide.map(link)}
           {platformRest.length > 0 && <div className="ws-grp" role="group" aria-label="Platform Administration" data-testid="ws-platform">
-            <span className="ws-k">Platform Administration</span>{platformRest.map(link)}</div>}</nav>
+            <span className="ws-k">Platform Administration</span>{platformRest.map(link)}</div>}
+          {subItems.length > 0 && <div className="ws-grp" role="group" aria-label="Subaccounts" data-testid="ws-subaccounts">
+            <span className="ws-k">Subaccounts</span>{subItems.map(link)}</div>}</nav>
         <Link href="/profile" className="side-user" aria-label={`Open profile for ${name}`}><Avatar name={name} photo={me} /><div style={{ minWidth: 0 }}><b>{name}</b><span>{jobTitle}</span></div></Link>
         <div className="foot">Pilot. Every company, person and show is fictional. Billing is off.
           <form action="/auth/signout" method="post"><button className="so" style={{ marginTop: 10 }}>Sign out</button></form>
@@ -203,8 +215,9 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
               platformLogoDarkUrl={navLogoUrl("sidebar_dark")} />}
             unread={unread} unreadAt={unreadAt}
             bottom={wsBottom ?? bottomItems.map(mi)}
-            rest={sideItems.map(mi)}
-            workstation={here ? [here.label, here.orgName].filter(Boolean).join(" · ") : undefined} />
+            rest={sideItems.filter((t) => !isPlatformSub(t[0])).map(mi)}
+            subaccounts={subItems.map(([href, label, icon]) => ({ href, label, icon: ICON[icon], group: "Subaccounts" }))}
+            workstation={here && here.key !== "platform" ? [here.label, here.orgName].filter(Boolean).join(" · ") : undefined} />
         </header>
         {active === "/" && !hideHomeWatermark && <div className="wm-anchor"><span className="wm" aria-hidden="true" data-testid="watermark" /></div>}
         {typeof testAs === "string" && testAs && <div className="site-banners"><div className="site-banner info" role="status" data-testid="test-account-banner">
