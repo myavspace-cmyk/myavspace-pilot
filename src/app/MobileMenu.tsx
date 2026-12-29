@@ -10,8 +10,8 @@ const Ico = ({ html }: { html: string }) => <svg viewBox="0 0 24 24" aria-hidden
 
 // Phone menu: hamburger opens a right-side drawer (menu + Sign out). The work shortcuts live in a collapsible bar at the bottom
 // of the screen instead of the drawer. Only one of the two is open at a time.
-export default function MobileMenu({ active, bottom, rest, name, role, avatar, barLabel, logo, unread = 0, unreadAt = "", workstation }: {
-  active: string; bottom: MItem[]; rest: MItem[]; name: string; role: string; avatar: React.ReactNode; barLabel: string; logo?: ReactNode; unread?: number; unreadAt?: string; workstation?: string;
+export default function MobileMenu({ active, bottom, rest, name, role, avatar, barLabel, logo, unread = 0, unreadAt = "", workstation, subaccounts = [] }: {
+  active: string; bottom: MItem[]; rest: MItem[]; name: string; role: string; avatar: React.ReactNode; barLabel: string; logo?: ReactNode; unread?: number; unreadAt?: string; workstation?: string; subaccounts?: MItem[];
 }) {
   const [menu, setMenu] = useState<"drawer" | "bar" | null>(null);
   const open = menu === "drawer";
@@ -55,6 +55,10 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
                 {link(i)}
               </span>
             ))}
+            {subaccounts.length > 0 && <>
+              <span className="ws-k ws-gh" role="heading" aria-level={2}>Subaccounts</span>
+              {subaccounts.map(link)}
+            </>}
           </div>
           <div className="drawer-install"><PwaInstall /></div>
           <div className="dr-user"><Link href="/profile" className="drawer-profile" onClick={() => setMenu(null)} aria-label={`Open profile for ${name}`}>{avatar}<div style={{ minWidth: 0, flex: 1 }}><b>{name}</b><span>{role}</span></div></Link>
