@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { accountBar, barKey, BARS, FIXED_TOP, NOT_BUILT, sidebarLayout } from "../../src/lib/workstation-menu.ts";
+import { accountBar, barKey, phoneBarKey, customizePhoneBar, BARS, FIXED_TOP, NOT_BUILT, sidebarLayout } from "../../src/lib/workstation-menu.ts";
 import { workstations, currentWorkstation } from "../../src/lib/workstation.ts";
 
 const shell = readFileSync("src/app/Shell.tsx", "utf8");
@@ -61,7 +61,8 @@ test("sidebar: fixed three on top in order, box = bar minus the fixed three, not
 
 test("shell wiring: only with the workstations switch; phone bar respects a Super Admin's custom bottom menu", () => {
   assert.match(shell, /const bar = wsOn \? accountBar\(barKey\(here,/);
-  assert.match(shell, /const wsBottom = wsOn && ui\.bottom === null && bar\.length > 0/);
+  assert.match(shell, /const wsBottom = wsOn \? phoneBar\.map/);
+  assert.match(shell, /customizePhoneBar\(accountBar\(phoneKey/);
   assert.match(shell, /bottom=\{wsBottom \?\? bottomItems\.map\(mi\)\}/);
   assert.match(shell, /<aside className=\{wsOn \? "side ws-side" : "side"\}/);
   assert.match(shell, /\{layout \? <>\{layout\.top\.map\(link\)\}/);
@@ -79,4 +80,23 @@ test("sidebar follows Light/Dark with a divider line, only for workstations", ()
     if (sel.startsWith("@media") || sel === ".side.ws-side") continue;
     for (const part of sel.split(",")) assert.match(part.trim(), /^html:root(\[data-app-theme=light\]|:not\(\[data-app-theme=dark\]\)) \.side\.ws-side/, part);
   }
+});
+
+test("personal phone menus never inherit platform shortcuts", () => {
+  const platform = { key: "platform", label: "Platform Administration", subs: [{ key: "account_executive", label: "Account Executive", href: "/account-executive" }] };
+  const key = phoneBarKey(platform, undefined, "/settings", false);
+  assert.equal(key, "freelancer");
+  assert.equal(phoneBarKey(platform, undefined, "/account-executive", false), "platform_ae");
+  assert.equal(phoneBarKey(platform, undefined, "/admin/signups", false), "platform_ae");
+  const freelancer = accountBar(key, ALL);
+  const platformOnly = [{ href: "/account-executive", label: "Account Executive", icon: "crew" },
+    { href: "/messages", label: "Messages", icon: "bulletin" }];
+  assert.deepEqual(customizePhoneBar(freelancer, platformOnly), freelancer);
+  assert.deepEqual(labels(customizePhoneBar(freelancer, [...platformOnly, { href: "/gigs", label: "Gigs", icon: "gigs" }])), ["Gigs"]);
+});
+
+test("phone customization preserves role-specific schedule links", () => {
+  const staff = accountBar("staff", ALL);
+  const customized = customizePhoneBar(staff, [{ href: "/schedule", label: "Crew Schedule", icon: "schedule" }]);
+  assert.deepEqual(customized, [{ href: "/schedule?v=agenda", label: "My Schedule", icon: "schedule" }]);
 });

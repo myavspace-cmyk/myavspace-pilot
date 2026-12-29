@@ -75,3 +75,33 @@ export function sidebarLayout<T extends [string, ...unknown[]]>(items: T[], bar:
   const rest = items.filter((t) => !fixed.has(t[0]) && !boxKeys.has(key(t[0])));
   return { top, rest, inBox: (href: string) => boxKeys.has(key(href)) };
 }
+
+/** Personal pages can be shown before a freelancer joins a labor roster. The Settings
+ * workspace calls these Freelancer; keep their phone shortcuts consistent with that label.
+ * Platform pages still use the platform bar when explicitly opened. */
+export function phoneBarKey(here: Workstation | null, membership: { role: string; department?: string | null } | undefined,
+  path: string, hasCompany: boolean): BarKey | null {
+  const platformPage = path === "/admin" || path.startsWith("/admin/") ||
+    path === "/account-executive" || path.startsWith("/account-executive/");
+  if (!hasCompany && !platformPage && (!here || here.key === "platform")) return "freelancer";
+  return barKey(here, membership);
+}
+
+/** Apply global customization only to shortcuts belonging to the current workstation.
+ * A customization for another workstation must never replace this one's bar. */
+export function customizePhoneBar(
+  bar: { href: string; label: string; icon: string }[],
+  entries: { href: string; label: string; icon: string }[] | null,
+): { href: string; label: string; icon: string }[] {
+  if (!entries?.length) return bar;
+  const allowed = new Map(bar.map(item => [key(item.href), item]));
+  const used = new Set<string>();
+  const customized: typeof bar = [];
+  for (const entry of entries) {
+    const item = allowed.get(key(entry.href));
+    if (!item || used.has(item.href)) continue;
+    used.add(item.href);
+    customized.push({ href: item.href, label: item.href.includes("?") ? item.label : entry.label, icon: entry.icon });
+  }
+  return customized.length ? customized : bar;
+}
