@@ -193,7 +193,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
       <div>
         <header className="top account-header">
           <HeaderLogo companyLogoUrl={headerCompanyLogo} darkInk={headerDarkInk} showPlatformLogo={showPlatformLogo}
-            platformLogoUrl={navLogoUrl("header")} fallbackName={brand.kind === "company" ? brand.name : "Workspace"} />
+            platformLogoUrl={navLogoUrl("header")} fallbackName={brand.name} isPlatformBrand={brand.kind === "platform"} />
           {title && <span className="ptitle">{title}</span>}
           <div className="who"><Bell /><Avatar name={name} photo={me} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span>
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>

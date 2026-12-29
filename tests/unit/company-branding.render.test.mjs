@@ -82,8 +82,8 @@ test("freelancers and verified Super Admins in admin see the platform logo", { s
   for (const n of ["freelancer", "multi-company", "mavs-admin-area"]) {
     const { out, calls } = await shell(n);
     assert.match(out, /data-brand="platform"/, n);
-    if (n === "freelancer" || n === "mavs-admin-area") assert.match(out, /logo-watermark-white/);
-    else assert.doesNotMatch(out, /logo-watermark/);
+    assert.match(out, /logo-watermark-white/, n);
+    assert.doesNotMatch(out, /class="header-brand-name">Workspace/, n);
     assert.doesNotMatch(out, /data-testid="brand-style"/, n);
     assert.ok(!calls.some((c) => c[0] === "rpc" && c[1] === "get_org_branding"), `${n}: no company branding read`);
   }
