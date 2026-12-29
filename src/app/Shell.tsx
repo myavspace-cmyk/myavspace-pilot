@@ -10,7 +10,7 @@ import type { CSSProperties, ReactNode } from "react";
 import type { Membership } from "@/lib/session";
 import Bell from "@/app/Bell";
 import MobileMenu from "@/app/MobileMenu";
-import { accountBar, barKey, FIXED_TOP, sidebarLayout } from "@/lib/workstation-menu";
+import { accountBar, barKey, phoneBarKey, customizePhoneBar, FIXED_TOP, sidebarLayout } from "@/lib/workstation-menu";
 import { createClient } from "@/lib/supabase/server";
 import SiteBanner from "./SiteBanner";
 import { isEmailVerified } from "@/lib/email-verification";
@@ -174,7 +174,9 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   const layout = wsOn ? sidebarLayout(companySide, sidebarBar) : null;
   const boxItems = sidebarBar.filter((b) => !(FIXED_TOP as readonly string[]).includes(b.href)).map((b): [string, string, string, boolean] => [b.href, b.label, b.icon, true]);
   const platformRest = platformSide;
-  const wsBottom = wsOn && ui.bottom === null && bar.length > 0 ? bar.map((b) => ({ href: b.href, label: b.label, icon: ICON[b.icon] })) : null;
+  const phoneKey = wsOn ? phoneBarKey(here, hereMem ? { role: hereMem.role, department: dept.get(hereMem.org_id) ?? null } : undefined, active, !free) : null;
+  const phoneBar = wsOn ? customizePhoneBar(accountBar(phoneKey, shown.map((t) => t[0])), ui.bottom) : [];
+  const wsBottom = wsOn ? phoneBar.map((b) => ({ href: b.href, label: b.label, icon: ICON[b.icon] })) : null;
   const navActive = active === "/history" ? "/" : ["/help", "/support", "/suggest"].includes(active) ? "/help" : active;
   const mi = (t: [string, string, string, boolean]) => { const [href, label, icon] = relabel(t);
     return { href, label, icon: ICON[icon], group: wsOn && PLATFORM_ROUTES.has(href) ? "Platform Administration" : undefined }; };
@@ -212,7 +214,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
           <div className="who"><Bell /><Avatar name={name} photo={me} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span>
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
           </div>
-          <MobileMenu active={navActive} name={name} role={jobTitle} barLabel={free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} photo={me} />}
+          <MobileMenu active={navActive} name={name} role={jobTitle} barLabel={wsOn && phoneKey === "freelancer" ? "Freelancer Menu" : free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} photo={me} />}
             logo={<BrandLogo brand={brand} where="drawer" showPlatformLogo={showPlatformLogo} platformLogoUrl={navLogoUrl("sidebar")}
               platformLogoDarkUrl={navLogoUrl("sidebar_dark")} />}
             unread={unread} unreadAt={unreadAt}
