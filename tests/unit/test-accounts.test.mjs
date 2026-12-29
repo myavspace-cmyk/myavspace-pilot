@@ -59,3 +59,11 @@ test("switching leaves the admin session first; app pieces stay off without the 
   assert.match(shell, /user && featureOn\("test_accounts"\) \? await sb\.rpc\("my_test_account"\)/);
   assert.match(shell, /data-testid="test-account-banner"/);
 });
+
+test("fix: sample invites are marked independent (pilot_invites_check needs a company, independent or platform admin)", () => {
+  const fix = readFileSync("supabase/migrations/20261230030000_test_accounts_invite_fix.sql", "utf8");
+  assert.match(fix, /insert into public\.pilot_invites \(email, full_name, invited_by, independent\)\n      select x\.email, x\.full_name, auth\.uid\(\), true from public\.test_account_catalog\(\) x/);
+  assert.match(fix, /perform public\.admin_require_super\(true\);/);
+  assert.match(fix, /perform public\.admin_require_fresh\('support'\);/);
+  assert.match(readFileSync("tests/db/test-accounts/stubs.sql", "utf8"), /check \(org_id is not null or freelancer_of is not null or platform_admin or independent\)/);
+});

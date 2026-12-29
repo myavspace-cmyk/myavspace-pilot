@@ -12,7 +12,9 @@ create table public.orgs (id uuid primary key default gen_random_uuid(), name te
 create table public.memberships (org_id uuid references public.orgs, user_id uuid references auth.users, role text not null default 'member', department text, primary key (org_id, user_id));
 create table public.profiles (id uuid primary key references auth.users, full_name text, email text, role_title text, discoverable boolean not null default false);
 create table public.labor_roster (labor_org uuid references public.orgs, user_id uuid references auth.users, staff boolean not null default false, primary key (labor_org, user_id));
-create table public.pilot_invites (email text primary key, full_name text, org_id uuid, role text not null default 'member', invited_by uuid);
+create table public.pilot_invites (email text primary key, full_name text, org_id uuid, role text not null default 'member', invited_by uuid,
+  freelancer_of uuid, platform_admin boolean not null default false, independent boolean not null default false,
+  check (org_id is not null or freelancer_of is not null or platform_admin or independent));
 create table public.account_controls (user_id uuid primary key, approval text, updated_at timestamptz);
 create table public.email_types (key text primary key); insert into public.email_types values ('generic');
 create table public.email_outbox (id bigserial primary key, type_key text references public.email_types(key), user_id uuid, to_email text not null,

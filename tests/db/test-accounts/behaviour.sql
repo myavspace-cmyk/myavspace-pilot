@@ -4,7 +4,7 @@ create or replace function pg_temp.ok(c boolean, label text) returns void langua
 create or replace function pg_temp.as_user(u uuid) returns void language plpgsql as $$ begin perform set_config('test.uid', coalesce(u::text, ''), false); end $$;
 create or replace function pg_temp.fails(q text) returns boolean language plpgsql as $$ begin execute q; return false; exception when others then return true; end $$;
 create or replace function pg_temp.err(q text) returns text language plpgsql as $$ begin execute q; return ''; exception when others then return sqlerrm; end $$;
-insert into public.pilot_invites (email) values ('boss@x.co'), ('help@x.co'), ('real@x.co');
+insert into public.pilot_invites (email, independent) values ('boss@x.co', true), ('help@x.co', true), ('real@x.co', true);
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1', 'boss@x.co'), ('00000000-0000-0000-0000-0000000000b2', 'help@x.co'),
   ('00000000-0000-0000-0000-0000000000c3', 'real@x.co') ;
 \set SA '00000000-0000-0000-0000-0000000000a1'

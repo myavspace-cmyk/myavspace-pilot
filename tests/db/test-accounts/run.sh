@@ -9,6 +9,7 @@ psql -q -c "create database $db"
 trap 'psql -q -c "drop database if exists $db" >/dev/null' EXIT
 psql -q -d "$db" -v ON_ERROR_STOP=1 -f tests/db/test-accounts/stubs.sql
 psql -q -d "$db" -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261230020000_test_accounts.sql >/dev/null
+psql -q -d "$db" -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261230030000_test_accounts_invite_fix.sql >/dev/null
 out=$(psql -q -d "$db" -f tests/db/test-accounts/behaviour.sql 2>&1) || true
 echo "$out" | grep -oE "(PASS|FAIL): .*|ERROR: .*" | sort -u
 want=$(grep -oE "'T[0-9]+[a-z]? " tests/db/test-accounts/behaviour.sql | sort -u | wc -l)
