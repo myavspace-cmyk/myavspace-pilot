@@ -13,6 +13,7 @@ import MobileMenu from "@/app/MobileMenu";
 import { accountBar, barKey, FIXED_TOP, sidebarLayout } from "@/lib/workstation-menu";
 import { createClient } from "@/lib/supabase/server";
 import SiteBanner from "./SiteBanner";
+import { isEmailVerified } from "@/lib/email-verification";
 import { BrandLogo } from "./Brand";
 import "./platform-logo.css";
 import HeaderLogo from "./HeaderLogo";
@@ -53,6 +54,8 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     // while off, no page asks the database for it.
     featureOn("account_executives") ? sb.rpc("ae_access") : Promise.resolve({ data: false }),
   ]) : [{ data: null }, { data: null }, { data: null }, { data: null }, { data: null }, { data: false }];
+  // Unverified accounts (email code not entered yet) have basic use only; say so on every page.
+  const unverified = user ? !(await isEmailVerified(sb)) : false;
   // Features switched off for this member (MAVS Admin > Feature Management) drop out of the menu.
   const off = new Set((offData as string[] | null) ?? []);
   const FEATURE_OF: Record<string, string> = { "/gigs": "gigs", "/jobs": "jobs", "/classes": "classes", "/bulletin": "bulletin", "/rentals": "rentals", "/warehouse": "warehouse",
@@ -202,6 +205,9 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
             workstation={here ? [here.label, here.orgName].filter(Boolean).join(" · ") : undefined} />
         </header>
         {active === "/" && !hideHomeWatermark && <div className="wm-anchor"><span className="wm" aria-hidden="true" data-testid="watermark" /></div>}
+        {unverified && <div className="site-banners"><div className="site-banner warning" role="status" data-testid="verify-email-banner">
+          <div><b>Verify your email</b><span> to join companies, apply to gigs, see pay and receive offers.</span> <a href="/verify-email">Enter your code</a></div>
+        </div></div>}
         {!inAdmin && <SiteBanner items={(notices ?? []) as { id: string; kind: string; title: string; body: string | null; link_url: string | null; link_label: string | null }[]} />}
         <main className={inAdmin ? undefined : fx ? "fx" : pd && featureOn("production_home") ? "pd" : undefined}>{inAdmin ? <div className="adm-layout"><AdminNav active={active} perms={adm!.permissions} isSuper={adm!.role === "super_admin"} /><div className="adm-main">{children}</div></div> : <>{active === "/" && <PushPrompt />}{children}</>}</main>
         {inAdmin && <AdminIdle />}

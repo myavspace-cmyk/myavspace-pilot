@@ -34,7 +34,11 @@ export async function submitSignup(f: FormData) {
     keep.set("err", signupError.message);
     redirect(`/signup?${keep}`);
   }
-  if (data.session) redirect("/");
+  if (data.session) {
+    // Signed in for basic use straight away; the emailed code unlocks the rest (/verify-email).
+    await sb.auth.signInWithOtp({ email: v(f, "email").toLowerCase(), options: { shouldCreateUser: false, emailRedirectTo: `${origin}/auth/callback` } });
+    redirect("/verify-email?sent=1");
+  }
   // Confirmation may still be enabled or this email may already have an account.
   redirect(`/signup?sent=1&kind=${encodeURIComponent(kind)}`);
 }

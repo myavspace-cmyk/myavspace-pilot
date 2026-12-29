@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { PROVIDERS, configuredProviders, type ProviderId } from "@/lib/auth-providers";
+import { completeEmailVerification, isEmailVerified } from "@/lib/email-verification";
 
 const back = (q: Record<string, string>, page = "/login") => redirect(`${page}?${new URLSearchParams(q)}`);
 const origin = async () => { const h = await headers(); return h.get("origin") ?? `https://${h.get("host")}`; };
@@ -64,5 +65,11 @@ export async function setNewPassword(form: FormData) {
   if (!user) back({ err: "That reset link expired. Request a new one." }, "/forgot-password");
   const { error } = await supabase.auth.updateUser({ password: pw });
   if (error) back({ err: /weak|pwned|leaked|compromised/i.test(error.message) ? "That password is too easy to guess or has appeared in a data leak. Pick another." : error.message }, "/reset-password");
+  // Reached from an emailed reset or sign-in link: that link plus the new password verifies the email, and signs out
+  // anyone else who was signed in to this account.
+  if (user!.email && !(await isEmailVerified(supabase))) {
+    const r = await completeEmailVerification(supabase, user!.email, pw);
+    if (r.ok) redirect(`/?msg=${encodeURIComponent("Password set and email verified.")}`);
+  }
   redirect(`/?msg=${encodeURIComponent("Password updated.")}`);
 }
