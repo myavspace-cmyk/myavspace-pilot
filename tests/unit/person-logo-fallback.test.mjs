@@ -9,8 +9,8 @@ test("independent freelancers and verified Super Admins receive the platform mar
   const header = await read("src/app/HeaderLogo.tsx");
   assert.match(shell, /adm\?\.role === "super_admin" && adm\.state === "ok"/);
   assert.match(shell, /memberships.length === 0 && \(isFreelancer \|\| platformAdmin\)/);
-  assert.match(brand, /if \(showPlatformLogo\)/);
-  assert.match(brand, /brand.kind === "company" \? brand.name : "Workspace"/);
+  assert.match(brand, /if \(showPlatformLogo \|\| brand.kind === "platform"\)/);
+  assert.doesNotMatch(brand, /"Workspace"/);
   assert.match(header, /showPlatformLogo \|\| isPlatformBrand\) \? <PlatformLogo/);
   assert.match(header, /header-brand-name/);
 });

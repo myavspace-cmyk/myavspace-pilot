@@ -5,7 +5,7 @@ export function BrandLogo({ brand, where, showPlatformLogo = false, platformLogo
   brand: Brand; where: "side" | "top" | "drawer"; showPlatformLogo?: boolean; platformLogoUrl?: string | null; platformLogoDarkUrl?: string | null;
 }) {
   const cls = where === "top" ? "logo mlogo brand-logo" : "logo brand-logo";
-  if (showPlatformLogo) return (
+  if (showPlatformLogo || brand.kind === "platform") return (
     <div className={cls + " brand-platform"} data-testid={`brand-${where}`} data-brand-kind="platform">
       <span className={"platform-logo-tile" + (platformLogoDarkUrl ? " platform-logo-light" : "")}>
         {platformLogoUrl ?
@@ -23,7 +23,7 @@ export function BrandLogo({ brand, where, showPlatformLogo = false, platformLogo
       {brand.kind === "company" && brand.logoUrl &&
         // eslint-disable-next-line @next/next/no-img-element -- checked company logo route
         <img className="brand-img" src={brand.logoUrl} alt={`${brand.name} logo`} referrerPolicy="no-referrer" />}
-      <span className="brand-txt"><b className="brand-name">{brand.kind === "company" ? brand.name : "Workspace"}</b>{brand.slogan && where === "side" && <span className="brand-slogan">{brand.slogan}</span>}</span>
+      <span className="brand-txt"><b className="brand-name">{brand.name}</b>{brand.slogan && where === "side" && <span className="brand-slogan">{brand.slogan}</span>}</span>
     </div>
   );
 }
