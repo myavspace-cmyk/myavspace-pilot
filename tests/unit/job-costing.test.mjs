@@ -61,9 +61,9 @@ test("offline queue: retries offline/server errors, drops duplicates, stops on r
   assert.deepEqual(classify(400, "Check-in opens on show day"), { refused: "Check-in opens on show day" });
 });
 
-test("migration sorts last and every new table is locked to its functions", () => {
-  const last = readdirSync("supabase/migrations").filter((f) => f.endsWith(".sql")).sort().at(-1);
-  assert.equal(last, "20261230010000_job_costing.sql");
+test("migration sorts after phone alerts and every new table is locked to its functions", () => {
+  const all = readdirSync("supabase/migrations").filter((f) => f.endsWith(".sql")).sort();
+  assert.ok(all.indexOf("20261230010000_job_costing.sql") > all.indexOf("20261229010000_push_notifications.sql"));
   for (const t of ["job_settings", "job_approvers", "cost_rates", "job_cost_lines", "job_subrentals", "job_addons", "job_offline_keys", "job_cost_audit"])
     assert.ok(code(sql).includes(`'${t}'`), t);
   assert.match(sql, /execute format\('alter table public\.%I enable row level security', t\)/);

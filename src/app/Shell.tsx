@@ -56,6 +56,8 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   ]) : [{ data: null }, { data: null }, { data: null }, { data: null }, { data: null }, { data: false }];
   // Unverified accounts (email code not entered yet) have basic use only; say so on every page.
   const unverified = user ? !(await isEmailVerified(sb)) : false;
+  // Test accounts (switch: test_accounts): a clear banner while an admin is inside a sample account.
+  const { data: testAs } = user && featureOn("test_accounts") ? await sb.rpc("my_test_account") : { data: null };
   // Features switched off for this member (MAVS Admin > Feature Management) drop out of the menu.
   const off = new Set((offData as string[] | null) ?? []);
   const FEATURE_OF: Record<string, string> = { "/gigs": "gigs", "/jobs": "jobs", "/classes": "classes", "/bulletin": "bulletin", "/rentals": "rentals", "/warehouse": "warehouse",
@@ -205,6 +207,10 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
             workstation={here ? [here.label, here.orgName].filter(Boolean).join(" · ") : undefined} />
         </header>
         {active === "/" && !hideHomeWatermark && <div className="wm-anchor"><span className="wm" aria-hidden="true" data-testid="watermark" /></div>}
+        {typeof testAs === "string" && testAs && <div className="site-banners"><div className="site-banner info" role="status" data-testid="test-account-banner">
+          <div><b>Test account: {testAs}.</b><span> You&apos;re seeing MyAVSpace as this kind of user. Nothing here is visible to real people.</span></div>
+          <form action="/auth/signout" method="post"><button className="btn sm">Back to my account</button></form>
+        </div></div>}
         {unverified && <div className="site-banners"><div className="site-banner warning" role="status" data-testid="verify-email-banner">
           <div><b>Verify your email</b><span> to join companies, apply to gigs, see pay and receive offers.</span> <a href="/verify-email">Enter your code</a></div>
         </div></div>}
