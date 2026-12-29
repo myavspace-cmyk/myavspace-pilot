@@ -22,11 +22,11 @@ export const BARS: Record<BarKey, BarEntry[]> = {
   freelancer: [["/bulletin", "Bulletin", "bulletin", "/bulletin"], ["/tasks", "Tasks", "tasks", "/tasks"], ["/classes", "Classes", "classes", "/classes"],
     ["/gigs", "Gigs", "gigs", "/gigs"], ["/jobs", "Jobs", "jobs", "/jobs"]],
   staff: [["/bulletin", "Bulletin", "bulletin", "/bulletin"], ["/tasks", "Tasks", "tasks", "/tasks"], ["/classes", "Classes", "classes", "/classes"],
-    ["/schedule?v=agenda", "My Schedule", "schedule", null]],
+    ["/schedule?v=agenda", "My Schedule", "schedule", null], ["/messages", "Messages", "bulletin", "/messages"]],
   labor_provider: [["/schedule", "Crew Schedule", "schedule", "/schedule"], ["/tasks", "Tasks", "tasks", "/tasks"], ["/", "Coordinator", "dashboard", "/"],
-    ["/crew", "Staff", "crew", "/crew"]],
+    ["/crew", "Staff", "crew", "/crew"], ["/find", "Find freelancers", "find", "/find"]],
   production: [["/schedule?mode=crew", "Crew Schedule", "schedule", "/schedule"], ["/requests", "Quote requests", "invoices", "/requests"],
-    ["/crew", "Staff Roster", "crew", "/crew"]],
+    ["/crew", "Staff Roster", "crew", "/crew"], ["/data", "Data", "plans", "/data"], ["/find", "Find freelancers", "find", "/find"]],
   labor_department: [["/schedule?mode=crew", "Crew Schedule", "schedule", "/schedule"], ["/crew", "Staff Roster", "crew", "/crew"],
     ["/find", "Find freelancers", "find", "/find"], ["/tasks", "Tasks", "tasks", "/tasks"], ["/messages", "Messages", "bulletin", "/messages"]],
   event_planner: [["/", "Shows", "productions", "/"], ["/find-av", "Find AV Services", "find", "/find-av"], ["/requests", "Quote requests", "invoices", "/requests"],
@@ -37,7 +37,9 @@ export const BARS: Record<BarKey, BarEntry[]> = {
     ["/notifications", "Notifications", "bell", "/notifications"]],
 };
 
-/** Agreed shortcuts whose pages don't exist yet; they join the bars when built. */
+/** Agreed shortcuts whose pages don't exist yet. Until they're built, their spots hold existing pages (owner, 2026-12-28):
+ *  Staff: Messages for Check-in · Labor Providers: Find freelancers for Data · Production: Data for Companies,
+ *  Find freelancers for Labor Department. */
 export const NOT_BUILT: Partial<Record<BarKey, string[]>> = {
   staff: ["Check-in"], labor_provider: ["Data"], production: ["Companies", "Labor Department"],
 };

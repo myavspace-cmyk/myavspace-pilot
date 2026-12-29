@@ -94,9 +94,9 @@ Behind the same `workstations` switch. Rules: `src/lib/workstation-menu.ts` (tes
 | Account | Bar |
 |---|---|
 | Freelancers | Bulletin, Tasks, Classes, Gigs, Jobs |
-| Staff | Bulletin, Tasks, Classes, My Schedule (Check-in when built) |
-| Labor Providers | Crew Schedule, Tasks, Coordinator, Staff (Data when built) |
-| Production | Crew Schedule, Quote requests, Staff Roster (Companies and Labor Department when built) |
+| Staff | Bulletin, Tasks, Classes, My Schedule, Messages (Check-in takes the Messages spot when built) |
+| Labor Providers | Crew Schedule, Tasks, Coordinator, Staff, Find freelancers (Data takes that spot when built) |
+| Production | Crew Schedule, Quote requests, Staff Roster, Data, Find freelancers (Companies and Labor Department take the last two spots when built) |
 | Labor Department | Crew Schedule, Staff Roster, Find freelancers, Tasks, Messages |
 | Event Planners | Shows, Find AV Services, Quote requests, Messages, Notifications |
 | Super Admin | Super Admin, Account Executive, Messages, Sign-ups, Support |

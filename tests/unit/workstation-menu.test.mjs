@@ -11,13 +11,15 @@ const css = readFileSync("src/app/globals.css", "utf8");
 const labels = (b) => b.map((x) => x.label);
 const ws = (key, subs = []) => ({ key, label: key, subs: subs.map((k) => ({ key: k, label: k, href: "/" })) });
 const ALL = ["/notifications", "/", "/messages", "/bulletin", "/tasks", "/classes", "/gigs", "/jobs", "/schedule?mode=crew", "/schedule", "/requests",
-  "/crew", "/find", "/find-av", "/admin", "/account-executive", "/settings"];
+  "/crew", "/find", "/find-av", "/data", "/admin", "/account-executive", "/settings"];
 
 test("phone bars match what the owner agreed (pages not built yet are held back)", () => {
   assert.deepEqual(labels(accountBar("freelancer", ALL)), ["Bulletin", "Tasks", "Classes", "Gigs", "Jobs"]);
-  assert.deepEqual(labels(accountBar("staff", ALL)), ["Bulletin", "Tasks", "Classes", "My Schedule"]);
-  assert.deepEqual(labels(accountBar("labor_provider", ALL)), ["Crew Schedule", "Tasks", "Coordinator", "Staff"]);
-  assert.deepEqual(labels(accountBar("production", ALL)), ["Crew Schedule", "Quote requests", "Staff Roster"]);
+  assert.deepEqual(labels(accountBar("staff", ALL)), ["Bulletin", "Tasks", "Classes", "My Schedule", "Messages"]);
+  assert.deepEqual(labels(accountBar("labor_provider", ALL)), ["Crew Schedule", "Tasks", "Coordinator", "Staff", "Find freelancers"]);
+  assert.deepEqual(labels(accountBar("production", ALL)), ["Crew Schedule", "Quote requests", "Staff Roster", "Data", "Find freelancers"]);
+  // Data only where job costing is on (it is in the menu only then).
+  assert.deepEqual(labels(accountBar("production", ALL.filter((h) => h !== "/data"))), ["Crew Schedule", "Quote requests", "Staff Roster", "Find freelancers"]);
   assert.deepEqual(labels(accountBar("labor_department", ALL)), ["Crew Schedule", "Staff Roster", "Find freelancers", "Tasks", "Messages"]);
   assert.deepEqual(labels(accountBar("event_planner", ALL)), ["Shows", "Find AV Services", "Quote requests", "Messages", "Notifications"]);
   assert.deepEqual(labels(accountBar("super_admin", ALL)), ["Super Admin", "Account Executive", "Messages", "Sign-ups", "Support"]);
