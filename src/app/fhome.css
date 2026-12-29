@@ -7,9 +7,9 @@ html:root[data-app-theme=dark] .fh,html:root[data-app-theme=dark] .fh-head{--fh-
 @media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]) .fh,html:root:not([data-app-theme=light]) .fh-head{--fh-p-ink:#c48af0;--fh-p-soft:color-mix(in srgb,var(--brand) 22%,transparent)}}
 
 /* Header: leave room for the home watermark (same rule as the shared home's .home-hero .head). */
-.fh-head{padding-right:190px}
+.wm-anchor~main .fh-head{padding-right:190px}
 .fh-head h1{font-family:Merriweather,Georgia,serif;font-weight:900}
-@media (max-width:760px){.fh-head{padding-right:108px}}
+@media (max-width:760px){.wm-anchor~main .fh-head{padding-right:108px}}
 
 /* Layout: main column + right column (calendar, profile, verification). */
 .fh{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}

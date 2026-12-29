@@ -36,8 +36,8 @@ const KIND: Record<string, string> = { planner: "Event Planner", production: "Pr
 // Purely visual: nothing about data, navigation or permissions depends on it.
 // pd: the viewer is production company staff (isProductionMember), so <main> gets the production styles in pd.css, which
 // keep the company's own colors. Visual only, like fx.
-export default async function Shell({ name, memberships, isFreelancer, active, title, children, fx, pd, hideHomeWatermark }: {
-  name: string; memberships: Membership[]; isFreelancer: boolean; active: string; title?: string; children: ReactNode; fx?: boolean; pd?: boolean; hideHomeWatermark?: boolean;
+export default async function Shell({ name, memberships, isFreelancer, active, title, children, fx, pd }: {
+  name: string; memberships: Membership[]; isFreelancer: boolean; active: string; title?: string; children: ReactNode; fx?: boolean; pd?: boolean;
 }) {
   const isAdmin = memberships.some((m) => m.role === "admin");
   const org = memberships[0]?.orgs;
@@ -73,6 +73,8 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   const platformAdmin = adm?.role === "super_admin" && adm.state === "ok";
   const showPlatformLogo = (inAdmin && platformAdmin) ||
     (memberships.length === 0 && (isFreelancer || platformAdmin));
+  // Keep the decorative dashboard mark only when the header uses a company identity.
+  const headerShowsPlatformLogo = showPlatformLogo || brand.kind === "platform";
   const navLogoUrl = (kind: "header" | "sidebar" | "sidebar_dark") => !showPlatformLogo ? null : navLogoVersions
     ? navLogoVersions[kind] ? platformNavLogoUrl(kind, navLogoVersions[kind]) : null
     : kind !== "sidebar_dark" && logoVersion ? `/api/platform-logo?v=${logoVersion}` : null;
@@ -219,7 +221,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
             subaccounts={subItems.map(([href, label, icon]) => ({ href, label, icon: ICON[icon], group: "Subaccounts" }))}
             workstation={here && here.key !== "platform" ? [here.label, here.orgName].filter(Boolean).join(" · ") : undefined} />
         </header>
-        {active === "/" && !hideHomeWatermark && <div className="wm-anchor"><span className="wm" aria-hidden="true" data-testid="watermark" /></div>}
+        {active === "/" && !headerShowsPlatformLogo && <div className="wm-anchor"><span className="wm" aria-hidden="true" data-testid="watermark" /></div>}
         {typeof testAs === "string" && testAs && <div className="site-banners"><div className="site-banner info" role="status" data-testid="test-account-banner">
           <div><b>Test account: {testAs}.</b><span> You&apos;re seeing MyAVSpace as this kind of user. Nothing here is visible to real people.</span></div>
           <form action="/auth/signout" method="post"><button className="btn sm">Back to my account</button></form>

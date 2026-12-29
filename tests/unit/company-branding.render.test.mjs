@@ -47,7 +47,7 @@ const SCENARIOS = {
   "super-admin-workspace": { who: [], admin: true, freelancer: false, active: "/" },
 };
 
-async function shell(name, hideHomeWatermark = false) {
+async function shell(name) {
   const s = SCENARIOS[name];
   const prev = process.env.MAVS_FEATURES;
   if (s.on !== false) process.env.MAVS_FEATURES = "company_branding"; else delete process.env.MAVS_FEATURES;
@@ -56,7 +56,7 @@ async function shell(name, hideHomeWatermark = false) {
   const isFreelancer = s.freelancer ?? s.who.length === 0;
   globalThis.__TEST_SESSION__ = { supabase: sb, user: { id: "u1", email: "jordan@example.com" }, profile: { id: "u1", full_name: "Jordan Reyes" }, memberships: s.who, isFreelancer };
   try {
-    const el = await Shell({ name: "Jordan Reyes", memberships: s.who, isFreelancer, active: s.active, hideHomeWatermark, title: s.active === "/admin" ? "MAVS Admin" : "Home", fx: isFreelancer, children: body() });
+    const el = await Shell({ name: "Jordan Reyes", memberships: s.who, isFreelancer, active: s.active, title: s.active === "/admin" ? "MAVS Admin" : "Home", fx: isFreelancer, children: body() });
     const stream = await renderStream(el);
     await stream.allReady;
     const out = await new Response(stream).text();
@@ -119,20 +119,14 @@ test("companies without a logo show their company name", { skip }, async () => {
   const r = await shell("company-no-settings");
   assert.match(r.out, /data-brand="company"/); assert.match(r.out, /Rival/); assert.doesNotMatch(r.out, /data-testid="brand-style"/);
 });
-test("watermark is limited to Home by default", { skip }, async () => {
-  for (const n of Object.keys(SCENARIOS)) {
+test("dashboard watermark appears only when the header uses company branding", { skip }, async () => {
+  const platform = new Set(["freelancer", "multi-company", "mavs-admin-area", "super-admin-workspace"]);
+  for (const [n, scenario] of Object.entries(SCENARIOS)) {
     const { out } = await shell(n);
-    assert.equal((out.match(/data-testid="watermark"/g) || []).length, SCENARIOS[n].active === "/" ? 1 : 0, n);
+    const expected = scenario.active === "/" && !platform.has(n);
+    assert.equal((out.match(/data-testid="watermark"/g) || []).length, expected ? 1 : 0, n);
   }
 });
 test("render every scenario (CI prints them for the screenshots)", { skip }, async () => {
   for (const n of Object.keys(SCENARIOS)) await shell(n);
-});
-
-test("freelancer dashboards can hide the decorative watermark", { skip }, async () => {
-  for (const n of ["freelancer"]) {
-    const { out } = await shell(n, true);
-    assert.doesNotMatch(out, /data-testid="watermark"/, n);
-  }
-  assert.match((await shell("production-admin")).out, /data-testid="watermark"/);
 });
