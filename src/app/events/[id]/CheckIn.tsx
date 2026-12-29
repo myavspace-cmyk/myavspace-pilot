@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fmtDate, fmtTime } from "@/app/Shell";
 import { assignLead, checkCrew, fixAttendance, uploadFile } from "./actions";
+import { featureOn } from "@/lib/flags";
+import { QueuedCheck } from "./CrewQueue";
 
 type Scope = { work_date: string; scope_org: string; scope_name: string; scope_kind: string; lead_user: string | null; lead_name: string | null; can_assign: boolean; is_lead: boolean; crew: number };
 type Line = { offer_id: string; crew_name: string; position: string; labor_name: string | null; call_time: string | null; hours: number; time_in: string | null; time_out: string | null; in_source: string | null; out_source: string | null; edited: boolean };
@@ -13,6 +15,8 @@ export default async function CheckIn({ id, sb, files, canUpload }: { id: string
   const { data, error } = await sb.rpc("checkin_scopes", { p_event: id });
   const scopes = (error ? [] : (data ?? [])) as Scope[];
   if (scopes.length === 0) return null;
+  // Job costing switch: lead taps queue on the phone and record the tap time, so no-signal venues still get real times.
+  const queuedTaps = featureOn("job_costing");
   const blocks = await Promise.all(scopes.map(async (sc) => {
     const [sheet, cands] = await Promise.all([
       sb.rpc("attendance_sheet", { p_event: id, p_date: sc.work_date, p_scope: sc.scope_org }),
@@ -55,8 +59,8 @@ export default async function CheckIn({ id, sb, files, canUpload }: { id: string
                   {sc.is_lead && (
                     <td className="ci-act">
                       <div className="row">
-                        {!l.time_in && <form action={checkCrew}><input type="hidden" name="event" value={id} /><input type="hidden" name="offer" value={l.offer_id} /><input type="hidden" name="act" value="in" /><button className="btn ok sm" data-testid="check-in">Check in</button></form>}
-                        {l.time_in && !l.time_out && <form action={checkCrew}><input type="hidden" name="event" value={id} /><input type="hidden" name="offer" value={l.offer_id} /><input type="hidden" name="act" value="out" /><button className="btn sm" data-testid="check-out">Check out</button></form>}
+                        {!l.time_in && (queuedTaps ? <QueuedCheck offer={l.offer_id} act="in" name={l.crew_name} /> : <form action={checkCrew}><input type="hidden" name="event" value={id} /><input type="hidden" name="offer" value={l.offer_id} /><input type="hidden" name="act" value="in" /><button className="btn ok sm" data-testid="check-in">Check in</button></form>)}
+                        {l.time_in && !l.time_out && (queuedTaps ? <QueuedCheck offer={l.offer_id} act="out" name={l.crew_name} /> : <form action={checkCrew}><input type="hidden" name="event" value={id} /><input type="hidden" name="offer" value={l.offer_id} /><input type="hidden" name="act" value="out" /><button className="btn sm" data-testid="check-out">Check out</button></form>)}
                       </div>
                       <details className="small" style={{ marginTop: 4 }}>
                         <summary style={{ cursor: "pointer", color: "var(--blue)" }} data-testid="fix-times">Fix or enter paper times</summary>

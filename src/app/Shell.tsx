@@ -81,7 +81,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   // Pages enforce access anyway; this keeps the menu honest. If the check fails, the menu is unchanged (as today).
   const { data: techData } = user && org && isFreelancer ? await sb.rpc("is_inhouse_tech", { p_org: memberships[0].org_id }) : { data: false };
   const tech = techData === true;
-  const OFFICE_ONLY = new Set(["/requests", "/crew", "/find", "/find-av", "/billing", "/evaluations", "/warehouse", "/rentals"]);
+  const OFFICE_ONLY = new Set(["/requests", "/crew", "/find", "/find-av", "/billing", "/evaluations", "/warehouse", "/rentals", "/data"]);
   // Preferred master position first ("A2 — Audio Technician"), then the free-text title, then the workspace role.
   const pp = (pref as { av_positions: { acronym: string; title: string } | null } | null)?.av_positions;
   const prefLabel = pp ? (pp.acronym.toLowerCase() === pp.title.toLowerCase() ? pp.title : `${pp.acronym} — ${pp.title}`) : null;
@@ -108,6 +108,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/warehouse", "Warehouse", "warehouse", !!seesGear],
     ["/rentals", "Rentals", "rentals", !!seesGear],
     ["/billing", "Billing", "invoices", !free],
+    ["/data", "Data", "plans", kind === "production" && featureOn("job_costing")],
     ["/team", "Team & invites", "team", isAdmin],
     ["/account-executive", "Account Executive", "crew", aeAccess === true],
     ["/sales-quotes", "Sales quotes", "invoices", featureOn("account_executives") && memberships.some(m => m.orgs.kind === "production" && m.role === "admin")],

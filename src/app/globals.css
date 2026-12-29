@@ -449,3 +449,16 @@ html:root[data-app-theme=dark] .brand-mark.native{background-image:url(/brand/lo
 .ws-grp{display:flex;flex-direction:column;gap:2px;margin-top:14px;padding-top:10px;border-top:1px solid rgba(255,255,255,.14)}
 .ws-grp > .ws-k,.ws-gh{padding:0 10px 4px}
 .ws-gh{display:block;margin-top:12px}
+/* Job costing (/data), behind the job_costing switch */
+.jc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.jc-tile { display: flex; flex-direction: column; gap: 2px; }
+.jc-tile b { font-size: 1.5rem; }
+.jc-t .num, table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.jc-band { font-size: .8rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--line, #e5e7eb); white-space: nowrap; }
+.jc-band.good { background: #dcfce7; color: #166534; }
+.jc-band.thin { background: #fef3c7; color: #92400e; }
+.jc-band.risk { background: #fee2e2; color: #991b1b; }
+.jc-flags ul { margin: 6px 0 0 18px; }
+.jc-queue { margin: 10px 0; }
+.jc-queue ul { margin: 6px 0 0 18px; }
+.jc-queue .err { color: #b91c1c; }
