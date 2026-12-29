@@ -8,6 +8,7 @@ import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { clientFinanceAccess } from "@/lib/finance-access";
 import CheckIn from "./CheckIn";
+import { AddOnForm, QueueList } from "./CrewQueue";
 import Changes, { changeTotals } from "./Changes";
 import PositionRequestForm from "./PositionRequestForm";
 import ShowProgress from "./ShowProgress";
@@ -485,6 +486,9 @@ export default async function EventPage({ params, searchParams }: { params: Prom
             </section>
           )}
           <CheckIn id={id} sb={sb} files={signed} canUpload={role === "production" || role === "labor"} />
+          {/* Job costing (switch job_costing): crew and the production team log show-site add-ons; queued sends listed once. */}
+          {featureOn("job_costing") && (role === "production" || offerList.some((o) => o.freelancer_id === s.user.id && o.status === "confirmed")) && <AddOnForm event={id} />}
+          {featureOn("job_costing") && <QueueList />}
         </div>
 
         <div className="grid" style={{ alignContent: "start" }}>
