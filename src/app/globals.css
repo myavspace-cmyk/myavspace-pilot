@@ -49,9 +49,9 @@ button,.btn,.btn.sm,input[type=submit],input[type=button],.so,.side .so,.top .so
 .wm-anchor{position:relative;height:0;z-index:0}
 .wm-anchor~main{position:relative;z-index:1}
 .wm-anchor .wm{position:absolute;top:8px;right:max(3vw,16px);width:170px;aspect-ratio:640/331;opacity:.35;pointer-events:none;user-select:none;
-  background:url(/brand/logo-watermark-dark.png) no-repeat right top/contain}
-html:root[data-app-theme=dark] .wm-anchor .wm{background-image:url(/brand/logo-watermark-white.png)}
-@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]) .wm-anchor .wm{background-image:url(/brand/logo-watermark-white.png)}}
+  background:url(/brand-logo/watermark.png) no-repeat right top/contain}
+html:root[data-app-theme=dark] .wm-anchor .wm{background-image:url(/brand-logo/watermark-dark.png)}
+@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]) .wm-anchor .wm{background-image:url(/brand-logo/watermark-dark.png)}}
 .home-hero .head{padding-right:190px}
 @media (max-width:760px){.wm-anchor .wm{width:96px;right:16px}.home-hero .head{padding-right:108px}}
 /* Top-bar account: name with the job title underneath, avatar left, Sign out right. */
@@ -422,9 +422,9 @@ a.qz-btn.pri:active{background:var(--qz-pur-a);border-color:var(--qz-pur-a)}
 .brand-mark{display:inline-flex;align-items:center;gap:8px;max-width:240px;color:var(--ink);margin-right:4px}
 .brand-mark .brand-img,.brand-mark .brand-mono{width:28px;height:28px}
 .brand-mark .brand-name{font-size:13.5px}
-.brand-mark.native{width:104px;height:28px;background:url(/brand/logo-watermark-dark.png) no-repeat center/contain}
-html:root[data-app-theme=dark] .brand-mark.native{background-image:url(/brand/logo-watermark-white.png)}
-@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]) .brand-mark.native{background-image:url(/brand/logo-watermark-white.png)}}
+.brand-mark.native{width:104px;height:28px;background:url(/brand-logo/watermark.png) no-repeat center/contain}
+html:root[data-app-theme=dark] .brand-mark.native{background-image:url(/brand-logo/watermark-dark.png)}
+@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]) .brand-mark.native{background-image:url(/brand-logo/watermark-dark.png)}}
 .top .brand-logo.mlogo .brand-name{font-size:15px;color:var(--ink)}
 @media (max-width:760px){.top .who .brand-mark{display:none}}
 

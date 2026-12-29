@@ -20,7 +20,7 @@ import { crewDeskOrg } from "@/lib/labor-home";
 export async function generateMetadata() {
   const title = "MyAVSpace | Live event planning, production and staffing in one platform";
   const description = "From the first quote to the final strike: MyAVSpace connects event planners, AV production companies, labor departments, labor providers, freelance technicians and in-house staff on every show. Billing is off.";
-  return { title, description, openGraph: { title, description, type: "website", siteName: "MyAVSpace", images: [{ url: "/brand/logo-watermark-dark.png", width: 640, height: 331, alt: "MyAVSpace" }] },
+  return { title, description, openGraph: { title, description, type: "website", siteName: "MyAVSpace", images: [{ url: "/brand-logo/watermark.png", alt: "MyAVSpace" }] },
     twitter: { card: "summary", title, description } };
 }
 

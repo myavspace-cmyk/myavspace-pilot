@@ -128,7 +128,7 @@ export default function ProfileView({ p, edit, admin, today, initialTab = "overv
         <div className="pro-avatar">
           {p.avatar ? <img src={mediaUrl(p.avatar)!} alt={p.name} style={{ objectPosition: p.avatar_pos }} /> : <span className="pro-photo-placeholder"><PersonSilhouette /></span>}
           {avail === "available" && <span className="pro-online" title="Available for work" />}
-          {own && <Editor id="photo" title="Profile picture" label="Change profile picture"><PictureEditor kind="avatar" url={mediaUrl(p.avatar)} pos={p.avatar_pos} fallback="/brand/logo-watermark-white.png" /></Editor>}
+          {own && <Editor id="photo" title="Profile picture" label="Change profile picture"><PictureEditor kind="avatar" url={mediaUrl(p.avatar)} pos={p.avatar_pos} fallback="/brand-logo/header.png" /></Editor>}
         </div>
         <div className="pro-id">
           <h1 data-testid="pro-name">{p.name}{p.account_verified && <span className="pro-verified" title="Verified account"><Ico n="badge" size={26} /><span className="sr">Verified account</span></span>}</h1>

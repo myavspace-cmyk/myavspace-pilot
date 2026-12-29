@@ -34,7 +34,7 @@ export default async function PublicProfile({ params, searchParams }: { params: 
   const preview = sp.as === "public" || sp.as === "member";
   const bar = (
     <div className="pub-bar">
-      <Link href="/" aria-label="MyAVSpace home"><img src="/brand/logo-watermark-white.png" alt="MyAVSpace" className="pub-logo" /></Link>
+      <Link href="/" aria-label="MyAVSpace home"><img src="/brand-logo/header.png" alt="MyAVSpace" className="pub-logo" /></Link>
       <span className="pro-sp" />
       {user ? <Link href="/" className="pro-btn sm ghost-w">Back to MyAVSpace</Link>
         : <><Link href={`/login`} className="pro-btn sm ghost-w">Log in</Link><Link href="/signup" className="pro-btn sm pri">Join MAVS</Link></>}

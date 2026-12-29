@@ -58,7 +58,7 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
         </nav>
         <div className="lp-hero-in">
           <div className="lp-hero-copy">
-            <img src="/brand/logo-watermark-white.png" alt="MyAVSpace, MAVS Ventures" className="lp-logo" />
+            <img src="/brand-logo/header.png" alt="MyAVSpace, MAVS Ventures" className="lp-logo" />
             {vision && <p className="lp-eyebrow" data-testid="lp-positioning">{POSITIONING}</p>}
             <h1 className="lp-h1"><span>{h.title1}</span><span className="lp-purple">{h.title2}</span></h1>
             <p className="lp-tagline">{h.tagline}</p>
@@ -180,7 +180,7 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
                   <text x={x} y={below ? y + r + 22 : y - r - 12} textAnchor="middle" className="lp-eco-label">
                     {ls.map((l, k) => <tspan key={k} x={x} dy={k ? "1.1em" : below ? "0" : `${-(ls.length - 1) * 1.1}em`}>{l}</tspan>)}</text></g>; })}
               <circle cx="320" cy="320" r="88" className="lp-eco-core" />
-              <image href="/brand/logo-watermark-white.png" x="252" y="285" width="136" height="70" />
+              <image href="/brand-logo/header.png" x="252" y="285" width="136" height="70" />
             </svg>
           </figure>}
           {c.join.show && <div className="lp-join">
@@ -205,7 +205,7 @@ export default function Landing({ c, preview }: { c: LandingContent; preview?: b
 
       <footer className="lp-foot">
         <div className="lp-wrap lp-foot-in">
-          <div className="lp-foot-brand"><img src="/brand/logo-watermark-white.png" alt="MyAVSpace" className="lp-logo-foot" /><p>{c.footer.about}</p>
+          <div className="lp-foot-brand"><img src="/brand-logo/header.png" alt="MyAVSpace" className="lp-logo-foot" /><p>{c.footer.about}</p>
             {social.length > 0 && <div className="lp-social">{social.map(([k, v]) => <a key={k} href={v} aria-label={k} rel="noopener" target="_blank"><Icon name={k} size={18} /></a>)}</div>}</div>
           <nav className="lp-foot-links" aria-label="Footer">
             <div><b>MyAVSpace</b>{pages.has("about") && <a href="/p/about">About MyAVSpace</a>}{c.explore.show && <a href="#explore">Explore the Marketplace</a>}<a href="/plans">Memberships</a>

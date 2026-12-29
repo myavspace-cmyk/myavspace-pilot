@@ -25,7 +25,7 @@ export default async function PrintProfile({ params }: { params: Promise<{ slug:
         <div><h1>{p.name}{p.account_verified ? " ✓" : ""}</h1>{h && <p className="pp-role">{h}</p>}
           <p>{[loc, p.years != null && `${p.years}+ years experience`, p.availability?.status && AVAIL[p.availability.status], p.travel_ready && TRAVEL[p.travel_ready]].filter(Boolean).join(" · ")}</p>
           {contact.length > 0 && <p>{contact.join(" · ")}</p>}</div>
-        <img src="/brand/logo-watermark-white.png" alt="MyAVSpace" className="pp-logo" />
+        <img src="/brand-logo/header.png" alt="MyAVSpace" className="pp-logo" />
       </header>
       {p.bio && <section><h2>About</h2><p className="pre">{p.bio}</p></section>}
       <div className="pp-2">
