@@ -4,8 +4,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import PlatformLogo from "./PlatformLogo";
 
-export default function HeaderLogo({ companyLogoUrl, darkInk = false, showPlatformLogo = false, platformLogoUrl, fallbackName }: {
-  companyLogoUrl?: string | null; darkInk?: boolean; showPlatformLogo?: boolean; platformLogoUrl?: string | null; fallbackName: string;
+export default function HeaderLogo({ companyLogoUrl, darkInk = false, showPlatformLogo = false, platformLogoUrl, fallbackName, isPlatformBrand }: {
+  companyLogoUrl?: string | null; darkInk?: boolean; showPlatformLogo?: boolean; platformLogoUrl?: string | null; fallbackName: string; isPlatformBrand: boolean;
 }) {
   const pathname = usePathname();
   const [failed, setFailed] = useState(false);
@@ -16,7 +16,7 @@ export default function HeaderLogo({ companyLogoUrl, darkInk = false, showPlatfo
       {src && !failed ? (
         // eslint-disable-next-line @next/next/no-img-element -- checked logo route
         <img className={showPlatformLogo ? "custom-platform-header" : undefined} src={src} alt={showPlatformLogo ? "MyAVSpace" : "Company logo"} onError={() => setFailed(true)} />
-      ) : showPlatformLogo ? <PlatformLogo darkInk={darkInk} /> : <span className="header-brand-name">{fallbackName}</span>}
+      ) : (showPlatformLogo || isPlatformBrand) ? <PlatformLogo darkInk={darkInk} /> : <span className="header-brand-name">{fallbackName}</span>}
     </Link>
   );
 }

@@ -11,7 +11,7 @@ test("independent freelancers and verified Super Admins receive the platform mar
   assert.match(shell, /memberships.length === 0 && \(isFreelancer \|\| platformAdmin\)/);
   assert.match(brand, /if \(showPlatformLogo\)/);
   assert.match(brand, /brand.kind === "company" \? brand.name : "Workspace"/);
-  assert.match(header, /showPlatformLogo \? <PlatformLogo/);
+  assert.match(header, /showPlatformLogo \|\| isPlatformBrand\) \? <PlatformLogo/);
   assert.match(header, /header-brand-name/);
 });
 
