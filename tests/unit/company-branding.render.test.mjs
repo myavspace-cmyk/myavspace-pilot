@@ -88,6 +88,16 @@ test("freelancers and verified Super Admins in admin see the platform logo", { s
     assert.ok(!calls.some((c) => c[0] === "rpc" && c[1] === "get_org_branding"), `${n}: no company branding read`);
   }
 });
+test("side menu and mobile drawer use the platform mark for platform branding", { skip }, async () => {
+  for (const n of ["freelancer", "multi-company", "super-admin-workspace"]) {
+    const { out } = await shell(n);
+    for (const location of ["side", "drawer"]) {
+      const mark = new RegExp(`data-testid="brand-${location}" data-brand-kind="platform"[^]*?logo-watermark-dark`);
+      assert.match(out, mark, `${n}: ${location}`);
+    }
+    assert.doesNotMatch(out, /class="brand-name">Workspace/, n);
+  }
+});
 test("one company: its name, slogan, logo and colour, for admins and technicians alike", { skip }, async () => {
   for (const n of ["production-admin", "production-tech"]) {
     const { out, calls } = await shell(n);
