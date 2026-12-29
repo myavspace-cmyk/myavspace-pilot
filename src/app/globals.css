@@ -436,6 +436,19 @@ html:root[data-app-theme=dark] .brand-mark.native{background-image:url(/brand/lo
 .mnav .tm-row a .nav-badge{position:absolute;top:4px;left:calc(50% + 6px);margin:0;min-width:18px;height:18px;padding:0 5px;font-size:10px}
 @media (forced-colors:active){.nav-badge{border:1px solid CanvasText}}
 
+/* Account workstations (MAVS_FEATURES: workstations; Shell.tsx + MobileMenu.tsx). Heading for the current workstation,
+   its subaccount links, and a separate Platform Administration group in the menus. */
+.ws-head{display:flex;flex-direction:column;gap:2px;padding:6px 10px 10px}
+.ws-head.m{padding:4px 4px 8px}
+.ws-k{font:700 11px/1.3 Inter,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mut,#8a8f98)}
+.side .ws-k{color:#9aa0aa}
+.ws-o{font-weight:600;font-size:14px;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-subs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ws-sub{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid currentColor;text-decoration:none;color:inherit;opacity:.85}
+.ws-sub:hover{opacity:1}
+.ws-grp{display:flex;flex-direction:column;gap:2px;margin-top:14px;padding-top:10px;border-top:1px solid rgba(255,255,255,.14)}
+.ws-grp > .ws-k,.ws-gh{padding:0 10px 4px}
+.ws-gh{display:block;margin-top:12px}
 /* Job costing (/data), behind the job_costing switch */
 .jc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
 .jc-tile { display: flex; flex-direction: column; gap: 2px; }
@@ -449,3 +462,33 @@ html:root[data-app-theme=dark] .brand-mark.native{background-image:url(/brand/lo
 .jc-queue { margin: 10px 0; }
 .jc-queue ul { margin: 6px 0 0 18px; }
 .jc-queue .err { color: #b91c1c; }
+
+/* Workstations menu (switch: workstations). Agreed on Issue #12: the sidebar follows Light/Dark, with a line
+   between the sidebar and the page. Dark keeps today's dark sidebar; Light (chosen, or the device default) is light. */
+.side.ws-side{border-right:1px solid rgba(255,255,255,.12)}
+html:root[data-app-theme=light] .side.ws-side{background:var(--card);color:var(--ink);border-right:1px solid var(--line)}
+html:root[data-app-theme=light] .side.ws-side .nav a{color:var(--mut)}
+html:root[data-app-theme=light] .side.ws-side .nav a:hover{background:var(--panel);color:var(--ink)}
+html:root[data-app-theme=light] .side.ws-side .nav a.on{background:var(--pri);color:var(--onpri)}
+html:root[data-app-theme=light] .side.ws-side .nav-grp{border-color:color-mix(in srgb,var(--ink) 22%,transparent)}
+html:root[data-app-theme=light] .side.ws-side .ws-grp{border-top-color:var(--line)}
+html:root[data-app-theme=light] .side.ws-side .ws-k{color:var(--mut)}
+html:root[data-app-theme=light] .side.ws-side .side-user{border-top-color:var(--line)}
+html:root[data-app-theme=light] .side.ws-side .side-user b{color:var(--ink)}
+html:root[data-app-theme=light] .side.ws-side .side-user div span,html:root[data-app-theme=light] .side.ws-side .foot{color:var(--mut)}
+html:root[data-app-theme=light] .side.ws-side .so,html:root[data-app-theme=light] .side.ws-side .foot button{border-color:var(--line);color:var(--ink)}
+html:root[data-app-theme=light] .side.ws-side .so:hover,html:root[data-app-theme=light] .side.ws-side .foot button:hover{border-color:var(--mut)}
+@media (prefers-color-scheme:light){
+  html:root:not([data-app-theme=dark]) .side.ws-side{background:var(--card);color:var(--ink);border-right:1px solid var(--line)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .nav a{color:var(--mut)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .nav a:hover{background:var(--panel);color:var(--ink)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .nav a.on{background:var(--pri);color:var(--onpri)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .nav-grp{border-color:color-mix(in srgb,var(--ink) 22%,transparent)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .ws-grp{border-top-color:var(--line)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .ws-k{color:var(--mut)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .side-user{border-top-color:var(--line)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .side-user b{color:var(--ink)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .side-user div span,html:root:not([data-app-theme=dark]) .side.ws-side .foot{color:var(--mut)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .so,html:root:not([data-app-theme=dark]) .side.ws-side .foot button{border-color:var(--line);color:var(--ink)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .so:hover,html:root:not([data-app-theme=dark]) .side.ws-side .foot button:hover{border-color:var(--mut)}
+}
