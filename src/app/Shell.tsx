@@ -1,4 +1,6 @@
 import PushPrompt from "./PushPrompt";
+import VoiceAssistant from "./VoiceAssistant";
+import { voicePilotAvailable } from "@/lib/voice-assistant-provider";
 import UnreadBadge from "./UnreadBadge";
 import { currentWorkstation, PLATFORM_ROUTES, workstations, type Workstation } from "@/lib/workstation";
 import "./person-avatar.css";
@@ -234,6 +236,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
         </div></div>}
         {!inAdmin && <SiteBanner items={(notices ?? []) as { id: string; kind: string; title: string; body: string | null; link_url: string | null; link_label: string | null }[]} />}
         <main className={inAdmin ? undefined : fx ? "fx" : pd && featureOn("production_home") ? "pd" : undefined}>{inAdmin ? <div className="adm-layout"><AdminNav active={active} perms={adm!.permissions} isSuper={adm!.role === "super_admin"} /><div className="adm-main">{children}</div></div> : <>{active === "/" && <PushPrompt />}{children}</>}</main>
+        {user && !unverified && !inAdmin && voicePilotAvailable(user.id) && <VoiceAssistant />}
         {inAdmin && <AdminIdle />}
       </div>
     </div>
