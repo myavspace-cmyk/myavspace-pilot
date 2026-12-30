@@ -50,9 +50,12 @@ jobs:
         run: |
           psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/ai-usage-fixture.sql
           psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261230132713_ai_usage_enforcement.sql
+          psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261230150000_ai_test_allowances.sql
       - name: Test individual and company allowances
         run: |
           psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v test_user=00000000-0000-4000-8000-000000000001 -f tests/sql/ai-usage-local.sql
           psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v test_user=00000000-0000-4000-8000-000000000002 -f tests/sql/ai-usage-local.sql
+      - name: Test complimentary allowances
+        run: psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/ai-test-allowances.sql
       - name: Test concurrent reservations
         run: bash tests/sql/ai-usage-concurrency.sh

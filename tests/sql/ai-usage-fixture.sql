@@ -23,3 +23,12 @@ insert into public.orgs values ('00000000-0000-4000-8000-000000000010','producti
 insert into public.memberships values ('00000000-0000-4000-8000-000000000010','00000000-0000-4000-8000-000000000002');
 insert into public.sandbox_plans values
   ('00000000-0000-4000-8000-000000000010','org','co_flat','active',null,null);
+
+create table public.test_accounts (ws_key text primary key, user_id uuid unique not null);
+insert into public.test_accounts values
+  ('event_planner','00000000-0000-4000-8000-000000000101'),
+  ('freelancer','00000000-0000-4000-8000-000000000102'),
+  ('labor_department','00000000-0000-4000-8000-000000000103'),
+  ('labor_provider','00000000-0000-4000-8000-000000000104'),
+  ('production','00000000-0000-4000-8000-000000000105'),
+  ('staff','00000000-0000-4000-8000-000000000106');

@@ -50,5 +50,5 @@ test("migration locks reservations and blocks direct table access", () => {
 });
 test("metered mode rejects the unmetered realtime endpoint", () => {
   const route = readFileSync(new URL("../../src/app/api/voice-assistant/session/route.ts", import.meta.url), "utf8");
-  assert.match(route, /if \(featureOn\("ai_usage_enforcement"\)\) return failure\(403\)/);
+  assert.match(route, /if \(featureOn\("ai_usage_enforcement"\) \|\| featureOn\("ai_general_availability"\)\) return failure\(403\)/);
 });
