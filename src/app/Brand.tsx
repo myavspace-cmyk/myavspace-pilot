@@ -1,5 +1,8 @@
 import type { Brand } from "@/lib/brand";
 import PlatformLogo from "./PlatformLogo";
+import PlatformNavImage from "./PlatformNavImage";
+
+const DARK_PLATFORM_LOGO = "/brand/logo-watermark-white.png";
 
 export function BrandLogo({ brand, where, showPlatformLogo = false, platformLogoUrl, platformLogoDarkUrl }: {
   brand: Brand; where: "side" | "top" | "drawer"; showPlatformLogo?: boolean; platformLogoUrl?: string | null; platformLogoDarkUrl?: string | null;
@@ -7,15 +10,13 @@ export function BrandLogo({ brand, where, showPlatformLogo = false, platformLogo
   const cls = where === "top" ? "logo mlogo brand-logo" : "logo brand-logo";
   if (showPlatformLogo || brand.kind === "platform") return (
     <div className={cls + " brand-platform"} data-testid={`brand-${where}`} data-brand-kind="platform">
-      <span className={"platform-logo-tile" + (platformLogoDarkUrl ? " platform-logo-light" : "")}>
+      <span className="platform-logo-tile platform-logo-light">
         {platformLogoUrl ?
-          // eslint-disable-next-line @next/next/no-img-element -- validated platform logo
-          <img src={platformLogoUrl} alt="MyAVSpace" className="platform-custom-logo" /> : <PlatformLogo tile />}
+          <PlatformNavImage key={platformLogoUrl} src={platformLogoUrl} dark={false} /> : <PlatformLogo tile />}
       </span>
-      {platformLogoDarkUrl && <span className="platform-logo-tile platform-logo-dark">
-        {/* eslint-disable-next-line @next/next/no-img-element -- validated platform logo */}
-        <img src={platformLogoDarkUrl} alt="MyAVSpace" className="platform-custom-logo" />
-      </span>}
+      <span className="platform-logo-tile platform-logo-dark">
+        <PlatformNavImage key={platformLogoDarkUrl ?? DARK_PLATFORM_LOGO} src={platformLogoDarkUrl ?? DARK_PLATFORM_LOGO} dark />
+      </span>
     </div>
   );
   return (
