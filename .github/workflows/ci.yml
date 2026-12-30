@@ -27,3 +27,32 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:unit
       - run: npm run build
+
+  ai-usage-db:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      LOCAL_DATABASE_URL: postgres://postgres:local_test_only@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply usage migration to disposable PostgreSQL
+        run: |
+          psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/ai-usage-fixture.sql
+          psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261230133000_ai_usage_enforcement.sql
+      - name: Test individual and company allowances
+        run: |
+          psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v test_user=00000000-0000-4000-8000-000000000001 -f tests/sql/ai-usage-local.sql
+          psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v test_user=00000000-0000-4000-8000-000000000002 -f tests/sql/ai-usage-local.sql
+      - name: Test concurrent reservations
+        run: bash tests/sql/ai-usage-concurrency.sh

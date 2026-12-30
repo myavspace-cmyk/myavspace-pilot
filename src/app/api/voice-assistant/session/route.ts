@@ -1,3 +1,4 @@
+import { featureOn } from "@/lib/flags";
 import { createClient } from "@/lib/supabase/server";
 import { voicePilotAvailable, connectVoiceProvider } from "@/lib/voice-assistant-provider";
 import { approvedAccount, MAX_SDP_BYTES, sameOrigin, validOffer } from "@/lib/voice-assistant-policy";
@@ -46,6 +47,7 @@ async function readOffer(req: Request): Promise<string | null> {
 }
 
 export async function POST(req: Request) {
+  if (featureOn("ai_usage_enforcement")) return failure(403);
   if (!sameOrigin(req.headers.get("origin"), req.url)) return failure(403);
   if (req.headers.get("content-type")?.split(";")[0].trim() !== "application/sdp") return failure(415);
   const sb = await createClient();
