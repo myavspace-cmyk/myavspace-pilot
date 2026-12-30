@@ -6,7 +6,7 @@ import "./voice-assistant.css";
 type Phase = "idle" | "connecting" | "listening" | "thinking" | "speaking";
 type Connection = { abort: AbortController; pc?: RTCPeerConnection; stream?: MediaStream; dc?: RTCDataChannel; timer?: ReturnType<typeof setTimeout> };
 
-function AssistantCharacter({ phase }: { phase: Phase }) {
+export function AssistantCharacter({ phase }: { phase: Phase }) {
   return <svg className={"va-character va-" + phase} viewBox="0 0 120 120" aria-hidden="true">
     <circle cx="60" cy="60" r="57" fill="#251035" stroke="#a855f7" strokeWidth="3" />
     <path d="M24 104 Q28 83 46 81 L74 81 Q92 83 96 104" fill="#17141e" stroke="#b87df0" strokeWidth="2" />

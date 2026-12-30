@@ -13,6 +13,8 @@ export default async function AiCosts({ searchParams }: { searchParams: Promise<
   const s = await requireUser();
   const admin = await myAdmin();
   if (!admin || admin.state !== "ok" || (admin.role !== "super_admin" && !admin.permissions.includes("billing"))) notFound();
+  const { data: summary, error: summaryError } = await s.supabase.rpc("ai_usage_admin_summary");
+  const totals = !summaryError && summary && typeof summary === "object" ? summary as { month_start: string; member_accounts: number; voice_seconds: number; messages: number } : null;
   const sp = await searchParams;
   const window = costWindow(sp.period);
   const result = sp.view === "1" ? await readAiCosts(window) : null;
@@ -20,6 +22,11 @@ export default async function AiCosts({ searchParams }: { searchParams: Promise<
   return <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer}
     active="/admin/ai-costs" title="AI Costs">
     <div className="head"><div><h1>AI Costs</h1><p className="sub">Provider-reported usage costs for the dedicated MyAVSpace AI project.</p></div></div>
+    <section className="box sec"><h2>Assistant usage this month</h2>
+      {totals ? <p>{Math.ceil(totals.voice_seconds / 60)} voice minutes · {totals.messages} messages · {totals.member_accounts} member accounts (UTC)</p> :
+        <p className="small mut">Usage reporting is unavailable until the usage migration is applied.</p>}
+      <p className="small mut">Voice totals measure recorded input. Provider costs below include processing and spoken replies.</p>
+    </section>
     <form method="get" className="row" style={{ gap: 8, alignItems: "end", flexWrap: "wrap" }}>
       <label className="f">Reporting period<select name="period" defaultValue={window.period}>
         <option value="month">This month</option><option value="previous">Last month</option>
