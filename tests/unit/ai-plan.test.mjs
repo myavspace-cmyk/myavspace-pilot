@@ -43,7 +43,7 @@ test("missing and invalid AI settings are handled without defaulting to paid acc
   assert.equal(aiAllowance({ ai_voice_minutes: "60", ai_text_messages: 200, ai_advanced: 1 }), null);
 });
 test("catalog migration preserves prices and unrelated limits", () => {
-  const sql = readFileSync(new URL("../../supabase/migrations/20261230130000_ai_plan_allowances.sql", import.meta.url), "utf8");
+  const sql = readFileSync(new URL("../../supabase/migrations/20261230125346_ai_plan_allowances.sql", import.meta.url), "utf8");
   assert.match(sql, /set limits = p\.limits \|\| jsonb_build_object/);
   assert.match(sql, /and not \(p\.limits \?\|/);
   for (const code of ["free_basic", "free_pro", "pl_basic", "pl_std", "co_pct", "co_flat", "lab_pct", "lab_flat"])
