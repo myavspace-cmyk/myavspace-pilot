@@ -24,7 +24,7 @@ export async function eligible(sb: SupabaseClient, grantId?: string): Promise<bo
   ]);
   return !state.error && !email.error && !paid.error && approvedAccount(state.data) && email.data === true && paid.data === true;
 }
-export type AgentToken = { jwt: string; grant: string; client: string; resource: string; exp: number };
+export type AgentToken = { jwt: string; grant: string; client: string; resource: string; exp: number; scopes?: string[] };
 export async function authenticateAgent(t: AgentToken | null, config: NonNullable<ReturnType<typeof agentSettings>>) {
   if (!t || typeof t.jwt !== "string" || typeof t.grant !== "string" || !Number.isSafeInteger(t.exp)
     || t.exp <= Math.floor(Date.now()/1000) || t.client !== config.clientId || t.resource !== config.resource) return null;

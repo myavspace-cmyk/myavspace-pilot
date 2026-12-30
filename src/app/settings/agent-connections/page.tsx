@@ -26,7 +26,8 @@ export default async function AgentConnections({ searchParams }: { searchParams:
         <><p>Add MyAVSpace as a custom MCP connection in your compatible AI assistant. Use this server URL.</p>
           <p><code style={{ overflowWrap: "anywhere" }}>{agentSettings()!.resource}</code></p>
           <p>Sign in and approve read access when prompted. Your agent can check your schedule and permitted quote statuses.</p></>}
-      <p className="small mut">Connections are read-only. They cannot change bookings, send messages or make payments. Your assistant receives the data you request.</p>
+      <p className="small mut">Connections receive the data you request. If action access is enabled, you can authorize supported changes during connection setup. Financial commitments and team access changes require in-app review.</p>
+      <a className="btn" href="/settings/agent-connections/actions">View agent activity and approvals</a>
     </section>
     {list.error && <p>Connection history is temporarily unavailable.</p>}
     {grants.length > 0 && <section className="box sec"><h2>Connections</h2>{grants.map(g =>
