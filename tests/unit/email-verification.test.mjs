@@ -164,6 +164,13 @@ test("signup signs in for basic use, emails a code and goes to /verify-email", (
   assert.match(a, /if \(data\.session\) \{[\s\S]*?signInWithOtp\(\{ email: v\(f, "email"\)\.toLowerCase\(\), options: \{ shouldCreateUser: false[\s\S]*?redirect\("\/verify-email\?sent=1"\);/);
 });
 
+test("freelancers with a session go straight to the dashboard before the verification email step", () => {
+  const a = read("src/app/signup/actions.ts");
+  assert.match(a, /if \(data\.session\) \{[\s\S]*?if \(kind === "freelancer"\) redirect\("\/"\);[\s\S]*?signInWithOtp/);
+  assert.equal((a.match(/if \(kind === "freelancer"\) redirect/g) ?? []).length, 1);
+  assert.match(a, /redirect\(`\/signup\?sent=1&kind=/, "no session still uses the confirmation flow");
+});
+
 test("verify page: code + password, never creates accounts, warns not to share the code", () => {
   const a = read("src/app/verify-email/actions.ts"), p = read("src/app/verify-email/page.tsx");
   assert.match(a, /verifyOtp\(\{ email, token: code, type: "email" \}\)/);
