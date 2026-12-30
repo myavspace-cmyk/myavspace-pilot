@@ -31,6 +31,10 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       <section className="box sec"><div className="bh"><h2>Phone app</h2></div>
         <p className="small mut">Install MyAVSpace on your phone or device for quick access.</p><PwaInstall />
       </section>
+      <section className="box sec"><div className="bh"><h2>External AI connections</h2></div>
+        <p className="small mut">Connect your own AI assistant with an active paid plan when connections are available.</p>
+        <a className="btn" href="/settings/agent-connections">Manage AI connections</a>
+      </section>
       <div className="grid g2">
         <form action={setTheme} className="box" id="prefs-appearance">
           <div className="bh"><h2>Appearance</h2></div>
