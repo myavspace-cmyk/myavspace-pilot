@@ -2,7 +2,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { buildCsp, cspHeaderName, cspMode, parseMediaHosts, CSP_REPORT_PATH } from "@/lib/csp";
 
-const PUBLIC = ["/.well-known/oauth-", "/api/agent/", "/agent/authorize", "/brand-logo/", "/api/platform-logo", "/manifest.webmanifest", "/app-icons/", "/sw.js", "/login", "/auth/", "/signup", "/mavs-admin/login", "/mavs-admin/accept", "/legal", "/p/", "/maintenance", "/unsubscribe", "/api/unsubscribe", "/forgot-password", "/pro/", CSP_REPORT_PATH];
+const PUBLIC = ["/brand-logo/", "/api/platform-logo", "/.well-known/oauth-", "/api/agent/", "/agent/authorize", "/manifest.webmanifest", "/app-icons/", "/sw.js", "/login", "/auth/", "/signup", "/mavs-admin/login", "/mavs-admin/accept", "/legal", "/p/", "/maintenance", "/unsubscribe", "/api/unsubscribe", "/forgot-password", "/pro/", CSP_REPORT_PATH];
 
 export async function proxy(request: NextRequest) {
   // Content security policy (off unless MAVS_CSP is set): a fresh nonce per request, passed to Next.js on the request

@@ -18,7 +18,8 @@ begin
   update public.sandbox_plans set status = 'canceled';
   if public.agent_grant_valid(g) then raise exception 'Canceled plan retained access'; end if;
   update public.sandbox_plans set status = 'active';
-  if not public.agent_grant_revoke(g) or public.agent_grant_valid(g) then raise exception 'Revocation failed'; end if;
+  if not public.agent_grant_revoke(g) then raise exception 'Revocation failed'; end if;
+  if public.agent_grant_valid(g) then raise exception 'Revoked grant still valid'; end if;
   if has_table_privilege('authenticated','public.agent_connection_grants','INSERT')
     or has_table_privilege('anon','public.agent_connection_grants','SELECT') then raise exception 'Unexpected table access'; end if;
 end $$;
