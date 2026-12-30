@@ -90,7 +90,10 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
     <Shell name={p?.name ?? s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/profile" title="My Profile">
       <Flash msg={sp.msg} err={sp.err} />
       {org?.kind === "planner" && <p className="small mut">Event planner accounts show the same profile to the companies you work with; professional positions are optional.</p>}
-      {p ? <ProfileView p={p} today={t} initialTab={sp.tab ?? "overview"} edit={{ skillsEditor, quiz, shareUrl: `${origin}/pro/${p.slug}`, discoverable: !!me?.discoverable }} />
+      {p ? <ProfileView p={p} today={t} initialTab={sp.tab ?? "overview"} edit={{ skillsEditor, quiz,
+          companies: s.membershipsError ? undefined : [...new Map([...s.memberships.filter((m) => m.orgs).map((m) => [m.org_id, { id: m.org_id, name: m.orgs.name, kind: m.orgs.kind }] as const),
+            ...s.freelancerOf.filter((r) => r.orgs).map((r) => [r.labor_org, { id: r.labor_org, name: r.orgs.name, kind: "labor" }] as const)]).values()],
+          canInvoice: showFreelancerHome(s), shareUrl: `${origin}/pro/${p.slug}`, discoverable: !!me?.discoverable }} />
         : <p className="err">Your profile couldn&apos;t load. Refresh the page.</p>}
     </Shell>
   );

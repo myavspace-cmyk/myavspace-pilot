@@ -208,3 +208,12 @@ html[data-app-theme=dark] .pro{--pp-ink:#c48af0;--pp-soft:color-mix(in srgb,#b06
 @media (max-width:720px){.pub-main{padding:12px 10px 40px}.pub-bar{padding:10px 12px}}
 
 .pro-photo-placeholder .person-silhouette { width: 58%; height: 58%; }
+
+/* Owner-only profile shortcuts supplement the existing profile panels. */
+.pro-progress{margin:16px 0; padding:14px 16px; border:1px solid var(--line); background:var(--card); border-radius:var(--r); display:grid; gap:8px}
+.pro-progress-head,.pro-progress-next{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pro-progress-head{justify-content:space-between}
+.pro-progress-head span{font-weight:700;color:var(--pp-ink)}
+.pro-progress progress{width:100%;height:8px;accent-color:var(--pp)}
+.pro-progress-next{font-size:14px;color:var(--mut)}
+.pro-account-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px;margin-top:20px}
