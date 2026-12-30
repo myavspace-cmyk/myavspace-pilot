@@ -28,7 +28,7 @@ export const platformNavLogoUrl = (kind: Exclude<PlatformLogoKind, "app_icon">, 
 export const LOGO_FILE: Record<string, PublicLogoKind> = { "header.png": "header", "watermark.png": "watermark", "watermark-dark.png": "watermark_dark", "favicon.png": "favicon" };
 export const BUILT_IN: Record<PublicLogoKind, string> = {
   header: "/brand/logo-watermark-white.png", watermark: "/brand/logo-watermark-dark.png",
-  watermark_dark: "/brand/logo-watermark-white.png", favicon: "/brand-logo/favicon-white.svg",
+  watermark_dark: "/brand/logo-watermark-white.png", favicon: "/brand/favicon-white.svg",
 };
 export const logoAddress = (kind: PublicLogoKind) => `/brand-logo/${Object.keys(LOGO_FILE).find((f) => LOGO_FILE[f] === kind)}`;
 
