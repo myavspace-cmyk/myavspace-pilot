@@ -54,7 +54,8 @@ export default async function Plans({ searchParams }: { searchParams: Promise<Re
   const shell = (c: React.ReactNode) => (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/admin/memberships" title="Plans & pricing">
       <div className="head"><div><h1>Plans &amp; pricing</h1><p className="sub">The plans members can choose. Price edits apply to new subscribers; existing ones keep their price unless you schedule a change for them with notice.</p></div>
-        <a className="btn sm" href="/admin/memberships">Memberships</a></div>
+        <div className="row" style={{ gap: 8 }}><a className="btn sm" href="/admin/memberships">Memberships</a>
+          {canBill && <a className="btn sm" href="/admin/ai-costs">AI actual costs</a>}</div></div>
       <Flash msg={sp.msg} err={sp.err} />{c}
     </Shell>);
   const { data, error } = await s.supabase.rpc("admin_plans");

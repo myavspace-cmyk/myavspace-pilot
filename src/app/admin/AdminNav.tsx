@@ -16,6 +16,7 @@ export const ADMIN_GROUPS: { title: string; items: Item[] }[] = [
   { title: "Revenue", items: [
     { label: "Advertising", href: "/admin/ads", icon: "presentation", ok: any("advertising") },
     { label: "Revenue & Billing", href: "/admin/fees", icon: "award", ok: any("billing", "support") },
+    { label: "AI Costs", href: "/admin/ai-costs", icon: "award", ok: any("billing") },
   ] },
   { title: "Content", items: [
     { label: "Position Directory", href: "/admin/directory", icon: "list-checks", ok: any("content") },

@@ -7,3 +7,9 @@ The billing admin plan editor can change these values. Prices, trials, existing 
 The values describe the intended entitlement. They do not yet meter or enforce voice or text usage. The existing allowlisted voice pilot remains separate. Before general activation, implement durable per-account and per-seat usage accounting, server-side voice termination, entitlement checks and spending controls. Define seat allocation and billing-period boundaries before enabling company quotas. Advanced account lookups and drafting also require permission-checked server tools.
 
 Review and apply the migration only after owner approval. Verify the catalog and admin editor in a test environment first.
+
+## Actual provider costs
+
+Billing admins can open AI Costs from MAVS Admin or Plans & pricing and request a monthly provider report. Configure `OPENAI_AI_PROJECT_ID` for a project dedicated to MyAVSpace AI. The voice API key must belong to that project. `OPENAI_COSTS_ADMIN_KEY` is an optional server-only OpenAI organization Admin API credential for the Costs API. It has broader privileges than a project key. Obtain separate approval before creating or storing it. Prefer an isolated reporting service if available. Never expose it in a public environment variable.
+
+The report reads provider-reported USD costs for the selected project, including signed adjustments. Reporting may lag the final invoice. No live credential or billing configuration is changed by this code.
