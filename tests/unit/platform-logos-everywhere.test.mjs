@@ -28,7 +28,7 @@ test("works before and after the migration: missing new slots are hidden, not an
 test("stable addresses redirect to the newest upload, else the built-in image", () => {
   assert.deepEqual(LOGO_FILE, { "header.png": "header", "watermark.png": "watermark", "watermark-dark.png": "watermark_dark", "favicon.png": "favicon" });
   assert.equal(logoAddress("watermark_dark"), "/brand-logo/watermark-dark.png");
-  assert.equal(BUILT_IN.favicon, "/brand/mavs-favicon.svg");
+  assert.equal(BUILT_IN.favicon, "/brand/favicon-white.svg");
   const route = read("src/app/brand-logo/[file]/route.ts");
   assert.match(route, /sb\.rpc\("platform_public_logos"\)/);
   assert.match(route, /`\/api\/platform-logo\?kind=\$\{kind\}&v=\$\{v\}`/);
