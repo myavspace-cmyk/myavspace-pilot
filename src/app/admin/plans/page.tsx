@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/session";
 import { myAdmin } from "@/lib/admin";
 import { money, day } from "@/lib/memberships";
 import { cancelPrice, duplicatePlan, savePlan, schedulePrice, setPlanStatus } from "./actions";
+import { aiAllowance, centsInput } from "@/lib/ai-plan";
 
 // Plans & pricing: the catalog members choose from. Edits apply to new subscribers; existing ones keep their locked price.
 type Plan = { code: string; acct: string; name: string; description: string | null; monthly_price: number; annual_price: number | null; pct: number;
@@ -31,6 +32,17 @@ function PlanFields({ p, acct }: { p?: Plan; acct?: string }) {
     <label className="f">Staff seats included<input name="seats" type="number" min={0} defaultValue={p?.limits?.seats ?? ""} /></label>
     <label className="f">Price per extra seat ($)<input name="extra_seat" type="number" min={0} step="0.01" defaultValue={p?.limits?.extra_seat ?? ""} /></label>
     <label className="f">Active events allowed (blank = unlimited)<input name="active_events" type="number" min={0} defaultValue={p?.limits?.active_events ?? ""} /></label>
+    <label className="f">AI voice minutes per member per month<input name="ai_voice_minutes" type="number" min={0} max={9999} step={1} defaultValue={p?.limits?.ai_voice_minutes ?? ""} /></label>
+    <label className="f">AI text messages per member per month<input name="ai_text_messages" type="number" min={0} max={9999} step={1} defaultValue={p?.limits?.ai_text_messages ?? ""} /></label>
+    <label className="f">AI assistance level<select name="ai_advanced" defaultValue={p?.limits?.ai_advanced ?? ""}>
+      <option value="">Not configured</option><option value="0">Basic</option><option value="1">Advanced</option>
+    </select></label>
+    <p className="small mut full">Optional AI offers are saved as plan settings. Purchases remain disabled until checkout and usage accounting are implemented.</p>
+    <label className="f">Time pack minutes<input name="ai_pack_minutes" type="number" min={1} max={9999} step={1} defaultValue={p?.limits?.ai_pack_minutes ?? ""} placeholder="60" /></label>
+    <label className="f">Time pack price ($, one-time)<input name="ai_pack_price" type="number" min="0.01" max="9999.99" step="0.01" defaultValue={centsInput(p?.limits?.ai_pack_price_cents)} placeholder="9.95" /></label>
+    <label className="f">Time pack expiry (days, 0 = never)<input name="ai_pack_expiry_days" type="number" min={0} max={9999} step={1} defaultValue={p?.limits?.ai_pack_expiry_days ?? ""} placeholder="Choose expiry" /></label>
+    <label className="f">AI Plus extra minutes/month<input name="ai_plus_minutes" type="number" min={1} max={9999} step={1} defaultValue={p?.limits?.ai_plus_minutes ?? ""} placeholder="60" /></label>
+    <label className="f">AI Plus extra price ($/month)<input name="ai_plus_price" type="number" min="0.01" max="9999.99" step="0.01" defaultValue={centsInput(p?.limits?.ai_plus_price_cents)} placeholder="9.95" /></label>
     <label className="f">Markets (comma list, blank = everywhere)<input name="markets" defaultValue={(p?.markets ?? []).join(", ")} placeholder="Chicago, IL" /></label>
     <label className="f full">Features (one per line, shown to members)<textarea name="features" rows={4} defaultValue={(p?.features ?? []).join("\n")} /></label>
     <label className="f row small" style={{ gap: 6 }}><input type="checkbox" name="ad_free" value="1" defaultChecked={p?.ad_free ?? false} style={{ width: "auto" }} /> Ad-free (no paid ads for this plan)</label>
@@ -48,7 +60,8 @@ export default async function Plans({ searchParams }: { searchParams: Promise<Re
   const shell = (c: React.ReactNode) => (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/admin/memberships" title="Plans & pricing">
       <div className="head"><div><h1>Plans &amp; pricing</h1><p className="sub">The plans members can choose. Price edits apply to new subscribers; existing ones keep their price unless you schedule a change for them with notice.</p></div>
-        <a className="btn sm" href="/admin/memberships">Memberships</a></div>
+        <div className="row" style={{ gap: 8 }}><a className="btn sm" href="/admin/memberships">Memberships</a>
+          {canBill && <a className="btn sm" href="/admin/ai-costs">AI actual costs</a>}</div></div>
       <Flash msg={sp.msg} err={sp.err} />{c}
     </Shell>);
   const { data, error } = await s.supabase.rpc("admin_plans");
