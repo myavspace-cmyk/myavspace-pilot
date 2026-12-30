@@ -1,5 +1,6 @@
 import { agentSettings, boundedText, equalSecret, hash, jsonError, noStore, scopedClient, seal, unseal, type AgentToken } from "@/lib/agent-server";
-import { PKCE_VERIFIER } from "@/lib/agent-oauth-policy";
+import { AGENT_SCOPE, ACTION_SCOPE, PKCE_VERIFIER } from "@/lib/agent-oauth-policy";
+import { featureOn } from "@/lib/flags";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 type Code = AgentToken & { redirect: string; challenge: string; sessionExp: number };
@@ -22,12 +23,16 @@ export async function POST(req: Request) {
     || v.client !== c.clientId || v.redirect !== c.redirectUri || v.resource !== c.resource
     || typeof v.challenge !== "string" || !equalSecret(v.challenge,hash(p.get("code_verifier")!)))
     return jsonError("invalid_grant", 400);
+  const scopes = v.scopes ?? [AGENT_SCOPE];
+  if (!Array.isArray(scopes) || scopes[0] !== AGENT_SCOPE || scopes.length > 2 ||
+    (scopes.length === 2 && (scopes[1] !== ACTION_SCOPE || !featureOn("external_agent_actions"))))
+    return jsonError("invalid_grant", 400);
   const sb = scopedClient(v.jwt);
   const { data: { user }, error } = await sb.auth.getUser(v.jwt);
   if (error || !user) return jsonError("invalid_grant", 400);
   const used = await sb.rpc("agent_grant_consume", { p_id: v.grant, p_code_hash: hash(code), p_client: c.clientId });
   if (used.error || used.data !== true) return jsonError("invalid_grant", 400);
   const exp = Math.min(v.sessionExp - 10, now + 2700);
-  const access_token = seal({ jwt: v.jwt, grant: v.grant, client: c.clientId, resource: c.resource, exp }, c.key, "access-token");
-  return Response.json({ access_token, token_type: "Bearer", expires_in: exp - now, scope: "myavspace:read" }, { headers: noStore });
+  const access_token = seal({ jwt: v.jwt, grant: v.grant, client: c.clientId, resource: c.resource, scopes, exp }, c.key, "access-token");
+  return Response.json({ access_token, token_type: "Bearer", expires_in: exp - now, scope: scopes.join(" ") }, { headers: noStore });
 }

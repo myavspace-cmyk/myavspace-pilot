@@ -61,5 +61,9 @@ jobs:
         run: |
           psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261230160000_external_agent_connections.sql
           psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/external-agent-grants.sql
+      - name: Test external action ledger
+        run: |
+          psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261230170000_external_agent_actions.sql
+          psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/external-agent-actions.sql
       - name: Test concurrent reservations
         run: bash tests/sql/ai-usage-concurrency.sh
