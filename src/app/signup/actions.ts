@@ -35,6 +35,8 @@ export async function submitSignup(f: FormData) {
     redirect(`/signup?${keep}`);
   }
   if (data.session) {
+    // Freelancers can enter the app immediately. Sensitive actions still require email verification.
+    if (kind === "freelancer") redirect("/");
     // Signed in for basic use straight away; the emailed code unlocks the rest (/verify-email).
     await sb.auth.signInWithOtp({ email: v(f, "email").toLowerCase(), options: { shouldCreateUser: false, emailRedirectTo: `${origin}/auth/callback` } });
     redirect("/verify-email?sent=1");
