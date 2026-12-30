@@ -237,7 +237,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
         </div></div>}
         {!inAdmin && <SiteBanner items={(notices ?? []) as { id: string; kind: string; title: string; body: string | null; link_url: string | null; link_label: string | null }[]} />}
         <main className={inAdmin ? undefined : fx ? "fx" : pd && featureOn("production_home") ? "pd" : undefined}>{inAdmin ? <div className="adm-layout"><AdminNav active={active} perms={adm!.permissions} isSuper={adm!.role === "super_admin"} /><div className="adm-main">{children}</div></div> : <>{active === "/" && <PushPrompt />}{children}</>}</main>
-        {user && !unverified && !inAdmin && voicePilotAvailable(user.id) && (featureOn("ai_usage_enforcement") ? <MeteredAssistant /> : <VoiceAssistant />)}
+        {user && !unverified && (!inAdmin || (featureOn("ai_account_lookups") && featureOn("ai_usage_enforcement"))) && voicePilotAvailable(user.id) && (featureOn("ai_usage_enforcement") ? <MeteredAssistant accountAware={featureOn("ai_account_lookups")} /> : <VoiceAssistant />)}
         {inAdmin && <AdminIdle />}
       </div>
     </div>
