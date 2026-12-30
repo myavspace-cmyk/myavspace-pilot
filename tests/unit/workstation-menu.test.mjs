@@ -100,3 +100,14 @@ test("phone customization preserves role-specific schedule links", () => {
   const customized = customizePhoneBar(staff, [{ href: "/schedule", label: "Crew Schedule", icon: "schedule" }]);
   assert.deepEqual(customized, [{ href: "/schedule?v=agenda", label: "My Schedule", icon: "schedule" }]);
 });
+
+test("workstation phone shortcuts stay visible at the viewport bottom", () => {
+  const mobile = readFileSync("src/app/MobileMenu.tsx", "utf8");
+  const css = readFileSync("src/app/account-header.css", "utf8");
+  assert.match(shell, /fixedShortcuts=\{wsOn\}/);
+  assert.match(mobile, /hidden=\{!fixedShortcuts && menu !== "bar"\}/);
+  assert.match(mobile, /\{!fixedShortcuts && <button/);
+  assert.match(css, /@media \(max-width: 760px\)[\s\S]*?\.app \.tmenu\.fixed-shortcuts\s*\{[^}]*position: fixed;[^}]*bottom: 0;/);
+  assert.match(css, /\.app \.fixed-shortcuts \.tm-row:not\(\[hidden\]\)\s*\{[^}]*overflow-x: auto;/);
+  assert.match(css, /body\.has-fixed-shortcuts main\s*\{[^}]*safe-area-inset-bottom/);
+});

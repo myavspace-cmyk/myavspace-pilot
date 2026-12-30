@@ -113,6 +113,31 @@
   .app .tmenu .tm-row:not([hidden]) { display: flex; overflow-x: auto; }
   .app .tmenu .tm-row a { min-width: 76px; flex: 1 0 auto; padding-inline: 10px; }
   .has-tm main { padding-bottom: calc(var(--bottom-height, 52px) + 24px + env(safe-area-inset-bottom)); }
+  /* Workstation shortcuts remain visible at the viewport bottom while the page scrolls. */
+  .app .tmenu.fixed-shortcuts {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--card);
+  }
+  .app .fixed-shortcuts .tm-row:not([hidden]) {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding: 6px 4px;
+  }
+  .app .fixed-shortcuts .tm-row a {
+    flex: 1 0 auto;
+    min-width: 64px;
+    min-height: 60px;
+    padding: 6px 8px;
+    justify-content: center;
+  }
+  body.has-fixed-shortcuts main {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
 }
 /* Platform header logo: the white logo straight on the purple header. No box, padding or rounded corners behind it;
    the image itself is transparent (src/lib/header-logo.ts) and keeps its 275 x 150 shape inside the logo area. */

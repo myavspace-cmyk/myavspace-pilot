@@ -10,8 +10,8 @@ const Ico = ({ html }: { html: string }) => <svg viewBox="0 0 24 24" aria-hidden
 
 // Phone menu: hamburger opens a right-side drawer (menu + Sign out). The work shortcuts live in a collapsible bar at the bottom
 // of the screen instead of the drawer. Only one of the two is open at a time.
-export default function MobileMenu({ active, bottom, rest, name, role, avatar, barLabel, logo, unread = 0, unreadAt = "", workstation, subaccounts = [] }: {
-  active: string; bottom: MItem[]; rest: MItem[]; name: string; role: string; avatar: React.ReactNode; barLabel: string; logo?: ReactNode; unread?: number; unreadAt?: string; workstation?: string; subaccounts?: MItem[];
+export default function MobileMenu({ active, bottom, rest, name, role, avatar, barLabel, logo, unread = 0, unreadAt = "", workstation, subaccounts = [], fixedShortcuts = false }: {
+  active: string; bottom: MItem[]; rest: MItem[]; name: string; role: string; avatar: React.ReactNode; barLabel: string; logo?: ReactNode; unread?: number; unreadAt?: string; workstation?: string; subaccounts?: MItem[]; fixedShortcuts?: boolean;
 }) {
   const [menu, setMenu] = useState<"drawer" | "bar" | null>(null);
   const open = menu === "drawer";
@@ -23,7 +23,11 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
   const own = rest.filter((i) => !i.group);
   const ordered = [...FIXED.map((h) => own.find((i) => i.href === h)).filter((i): i is MItem => !!i),
     ...own.filter((i) => !FIXED.includes(i.href)), ...rest.filter((i) => i.group)];
-  useEffect(() => { document.body.classList.toggle("has-tm", hasBar); return () => document.body.classList.remove("has-tm"); }, [hasBar]);
+  useEffect(() => {
+    document.body.classList.toggle("has-tm", hasBar);
+    document.body.classList.toggle("has-fixed-shortcuts", hasBar && fixedShortcuts);
+    return () => { document.body.classList.remove("has-tm", "has-fixed-shortcuts"); };
+  }, [hasBar, fixedShortcuts]);
   useEffect(() => {
     document.body.classList.toggle("dr-open", open);
     if (!open) return;
@@ -32,11 +36,14 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
     return () => { window.removeEventListener("keydown", k); document.body.classList.remove("dr-open"); };
   }, [open]);
   useEffect(() => { setMenu(null); }, [active]);
-  const link = (i: MItem) => (
-    <Link key={i.href} href={i.href} className={(active === i.href || (i.href === "/schedule?mode=crew" && active === "/schedule")) ? "on" : ""} aria-current={(active === i.href || (i.href === "/schedule?mode=crew" && active === "/schedule")) ? "page" : undefined} onClick={() => setMenu(null)}>
+  const link = (i: MItem) => {
+    const isActive = active === i.href || (i.href.startsWith("/schedule?") && active === "/schedule");
+    return (
+    <Link key={i.href} href={i.href} className={isActive ? "on" : ""} aria-current={isActive ? "page" : undefined} onClick={() => setMenu(null)}>
       <Ico html={i.icon} />{i.label}{i.href === "/notifications" && <UnreadBadge initial={unread} at={unreadAt} />}
     </Link>
-  );
+    );
+  };
   return (
     <>
       <button type="button" className="hamb" aria-label="Open menu" aria-expanded={open} aria-controls="m-drawer" onClick={() => setOpen(true)} data-testid="hamb">
@@ -65,11 +72,11 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
             <form action="/auth/signout" method="post"><button className="btn sm" data-testid="drawer-signout">Sign out</button></form></div>
         </div>
         {hasBar && (
-          <div className="tmenu" data-testid="tmenu">
-            <div className="tm-row" id="tm-row" style={{ ["--n" as string]: bottom.length }} hidden={menu !== "bar"} role="group" aria-label={barLabel} data-testid="tm-row">{bottom.map(link)}</div>
-            <button type="button" className="tm-bar" aria-expanded={menu === "bar"} aria-controls="tm-row" onClick={() => setMenu(menu === "bar" ? null : "bar")} data-testid="tm-bar">
+          <div className={`tmenu${fixedShortcuts ? " fixed-shortcuts" : ""}`} data-testid="tmenu">
+            <div className="tm-row" id="tm-row" style={{ ["--n" as string]: bottom.length }} hidden={!fixedShortcuts && menu !== "bar"} role="group" aria-label={barLabel} data-testid="tm-row">{bottom.map(link)}</div>
+            {!fixedShortcuts && <button type="button" className="tm-bar" aria-expanded={menu === "bar"} aria-controls="tm-row" onClick={() => setMenu(menu === "bar" ? null : "bar")} data-testid="tm-bar">
               {barLabel}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
-            </button>
+            </button>}
           </div>
         )}
       </nav>

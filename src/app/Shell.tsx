@@ -215,6 +215,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
           </div>
           <MobileMenu active={navActive} name={name} role={jobTitle} barLabel={wsOn && phoneKey === "freelancer" ? "Freelancer Menu" : free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} photo={me} />}
+            fixedShortcuts={wsOn}
             logo={<BrandLogo brand={brand} where="drawer" showPlatformLogo={showPlatformLogo} platformLogoUrl={navLogoUrl("sidebar")}
               platformLogoDarkUrl={navLogoUrl("sidebar_dark")} />}
             unread={unread} unreadAt={unreadAt}
