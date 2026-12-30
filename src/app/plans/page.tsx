@@ -4,6 +4,7 @@ import Shell, { Chip, fmtDate, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { annualText, priceText, type Plan } from "@/lib/plans";
+import { aiAllowance } from "@/lib/ai-plan";
 import { cancelPlan, choosePlan, redeemPromo } from "./actions";
 
 type Sub = { plan: string; status: string; started_on: string; renews_on: string | null; trial_ends: string | null; billing_interval: string; locked_price: number | null; discount_pct: number | null; discount_amount: number | null; discount_until: string | null; comp_until: string | null };
@@ -55,6 +56,14 @@ export default async function Plans({ searchParams }: { searchParams: Promise<Re
           {annualText(p) && <div className="small mut">or {annualText(p)} (2 months free)</div>}
           {p.description && <p className="small" style={{ margin: "6px 0 0" }}>{p.description}</p>}
           <ul className="small">{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
+          {(() => {
+            const ai = aiAllowance(p.limits);
+            return ai && <div className="small" data-testid="ai-plan-allowance">
+              <b>AI Assistant allowance</b> · {ai.advanced ? "Advanced" : "Basic"}
+              <div>{ai.voiceMinutes} voice minutes and {ai.textMessages} text messages per {acct === "production" || acct === "labor" ? "licensed seat" : "account"} per month.</div>
+              <div className="mut">Usage limits and expanded AI features are pending activation.</div>
+            </div>;
+          })()}
           {p.pct ? <div className="small mut">Quotes and unpaid invoices never trigger a fee.</div> : null}
           {can && !(active === p.code && cur?.billing_interval !== "year") && <form action={choosePlan} style={{ marginTop: 8 }}><input type="hidden" name="plan" value={p.code} />
             <button className="btn pri sm" data-testid="choose-plan">{p.trial_days && !cur ? `Start ${p.trial_days}-day free trial` : `Switch to ${p.name}`}</button></form>}

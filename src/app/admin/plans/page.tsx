@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/session";
 import { myAdmin } from "@/lib/admin";
 import { money, day } from "@/lib/memberships";
 import { cancelPrice, duplicatePlan, savePlan, schedulePrice, setPlanStatus } from "./actions";
+import { aiAllowance } from "@/lib/ai-plan";
 
 // Plans & pricing: the catalog members choose from. Edits apply to new subscribers; existing ones keep their locked price.
 type Plan = { code: string; acct: string; name: string; description: string | null; monthly_price: number; annual_price: number | null; pct: number;
@@ -31,6 +32,11 @@ function PlanFields({ p, acct }: { p?: Plan; acct?: string }) {
     <label className="f">Staff seats included<input name="seats" type="number" min={0} defaultValue={p?.limits?.seats ?? ""} /></label>
     <label className="f">Price per extra seat ($)<input name="extra_seat" type="number" min={0} step="0.01" defaultValue={p?.limits?.extra_seat ?? ""} /></label>
     <label className="f">Active events allowed (blank = unlimited)<input name="active_events" type="number" min={0} defaultValue={p?.limits?.active_events ?? ""} /></label>
+    <label className="f">AI voice minutes per member per month<input name="ai_voice_minutes" type="number" min={0} max={9999} step={1} defaultValue={p?.limits?.ai_voice_minutes ?? ""} /></label>
+    <label className="f">AI text messages per member per month<input name="ai_text_messages" type="number" min={0} max={9999} step={1} defaultValue={p?.limits?.ai_text_messages ?? ""} /></label>
+    <label className="f">AI assistance level<select name="ai_advanced" defaultValue={p?.limits?.ai_advanced ?? ""}>
+      <option value="">Not configured</option><option value="0">Basic</option><option value="1">Advanced</option>
+    </select></label>
     <label className="f">Markets (comma list, blank = everywhere)<input name="markets" defaultValue={(p?.markets ?? []).join(", ")} placeholder="Chicago, IL" /></label>
     <label className="f full">Features (one per line, shown to members)<textarea name="features" rows={4} defaultValue={(p?.features ?? []).join("\n")} /></label>
     <label className="f row small" style={{ gap: 6 }}><input type="checkbox" name="ad_free" value="1" defaultChecked={p?.ad_free ?? false} style={{ width: "auto" }} /> Ad-free (no paid ads for this plan)</label>
