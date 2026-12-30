@@ -57,5 +57,9 @@ jobs:
           psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v test_user=00000000-0000-4000-8000-000000000002 -f tests/sql/ai-usage-local.sql
       - name: Test complimentary allowances
         run: psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/ai-test-allowances.sql
+      - name: Test external agent grants
+        run: |
+          psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261230160000_external_agent_connections.sql
+          psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/external-agent-grants.sql
       - name: Test concurrent reservations
         run: bash tests/sql/ai-usage-concurrency.sh

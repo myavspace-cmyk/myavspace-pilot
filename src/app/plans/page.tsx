@@ -65,6 +65,8 @@ export default async function Plans({ searchParams }: { searchParams: Promise<Re
               <div className="mut">Usage limits and expanded AI features are pending activation.</div>
             </div>;
           })()}
+          {(Number(p.price) > 0 || Number(p.annual_price) > 0 || Number(p.pct) > 0) &&
+            <div className="small" data-testid="external-agent-benefit"><b>Paid-plan benefit</b> · Connect your own AI agent to read your permitted schedule and quote statuses when enabled.</div>}
           {p.pct ? <div className="small mut">Quotes and unpaid invoices never trigger a fee.</div> : null}
           {can && !(active === p.code && cur?.billing_interval !== "year") && <form action={choosePlan} style={{ marginTop: 8 }}><input type="hidden" name="plan" value={p.code} />
             <button className="btn pri sm" data-testid="choose-plan">{p.trial_days && !cur ? `Start ${p.trial_days}-day free trial` : `Switch to ${p.name}`}</button></form>}
