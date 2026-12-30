@@ -8,7 +8,7 @@ const headers = {
   "Content-Security-Policy": "default-src 'none'; sandbox", "Cross-Origin-Resource-Policy": "same-origin",
 };
 const platform = (req: Request) => new Response(null, {
-  status: 307, headers: { ...headers, Location: new URL("/brand-logo/favicon-white.svg", req.url).toString() },
+  status: 307, headers: { ...headers, Location: new URL("/brand-logo/favicon.png", req.url).toString() },
 });
 const company = () => new Response(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="10" fill="#52525b"/><path fill="white" d="M12 54V18l20-9 20 9v36H36V42h-8v12zm8-30v6h7v-6zm17 0v6h7v-6zm-17 10v6h7v-6zm17 0v6h7v-6z"/></svg>',
