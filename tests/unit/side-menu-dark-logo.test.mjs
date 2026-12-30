@@ -7,6 +7,12 @@ import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
 import { BrandLogo } from "../../src/app/Brand.tsx";
 
+test("navigation logo tiles have no background in either theme", () => {
+  const css = readFileSync(new URL("../../src/app/platform-logo.css", import.meta.url), "utf8");
+  assert.match(css, /\.platform-logo-tile\s*\{[^}]*background:\s*transparent\s*;/);
+  assert.doesNotMatch(css, /\.platform-logo-dark\s*\{[^}]*background\s*:/);
+});
+
 const platform = { kind: "platform", orgId: null, name: "MyAVSpace", slogan: null, logoUrl: null, primary: null, reason: "" };
 const markup = (props = {}) => renderToStaticMarkup(React.createElement(BrandLogo, {
   brand: platform, where: "side", showPlatformLogo: true, ...props,
@@ -47,6 +53,8 @@ test("dark and light logo visibility follows explicit and system themes", { skip
         await page.setContent(`<html ${theme ? `data-app-theme="${theme}"` : ""}><head><style>${css}</style></head><body><aside class="${where === "drawer" ? "drawer open" : "side"}">${html}</aside></body></html>`);
         assert.equal(await page.locator(".platform-logo-dark").isVisible(), expected === "dark");
         assert.equal(await page.locator(".platform-logo-light").isVisible(), expected === "light");
+        const visibleTile = page.locator(`.platform-logo-${expected}`);
+        assert.equal(await visibleTile.evaluate(el => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
         assert.equal(await page.locator(".platform-logo-dark img").evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }), true);
       }
     }
