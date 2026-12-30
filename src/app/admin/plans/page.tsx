@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/session";
 import { myAdmin } from "@/lib/admin";
 import { money, day } from "@/lib/memberships";
 import { cancelPrice, duplicatePlan, savePlan, schedulePrice, setPlanStatus } from "./actions";
-import { aiAllowance } from "@/lib/ai-plan";
+import { aiAllowance, centsInput } from "@/lib/ai-plan";
 
 // Plans & pricing: the catalog members choose from. Edits apply to new subscribers; existing ones keep their locked price.
 type Plan = { code: string; acct: string; name: string; description: string | null; monthly_price: number; annual_price: number | null; pct: number;
@@ -37,6 +37,12 @@ function PlanFields({ p, acct }: { p?: Plan; acct?: string }) {
     <label className="f">AI assistance level<select name="ai_advanced" defaultValue={p?.limits?.ai_advanced ?? ""}>
       <option value="">Not configured</option><option value="0">Basic</option><option value="1">Advanced</option>
     </select></label>
+    <p className="small mut full">Optional AI offers are saved as plan settings. Purchases remain disabled until checkout and usage accounting are implemented.</p>
+    <label className="f">Time pack minutes<input name="ai_pack_minutes" type="number" min={1} max={9999} step={1} defaultValue={p?.limits?.ai_pack_minutes ?? ""} placeholder="60" /></label>
+    <label className="f">Time pack price ($, one-time)<input name="ai_pack_price" type="number" min="0.01" max="9999.99" step="0.01" defaultValue={centsInput(p?.limits?.ai_pack_price_cents)} placeholder="9.95" /></label>
+    <label className="f">Time pack expiry (days, 0 = never)<input name="ai_pack_expiry_days" type="number" min={0} max={9999} step={1} defaultValue={p?.limits?.ai_pack_expiry_days ?? ""} placeholder="Choose expiry" /></label>
+    <label className="f">AI Plus extra minutes/month<input name="ai_plus_minutes" type="number" min={1} max={9999} step={1} defaultValue={p?.limits?.ai_plus_minutes ?? ""} placeholder="60" /></label>
+    <label className="f">AI Plus extra price ($/month)<input name="ai_plus_price" type="number" min="0.01" max="9999.99" step="0.01" defaultValue={centsInput(p?.limits?.ai_plus_price_cents)} placeholder="9.95" /></label>
     <label className="f">Markets (comma list, blank = everywhere)<input name="markets" defaultValue={(p?.markets ?? []).join(", ")} placeholder="Chicago, IL" /></label>
     <label className="f full">Features (one per line, shown to members)<textarea name="features" rows={4} defaultValue={(p?.features ?? []).join("\n")} /></label>
     <label className="f row small" style={{ gap: 6 }}><input type="checkbox" name="ad_free" value="1" defaultChecked={p?.ad_free ?? false} style={{ width: "auto" }} /> Ad-free (no paid ads for this plan)</label>

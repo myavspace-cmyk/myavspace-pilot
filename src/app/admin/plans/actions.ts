@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
 import { adminRedirectFor } from "@/lib/admin";
-import { aiPlanFields } from "@/lib/ai-plan";
+import { aiOfferFields, aiPlanFields } from "@/lib/ai-plan";
 
 const HERE = "/admin/plans";
 const v = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -21,6 +21,9 @@ export async function savePlan(f: FormData) {
   const ai = aiPlanFields(f);
   if (!ai.ok) redirect(`${HERE}?err=${encodeURIComponent("Enter valid AI allowances and select an AI level.")}`);
   Object.assign(limits, ai.limits);
+  const offers = aiOfferFields(f);
+  if (!offers.ok) redirect(`${HERE}?err=${encodeURIComponent("Complete each AI offer with valid minutes, price and expiry where required.")}`);
+  Object.assign(limits, offers.limits);
   for (const k of ["seats", "extra_seat", "active_events"]) if (v(f, k) !== "") limits[k] = Number(v(f, k));
   const feeType = v(f, "fee_type");
   const { data, error } = await sb.rpc("admin_plan_save", {

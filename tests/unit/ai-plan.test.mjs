@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aiAllowance, aiPlanFields } from "../../src/lib/ai-plan.ts";
+import { aiAllowance, aiOfferFields, aiPlanFields, centsInput } from "../../src/lib/ai-plan.ts";
 import { readFileSync } from "node:fs";
 
 function form(voice = "", text = "", advanced = "") {
@@ -10,6 +10,21 @@ function form(voice = "", text = "", advanced = "") {
   f.set("ai_advanced", advanced);
   return f;
 }
+test("optional offers store exact cents and require complete settings", () => {
+  const f = new FormData();
+  assert.deepEqual(aiOfferFields(f), { ok: true, limits: {} });
+  f.set("ai_pack_minutes", "60"); f.set("ai_pack_price", "9.95");
+  assert.deepEqual(aiOfferFields(f), { ok: false });
+  f.set("ai_pack_expiry_days", "0"); f.set("ai_plus_minutes", "120"); f.set("ai_plus_price", "19.90");
+  assert.deepEqual(aiOfferFields(f), { ok: true, limits: { ai_pack_minutes: 60, ai_pack_price_cents: 995,
+    ai_pack_expiry_days: 0, ai_plus_minutes: 120, ai_plus_price_cents: 1990 } });
+  assert.equal(centsInput(995), "9.95");
+  assert.equal(centsInput(undefined), "");
+  f.set("ai_plus_price", "9.999");
+  assert.deepEqual(aiOfferFields(f), { ok: false });
+  f.set("ai_plus_price", "-1");
+  assert.deepEqual(aiOfferFields(f), { ok: false });
+});
 test("AI plan fields accept free and paid allowances, including zero", () => {
   const result = aiPlanFields(form("5", "20", "0"));
   assert.deepEqual(result, { ok: true, limits: { ai_voice_minutes: 5, ai_text_messages: 20, ai_advanced: 0 } });

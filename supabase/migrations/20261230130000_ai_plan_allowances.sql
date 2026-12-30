@@ -25,3 +25,14 @@ alter table public.plans add constraint plans_ai_allowance_values check (
   and (not (limits ? 'ai_advanced') or
     (jsonb_typeof(limits->'ai_advanced') = 'number' and limits->>'ai_advanced' in ('0', '1')))
 );
+
+-- Optional offers are configured per plan. Zero expiry means no expiration.
+alter table public.plans add constraint plans_ai_offer_values check (
+  (not (limits ?| array['ai_pack_minutes','ai_pack_price_cents','ai_pack_expiry_days']) or coalesce(
+    jsonb_typeof(limits->'ai_pack_minutes') = 'number' and limits->>'ai_pack_minutes' ~ '^[1-9][0-9]{0,3}$'
+    and jsonb_typeof(limits->'ai_pack_price_cents') = 'number' and limits->>'ai_pack_price_cents' ~ '^[1-9][0-9]{0,5}$'
+    and jsonb_typeof(limits->'ai_pack_expiry_days') = 'number' and limits->>'ai_pack_expiry_days' ~ '^(0|[1-9][0-9]{0,3})$', false))
+  and (not (limits ?| array['ai_plus_minutes','ai_plus_price_cents']) or coalesce(
+    jsonb_typeof(limits->'ai_plus_minutes') = 'number' and limits->>'ai_plus_minutes' ~ '^[1-9][0-9]{0,3}$'
+    and jsonb_typeof(limits->'ai_plus_price_cents') = 'number' and limits->>'ai_plus_price_cents' ~ '^[1-9][0-9]{0,5}$', false))
+);
