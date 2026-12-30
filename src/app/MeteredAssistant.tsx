@@ -33,7 +33,7 @@ function encodeWav(chunks: Float32Array[], rate: number, samples: number): Array
   return out;
 }
 
-export default function MeteredAssistant() {
+export default function MeteredAssistant({ accountAware = false }: { accountAware?: boolean }) {
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState<"idle" | "listening" | "thinking" | "speaking">("idle");
   const [usage, setUsage] = useState<Usage | null>(null);
@@ -164,6 +164,7 @@ export default function MeteredAssistant() {
         <button className="va-close" type="button" aria-label="Close assistant" onClick={close}>×</button></div>
       {usage && <p>{Math.ceil(Math.max(0, usage.voice_limit - usage.voice_seconds) / 60)} voice min · {Math.max(0, usage.message_limit - usage.messages)} messages left. Resets {usage.resets_on} UTC.</p>}
       <p>Record up to 15 seconds per turn. Voice is sent to OpenAI for processing.</p>
+      {accountAware && <p>Ask about your schedule, quote requests or crew assignments. Available information depends on your access.</p>}
       {error && <p className="va-error" role="alert">{error}</p>}
       {answer && <div className="va-caption" aria-live="polite">{answer}</div>}
       {phase === "listening" ? <button type="button" onClick={finishRecording}>Send recording</button> :

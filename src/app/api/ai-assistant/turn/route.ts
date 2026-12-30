@@ -3,6 +3,7 @@ import { featureOn } from "@/lib/flags";
 import { voicePilotAvailable } from "@/lib/voice-assistant-provider";
 import { approvedAccount, sameOrigin } from "@/lib/voice-assistant-policy";
 import { MAX_WAV_BYTES, parseUsage, wavSeconds } from "@/lib/ai-usage";
+import { accountLookup } from "@/lib/ai-account-lookups";
 import { answerTurn, transcribeTurn } from "@/lib/ai-turn-provider";
 
 export const runtime = "nodejs";
@@ -82,6 +83,10 @@ export async function POST(req: Request) {
   const signal = AbortSignal.any([req.signal, AbortSignal.timeout(50_000)]);
   try {
     if (wav) input = await transcribeTurn(wav, signal);
+    if (featureOn("ai_account_lookups")) {
+      const lookup = await accountLookup(sb, user.id, input, usage.advanced);
+      if (lookup.handled) return reply({ usage, input, answer: lookup.answer });
+    }
     const answer = await answerTurn(input, kinds, signal);
     return reply({ usage, input, answer });
   } catch { return reply({ error: "The assistant could not complete this turn.", usage }, 503); }
