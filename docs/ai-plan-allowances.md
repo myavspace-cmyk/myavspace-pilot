@@ -4,7 +4,9 @@ The existing plan catalog stores AI allowance metadata in the plan limits JSON. 
 
 The billing admin plan editor can change these values. Prices, trials, existing subscriptions, payment processing and provider settings remain unchanged. The plan catalog is part of the existing billing sandbox.
 
-The owner selected inclusion in existing paid memberships at no additional charge. There is no separate AI add-on, standalone subscription or $9.95 charge. Basic plans retain their smaller allowance.
+The owner selected inclusion in existing paid memberships at no additional charge. There is no mandatory AI add-on, standalone subscription or $9.95 charge. Basic plans retain their smaller allowance.
+
+Optional ways to obtain more voice time are planned. Members may choose a higher monthly AI allowance or purchase a one-time block of extra minutes. Prices, minute quantities, expiration and eligibility remain to be decided. These purchases are not implemented or enabled in this change.
 
 The values describe the intended entitlement. They do not yet meter or enforce voice or text usage. The existing allowlisted voice pilot remains separate. Before general activation, implement durable per-account and per-seat usage accounting, server-side voice termination, entitlement checks and spending controls. Define seat allocation and billing-period boundaries before enabling company quotas. Advanced account lookups and drafting also require permission-checked server tools.
 
