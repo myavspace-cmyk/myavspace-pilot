@@ -10,6 +10,7 @@ import { requireUser } from "@/lib/session";
 import { platformToday, showFreelancerHome } from "@/lib/freelancer-home";
 import "@/app/fx.css";
 import { respondCallChange, respondOffer, submitHours } from "@/app/calendar/actions";
+import ShiftDetails from "./ShiftDetails";
 
 type View = "year" | "month" | "week" | "agenda";
 type Entry = {
@@ -201,6 +202,8 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
           <div style={{ marginTop: 4 }}>{e.position} · {e.hours} h · <Link href={e.href}>{e.title}</Link></div>
           {(e.venue || e.location) && <div className="small mut">{[e.location, e.venue].filter(Boolean).join(" · ")}</div>}
           <div className="small" style={{ marginTop: 4 }} data-testid="your-rate">Your rate: {payLabel(e.pay) ? <b>{payLabel(e.pay)}</b> : <span className="mut" data-testid="rate-missing">{payMissing({ kind: "crew" }).text}</span>}</div>
+          {["confirmed", "sent"].includes(e.status) && <ShiftDetails call={e.time ? fmtTime(e.time) : null}
+            hours={e.hours} rate={payLabel(e.pay)} location={[e.location, e.venue].filter(Boolean).join(" · ") || null} eventHref={e.href} />}
           {e.status === "change" && !e.change && (
             <div className="flash err small" role="alert" style={{ marginTop: 10 }} data-testid="call-change-error">
               The call changed, but its details couldn&apos;t be loaded, so it can&apos;t be answered here yet. Refresh the page to try again.</div>

@@ -12,6 +12,8 @@ export type ProEdit = {
   quiz: Record<string, { quiz: boolean; evaluate: boolean }>;
   shareUrl: string;
   discoverable: boolean;
+  companies?: { id: string; name: string; kind: string }[];
+  canInvoice?: boolean;
 };
 export type ProAdmin = { itemControl: (it: ProItem) => React.ReactNode; reviewControl: (id: string) => React.ReactNode };
 
@@ -162,6 +164,21 @@ export default function ProfileView({ p, edit, admin, today, initialTab = "overv
     p.website && ["link", p.website], (p.day_rate || p.hourly_rate) && ["clock", [p.day_rate && `$${Number(p.day_rate).toLocaleString()}/day`, p.hourly_rate && `$${p.hourly_rate}/hr`].filter(Boolean).join(" · ")],
   ].filter(Boolean) as unknown as [string, string][];
 
+  // Use the same completion data as the existing checklist. This is profile progress, not verification.
+  const nextStep = p.completion?.items.find((it) => !it.done && !!COMPLETION[it.key]);
+  const nextTarget = nextStep ? COMPLETION[nextStep.key] : null;
+  const progress = own && p.completion && (
+    <section className="pro-progress" aria-label="Profile completion" data-testid="profile-progress">
+      <div className="pro-progress-head"><b>Profile completion</b><span>{p.completion.pct}%</span></div>
+      <progress max={100} value={p.completion.pct} aria-label="Profile completion" />
+      {nextTarget ? <div className="pro-progress-next"><span>Next step</span>
+        {["skills", "experience", "portfolio", "availability"].includes(nextTarget[1])
+          ? <TabLink tab={nextTarget[1]}>{nextTarget[0]}</TabLink>
+          : <a className="pro-link" href={`/profile?tab=overview#${nextTarget[1]}`}>{nextTarget[0]}</a>}
+      </div> : <span className="small mut">{p.completion.pct >= 100 ? "Profile complete" : "Review your profile checklist"}</span>}
+    </section>
+  );
+
   const completion = own && p.completion && (
     <Card icon="gauge" title="Profile Completion" className="a-completion" id="completion">
       <div className="pro-compl">
@@ -178,6 +195,7 @@ export default function ProfileView({ p, edit, admin, today, initialTab = "overv
   );
 
   const overview = (
+    <>
     <div className="pro-grid">
       <Card icon="user" title="About Me" className="a-about" edit={own && <Editor id="edit-about" title="About me">{basicsForm("overview", "about")}</Editor>}>
         {p.bio ? <p className="pro-bio" data-testid="pro-bio">{p.bio}</p> : <Empty>{own ? "Tell crews and companies what you do." : "No bio yet."}</Empty>}
@@ -226,6 +244,25 @@ export default function ProfileView({ p, edit, admin, today, initialTab = "overv
       </Card>
       {completion}
     </div>
+    {own && edit && <div className="pro-account-grid">
+      <Card icon="briefcase" title="My Companies">
+        {edit.companies === undefined ? <Empty>Company information is unavailable.</Empty> : edit.companies.length
+          ? <ul className="pro-certlist">{edit.companies.map((c) => <li key={c.id}><b>{c.name}</b><span className="small mut">{c.kind === "labor" ? "Labor provider" : c.kind === "production" ? "Production" : "Event planner"}</span></li>)}</ul>
+          : <Empty>No company relationships yet. Ask your company administrator for an invitation.</Empty>}
+      </Card>
+      <Card icon="file" title="Documents &amp; credentials">
+        <div className="pro-row wrap"><TabLink tab="experience" className="pro-btn sm">Résumé &amp; experience</TabLink>
+          <TabLink tab="skills" className="pro-btn sm">Certifications</TabLink></div>
+      </Card>
+      <Card icon="settings" title="Account &amp; payments">
+        <div className="pro-row wrap">
+          {edit.canInvoice && <Link className="pro-btn sm" href="/invoices">Invoices &amp; payment status</Link>}
+          <Link className="pro-btn sm" href="/settings">Settings</Link>
+          <Link className="pro-btn sm" href="/help">Help &amp; support</Link>
+        </div>
+      </Card>
+    </div>}
+    </>
   );
 
   // ---------- experience ----------
@@ -434,6 +471,7 @@ export default function ProfileView({ p, edit, admin, today, initialTab = "overv
     <div className="pro" data-viewer={p.viewer}>
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Merriweather:wght@700;900&display=swap" precedence="default" />
       {header}
+      {progress}
       {own && p.moderated && <p className="pro-warn pro-banner"><Ico n="alert" size={16} /> MyAVSpace hid your profile: {p.moderated}. <Link href={`/support/new?kind=appeal&type=user&id=${p.id}`}>Appeal</Link></p>}
       <ProTabs tabs={TABS.map(([k, l]) => [k, l, TAB_ICON[k]] as [string, string, string])} initial={initialTab}
         panels={{ overview, experience, skills, portfolio: portfolioTab, reviews, availability }} />
