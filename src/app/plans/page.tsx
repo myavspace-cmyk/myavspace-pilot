@@ -61,6 +61,7 @@ export default async function Plans({ searchParams }: { searchParams: Promise<Re
             return ai && <div className="small" data-testid="ai-plan-allowance">
               <b>AI Assistant allowance</b> · {ai.advanced ? "Advanced" : "Basic"}
               <div>{ai.voiceMinutes} voice minutes and {ai.textMessages} text messages per {acct === "production" || acct === "labor" ? "licensed seat" : "account"} per month.</div>
+              <div>Included with this plan at no additional charge.</div>
               <div className="mut">Usage limits and expanded AI features are pending activation.</div>
             </div>;
           })()}

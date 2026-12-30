@@ -37,15 +37,15 @@ export default async function AiCosts({ searchParams }: { searchParams: Promise<
         </table>}
     </section>}
     {result?.status === "ok" && <section className="box sec">
-      <h2>Pricing scenario</h2>
-      <p className="small mut">Allocate the reported project cost across paying seats for the selected period. Include free-user costs in that total. This excludes hosting, payment fees and other expenses.</p>
+      <h2>Membership cost planning</h2>
+      <p className="small mut">Allocate the reported project cost across paying seats for the selected period. AI is included in existing memberships. This scenario estimates the membership revenue per seat needed to cover AI at the target margin. It excludes hosting, payment fees and other expenses.</p>
       <form method="get" className="row" style={{ gap: 8, alignItems: "end", flexWrap: "wrap" }}>
         <input type="hidden" name="period" value={window.period} /><input type="hidden" name="view" value="1" />
         <label className="f">Paying seats<input name="seats" type="number" min="1" max="1000000" step="1" required defaultValue={sp.seats ?? ""} /></label>
         <label className="f">Target gross margin (%)<input name="margin" type="number" min="0" max="95" step="0.01" required defaultValue={sp.margin ?? ""} /></label>
         <button className="btn">Calculate</button>
       </form>
-      {scenario && <p>AI cost per paying seat <b>{usd(scenario.costPerSeat)}</b> · Suggested price per seat for this margin <b>{usd(scenario.pricePerSeat)}</b></p>}
+      {scenario && <p>AI cost per paying seat <b>{usd(scenario.costPerSeat)}</b> · Revenue needed per seat for this AI-only margin <b>{usd(scenario.pricePerSeat)}</b></p>}
       {(sp.seats || sp.margin) && !scenario && <p role="alert">Enter a valid seat count and margin from 0 to 95%.</p>}
     </section>}
     <p className="small mut sec">Use a project dedicated to the assistant to keep unrelated API costs out of this report. This report does not change member prices or charge anyone.</p>
