@@ -19,7 +19,7 @@
   height: 55px;
   padding: 5px;
   flex: none;
-  background: #fff;
+  background: transparent;
   color: var(--brand);
   border-radius: 4px;
 }
@@ -33,7 +33,7 @@
 }
 .brand-platform, .brand-fallback { flex-wrap: wrap; }
 .side .brand-fallback, .drawer .brand-fallback { flex-direction: column; align-items: flex-start; }
-.platform-logo-dark { display: none; background: var(--side); }
+.platform-logo-dark { display: none; }
 html:root[data-app-theme=dark] .platform-logo-light { display: none; }
 html:root[data-app-theme=dark] .platform-logo-dark { display: inline-flex; }
 @media (prefers-color-scheme: dark) {
