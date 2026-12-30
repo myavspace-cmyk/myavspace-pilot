@@ -39,7 +39,7 @@ test("usage responses fail closed on missing or malformed fields", () => {
     assert.equal(parseUsage(v), null);
 });
 test("migration locks reservations and blocks direct table access", () => {
-  const sql = readFileSync(new URL("../../supabase/migrations/20261230133000_ai_usage_enforcement.sql", import.meta.url), "utf8");
+  const sql = readFileSync(new URL("../../supabase/migrations/20261230132713_ai_usage_enforcement.sql", import.meta.url), "utf8");
   assert.match(sql, /enable row level security/i);
   assert.match(sql, /revoke all on public\.ai_usage_monthly from public, anon, authenticated/i);
   assert.match(sql, /for update/i);
