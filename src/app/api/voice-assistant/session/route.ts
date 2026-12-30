@@ -47,7 +47,7 @@ async function readOffer(req: Request): Promise<string | null> {
 }
 
 export async function POST(req: Request) {
-  if (featureOn("ai_usage_enforcement")) return failure(403);
+  if (featureOn("ai_usage_enforcement") || featureOn("ai_general_availability")) return failure(403);
   if (!sameOrigin(req.headers.get("origin"), req.url)) return failure(403);
   if (req.headers.get("content-type")?.split(";")[0].trim() !== "application/sdp") return failure(415);
   const sb = await createClient();

@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { featureOn } from "@/lib/flags";
-import { voicePilotAvailable } from "@/lib/voice-assistant-provider";
+import { assistantAvailable } from "@/lib/voice-assistant-provider";
 import { approvedAccount, sameOrigin } from "@/lib/voice-assistant-policy";
 import { MAX_WAV_BYTES, parseUsage, wavSeconds } from "@/lib/ai-usage";
 import { accountLookup } from "@/lib/ai-account-lookups";
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
     return reply({ error: "Assistant unavailable." }, 403);
   const sb = await createClient();
   const { data: { user }, error: authError } = await sb.auth.getUser();
-  if (authError || !user || !voicePilotAvailable(user.id)) return reply({ error: "Assistant unavailable." }, 403);
+  if (authError || !user || !assistantAvailable(user.id)) return reply({ error: "Assistant unavailable." }, 403);
   const [state, verified] = await Promise.all([sb.rpc("my_account_state"), sb.rpc("my_email_verified")]);
   if (state.error || verified.error || !approvedAccount(state.data) || verified.data !== true)
     return reply({ error: "Assistant unavailable." }, 403);
