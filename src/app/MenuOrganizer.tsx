@@ -1,6 +1,6 @@
 "use client";
-// Reorder, hide and reset the pages of this workstation's menu (switch: menu_organizer). The first 5 visible pages are
-// the bottom bar. Saved to the user's own account (src/app/menu-actions.ts). Display only: pages keep their own checks.
+// Reorder, hide and reset the pages of this workstation's menu (switch: menu_organizer). The same order is used in the
+// phone pop-up menu and the desktop sidebar (where the first 5 are pinned as shortcuts). Saved to the user's own account (src/app/menu-actions.ts). Display only: pages keep their own checks.
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { resetMenu, saveMenu } from "./menu-actions";
@@ -24,8 +24,6 @@ export default function MenuOrganizer({ ws, items, hidden, onDone }: { ws: strin
     edit(next);
   };
   const toggle = (n: number) => edit(rows.map((r, k) => (k === n ? { ...r, off: !r.off } : r)));
-  let shown = 0;
-  const place = rows.map((r) => (r.off ? 0 : ++shown));
   const done = () => start(async () => {
     if (!dirty) { onDone?.(); return; }
     const res = await saveMenu(ws, rows.map((r) => key(r.i.href)), rows.filter((r) => r.off).map((r) => key(r.i.href)));
@@ -42,11 +40,10 @@ export default function MenuOrganizer({ ws, items, hidden, onDone }: { ws: strin
   };
   return (
     <div className="mo" data-testid="menu-organizer">
-      <p className="mo-hint">Use the arrows to reorder. Your first {Math.min(5, shown)} shown pages are your bottom bar.</p>
+      <p className="mo-hint">Use the arrows to reorder, or hide pages you don&apos;t use. The same order is used on desktop, where the first 5 are pinned as shortcuts.</p>
       <ol className="mo-list">
         {rows.map((r, n) => (
           <li key={r.i.href} className={r.off ? "mo-row off" : "mo-row"} data-testid="mo-row">
-            <span className="mo-n" aria-hidden="true">{place[n] >= 1 && place[n] <= 5 ? place[n] : ""}</span>
             <Ico html={r.i.icon} /><span className="mo-l">{r.i.label}{r.off && <small> · hidden</small>}</span>
             <button type="button" className="mo-b" aria-label={`Move ${r.i.label} up`} disabled={busy} onClick={() => move(n, -1)} data-testid="mo-up">↑</button>
             <button type="button" className="mo-b" aria-label={`Move ${r.i.label} down`} disabled={busy} onClick={() => move(n, 1)} data-testid="mo-down">↓</button>

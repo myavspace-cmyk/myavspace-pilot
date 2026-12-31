@@ -7,8 +7,8 @@ import MenuOrganizer from "./MenuOrganizer";
 import { useEffect, useState } from "react";
 
 export type MItem = { href: string; label: string; icon: string; group?: string };
-// Slide-up workstation menu (switch: menu_organizer): the workstation title sits above the 5 shortcuts and opens the
-// full list from the bottom; "Organize" reorders, hides and resets it for this user.
+// Slide-up workstation menu (switch: menu_organizer): the bottom is one bar in the brand color with the workstation
+// name and an arrow (no shortcut slots). It pops the full list up; "Organize" reorders, hides and resets it.
 export type MSheet = { title: string; ws: string; items: MItem[]; hidden: MItem[] };
 const Ico = ({ html }: { html: string }) => <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />;
 
@@ -31,7 +31,7 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
     ...own.filter((i) => !FIXED.includes(i.href)), ...rest.filter((i) => i.group)];
   useEffect(() => {
     document.body.classList.toggle("has-tm", hasBar);
-    document.body.classList.toggle("has-fixed-shortcuts", hasBar && (fixedShortcuts || !!sheet));
+    document.body.classList.toggle("has-fixed-shortcuts", hasBar && fixedShortcuts && !sheet);
     document.body.classList.toggle("has-msheet", hasBar && !!sheet);
     return () => { document.body.classList.remove("has-tm", "has-fixed-shortcuts", "has-msheet"); };
   }, [hasBar, fixedShortcuts, sheet]);
@@ -85,7 +85,7 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
             <form action="/auth/signout" method="post"><button className="btn sm" data-testid="drawer-signout">Sign out</button></form></div>
         </div>
         {sheet && hasBar && (
-          <div className="tmenu fixed-shortcuts msheet-on" data-testid="tmenu">
+          <div className="tmenu msheet-on" data-testid="tmenu">
             {sheetOpen && <button type="button" className="ms-bg" aria-label={`Close ${sheet.title}`} tabIndex={-1} onClick={() => setMenu(null)} />}
             <div id="m-sheet" className={`msheet${sheetOpen ? " open" : ""}`} role="dialog" aria-modal="false" aria-label={sheet.title} inert={!sheetOpen} aria-hidden={!sheetOpen} data-testid="msheet">
               <div className="ms-h"><b>{sheet.title}</b>
@@ -95,10 +95,9 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
                 : <div className="ms-list">{sheet.items.map(link)}
                     {sheet.items.length === 0 && <p className="ms-empty">Everything is hidden. Use Organize to show pages again.</p>}</div>}
             </div>
-            <button type="button" className="tm-tab" aria-expanded={sheetOpen} aria-controls="m-sheet" onClick={() => setMenu(sheetOpen ? null : "sheet")} data-testid="tm-tab">
-              {sheet.title}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={sheetOpen ? "M6 9l6 6 6-6" : "M6 15l6-6 6 6"} /></svg>
+            <button type="button" className="tm-bar" aria-expanded={sheetOpen} aria-controls="m-sheet" onClick={() => setMenu(sheetOpen ? null : "sheet")} data-testid="tm-tab">
+              {sheet.title}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
             </button>
-            <div className="tm-row" id="tm-row" style={{ ["--n" as string]: bottom.length }} role="group" aria-label={sheet.title} data-testid="tm-row">{bottom.map(link)}</div>
           </div>
         )}
         {!sheet && hasBar && (

@@ -76,11 +76,14 @@ test("shell: the organizer only runs with both switches on, and keeps today's me
   assert.match(s, /workstationList\(phoneBar, shown\.filter\(/);
 });
 
-test("phone: title tab above the 5 slots opens the slide-up menu; organizing happens inside it", () => {
+test("phone: one brand-color bar with the workstation name and an arrow pops the menu up; no shortcut slots", () => {
   const m = readFileSync("src/app/MobileMenu.tsx", "utf8");
   const sheet = m.slice(m.indexOf("{sheet && hasBar && ("), m.indexOf("{!sheet && hasBar && ("));
-  assert.ok(sheet.indexOf('data-testid="msheet"') < sheet.indexOf('data-testid="tm-tab"') && sheet.indexOf('data-testid="tm-tab"') < sheet.indexOf('data-testid="tm-row"'),
-    "sheet slides up above the tab, the tab sits on the shortcut row");
+  assert.ok(sheet.indexOf('data-testid="msheet"') < sheet.indexOf('data-testid="tm-tab"'), "the menu slides up above the bar");
+  assert.match(sheet, /<button type="button" className="tm-bar" aria-expanded=\{sheetOpen\}/, "same brand bar as the old Technician Menu");
+  assert.match(sheet, /\{sheet\.title\}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" \/><\/svg>/);
+  assert.doesNotMatch(sheet, /tm-row|bottom\.map/, "no shortcut slots at the bottom");
+  assert.doesNotMatch(sheet, /fixed-shortcuts/);
   assert.match(sheet, /aria-expanded=\{sheetOpen\} aria-controls="m-sheet"/);
   assert.match(sheet, /inert=\{!sheetOpen\}/);
   assert.match(sheet, /<MenuOrganizer ws=\{sheet\.ws\}/);
