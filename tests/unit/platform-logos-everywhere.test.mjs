@@ -63,3 +63,10 @@ test("MAVS Admin sign-in shows the uploaded logo instead of the dot and text", (
   assert.match(css, /\.adm-card \.logo \.adm-logo\{[^}]*background:url\(\/brand-logo\/watermark\.png\)/);
   assert.equal((css.match(/\.adm-card \.logo \.adm-logo\{background-image:url\(\/brand-logo\/watermark-dark\.png\)\}/g) ?? []).length, 2);
 });
+
+test("admin sign-in logo scales proportionally beside its badge", () => {
+  const css = read("src/app/globals.css");
+  assert.match(css, /\.adm-card \.logo\{[^}]*justify-content:space-between/);
+  assert.match(css, /\.adm-card \.logo \.adm-logo\{[^}]*width:min\(132px,46%\);height:auto;aspect-ratio:640\/331/);
+  assert.match(css, /\.adm-card \.logo \.adm-chip\{flex:none\}/);
+});
