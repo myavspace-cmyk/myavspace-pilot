@@ -1,9 +1,11 @@
 "use client";
 import { useState } from "react";
-import { decodeDesign, emptySection, encodeDesign, presets, renderMarketing, safeLink, type MarketingDesign } from "@/lib/marketing-design";
+import { contrastIssues, decodeDesign, emptySection, encodeDesign, presets, previewUnsubscribe, renderMarketing, safeLink, type MarketingDesign } from "@/lib/marketing-design";
+import type { PreviewContext } from "@/lib/marketing-preview";
 
-type Props = { body?: string | null; subject?: string; link?: string | null; button?: string | null };
-export default function MarketingDesignEditor({ body, subject = "", link = "/", button = "Open MyAVSpace" }: Props) {
+type Props = { body?: string | null; subject?: string; link?: string | null; button?: string | null; ctx: PreviewContext };
+// ctx: the real site address and platform settings, so the preview matches what the email worker sends.
+export default function MarketingDesignEditor({ body, subject = "", link = "/", button = "Open MyAVSpace", ctx }: Props) {
   const [design, setDesign] = useState<MarketingDesign>(() => decodeDesign(body ?? "") ?? structuredClone(presets.weekly.design));
   const [title, setTitle] = useState(subject);
   const [url, setUrl] = useState(link || "/");
@@ -11,8 +13,9 @@ export default function MarketingDesignEditor({ body, subject = "", link = "/", 
   const [preset, setPreset] = useState("weekly");
   const [mobile, setMobile] = useState(false);
   const encoded = encodeDesign(design);
-  const preview = renderMarketing(design, { appUrl: "https://myavspace.app", name: "MyAVSpace", subject: title,
-    button: label, link: url, first: "Alex", unsubscribe: "/unsubscribe" });
+  const preview = renderMarketing(design, { appUrl: ctx.appUrl, name: ctx.name, subject: title, button: label, link: url, first: "Alex",
+    unsubscribe: previewUnsubscribe(ctx.appUrl), address: ctx.address, support: ctx.support });
+  const issues = contrastIssues(design);
   const change = <K extends keyof MarketingDesign>(key: K, value: MarketingDesign[K]) => setDesign((d) => ({ ...d, [key]: value }));
   const updateSection = (index: number, key: keyof MarketingDesign["sections"][number], value: string) =>
     change("sections", design.sections.map((s, i) => i === index ? { ...s, [key]: value } : s));
@@ -58,6 +61,8 @@ export default function MarketingDesignEditor({ body, subject = "", link = "/", 
       <div style={{ display: "flex", justifyContent: "center" }}><iframe title="Marketing email preview" sandbox="" srcDoc={preview.html}
         style={{ width: "100%", maxWidth: mobile ? 375 : 720, height: 650, border: "1px solid #d5cedd", borderRadius: 8, background: "white" }} /></div>
       {encoded.length > 19000 && <p className="flash err">Design is too long. Shorten the text before saving.</p>}
+      {issues.map((m) => <p key={m} className="flash err" data-testid="design-contrast">{m}</p>)}
+      {!ctx.address && <p className="flash err" data-testid="design-no-address">Marketing emails must include a postal address. Add the mailing address in Admin → Settings before sending.</p>}
     </div>
   </div>;
 }

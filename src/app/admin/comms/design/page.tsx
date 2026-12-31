@@ -5,12 +5,13 @@ import { requireUser } from "@/lib/session";
 import { isDesignBody } from "@/lib/marketing-design";
 import MarketingDesignEditor from "../MarketingDesignEditor";
 import { saveTemplate } from "../actions";
+import { previewContext } from "@/lib/marketing-preview";
 
 type Template = { id: string; name: string; subject: string; body: string | null; link_url: string | null; link_label: string | null; archived: boolean };
 export default async function DesignPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireUser();
-  const { data, error } = await s.supabase.rpc("admin_comms");
+  const [{ data, error }, ctx] = await Promise.all([s.supabase.rpc("admin_comms"), previewContext(s.supabase)]);
   const templates = ((data ?? {}) as { templates?: Template[] }).templates ?? [];
   const t = sp.template ? templates.find((x) => x.id === sp.template && isDesignBody(x.body ?? "")) : undefined;
   return <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/admin/comms" title="Marketing template designer">
@@ -24,7 +25,7 @@ export default async function DesignPage({ searchParams }: { searchParams: Promi
         <input type="hidden" name="category" value="marketing" /><input type="hidden" name="channels" value="email" />
         <label className="f full">Template name<input name="name" required minLength={2} maxLength={80} defaultValue={t?.name ?? ""} placeholder="MyAVSpace Weekly" /></label>
         {t && <label className="small"><input type="checkbox" name="archived" value="1" defaultChecked={t.archived} /> Archived</label>}
-        <MarketingDesignEditor body={t?.body} subject={t?.subject ?? ""} link={t?.link_url ?? "/messages"} button={t?.link_label ?? "Open MyAVSpace"} />
+        <MarketingDesignEditor body={t?.body} subject={t?.subject ?? ""} link={t?.link_url ?? "/messages"} button={t?.link_label ?? "Open MyAVSpace"} ctx={ctx} />
         <div className="full"><button className="btn pri" type="submit">Save template</button>
           <p className="small mut">After saving, choose Use it in Communications to create a campaign draft and send yourself a test.</p></div>
       </form>
