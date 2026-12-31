@@ -202,7 +202,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     top: FIXED_TOP.map((h) => shown.find((t) => t[0] === h)).filter((t): t is [string, string, string, boolean] => !!t),
     box: wsMenu.bar.filter((o) => !fixedKeys.has(itemKey(o.href))).map(toT),
     after: wsMenu.visible.slice(wsMenu.bar.length).filter((o) => !fixedKeys.has(itemKey(o.href))).map(toT),
-    std: shown.filter((t) => isStandard(t[0]) && !fixedKeys.has(t[0])),
+    std: shown.filter((t) => isStandard(t[0]) && !fixedKeys.has(t[0]) && !isPlatformSub(t[0])).map(relabel),
   } : null;
   const navActive = active === "/history" ? "/" : ["/help", "/support", "/suggest"].includes(active) ? "/help" : active;
   const mi = (t: [string, string, string, boolean]) => { const [href, label, icon] = relabel(t);
@@ -251,7 +251,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
               platformLogoDarkUrl={navLogoUrl("sidebar_dark")} />}
             unread={unread} unreadAt={unreadAt}
             bottom={wsMenu ? wsMenu.bar.map(toM) : wsBottom ?? bottomItems.map(mi)}
-            rest={wsMenu ? shown.filter((t) => isStandard(t[0])).map(mi) : sideItems.filter((t) => !isPlatformSub(t[0])).map(mi)}
+            rest={wsMenu ? shown.filter((t) => isStandard(t[0]) && !isPlatformSub(t[0])).map(mi) : sideItems.filter((t) => !isPlatformSub(t[0])).map(mi)}
             sheet={wsMenu ? { title: MENU_TITLE[phoneKey!], ws: phoneKey!, items: wsMenu.visible.map(toM), hidden: wsMenu.hidden.map(toM) } : undefined}
             subaccounts={subItems.map(([href, label, icon]) => ({ href, label, icon: ICON[icon], group: "Subaccounts" }))}
             workstation={here && here.key !== "platform" ? [here.label, here.orgName].filter(Boolean).join(" · ") : undefined} />

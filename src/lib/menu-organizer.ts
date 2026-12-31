@@ -12,8 +12,9 @@ import type { BarKey } from "./workstation-menu";
 export type OItem = { href: string; label: string; icon: string };
 export type MenuPref = { order: string[]; hidden: string[] };
 
-/** Items every user has; they stay in the right-side menu and are not part of a workstation list. */
-export const STANDARD = ["/notifications", "/", "/messages", "/help", "/profile", "/plans", "/settings"] as const;
+/** Items that stay in the right-side menu, not in a workstation list: the ones every user has, plus MAVS Admin for
+ *  platform admins (owner, 2026-12-31). Each still shows only when the account already has it in its menu. */
+export const STANDARD = ["/notifications", "/", "/messages", "/help", "/profile", "/plans", "/settings", "/admin"] as const;
 export const BAR_SLOTS = 5;
 export const MAX_ITEMS = 60;
 
@@ -31,7 +32,8 @@ export const isStandard = (href: string) => (STANDARD as readonly string[]).incl
 export function workstationList(bar: OItem[], others: OItem[]): OItem[] {
   const seen = new Set<string>();
   const out: OItem[] = [];
-  for (const i of [...bar, ...others.filter((o) => !isStandard(o.href))]) {
+  // MAVS Admin lives in the right-side menu even where it is part of a workstation's default bar (Super Admin).
+  for (const i of [...bar.filter((b) => itemKey(b.href) !== "/admin"), ...others.filter((o) => !isStandard(o.href))]) {
     const k = itemKey(i.href);
     if (seen.has(k)) continue;
     seen.add(k);
