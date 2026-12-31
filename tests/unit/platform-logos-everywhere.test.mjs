@@ -32,7 +32,8 @@ test("stable addresses redirect to the newest upload, else the built-in image", 
   const route = read("src/app/brand-logo/[file]/route.ts");
   assert.match(route, /sb\.rpc\("platform_public_logos"\)/);
   assert.match(route, /`\/api\/platform-logo\?kind=\$\{kind\}&v=\$\{v\}`/);
-  assert.match(read("src/proxy.ts"), /const PUBLIC = \["\/brand-logo\/", "\/api\/platform-logo",/);
+  const pub = read("src/proxy.ts").split("const PUBLIC = [")[1].split("]")[0];
+  assert.ok(pub.includes('"/brand-logo/"') && pub.includes('"/api/platform-logo"'), "logo addresses are public");
 });
 
 test("only brand logos are public; side-menu logos keep their rules", () => {

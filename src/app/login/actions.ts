@@ -6,30 +6,34 @@ import { PROVIDERS, configuredProviders, type ProviderId } from "@/lib/auth-prov
 import { completeEmailVerification, isEmailVerified } from "@/lib/email-verification";
 
 const back = (q: Record<string, string>, page = "/login") => redirect(`${page}?${new URLSearchParams(q)}`);
+// A company sign-in link (/login/<link>) sends its forms with "from", so messages return to that same page.
+const fromPage = (form: FormData) => { const f = String(form.get("from") ?? ""); return /^\/login\/[a-z0-9](?:[a-z0-9-]{1,38})[a-z0-9]$/.test(f) ? f : "/login"; };
 const origin = async () => { const h = await headers(); return h.get("origin") ?? `https://${h.get("host")}`; };
 
 export async function signInWithPassword(form: FormData) {
   const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const page = fromPage(form);
   const password = String(form.get("password") ?? "");
-  if (!email.includes("@")) back({ err: "Enter the email you joined with.", email });
-  if (!password) back({ err: "Enter your password, or use “Email me a sign-in link”.", email });
+  if (!email.includes("@")) back({ err: "Enter the email you joined with.", email }, page);
+  if (!password) back({ err: "Enter your password, or use “Email me a sign-in link”.", email }, page);
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) back({ err: /confirm/i.test(error.message) ? "Confirm your email first: use the link we sent you." : "Email or password is wrong.", email });
+  if (error) back({ err: /confirm/i.test(error.message) ? "Confirm your email first: use the link we sent you." : "Email or password is wrong.", email }, page);
   redirect("/");  // "/" sends each person to the right dashboard; blocked, suspended or unapproved accounts go to /account-status
 }
 
 export async function sendSignInLink(form: FormData) {
   const email = String(form.get("email") ?? "").trim().toLowerCase();
-  if (!email.includes("@")) back({ err: "Enter your email.", email });
+  const page = fromPage(form);
+  if (!email.includes("@")) back({ err: "Enter your email.", email }, page);
   const supabase = await createClient();
   // Accounts are only created for emails that joined or were invited: a database rule rejects everyone else.
   const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: `${await origin()}/auth/callback` } });
   if (error) {
     const invite = /database error|invite/i.test(error.message);
-    back({ err: invite ? "There's no account for that email yet. Sign up first." : error.message, email });
+    back({ err: invite ? "There's no account for that email yet. Sign up first." : error.message, email }, page);
   }
-  back({ sent: "1", email });
+  back({ sent: "1", email }, page);
 }
 
 // Google / Apple / Microsoft through Supabase Auth. Only providers configured in Supabase AND turned on by an admin are accepted.

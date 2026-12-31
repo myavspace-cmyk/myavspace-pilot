@@ -21,10 +21,11 @@ function Submit({ link }: { link: Action }) {
   </>;
 }
 
-export default function LoginForm({ email, login, link }: { email: string; login: Action; link: Action }) {
+export default function LoginForm({ email, login, link, from }: { email: string; login: Action; link: Action; from?: string }) {
   const [show, setShow] = useState(false);
   return (
     <form action={login} className="lg-form">
+      {from && <input type="hidden" name="from" value={from} />}
       <label className="lg-label" htmlFor="lg-email"><Mail />Email</label>
       <input id="lg-email" className="lg-input" name="email" type="email" required autoComplete="username" inputMode="email" defaultValue={email} data-testid="login-email" />
       <label className="lg-label" htmlFor="lg-pw"><Lock />Password</label>

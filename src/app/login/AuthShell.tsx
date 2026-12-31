@@ -1,5 +1,5 @@
 import "./login.css";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { LOGIN_DEFAULT, type LoginLook } from "@/lib/landing";
 
@@ -10,18 +10,23 @@ export async function loginLook(): Promise<LoginLook> {
   return { ...LOGIN_DEFAULT, ...((data as { login?: LoginLook } | null)?.login ?? {}) };
 }
 
-export default function AuthShell({ look, heading, subtitle, children }: { look: LoginLook; heading: string; subtitle?: string; children: ReactNode }) {
+// company: a company's own sign-in link (/login/<link>): its logo and color, with "Powered by MyAVSpace" in the footer.
+export default function AuthShell({ look, heading, subtitle, children, company }: { look: LoginLook; heading: string; subtitle?: string; children: ReactNode;
+  company?: { name: string; logo: string | null; accent: { pri: string; onpri: string } | null } }) {
   return (
-    <div className="lg">
+    <div className="lg" style={company?.accent ? ({ "--lg-accent": company.accent.pri, "--lg-on": company.accent.onpri } as CSSProperties) : undefined} data-company={company ? "" : undefined}>
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Merriweather:wght@700;900&display=swap" precedence="default" />
       <main className="lg-main">
-        <a href="/" className="lg-logo-link" aria-label="MyAVSpace home"><img src={look.logo || "/brand-logo/header.png"} alt="MyAVSpace, MAVS Ventures" className="lg-logo" /></a>
+        {company ? (company.logo ? <img src={company.logo} alt={company.name} className="lg-logo lg-co-logo" data-testid="company-signin-logo" />
+            : <p className="lg-co-name" data-testid="company-signin-name">{company.name}</p>)
+          : <a href="/" className="lg-logo-link" aria-label="MyAVSpace home"><img src={look.logo || "/brand-logo/header.png"} alt="MyAVSpace, MAVS Ventures" className="lg-logo" /></a>}
         <h1 className="lg-h1">{heading}</h1>
         {subtitle && <p className="lg-sub">{subtitle}</p>}
         {children}
       </main>
       <footer className="lg-foot">
-        {look.slogan && <p className="lg-slogan"><i aria-hidden="true" />{look.slogan}<i aria-hidden="true" /></p>}
+        {company ? <p className="lg-powered" data-testid="powered-by"><span>Powered by</span><img src="/brand-logo/header.png" alt="MyAVSpace" /></p>
+          : look.slogan && <p className="lg-slogan"><i aria-hidden="true" />{look.slogan}<i aria-hidden="true" /></p>}
         <nav aria-label="Legal" className="lg-links"><a href="/legal/privacy">Privacy Policy</a><a href="/legal/terms">Terms of Service</a><a href="/">Back to Home</a></nav>
       </footer>
     </div>
