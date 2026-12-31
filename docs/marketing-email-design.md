@@ -16,3 +16,12 @@ The design is stored in the existing message body with a versioned, encoded form
 - **Readable colours.** A design is refused if white text on the accent or header colour, or the text colour on white, is below 4.5:1 contrast. The editor shows the problem as you edit.
 - **Preview.** It uses the real site address and the platform name, mailing address and support email, so it matches the delivered email. Only the sample name and the unsubscribe token differ.
 - **Shared rendering.** The worker and the previews render through `renderDesignedJob` / `renderMarketing` in `supabase/functions/_shared/marketing-design.ts`.
+
+## Designer tools
+
+- **Reorder sections.** Use Move up / Move down on each section. The email follows the new order.
+- **Duplicate.** Each template has a Duplicate button. It makes an active copy ("Copy of …") through the normal template save, with the same category and channels. A copied designed template opens in the designer.
+- **Preview text.** A short line (up to 150 characters) that inbox apps show next to the subject. If it's empty, the subject is used. `{{first_name}}` works here too. It's stored inside the design, so no database change is needed. The updated `send-email` worker uses it.
+- **Brand colours.** Six built-in colour sets, all readable, plus the colours of any saved designed template. Applying one changes only the colours.
+
+Consent and unsubscribe don't change: the footer wording, the email preferences link and the unsubscribe link are always added.

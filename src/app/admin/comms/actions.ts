@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
 import { adminRedirectFor } from "@/lib/admin";
-import { contrastIssues, decodeDesign, isDesignBody, safeLink } from "@/lib/marketing-design";
+import { contrastIssues, copyName, decodeDesign, isDesignBody, safeLink } from "@/lib/marketing-design";
 
 const v = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const lines = (s: string) => s.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
@@ -93,4 +93,23 @@ export async function saveTemplate(f: FormData) {
     name: v(f, "name"), category: v(f, "category"), subject: v(f, "subject"), body: String(f.get("body") ?? ""), link_url: v(f, "link_url"),
     link_label: v(f, "link_label"), channels: f.getAll("channels").map(String), archived: f.get("archived") === "1",
   } })).error, "Template saved.");
+}
+
+// Duplicate a template (plain or designed) as a new, active template, through the same save the editor uses
+// (admin_comm_template_save: Communications permission, same checks). Category and channels are copied unchanged, so a
+// marketing template stays marketing and keeps its consent and unsubscribe handling.
+export async function duplicateTemplate(f: FormData) {
+  const sb = await createClient(); const id = v(f, "id");
+  const { data, error } = await sb.rpc("admin_comms");
+  if (error) done("/admin/comms", error, "");
+  type T = { id: string; name: string; category: string; subject: string; body: string | null; link_url: string | null; link_label: string | null; channels?: string[] };
+  const t = (((data ?? {}) as { templates?: T[] }).templates ?? []).find((x) => x.id === id);
+  if (!t) done("/admin/comms", new Error("Template not found"), "");
+  const { data: newId, error: saveErr } = await sb.rpc("admin_comm_template_save", { p_id: null, p: {
+    name: copyName(t!.name), category: t!.category, subject: t!.subject, body: t!.body ?? "", link_url: t!.link_url ?? "", link_label: t!.link_label ?? "",
+    channels: t!.channels?.length ? t!.channels : isDesignBody(t!.body ?? "") ? ["email"] : ["in_app"], archived: false } });
+  if (saveErr) done("/admin/comms", saveErr, "");
+  revalidatePath("/admin/comms");
+  redirect(isDesignBody(t!.body ?? "") ? `/admin/comms/design?template=${newId}&msg=${encodeURIComponent("Template duplicated. You're editing the copy.")}`
+    : `/admin/comms?msg=${encodeURIComponent("Template duplicated.")}`);
 }

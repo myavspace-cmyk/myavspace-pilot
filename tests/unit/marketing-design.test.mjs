@@ -98,3 +98,57 @@ test("app wiring: real settings in previews, contrast and postal address enforce
   const w = read("supabase/functions/send-email/index.ts");
   assert.match(w, /const designed = renderDesignedJob\(j, APP_URL\);\n  if \(designed\) return designed;/);
 });
+
+// ---- Designer improvements: reordering, duplication, preview text, brand presets ----
+import { applyPalette, copyName, moveSection, palettes } from "../../supabase/functions/_shared/marketing-design.ts";
+
+test("section reordering moves one section and never loses any", () => {
+  const s = ["a", "b", "c"].map((h) => ({ heading: h, text: "", url: "", label: "" }));
+  assert.deepEqual(moveSection(s, 2, -1).map((x) => x.heading), ["a", "c", "b"]);
+  assert.deepEqual(moveSection(s, 0, 1).map((x) => x.heading), ["b", "a", "c"]);
+  assert.equal(moveSection(s, 0, -1), s, "top can't move up");
+  assert.equal(moveSection(s, 2, 1), s, "bottom can't move down");
+  assert.deepEqual(s.map((x) => x.heading), ["a", "b", "c"], "original untouched");
+  const d = sample(); d.sections = [{ heading: "First", text: "", url: "", label: "" }, { heading: "Second", text: "", url: "", label: "" }];
+  const html = renderMarketing({ ...d, sections: moveSection(d.sections, 1, -1) }, options).html;
+  assert.ok(html.indexOf("Second") < html.indexOf("First"), "order carries into the email");
+});
+
+test("preview text: shown hidden at the top, personalised, escaped; falls back to the subject", () => {
+  const d = sample(); d.preheader = "This week for {{first_name}} <3";
+  const html = renderMarketing(d, options).html;
+  assert.match(html, /<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">This week for Alex &lt;3(&#847;&zwnj;&nbsp;){40}<\/div>/);
+  assert.match(renderMarketing(sample(), options).html, /mso-hide:all">Weekly&#847;/, "subject when empty");
+  assert.equal(normalizeDesign({ ...sample(), preheader: "x".repeat(400) }).preheader.length, 150);
+  assert.equal(decodeDesign(encodeDesign(d)).preheader, d.preheader, "stored in the design");
+  const old = normalizeDesign({ ...sample(), preheader: undefined });
+  assert.equal(old.preheader, "", "designs saved before this change still work");
+});
+
+test("brand presets: every palette is readable and changes colours only", () => {
+  for (const [k, p] of Object.entries(palettes)) assert.deepEqual(contrastIssues(applyPalette(sample(), p)), [], k);
+  const d = sample(); d.headline = "Keep me";
+  const out = applyPalette(d, palettes.ocean);
+  assert.equal(out.headline, "Keep me"); assert.equal(out.accent, palettes.ocean.accent); assert.deepEqual(out.sections, d.sections);
+});
+
+test("duplication name fits the limit", () => {
+  assert.equal(copyName("  Weekly  "), "Copy of Weekly");
+  assert.equal(copyName("x".repeat(100)).length, 80);
+});
+
+test("consent and unsubscribe are unchanged by the new options", () => {
+  const d = applyPalette({ ...sample(), preheader: "Hello" }, palettes.crimson);
+  d.sections = moveSection([...d.sections, { heading: "Two", text: "", url: "", label: "" }], 1, -1);
+  const out = renderDesignedJob({ type: "announcement", subject: "S", button: "Open", link: "/", body: encodeDesign(d).split("{{first_name}}").join("Sam"),
+    unsub_token: "b".repeat(64), unsub_cat: "announcements", settings: { platform_name: "MyAVSpace", mailing_address: "1 Stage Way" } }, "https://myavspace-pilot.vercel.app");
+  assert.ok(out.html.includes("You are receiving this because you opted in to news and offers."));
+  assert.ok(out.html.includes("/settings#messages") && out.unsub.endsWith("&c=announcements") && out.text.includes("Unsubscribe: " + out.unsub));
+});
+
+test("duplicate action reuses the template save and keeps category and channels", () => {
+  const a = readFileSync("src/app/admin/comms/actions.ts", "utf8").split("export async function duplicateTemplate")[1];
+  assert.match(a, /sb\.rpc\("admin_comm_template_save", \{ p_id: null, p: \{\n    name: copyName\(t!\.name\), category: t!\.category,/);
+  assert.match(a, /channels: t!\.channels\?\.length \? t!\.channels :/);
+  assert.match(readFileSync("src/app/admin/comms/page.tsx", "utf8"), /data-testid="tpl-duplicate"/);
+});

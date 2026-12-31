@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/session";
 import { CAT, day } from "@/lib/memberships";
 import { CATEGORY, CHANNEL, STATUS, audienceText, type Audience, type Stats } from "@/lib/comms";
 import { cancelMessage, copyMessage, reviewMessage, saveMessage, submitMessage, testMessage } from "../actions";
-import MarketingDesignEditor from "../MarketingDesignEditor";
+import MarketingDesignEditor, { type SavedColours } from "../MarketingDesignEditor";
 import { decodeDesign, isDesignBody, previewUnsubscribe, renderMarketing } from "@/lib/marketing-design";
 import { previewContext } from "@/lib/marketing-preview";
 
@@ -34,6 +34,8 @@ export default async function CommEdit({ params, searchParams }: { params: Promi
   const src = m ?? (tpl ? { ...tpl, audience: {} as Audience, template_id: tpl.id, name: "", scheduled_at: null } : null);
   const aud: Audience = m?.audience ?? {};
   const designed = isDesignBody(src?.body ?? "");
+  const fromTemplates: SavedColours[] = tpls.flatMap((x) => { const d = decodeDesign(x.body ?? "");
+    return d ? [{ id: x.id, name: x.name, accent: d.accent, header: d.header, background: d.background, text: d.text }] : []; });
   const ctx = await previewContext(s.supabase);
   const draft = !m || m.status === "draft";
   const { data: pv } = m ? await s.supabase.rpc("admin_comm_preview", { p_audience: m.audience, p_category: m.category, p_channels: m.channels }) : { data: null };
@@ -65,7 +67,7 @@ export default async function CommEdit({ params, searchParams }: { params: Promi
             {designed ? <input type="hidden" name="category" value="marketing" /> : <label className="f">Type<select name="category" defaultValue={src?.category ?? "marketing"}>{Object.entries(CATEGORY).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select>
               <span className="small mut">{CATEGORY.service[0]}: {CATEGORY.service[1]} {CATEGORY.marketing[0]}: {CATEGORY.marketing[1]}</span></label>}
             <label className="f">Internal name (optional)<input name="name" maxLength={80} defaultValue={m?.name ?? ""} /></label>
-            {designed ? <MarketingDesignEditor body={src?.body} subject={src?.subject} link={src?.link_url} button={src?.link_label} ctx={ctx} /> : <><label className="f full">Subject (shows in the bell)<input name="subject" required maxLength={160} defaultValue={src?.subject ?? ""} data-testid="comm-subject" /></label>
+            {designed ? <MarketingDesignEditor body={src?.body} subject={src?.subject} link={src?.link_url} button={src?.link_label} ctx={ctx} fromTemplates={fromTemplates} /> : <><label className="f full">Subject (shows in the bell)<input name="subject" required maxLength={160} defaultValue={src?.subject ?? ""} data-testid="comm-subject" /></label>
             <label className="f full">Message<textarea name="body" rows={7} defaultValue={src?.body ?? ""} />
               <span className="small mut">{"{{first_name}}"} becomes each person&apos;s first name. Formatting: **bold**, *italic*, - bullets, [link](https://…).</span></label>
             <label className="f">Button link (optional, https://… or /page)<input name="link_url" defaultValue={src?.link_url ?? ""} /></label>
