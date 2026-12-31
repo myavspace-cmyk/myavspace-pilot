@@ -32,7 +32,8 @@ test("stable addresses redirect to the newest upload, else the built-in image", 
   const route = read("src/app/brand-logo/[file]/route.ts");
   assert.match(route, /sb\.rpc\("platform_public_logos"\)/);
   assert.match(route, /`\/api\/platform-logo\?kind=\$\{kind\}&v=\$\{v\}`/);
-  assert.match(read("src/proxy.ts"), /const PUBLIC = \["\/brand-logo\/", "\/api\/platform-logo",/);
+  const pub = read("src/proxy.ts").split("const PUBLIC = [")[1].split("]")[0];
+  assert.ok(pub.includes('"/brand-logo/"') && pub.includes('"/api/platform-logo"'), "logo addresses are public");
 });
 
 test("only brand logos are public; side-menu logos keep their rules", () => {
@@ -52,4 +53,20 @@ test("every place that showed the built-in logo now uses the upload-backed addre
   assert.match(read("src/app/page.tsx"), /url: "\/brand-logo\/watermark\.png"/);
   assert.match(read("src/app/api/account-favicon/route.ts"), /new URL\("\/brand-logo\/favicon\.png", req\.url\)/);
   assert.match(read("supabase/functions/send-email/index.ts"), /\$\{APP_URL\}\/brand-logo\/header\.png/);
+});
+
+test("MAVS Admin sign-in shows the uploaded logo instead of the dot and text", () => {
+  const card = read("src/app/mavs-admin/Card.tsx");
+  assert.match(card, /<span className="adm-logo" role="img" aria-label="MyAVSpace" data-testid="admin-signin-logo" \/>/);
+  assert.ok(!card.includes("<i></i>MyAVSpace"));
+  const css = read("src/app/globals.css");
+  assert.match(css, /\.adm-card \.logo \.adm-logo\{[^}]*background:url\(\/brand-logo\/watermark\.png\)/);
+  assert.equal((css.match(/\.adm-card \.logo \.adm-logo\{background-image:url\(\/brand-logo\/watermark-dark\.png\)\}/g) ?? []).length, 2);
+});
+
+test("admin sign-in logo scales proportionally beside its badge", () => {
+  const css = read("src/app/globals.css");
+  assert.match(css, /\.adm-card \.logo\{[^}]*justify-content:space-between/);
+  assert.match(css, /\.adm-card \.logo \.adm-logo\{[^}]*width:min\(132px,46%\);height:auto;aspect-ratio:640\/331/);
+  assert.match(css, /\.adm-card \.logo \.adm-chip\{flex:none\}/);
 });

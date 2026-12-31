@@ -7,7 +7,7 @@ export type BrandingStatus = "on" | "off" | "not-applied";
 
 // Company branding settings for admins (company_branding switch). Shows the accessible colors that will be used. Each
 // form carries the version it was loaded at, so a save from an out-of-date page is refused instead of overwriting.
-export default function BrandingEditor({ orgs, rows, status }: { orgs: Org[]; rows: BrandingRow[]; status: BrandingStatus }) {
+export default function BrandingEditor({ orgs, rows, status, back }: { orgs: Org[]; rows: BrandingRow[]; status: BrandingStatus; back?: "company-admin" }) {
   return (
     <section className="box sec" id="branding" data-testid="branding-editor">
       <div className="bh"><h2>Company branding</h2></div>
@@ -21,6 +21,7 @@ export default function BrandingEditor({ orgs, rows, status }: { orgs: Org[]; ro
         return (
           <form key={o.org_id} action={saveBranding} className="form" encType="multipart/form-data" data-testid="branding-form" style={{ marginBottom: 16 }}>
             <input type="hidden" name="org" value={o.org_id} />
+            {back && <input type="hidden" name="back" value={back} />}
             <input type="hidden" name="version" value={String(r?.version ?? 0)} />
             <h3 style={{ margin: 0 }}>{o.name}</h3>
             <label className="f">Brand color<input type="color" name="color" defaultValue={c ?? "#8208c9"} data-testid="branding-color" /></label>

@@ -492,3 +492,10 @@ html:root[data-app-theme=light] .side.ws-side .so:hover,html:root[data-app-theme
   html:root:not([data-app-theme=dark]) .side.ws-side .so,html:root:not([data-app-theme=dark]) .side.ws-side .foot button{border-color:var(--line);color:var(--ink)}
   html:root:not([data-app-theme=dark]) .side.ws-side .so:hover,html:root:not([data-app-theme=dark]) .side.ws-side .foot button:hover{border-color:var(--mut)}
 }
+
+/* MAVS Admin sign-in: the uploaded logo (Admin > Customization, faded logo slots), dark on a light card, white on a dark one. */
+.adm-card .logo{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.adm-card .logo .adm-logo{display:block;flex:0 0 auto;width:min(132px,46%);height:auto;aspect-ratio:640/331;background:url(/brand-logo/watermark.png) no-repeat left center/contain}
+.adm-card .logo .adm-chip{flex:none}
+html:root[data-app-theme=dark] .adm-card .logo .adm-logo{background-image:url(/brand-logo/watermark-dark.png)}
+@media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]) .adm-card .logo .adm-logo{background-image:url(/brand-logo/watermark-dark.png)}}
