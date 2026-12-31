@@ -7,13 +7,15 @@ import { featureOn } from "@/lib/flags";
 import { normalizeHex, cleanSlogan, UUID_RE } from "@/lib/brand";
 import { LOGO_FILE_MAX, logoFromUpload, bytesToBytea } from "@/lib/logo-check";
 
-const back = (q: string) => redirect(`/team?${q}#branding`);
 
 // Company admins set their company's color, slogan and logo (company_branding switch). Logos: PNG only (V1). The file
 // is fully decoded here (bounded) and scaled to fit 256 x 256; only the decoded pixels and their size are sent. One
 // database call saves everything: set_org_branding checks admin rights and the exact pixel size, locks the company's
 // branding and refuses a save made from an out-of-date page ("version"). No file is uploaded or stored anywhere.
 export async function saveBranding(f: FormData) {
+  // Return to the Team page, or to the Company Admin panel when the form came from there.
+  const dest = f.get("back") === "company-admin" ? "/company-admin" : "/team";
+  const back = (q: string): never => redirect(`${dest}?${q}#branding`);
   if (!featureOn("company_branding")) redirect("/team");
   const org = String(f.get("org") ?? "");
   if (!UUID_RE.test(org)) back(`err=${encodeURIComponent("Reload the page and try again.")}`);

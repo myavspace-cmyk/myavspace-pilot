@@ -47,6 +47,8 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   // Job title from the profile; if blank, the role in the active workspace.
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
+  // Company Admin panel (switch company_admin): admins of companies on a paid plan (checked in the database).
+  const companyAdmin = isAdmin && featureOn("company_admin") && user ? await sb.rpc("company_admin_orgs").then((r) => Array.isArray(r.data) && r.data.length > 0, () => false) : false;
   const [{ data: me }, { data: pref }, { data: adminRows }, { data: offData }, { data: notices }, { data: aeAccess }] = user ? await Promise.all([
     sb.from("profiles").select("role_title, avatar_path, avatar_pos").eq("id", user.id).maybeSingle(),
     sb.from("user_positions").select("av_positions(acronym, title)").eq("user_id", user.id).eq("is_preferred", true).is("removed_at", null).maybeSingle(),
@@ -121,6 +123,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/billing", "Billing", "invoices", !free],
     ["/data", "Data", "plans", kind === "production" && featureOn("job_costing")],
     ["/team", "Team & invites", "team", isAdmin],
+    ["/company-admin", "Company Admin", "settings", companyAdmin],
     ["/account-executive", "Account Executive", "crew", aeAccess === true],
     ["/sales-quotes", "Sales quotes", "invoices", featureOn("account_executives") && memberships.some(m => m.orgs.kind === "production" && m.role === "admin")],
     ["/admin", "MAVS Admin", "settings", !!adm],
