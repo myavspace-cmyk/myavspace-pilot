@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/session";
 import { day } from "@/lib/memberships";
 import { CATEGORY, CHANNEL, STATUS, type Stats } from "@/lib/comms";
 import { saveTemplate } from "./actions";
+import { isDesignBody } from "@/lib/marketing-design";
 
 // Communications: messages to members (in-app now, email once Resend is connected), templates, consent.
 type Msg = { id: string; name: string; subject: string; category: string; channels: string[]; status: string; scheduled_at: string | null; sent_at: string | null;
@@ -56,11 +57,15 @@ export default async function Comms({ searchParams }: { searchParams: Promise<Re
           })}
         </section>
         <section className="box sec"><h2 style={{ marginTop: 0 }}>Templates</h2>
+          <Link className="btn sm pri" href="/admin/comms/design">Marketing template designer</Link>
           <p className="small mut">Start a message from a template on the New message screen. Use {"{{first_name}}"} to greet people by name.</p>
           {(d.templates ?? []).map((t) => <details key={t.id} className="acct"><summary className="acct-sum"><span className="acct-who"><b>{t.name}</b><span className="small mut" style={{ display: "block" }}>{t.subject}</span></span>
             <span className="acct-chips"><span className="chip">{CATEGORY[t.category][0]}</span>{t.archived && <span className="chip">Archived</span>}</span></summary>
-            <div className="acct-body"><form action={saveTemplate} className="form"><TplFields t={t} /><div className="row full"><button className="btn sm pri">Save template</button>
-              <Link className="btn sm" href={`/admin/comms/new?template=${t.id}`}>Use it</Link></div></form></div></details>)}
+            <div className="acct-body">{isDesignBody(t.body ?? "") ? <div className="row" style={{ gap: 8 }}>
+              <Link className="btn sm" href={`/admin/comms/design?template=${t.id}`}>Edit design</Link>
+              <Link className="btn sm" href={`/admin/comms/new?template=${t.id}`}>Use it</Link>
+            </div> : <form action={saveTemplate} className="form"><TplFields t={t} /><div className="row full"><button className="btn sm pri">Save template</button>
+              <Link className="btn sm" href={`/admin/comms/new?template=${t.id}`}>Use it</Link></div></form>}</div></details>)}
           <details className="acct"><summary className="acct-sum"><b><LucideIcon name="package" size={16} /> New template</b></summary>
             <div className="acct-body"><form action={saveTemplate} className="form"><TplFields /><div className="row full"><button className="btn sm pri">Create template</button></div></form></div></details>
         </section>
