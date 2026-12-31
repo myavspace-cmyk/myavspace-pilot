@@ -1,0 +1,107 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { cleanPref, isStandard, MENU_TITLE, organize, parsePrefs, workstationList, STANDARD } from "../../src/lib/menu-organizer.ts";
+import { BARS } from "../../src/lib/workstation-menu.ts";
+
+const it = (href, label = href) => ({ href, label, icon: "x" });
+const hrefs = (xs) => xs.map((x) => x.href);
+const freelancerBar = BARS.freelancer.map(([h, l, i]) => ({ href: h, label: l, icon: i }));
+
+test("default order: today's bar first, then the workstation's other pages; standard pages stay in the right-side menu", () => {
+  const list = workstationList(freelancerBar, [it("/notifications"), it("/invoices"), it("/settings"), it("/quiz"), it("/jobs")]);
+  assert.deepEqual(hrefs(list), ["/bulletin", "/tasks", "/classes", "/gigs", "/jobs", "/invoices", "/quiz"]);
+  const o = organize(list, null);
+  assert.deepEqual(hrefs(o.bar), hrefs(freelancerBar), "no preferences = today's bar exactly");
+  assert.equal(o.hidden.length, 0);
+});
+
+test("a workstation bar that already uses standard pages keeps them (Event Planner)", () => {
+  const bar = BARS.event_planner.map(([h, l, i]) => ({ href: h, label: l, icon: i }));
+  assert.deepEqual(hrefs(organize(workstationList(bar, [it("/messages"), it("/billing")])).bar), hrefs(bar));
+});
+
+test("user order: saved pages first in their order; new pages keep their default place after; unknown pages ignored", () => {
+  const list = [it("/a"), it("/b"), it("/c"), it("/d"), it("/e"), it("/f"), it("/g")];
+  const o = organize(list, { order: ["/f", "/c", "/gone", "/a"], hidden: [] });
+  assert.deepEqual(hrefs(o.visible), ["/f", "/c", "/a", "/b", "/d", "/e", "/g"]);
+  assert.deepEqual(hrefs(o.bar), ["/f", "/c", "/a", "/b", "/d"]);
+});
+
+test("hidden pages leave the bar and the list but stay recoverable", () => {
+  const list = [it("/a"), it("/b"), it("/c"), it("/d"), it("/e"), it("/f")];
+  const o = organize(list, { order: ["/a", "/b", "/c", "/d", "/e", "/f"], hidden: ["/b", "/x"] });
+  assert.deepEqual(hrefs(o.bar), ["/a", "/c", "/d", "/e", "/f"], "the 6th page moves up into the bar");
+  assert.deepEqual(hrefs(o.hidden), ["/b"]);
+  assert.equal(organize(list, { order: [], hidden: hrefs(list) }).bar.length, 0);
+});
+
+test("query-string pages count as one page (Crew Schedule)", () => {
+  const list = [it("/schedule?mode=crew", "Crew Schedule"), it("/crew")];
+  const o = organize(list, { order: ["/crew", "/schedule"], hidden: [] });
+  assert.deepEqual(hrefs(o.visible), ["/crew", "/schedule?mode=crew"], "keeps the page's own link");
+});
+
+test("what may be saved: paths only, each once, hidden only if ordered, at most 60", () => {
+  assert.deepEqual(cleanPref(["/a", "/a", "/schedule?mode=crew", "https://evil.example", "//x", "/A", 5, null, "/ok-1/x_y"], ["/a", "/zzz"]),
+    { order: ["/a", "/schedule", "/ok-1/x_y"], hidden: ["/a"] });
+  assert.equal(cleanPref(Array.from({ length: 80 }, (_, n) => "/p" + n), []).order.length, 60);
+  assert.deepEqual(cleanPref("nope", {}), { order: [], hidden: [] });
+});
+
+test("reading saved preferences ignores anything unexpected", () => {
+  assert.deepEqual(parsePrefs(null), {});
+  assert.deepEqual(parsePrefs([1]), {});
+  const p = parsePrefs({ production: { order: ["/crew", "/find"], hidden: ["/find"] }, bogus: { order: ["/a"] }, staff: "x" });
+  assert.deepEqual(p, { production: { order: ["/crew", "/find"], hidden: ["/find"] } });
+});
+
+test("every workstation has a menu title; the right-side menu keeps the standard pages", () => {
+  for (const k of Object.keys(BARS)) assert.match(MENU_TITLE[k], / Menu$/, k);
+  assert.equal(MENU_TITLE.freelancer, "Freelancer Menu", "the title freelancers already saw");
+  for (const h of ["/notifications", "/", "/messages", "/help", "/profile", "/plans", "/settings"]) assert.ok(isStandard(h), h);
+  assert.equal(STANDARD.length, 7);
+  for (const h of ["/admin", "/company-admin", "/team", "/account-executive", "/jobs"]) assert.ok(!isStandard(h), h + " belongs to its workstation");
+});
+
+test("shell: the organizer only runs with both switches on, and keeps today's menus otherwise", () => {
+  const s = readFileSync("src/app/Shell.tsx", "utf8");
+  assert.match(s, /const orgOn = wsOn && featureOn\("menu_organizer"\) && !!phoneKey;/);
+  assert.match(s, /orgOn \? await sb\.rpc\("my_menu_prefs"\) : \{ data: null \}/);
+  assert.match(s, /bottom=\{wsMenu \? wsMenu\.bar\.map\(toM\) : wsBottom \?\? bottomItems\.map\(mi\)\}/);
+  assert.match(s, /rest=\{wsMenu \? shown\.filter\(\(t\) => isStandard\(t\[0\]\)\)\.map\(mi\) : sideItems/);
+  assert.match(s, /\{!orgSide && platformRest\.length > 0 &&/);
+  assert.match(s, /data-testid="ws-organize"/);
+  // The list is built from pages already in this account's menu.
+  assert.match(s, /workstationList\(phoneBar, shown\.filter\(/);
+});
+
+test("phone: title tab above the 5 slots opens the slide-up menu; organizing happens inside it", () => {
+  const m = readFileSync("src/app/MobileMenu.tsx", "utf8");
+  const sheet = m.slice(m.indexOf("{sheet && hasBar && ("), m.indexOf("{!sheet && hasBar && ("));
+  assert.ok(sheet.indexOf('data-testid="msheet"') < sheet.indexOf('data-testid="tm-tab"') && sheet.indexOf('data-testid="tm-tab"') < sheet.indexOf('data-testid="tm-row"'),
+    "sheet slides up above the tab, the tab sits on the shortcut row");
+  assert.match(sheet, /aria-expanded=\{sheetOpen\} aria-controls="m-sheet"/);
+  assert.match(sheet, /inert=\{!sheetOpen\}/);
+  assert.match(sheet, /<MenuOrganizer ws=\{sheet\.ws\}/);
+  const css = readFileSync("src/app/menu-organizer.css", "utf8");
+  assert.match(css, /prefers-reduced-motion: reduce/);
+  const org = readFileSync("src/app/MenuOrganizer.tsx", "utf8");
+  for (const id of ["mo-up", "mo-down", "mo-hide", "mo-reset", "mo-done"]) assert.ok(org.includes(`data-testid="${id}"`), id);
+  const act = readFileSync("src/app/menu-actions.ts", "utf8");
+  assert.match(act, /^"use server";/);
+  assert.match(act, /featureOn\("menu_organizer"\)/);
+  assert.match(act, /sb\.rpc\("my_menu_save", \{ p_workstation: ws, p_order: p\.order, p_hidden: p\.hidden \}\)/);
+});
+
+test("migration: own rows only, no direct table access, nothing else changed", () => {
+  const sql = readFileSync("supabase/migrations/20261231040000_user_menu_prefs.sql", "utf8");
+  const top = sql.replace(/--.*$/gm, "").replace(/\$\$[\s\S]*?\$\$/g, "$$$$");
+  assert.deepEqual([...top.matchAll(/\b(?:alter|create)\s+table\s+(\S+)/gi)].map((m) => m[1]), ["public.user_menu_prefs", "public.user_menu_prefs"]);
+  assert.doesNotMatch(top, /\b(insert\s+into|update|delete\s+from|truncate|drop)\b/i);
+  assert.match(sql, /enable row level security/);
+  assert.match(sql, /revoke all on public\.user_menu_prefs from public, anon, authenticated;/);
+  assert.equal((sql.match(/security definer set search_path = ''/g) ?? []).length, 3);
+  assert.equal((sql.match(/auth\.uid\(\)/g) ?? []).length, 5);
+  assert.match(sql, /grant execute on function public\.my_menu_prefs\(\), public\.my_menu_save\(text, text\[\], text\[\]\), public\.my_menu_reset\(text\) to authenticated;/);
+});

@@ -92,3 +92,5 @@ jobs:
         run: bash tests/db/marketing-safeguards/run.sh
       - name: Marketing send-time address hold, resume and rollback (disposable PostgreSQL)
         run: bash tests/db/marketing-send-hold/run.sh
+      - name: Menu organizer storage, per-user isolation and rollback (disposable PostgreSQL)
+        run: bash tests/db/menu-prefs/run.sh
