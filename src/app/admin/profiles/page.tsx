@@ -4,7 +4,8 @@ import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import SiteImageInput from "@/app/admin/content/landing/SiteImageInput";
 import { COMPLETION, REQUIRED } from "@/lib/pro";
-import { saveCatalogCert, saveProfileConfig } from "./actions";
+import { emailTechnician, saveCatalogCert, saveProfileConfig } from "./actions";
+import { myAdmin } from "@/lib/admin";
 
 // Technician profiles: moderation, verification badges, background checks, visibility limits, and the profile settings
 // (default cover, required fields, completion items, paid-plan features, certification categories). Every change is audited.
@@ -19,6 +20,8 @@ export default async function AdminProfiles({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const s = await requireUser();
   const sb = s.supabase;
+  const adm = await myAdmin();
+  const canEmail = !!adm?.permissions.includes("communications");
   const view = sp.view === "settings" || sp.view === "certs" ? sp.view : "";
   const filter = ["reported", "hidden", "pending"].includes(sp.f ?? "") ? sp.f! : "";
   const [{ data, error }, { data: cfg }, { data: certs }] = await Promise.all([
@@ -85,7 +88,12 @@ export default async function AdminProfiles({ searchParams }: { searchParams: Pr
                 {r.hidden && <span className="chip red">Hidden</span>}{r.cap && <span className="chip amber">Limited: {r.cap}</span>}
                 {r.reports > 0 && <Link className="chip red" href={`/admin/support?kind=report`}>{r.reports} report{r.reports === 1 ? "" : "s"}</Link>}
                 <span className="chip">{r.visibility ?? "members"}</span>
-                {r.slug && <Link className="btn sm" href={`/admin/profiles/${r.slug}`}>Open profile</Link>}</span>
+                {r.slug && <Link className="btn sm" href={`/admin/profiles/${r.slug}`}>Open profile</Link>}
+                {canEmail && r.email && <form action={emailTechnician}>
+                  <input type="hidden" name="id" value={r.id} />
+                  <input type="hidden" name="email" value={r.email} />
+                  <button className="btn sm" type="submit">Email technician</button>
+                </form>}</span>
             </div>
           </div>))}</div>}
       </>}
