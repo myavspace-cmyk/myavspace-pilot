@@ -67,3 +67,26 @@ jobs:
           psql "$LOCAL_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/external-agent-actions.sql
       - name: Test concurrent reservations
         run: bash tests/sql/ai-usage-concurrency.sh
+
+  marketing-safeguards-db:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: local_test_only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Marketing safeguards migration, compatibility and rollback (disposable PostgreSQL)
+        run: bash tests/db/marketing-safeguards/run.sh
