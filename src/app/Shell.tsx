@@ -14,6 +14,9 @@ import type { Membership } from "@/lib/session";
 import Bell from "@/app/Bell";
 import MobileMenu from "@/app/MobileMenu";
 import { accountBar, barKey, phoneBarKey, customizePhoneBar, FIXED_TOP, sidebarLayout } from "@/lib/workstation-menu";
+import { isStandard, itemKey, MENU_TITLE, organize, parsePrefs, workstationList, type OItem } from "@/lib/menu-organizer";
+import MenuOrganizer from "./MenuOrganizer";
+import "./menu-organizer.css";
 import { createClient } from "@/lib/supabase/server";
 import SiteBanner from "./SiteBanner";
 import { isEmailVerified } from "@/lib/email-verification";
@@ -183,6 +186,24 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   const phoneKey = wsOn ? phoneBarKey(here, hereMem ? { role: hereMem.role, department: dept.get(hereMem.org_id) ?? null } : undefined, active, !free) : null;
   const phoneBar = wsOn ? customizePhoneBar(accountBar(phoneKey, shown.map((t) => t[0])), ui.bottom) : [];
   const wsBottom = wsOn ? phoneBar.map((b) => ({ href: b.href, label: b.label, icon: ICON[b.icon] })) : null;
+  // Menu organizer (switch: menu_organizer, on top of workstations). The right-side menu keeps the standard items; this
+  // workstation's pages, in the user's own order, fill the slide-up menu, the bottom bar (first 5) and the desktop
+  // sidebar. Display only: the list is built from pages already in this account's menu, and each page checks access.
+  // Before the database update, my_menu_prefs is missing and everyone simply gets the standard order.
+  const orgOn = wsOn && featureOn("menu_organizer") && !!phoneKey;
+  const { data: prefData } = orgOn ? await sb.rpc("my_menu_prefs") : { data: null };
+  const toO = ([href, label, icon]: [string, string, string, boolean]): OItem => ({ href, label, icon });
+  const toT = (o: OItem): [string, string, string, boolean] => [o.href, o.label, o.icon, true];
+  const toM = (o: OItem) => ({ href: o.href, label: o.label, icon: ICON[o.icon] });
+  const wsMenu = orgOn ? organize(workstationList(phoneBar, shown.filter((t) => !isPlatformSub(t[0])).map(relabel).map(toO)),
+    parsePrefs(prefData)[phoneKey!]) : null;
+  const fixedKeys = new Set<string>(FIXED_TOP);
+  const orgSide = wsMenu ? {
+    top: FIXED_TOP.map((h) => shown.find((t) => t[0] === h)).filter((t): t is [string, string, string, boolean] => !!t),
+    box: wsMenu.bar.filter((o) => !fixedKeys.has(itemKey(o.href))).map(toT),
+    after: wsMenu.visible.slice(wsMenu.bar.length).filter((o) => !fixedKeys.has(itemKey(o.href))).map(toT),
+    std: shown.filter((t) => isStandard(t[0]) && !fixedKeys.has(t[0])),
+  } : null;
   const navActive = active === "/history" ? "/" : ["/help", "/support", "/suggest"].includes(active) ? "/help" : active;
   const mi = (t: [string, string, string, boolean]) => { const [href, label, icon] = relabel(t);
     return { href, label, icon: ICON[icon], group: wsOn && PLATFORM_ROUTES.has(href) ? "Platform Administration" : undefined }; };
@@ -200,13 +221,17 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
           platformLogoDarkUrl={navLogoUrl("sidebar_dark")} />
         {here && here.key !== "platform" && <div className="ws-head" data-testid="ws-head"><span className="ws-k">{here.label}</span>
           {here.orgName && <span className="ws-o">{here.orgName}</span>}</div>}
-        <nav className="nav" aria-label={here ? `${here.label} menu` : undefined}>{layout ? <>{layout.top.map(link)}
+        <nav className="nav" aria-label={here ? `${here.label} menu` : undefined}>{orgSide ? <>{orgSide.top.map(link)}
+          {orgSide.box.length > 0 && <div className="nav-grp" role="group" aria-label="Your shortcuts" data-testid="ws-box">{orgSide.box.map(link)}</div>}
+          {orgSide.after.map(link)}{orgSide.std.map(link)}</> : layout ? <>{layout.top.map(link)}
           {boxItems.length > 0 && <div className="nav-grp" role="group" aria-label="Your shortcuts" data-testid="ws-box">{boxItems.map(link)}</div>}
           {layout.rest.map(link)}</> : companySide.map(link)}
-          {platformRest.length > 0 && <div className="ws-grp" role="group" aria-label="Platform Administration" data-testid="ws-platform">
+          {!orgSide && platformRest.length > 0 && <div className="ws-grp" role="group" aria-label="Platform Administration" data-testid="ws-platform">
             <span className="ws-k">Platform Administration</span>{platformRest.map(link)}</div>}
           {subItems.length > 0 && <div className="ws-grp" role="group" aria-label="Subaccounts" data-testid="ws-subaccounts">
-            <span className="ws-k">Subaccounts</span>{subItems.map(link)}</div>}</nav>
+            <span className="ws-k">Subaccounts</span>{subItems.map(link)}</div>}
+          {wsMenu && <details className="ws-org" data-testid="ws-organize"><summary>Organize menu</summary>
+            <MenuOrganizer ws={phoneKey!} items={wsMenu.visible.map(toM)} hidden={wsMenu.hidden.map(toM)} /></details>}</nav>
         <Link href="/profile" className="side-user" aria-label={`Open profile for ${name}`}><Avatar name={name} photo={me} /><div style={{ minWidth: 0 }}><b>{name}</b><span>{jobTitle}</span></div></Link>
         <div className="foot">Pilot. Every company, person and show is fictional. Billing is off.
           <form action="/auth/signout" method="post"><button className="so" style={{ marginTop: 10 }}>Sign out</button></form>
@@ -220,13 +245,14 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
           <div className="who"><Bell /><Avatar name={name} photo={me} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span>
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
           </div>
-          <MobileMenu active={navActive} name={name} role={jobTitle} barLabel={wsOn && phoneKey === "freelancer" ? "Freelancer Menu" : free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} photo={me} />}
+          <MobileMenu active={navActive} name={name} role={jobTitle} barLabel={wsMenu ? MENU_TITLE[phoneKey!] : wsOn && phoneKey === "freelancer" ? "Freelancer Menu" : free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} photo={me} />}
             fixedShortcuts={wsOn}
             logo={<BrandLogo brand={brand} where="drawer" showPlatformLogo={showPlatformLogo} platformLogoUrl={navLogoUrl("sidebar")}
               platformLogoDarkUrl={navLogoUrl("sidebar_dark")} />}
             unread={unread} unreadAt={unreadAt}
-            bottom={wsBottom ?? bottomItems.map(mi)}
-            rest={sideItems.filter((t) => !isPlatformSub(t[0])).map(mi)}
+            bottom={wsMenu ? wsMenu.bar.map(toM) : wsBottom ?? bottomItems.map(mi)}
+            rest={wsMenu ? shown.filter((t) => isStandard(t[0])).map(mi) : sideItems.filter((t) => !isPlatformSub(t[0])).map(mi)}
+            sheet={wsMenu ? { title: MENU_TITLE[phoneKey!], ws: phoneKey!, items: wsMenu.visible.map(toM), hidden: wsMenu.hidden.map(toM) } : undefined}
             subaccounts={subItems.map(([href, label, icon]) => ({ href, label, icon: ICON[icon], group: "Subaccounts" }))}
             workstation={here && here.key !== "platform" ? [here.label, here.orgName].filter(Boolean).join(" · ") : undefined} />
         </header>
