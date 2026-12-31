@@ -3,12 +3,12 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import PwaInstall from "./PwaInstall";
 import UnreadBadge from "./UnreadBadge";
-import MenuOrganizer from "./MenuOrganizer";
 import { useEffect, useState } from "react";
 
 export type MItem = { href: string; label: string; icon: string; group?: string };
 // Slide-up workstation menu (switch: menu_organizer): the bottom is one bar in the brand color with the workstation
-// name and an arrow (no shortcut slots). It pops the full list up; "Organize" reorders, hides and resets it.
+// name and an arrow (no shortcut slots). It pops the full list up, in the user's saved order. Reordering, hiding and
+// resetting happen in "Organize menu" on desktop; the phone popup is navigation only (owner, 2026-12-31).
 export type MSheet = { title: string; ws: string; items: MItem[]; hidden: MItem[] };
 const Ico = ({ html }: { html: string }) => <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />;
 
@@ -18,7 +18,6 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
   active: string; bottom: MItem[]; rest: MItem[]; name: string; role: string; avatar: React.ReactNode; barLabel: string; logo?: ReactNode; unread?: number; unreadAt?: string; workstation?: string; subaccounts?: MItem[]; sheet?: MSheet; fixedShortcuts?: boolean;
 }) {
   const [menu, setMenu] = useState<"drawer" | "bar" | "sheet" | null>(null);
-  const [organizing, setOrganizing] = useState(false);
   const open = menu === "drawer";
   const setOpen = (v: boolean) => setMenu(v ? "drawer" : null);
   const hasBar = bottom.length > 0 || !!sheet?.items.length || !!sheet?.hidden.length;
@@ -36,7 +35,7 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
     return () => { document.body.classList.remove("has-tm", "has-fixed-shortcuts", "has-msheet"); };
   }, [hasBar, fixedShortcuts, sheet]);
   useEffect(() => {
-    if (!sheetOpen) { setOrganizing(false); return; }
+    if (!sheetOpen) return;
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(null); };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
@@ -88,12 +87,8 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
           <div className="tmenu msheet-on" data-testid="tmenu">
             {sheetOpen && <button type="button" className="ms-bg" aria-label={`Close ${sheet.title}`} tabIndex={-1} onClick={() => setMenu(null)} />}
             <div id="m-sheet" className={`msheet${sheetOpen ? " open" : ""}`} role="dialog" aria-modal="false" aria-label={sheet.title} inert={!sheetOpen} aria-hidden={!sheetOpen} data-testid="msheet">
-              <div className="ms-h"><b>{sheet.title}</b>
-                {!organizing && <button type="button" className="btn sm" onClick={() => setOrganizing(true)} data-testid="ms-organize">Organize</button>}</div>
-              {organizing
-                ? <MenuOrganizer ws={sheet.ws} items={sheet.items} hidden={sheet.hidden} onDone={() => setOrganizing(false)} />
-                : <div className="ms-list">{sheet.items.map(link)}
-                    {sheet.items.length === 0 && <p className="ms-empty">Everything is hidden. Use Organize to show pages again.</p>}</div>}
+              <div className="ms-list">{sheet.items.map(link)}
+                {sheet.items.length === 0 && <p className="ms-empty">All pages here are hidden. Use Organize menu on a computer to show them again.</p>}</div>
             </div>
             <button type="button" className="tm-bar" aria-expanded={sheetOpen} aria-controls="m-sheet" onClick={() => setMenu(sheetOpen ? null : "sheet")} data-testid="tm-tab">
               {sheet.title}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>

@@ -40,7 +40,7 @@ export default function MenuOrganizer({ ws, items, hidden, onDone }: { ws: strin
   };
   return (
     <div className="mo" data-testid="menu-organizer">
-      <p className="mo-hint">Use the arrows to reorder, or hide pages you don&apos;t use. The same order is used on desktop, where the first 5 are pinned as shortcuts.</p>
+      <p className="mo-hint">Use the arrows to reorder, or hide pages you don&apos;t use. Your first 5 are pinned as shortcuts here, and your phone&apos;s bottom menu uses the same order.</p>
       <ol className="mo-list">
         {rows.map((r, n) => (
           <li key={r.i.href} className={r.off ? "mo-row off" : "mo-row"} data-testid="mo-row">

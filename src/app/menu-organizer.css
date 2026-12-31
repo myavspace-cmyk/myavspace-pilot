@@ -11,8 +11,7 @@
     max-height: 0; overflow: hidden; visibility: hidden; transition: max-height .25s ease, visibility 0s linear .25s;
   }
   .app .msheet-on .msheet.open { max-height: min(70vh, 560px); overflow-y: auto; visibility: visible; transition: max-height .25s ease; }
-  .ms-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 18px 8px; position: sticky; top: 0; background: var(--card); }
-  .ms-list { display: flex; flex-direction: column; padding: 0 10px 10px; }
+  .ms-list { display: flex; flex-direction: column; padding: 10px; }
   .mnav .ms-list a { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 12px; color: var(--ink); text-decoration: none; font: 500 14px Inter, sans-serif; }
   .mnav .ms-list a.on { background: var(--pribg); color: var(--prit); }
   .mnav .ms-list a svg { width: 22px; height: 22px; stroke: var(--mut); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
