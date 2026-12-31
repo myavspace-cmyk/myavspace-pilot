@@ -1,0 +1,102 @@
+// Shared by the admin preview and the email worker. No arbitrary HTML is accepted.
+export const DESIGN_PREFIX = "MAVS-MARKETING-DESIGN-V1\n";
+export type Section = { heading: string; text: string; url: string; label: string };
+export type MarketingDesign = {
+  accent: string; header: string; background: string; text: string;
+  headline: string; intro: string; banner: string; bannerAlt: string;
+  sections: Section[]; footer: string;
+};
+export const emptySection = (): Section => ({ heading: "", text: "", url: "", label: "" });
+export const presets: Record<string, { label: string; design: MarketingDesign }> = {
+  weekly: { label: "Weekly newsletter", design: { accent: "#8208c9", header: "#100b19", background: "#f3eff8", text: "#21192b",
+    headline: "MyAVSpace Weekly", intro: "Your weekly update from the live events community.", banner: "", bannerAlt: "",
+    sections: [{ heading: "This week", text: "Share the latest news and updates.", url: "", label: "" }], footer: "" } },
+  gigs: { label: "Gig spotlight", design: { accent: "#8208c9", header: "#100b19", background: "#f3eff8", text: "#21192b",
+    headline: "Opportunity spotlight", intro: "Explore the latest opportunities on MyAVSpace.", banner: "", bannerAlt: "",
+    sections: [{ heading: "Featured opportunity", text: "Add your opportunity details here.", url: "", label: "" }], footer: "" } },
+  launch: { label: "Feature launch", design: { accent: "#8208c9", header: "#100b19", background: "#f3eff8", text: "#21192b",
+    headline: "What's new on MyAVSpace", intro: "Discover our latest feature.", banner: "", bannerAlt: "",
+    sections: [{ heading: "What you can do", text: "Describe the feature and its benefits.", url: "", label: "" }], footer: "" } },
+  company: { label: "Company spotlight", design: { accent: "#8208c9", header: "#100b19", background: "#f3eff8", text: "#21192b",
+    headline: "Company spotlight", intro: "Meet a company in the MyAVSpace network.", banner: "", bannerAlt: "",
+    sections: [{ heading: "Featured company", text: "Introduce the company and its services.", url: "", label: "" }], footer: "" } },
+  upgrade: { label: "Membership promotion", design: { accent: "#8208c9", header: "#100b19", background: "#f3eff8", text: "#21192b",
+    headline: "Explore membership options", intro: "Learn about the benefits available on MyAVSpace.", banner: "", bannerAlt: "",
+    sections: [{ heading: "Membership benefits", text: "Describe the plan and its benefits.", url: "", label: "" }], footer: "" } },
+};
+export const isDesignBody = (body: string) => body.startsWith(DESIGN_PREFIX);
+export function safeLink(value: string, image = false): string {
+  const s = value.trim();
+  if (!s || /[\u0000-\u0020\\]/.test(s)) return "";
+  if (!image && s.startsWith("/") && !s.startsWith("//")) return s;
+  try {
+    const u = new URL(s);
+    return u.protocol === "https:" && !u.username && !u.password ? u.href : "";
+  } catch { return ""; }
+}
+const color = (s: unknown, fallback: string) => typeof s === "string" && /^#[0-9a-f]{6}$/i.test(s) ? s : fallback;
+const str = (s: unknown, max: number) => typeof s === "string" ? s.slice(0, max) : "";
+export function normalizeDesign(value: unknown): MarketingDesign {
+  const d = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+  return {
+    accent: color(d.accent, "#8208c9"), header: color(d.header, "#100b19"),
+    background: color(d.background, "#f3eff8"), text: color(d.text, "#21192b"),
+    headline: str(d.headline, 160), intro: str(d.intro, 2000),
+    banner: safeLink(str(d.banner, 1500), true), bannerAlt: str(d.bannerAlt, 200),
+    sections: (Array.isArray(d.sections) ? d.sections : []).slice(0, 6).map((raw) => {
+      const s = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+      return { heading: str(s.heading, 160), text: str(s.text, 3000), url: safeLink(str(s.url, 1500)), label: str(s.label, 40) };
+    }),
+    footer: str(d.footer, 1000),
+  };
+}
+export function encodeDesign(design: MarketingDesign): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(normalizeDesign(design)));
+  const encoded = btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""));
+  // The final token is filled by the existing email queue for each recipient.
+  return DESIGN_PREFIX + encoded + "\n{{first_name}}";
+}
+export function decodeDesign(body: string): MarketingDesign | null {
+  if (!isDesignBody(body) || body.length > 20000) return null;
+  try {
+    const encoded = body.slice(DESIGN_PREFIX.length).split("\n")[0];
+    const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+    const raw = JSON.parse(new TextDecoder().decode(bytes));
+    if (!raw || typeof raw.headline !== "string" || !Array.isArray(raw.sections)) return null;
+    return normalizeDesign(raw);
+  } catch { return null; }
+}
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+type RenderOptions = { appUrl: string; subject: string; button: string; link: string; name: string; first?: string; unsubscribe?: string | null; address?: string; support?: string };
+export function renderMarketing(raw: MarketingDesign, o: RenderOptions): { html: string; text: string } {
+  const d = normalizeDesign(raw);
+  const base = safeLink(o.appUrl, true).replace(/\/$/, "") || "https://myavspace.app";
+  const absolute = (url: string) => { const s = safeLink(url); return s.startsWith("/") ? base + s : s; };
+  const primary = absolute(o.link) || base + "/messages";
+  const unsub = absolute(o.unsubscribe || "");
+  const fill = (s: string) => s.replace(/\{\{first_name\}\}/g, () => o.first || "there");
+  const para = (s: string) => esc(fill(s)).replace(/\r/g, "").replace(/\n/g, "<br>");
+  const action = (label: string, url: string) => '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:16px 0"><tr><td style="background:' + d.accent + ';border-radius:6px"><a href="' + esc(url) + '" style="display:inline-block;padding:12px 20px;color:#ffffff;text-decoration:none;font-weight:700">' + esc(fill(label)) + '</a></td></tr></table>';
+  const sections = d.sections.map((s) => '<tr><td style="background:#ffffff;padding:20px 24px;border-top:1px solid #e8e3ed;color:' + d.text + ';font:15px/1.55 Arial,sans-serif">' +
+    (s.heading ? '<h2 style="font-size:20px;margin:0 0 8px">' + para(s.heading) + '</h2>' : "") +
+    (s.text ? '<p style="margin:0">' + para(s.text) + '</p>' : "") +
+    (s.url && s.label ? action(s.label, absolute(s.url)) : "") + '</td></tr>').join("");
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(o.subject) + '</title></head>' +
+    '<body style="margin:0;padding:0;background:' + d.background + ';-webkit-text-size-adjust:100%"><div style="display:none;max-height:0;overflow:hidden">' + esc(o.subject) + '</div>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + d.background + '"><tr><td align="center" style="padding:20px 10px">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px"><tr><td style="background:' + d.header + ';padding:18px 24px;color:#ffffff;font:700 17px Arial,sans-serif">' +
+    '<img src="' + esc(base + "/brand-logo/header.png") + '" alt="" height="28" style="height:28px;width:auto;vertical-align:middle;border:0"> &nbsp;' + esc(o.name) + '</td></tr>' +
+    '<tr><td style="background:' + d.accent + ';padding:28px 24px;color:#ffffff;font:700 28px/1.2 Arial,sans-serif">' + para(d.headline) + '</td></tr>' +
+    (d.banner ? '<tr><td><img src="' + esc(d.banner) + '" alt="' + esc(d.bannerAlt) + '" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0"></td></tr>' : "") +
+    '<tr><td style="background:#ffffff;padding:24px;color:' + d.text + ';font:15px/1.55 Arial,sans-serif"><p style="margin:0">' + para(d.intro) + '</p>' +
+    action(o.button || "Open MyAVSpace", primary) + '</td></tr>' + sections +
+    '<tr><td style="background:#ffffff;border-top:1px solid #e8e3ed;padding:18px 24px;color:#625a6c;font:12px/1.5 Arial,sans-serif">' +
+    (d.footer ? para(d.footer) + '<br>' : "") + 'You are receiving this because you opted in to news and offers. ' +
+    '<a href="' + esc(base + "/settings#messages") + '">Email preferences</a>' +
+    (unsub ? ' · <a href="' + esc(unsub) + '">Unsubscribe</a>' : "") +
+    (o.support && /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(o.support) ? ' · <a href="mailto:' + esc(o.support) + '">Support</a>' : "") +
+    (o.address ? '<br>' + esc(o.address) : "") + '</td></tr></table></td></tr></table></body></html>';
+  const text = [fill(d.headline), fill(d.intro), ...d.sections.map((s) => [fill(s.heading), fill(s.text), s.url && s.label ? fill(s.label) + ": " + absolute(s.url) : ""].filter(Boolean).join("\n")),
+    (o.button || "Open MyAVSpace") + ": " + primary, fill(d.footer), "You are receiving this because you opted in to news and offers.", "Email preferences: " + base + "/settings#messages", unsub ? "Unsubscribe: " + unsub : "", o.address || ""].filter(Boolean).join("\n\n");
+  return { html, text };
+}
