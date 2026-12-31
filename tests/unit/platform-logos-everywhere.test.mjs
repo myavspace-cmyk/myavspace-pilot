@@ -53,3 +53,12 @@ test("every place that showed the built-in logo now uses the upload-backed addre
   assert.match(read("src/app/api/account-favicon/route.ts"), /new URL\("\/brand-logo\/favicon\.png", req\.url\)/);
   assert.match(read("supabase/functions/send-email/index.ts"), /\$\{APP_URL\}\/brand-logo\/header\.png/);
 });
+
+test("MAVS Admin sign-in shows the uploaded logo instead of the dot and text", () => {
+  const card = read("src/app/mavs-admin/Card.tsx");
+  assert.match(card, /<span className="adm-logo" role="img" aria-label="MyAVSpace" data-testid="admin-signin-logo" \/>/);
+  assert.ok(!card.includes("<i></i>MyAVSpace"));
+  const css = read("src/app/globals.css");
+  assert.match(css, /\.adm-card \.logo \.adm-logo\{[^}]*background:url\(\/brand-logo\/watermark\.png\)/);
+  assert.equal((css.match(/\.adm-card \.logo \.adm-logo\{background-image:url\(\/brand-logo\/watermark-dark\.png\)\}/g) ?? []).length, 2);
+});
