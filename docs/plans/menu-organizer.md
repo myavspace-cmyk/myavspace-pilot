@@ -11,7 +11,8 @@ on too. With the switch off, every menu is exactly as before.
   and an arrow. There are no shortcut slots (owner, 2026-12-31: "really simple"). Tapping it pops the workstation's full
   list up from the bottom. That list includes its
   admin pages (Team & invites, Company Admin, Account Executive) where the account has them.
-- **Organize:** each user can reorder the list, hide pages and reset to the standard layout.
+- **Organize:** each user can reorder the list, hide pages and reset to the standard layout, in **Organize menu** at the
+  end of the desktop sidebar. The phone popup is navigation only (owner, 2026-12-31) and follows the saved order.
 - **Desktop sidebar:** follows the same order. Notifications, Dashboard and Messages come first, then the user's 5
   shortcuts (outlined box), the rest of their list, and Help, Plans & Billing and Settings. "Organize menu" sits at the
   end of the sidebar.

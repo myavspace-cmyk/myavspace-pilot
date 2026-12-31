@@ -94,7 +94,13 @@ test("phone: one brand-color bar with the workstation name and an arrow pops the
   assert.doesNotMatch(sheet, /fixed-shortcuts/);
   assert.match(sheet, /aria-expanded=\{sheetOpen\} aria-controls="m-sheet"/);
   assert.match(sheet, /inert=\{!sheetOpen\}/);
-  assert.match(sheet, /<MenuOrganizer ws=\{sheet\.ws\}/);
+  // Navigation only on the phone (owner, 2026-12-31): no Organize button, no editing mode, no header row.
+  assert.match(sheet, /<div className="ms-list">\{sheet\.items\.map\(link\)\}/, "every saved, visible page is a link");
+  assert.doesNotMatch(m, /MenuOrganizer|organizing|ms-organize|className="ms-h"/);
+  assert.doesNotMatch(readFileSync("src/app/menu-organizer.css", "utf8"), /\.ms-h\b/, "no leftover header space");
+  // Organizing stays available on desktop, and the phone menu still follows the saved order.
+  assert.match(readFileSync("src/app/Shell.tsx", "utf8"), /data-testid="ws-organize"><summary>Organize menu<\/summary>\s*<MenuOrganizer ws=\{phoneKey!\}/);
+  assert.match(readFileSync("src/app/Shell.tsx", "utf8"), /sheet=\{wsMenu \? \{ title: MENU_TITLE\[phoneKey!\], ws: phoneKey!, items: wsMenu\.visible\.map\(toM\)/);
   const css = readFileSync("src/app/menu-organizer.css", "utf8");
   assert.match(css, /prefers-reduced-motion: reduce/);
   // The right-side menu (z-index 45, backdrop 44 in demo.css) covers the bottom bar.
