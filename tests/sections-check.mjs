@@ -14,10 +14,12 @@ const J=await as('tech.jordan@example.com');
 const nav=await J.p.locator('nav.nav').innerText();
 chk('Freelancer menu has the demo sections',['Home','Notifications','Bulletin','Tasks','Classes','Jobs','Gigs','Profile','Settings'].every(x=>nav.includes(x)),nav.replace(/\n/g,', '));
 chk('Home shows Action required',await J.p.locator('[data-testid=home-actions]').count()===1);
-await J.p.goto(B+'/settings');await J.p.check('[data-testid=theme-dark]');await submit(J.p,J.p.locator('[data-testid=save-theme]'));
-chk('Dark theme applies',await J.p.getAttribute('html','data-app-theme')==='dark');
-await J.p.goto(B+'/settings');await J.p.check('[data-testid=theme-system]');await submit(J.p,J.p.locator('[data-testid=save-theme]'));
+await J.p.goto(B+'/settings');await J.p.check('[data-testid=theme-dark]');
+chk('Dark theme applies at once',await J.p.getAttribute('html','data-app-theme')==='dark');
+await J.p.reload();chk('Dark theme kept after reload',await J.p.getAttribute('html','data-app-theme')==='dark');
+await J.p.goto(B+'/settings');await J.p.check('[data-testid=theme-system]');
 chk('System theme clears the override',await J.p.getAttribute('html','data-app-theme')===null);
+await J.p.reload();chk('System theme kept after reload',await J.p.getAttribute('html','data-app-theme')===null);
 
 // Bulletin
 const L=await as('labor.taylor@example.com');await L.p.goto(B+'/bulletin');await L.p.click('[data-testid=new-post]');

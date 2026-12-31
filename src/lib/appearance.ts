@@ -62,3 +62,24 @@ export function appearanceViewport(value: string | undefined): Viewport {
     ] : APPEARANCE_BACKGROUNDS[theme],
   };
 }
+
+// ---- Auto-save (Settings > Appearance): picking Light, Dark or System applies it at once and keeps it on this device.
+// Same cookie the server reads (layout, install manifest): one year, whole site, SameSite=Lax. Nothing is stored on the
+// account or in the database.
+export const THEME_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+export function themeCookie(choice: string, secure = false): string {
+  return `theme=${appearanceFromCookie(choice)}; Path=/; Max-Age=${THEME_COOKIE_MAX_AGE}; SameSite=Lax${secure ? "; Secure" : ""}`;
+}
+// Applies a choice to the open page, the way the server renders it: Light or Dark set data-app-theme (and the
+// color-scheme tag) on <html>; System removes it so the page follows the device (the CSS uses prefers-color-scheme
+// when no data-app-theme is set). SystemBars watches data-app-theme and updates the status-bar colors.
+export function applyAppearance(doc: Document, choice: string): Appearance {
+  const theme = appearanceFromCookie(choice);
+  const html = doc.documentElement;
+  if (theme === "system") html.removeAttribute("data-app-theme");
+  else html.setAttribute("data-app-theme", theme);
+  const scheme = doc.head?.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+  if (scheme) scheme.content = theme === "system" ? "light dark" : theme;
+  doc.cookie = themeCookie(theme, doc.location?.protocol === "https:");
+  return theme;
+}
