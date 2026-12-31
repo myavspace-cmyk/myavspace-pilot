@@ -56,12 +56,19 @@ test("reading saved preferences ignores anything unexpected", () => {
   assert.deepEqual(p, { production: { order: ["/crew", "/find"], hidden: ["/find"] } });
 });
 
+test("MAVS Admin stays in the right-side menu, even for the Super Admin workstation", () => {
+  const bar = BARS.super_admin.map(([h, l, i]) => ({ href: h, label: l, icon: i }));
+  const list = workstationList(bar, [it("/admin"), it("/account-executive")]);
+  assert.ok(!hrefs(list).includes("/admin"));
+  assert.deepEqual(hrefs(list).slice(0, 2), ["/account-executive", "/messages"]);
+});
+
 test("every workstation has a menu title; the right-side menu keeps the standard pages", () => {
   for (const k of Object.keys(BARS)) assert.match(MENU_TITLE[k], / Menu$/, k);
   assert.equal(MENU_TITLE.freelancer, "Freelancer Menu", "the title freelancers already saw");
-  for (const h of ["/notifications", "/", "/messages", "/help", "/profile", "/plans", "/settings"]) assert.ok(isStandard(h), h);
-  assert.equal(STANDARD.length, 7);
-  for (const h of ["/admin", "/company-admin", "/team", "/account-executive", "/jobs"]) assert.ok(!isStandard(h), h + " belongs to its workstation");
+  for (const h of ["/notifications", "/", "/messages", "/help", "/profile", "/plans", "/settings", "/admin"]) assert.ok(isStandard(h), h);
+  assert.equal(STANDARD.length, 8, "MAVS Admin sits in the right-side menu (owner, 2026-12-31)");
+  for (const h of ["/company-admin", "/team", "/account-executive", "/jobs"]) assert.ok(!isStandard(h), h + " belongs to its workstation");
 });
 
 test("shell: the organizer only runs with both switches on, and keeps today's menus otherwise", () => {
@@ -69,7 +76,7 @@ test("shell: the organizer only runs with both switches on, and keeps today's me
   assert.match(s, /const orgOn = wsOn && featureOn\("menu_organizer"\) && !!phoneKey;/);
   assert.match(s, /orgOn \? await sb\.rpc\("my_menu_prefs"\) : \{ data: null \}/);
   assert.match(s, /bottom=\{wsMenu \? wsMenu\.bar\.map\(toM\) : wsBottom \?\? bottomItems\.map\(mi\)\}/);
-  assert.match(s, /rest=\{wsMenu \? shown\.filter\(\(t\) => isStandard\(t\[0\]\)\)\.map\(mi\) : sideItems/);
+  assert.match(s, /rest=\{wsMenu \? shown\.filter\(\(t\) => isStandard\(t\[0\]\) && !isPlatformSub\(t\[0\]\)\)\.map\(mi\) : sideItems/);
   assert.match(s, /\{!orgSide && platformRest\.length > 0 &&/);
   assert.match(s, /data-testid="ws-organize"/);
   // The list is built from pages already in this account's menu.
