@@ -4,11 +4,11 @@ import Flash from "@/app/Flash";
 import LucideIcon from "@/app/LucideIcon";
 import { requireUser } from "@/lib/session";
 import { EMAIL_CATEGORY, when, type EmailType } from "@/lib/email";
-import { saveEmailType, switchEmail, testEmailType } from "./actions";
+import { discardHeld, resumeHeld, saveEmailType, switchEmail, testEmailType } from "./actions";
 
 // Email: which emails MyAVSpace sends, their subject and text, on/off for optional ones, and the sending switch.
 // Provider keys are never shown or stored here; they live in Supabase Edge Function secrets.
-type O = { provider: string; worker_configured: boolean; counts: Record<string, number>; waiting: number; failed_24h: number; last_sent: string | null; types: EmailType[] };
+type O = { provider: string; worker_configured: boolean; counts: Record<string, number>; waiting: number; held_marketing?: number; mailing_address_set?: boolean; failed_24h: number; last_sent: string | null; types: EmailType[] };
 
 export default async function EmailAdmin({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -24,6 +24,18 @@ export default async function EmailAdmin({ searchParams }: { searchParams: Promi
         <Link className="btn sm" href="/admin/email/log" data-testid="email-log-link">Delivery log</Link></div>
       <Flash msg={sp.msg} err={sp.err} />
       {error || !d ? <div className="empty">Your admin role doesn&apos;t include communications.</div> : <>
+        {(d.held_marketing ?? 0) > 0 && <section className="box sec" data-testid="email-held" style={{ borderColor: "var(--amber, #b45309)" }}>
+          <p style={{ marginTop: 0 }}><LucideIcon name="triangle-alert" size={14} /> <b>{d.held_marketing} Marketing email{d.held_marketing === 1 ? " is" : "s are"} on hold</b> because
+            the mailing address was missing when {d.held_marketing === 1 ? "it was" : "they were"} due. Marketing emails must show a postal address. Service, security and work emails are not affected.</p>
+          {!d.mailing_address_set ? <p className="small">Add the mailing address in <Link href="/admin/settings">Admin → Settings</Link>, then come back here to send {d.held_marketing === 1 ? "it" : "them"}.</p> : <>
+            <p className="small">The address is set. Held emails don&apos;t go out by themselves: resume to send them now (members who unsubscribed meanwhile are still left out), or choose not to send them.</p>
+            <form className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+              <label className="f">Type {d.held_marketing} to confirm<input name="confirm" inputMode="numeric" required style={{ width: 90 }} data-testid="held-confirm" /></label>
+              <button className="btn sm pri" formAction={resumeHeld} data-testid="held-resume">Resume and send</button>
+              <button className="btn sm" formAction={discardHeld} data-testid="held-discard">Don&apos;t send them</button>
+              <span className="small mut">Needs the Communications permission and a fresh sign-in.</span>
+            </form></>}
+        </section>}
         <section className="box sec" data-testid="email-status">
           <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <b>Sending</b><span className={`chip ${on ? "green" : "amber"}`}>{on ? `On (${d.provider})` : "Off: emails wait in the queue"}</span>

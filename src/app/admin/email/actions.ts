@@ -30,3 +30,14 @@ export async function retryEmail(f: FormData) {
   const sb = await createClient(); const back = v(f, "back") || "/admin/email/log";
   done(back.startsWith("/admin/email") ? back : "/admin/email/log", (await sb.rpc("admin_email_retry", { p_id: Number(v(f, "id")) })).error, "Queued for another try.");
 }
+// Marketing emails held at send time because the mailing address was missing (migration 20261231030000).
+export async function resumeHeld(f: FormData) {
+  const sb = await createClient();
+  const { data, error } = await sb.rpc("admin_email_resume_held", { p_confirm: Number(v(f, "confirm")) || -1 });
+  done("/admin/email", error, `${data ?? 0} held Marketing email${data === 1 ? "" : "s"} resumed. They go out within a minute.`);
+}
+export async function discardHeld(f: FormData) {
+  const sb = await createClient();
+  const { data, error } = await sb.rpc("admin_email_discard_held", { p_confirm: Number(v(f, "confirm")) || -1 });
+  done("/admin/email", error, `${data ?? 0} held Marketing email${data === 1 ? "" : "s"} will not be sent.`);
+}

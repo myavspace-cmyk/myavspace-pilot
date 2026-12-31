@@ -28,3 +28,14 @@ Rollout can go in either order. The new worker falls back to the old claim if th
 Rollback is `supabase/rollback/20261231020000_marketing_design_safeguards_rollback.sql`. It restores the five saved definitions exactly. `tests/db/marketing-safeguards/run.sh` (also run in CI) checks the round trip.
 
 **Note:** with P3 applied, *every* Marketing email (designed or plain) needs the mailing address before it can be submitted. The app check from #192 already enforces this. The production mailing address is currently empty.
+
+## Send-time address hold (migration 20261231030000, needs approval)
+
+Every Marketing email (email types in the Marketing/announcement category, including sales outreach) is checked again at the moment it leaves the queue. This covers scheduled campaigns, retries, and sends approved before the address was removed.
+
+- **Missing or blank address:** the email stays queued and is marked held. It doesn't expire, and admins get a dashboard alert.
+- **Everything else** (service, security, work emails, reminders, tests to yourself) is sent as usual.
+- **Resuming:** held emails never go out by themselves. Once the address is back, an admin uses Admin → Email to **Resume and send** or **Don't send them**. Both need a fresh sign-in and the number of held emails typed to confirm.
+- **Safety on resume:** resuming re-queues the same rows with the same idempotency keys, and the claim re-checks consent, so anyone who unsubscribed in the meantime is skipped.
+- **Rollback:** `supabase/rollback/20261231030000_marketing_send_hold_rollback.sql` refuses to run while any email is held.
+- **Tests:** `tests/db/marketing-send-hold/run.sh` (also run in CI).
