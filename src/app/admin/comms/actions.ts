@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
 import { adminRedirectFor } from "@/lib/admin";
-import { decodeDesign, isDesignBody, safeLink } from "@/lib/marketing-design";
+import { contrastIssues, decodeDesign, isDesignBody, safeLink } from "@/lib/marketing-design";
 
 const v = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const lines = (s: string) => s.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
@@ -16,19 +16,29 @@ function done(here: string, err: unknown, msg: string): never {
 function designError(f: FormData): string | null {
   const body = String(f.get("body") ?? "");
   if (!isDesignBody(body)) return null;
-  if (body.length > 19000 || !decodeDesign(body)) return "The email design is invalid or too long.";
+  const design = body.length > 19000 ? null : decodeDesign(body);
+  if (!design) return "The email design is invalid or too long.";
+  const unreadable = contrastIssues(design);
+  if (unreadable.length) return unreadable[0];
   if (v(f, "category") !== "marketing" || f.getAll("channels").map(String).join(",") !== "email")
     return "Designed newsletters must use the Marketing category and email channel only.";
   if (!safeLink(v(f, "link_url")) || !v(f, "link_label")) return "Enter a valid main button link and label.";
   return null;
 }
-// A designed message can be delivered only after the compatible worker is deployed.
-async function ensureDesignReady(sb: Awaited<ReturnType<typeof createClient>>, id: string) {
-  if (process.env.MARKETING_DESIGN_READY === "true") return;
+// Before testing or sending: a designed message needs the compatible worker (MARKETING_DESIGN_READY), and any
+// marketing email needs the platform's postal address (CAN-SPAM). Tests to yourself are allowed without the address.
+async function ensureDesignReady(sb: Awaited<ReturnType<typeof createClient>>, id: string, sending = false) {
   const { data, error } = await sb.rpc("admin_comm_get", { p_id: id });
   if (error || !data) done("/admin/comms", error || new Error("Message not found"), "");
-  if (isDesignBody(String((data as { body?: string }).body ?? "")))
-    redirect("/admin/comms/" + encodeURIComponent(id) + "?" + new URLSearchParams({ err: "The marketing email worker must be deployed and enabled before testing or sending this design." }));
+  const m = data as { body?: string; category?: string; channels?: string[] };
+  const stop = (err: string): never => redirect("/admin/comms/" + encodeURIComponent(id) + "?" + new URLSearchParams({ err }));
+  if (process.env.MARKETING_DESIGN_READY !== "true" && isDesignBody(String(m.body ?? "")))
+    stop("The marketing email worker must be deployed and enabled before testing or sending this design.");
+  if (sending && m.category === "marketing" && (m.channels ?? []).includes("email")) {
+    const { data: p } = await sb.rpc("platform_public");
+    if (!String((p as { mailing_address?: string | null } | null)?.mailing_address ?? "").trim())
+      stop("Marketing emails must include a postal address. Add the mailing address in Admin → Settings first.");
+  }
 }
 const fields = (f: FormData) => {
   const emails = lines(v(f, "emails"));
@@ -54,14 +64,14 @@ export async function testMessage(f: FormData) {
 }
 export async function submitMessage(f: FormData) {
   const sb = await createClient(); const id = v(f, "id");
-  await ensureDesignReady(sb, id);
+  await ensureDesignReady(sb, id, true);
   const { data, error } = await sb.rpc("admin_comm_submit", { p_id: id, p_confirm: Number(v(f, "confirm")) || -1 });
   done(`/admin/comms/${id}`, error, data === "pending_approval" ? "Sent for approval. A different MAVS Admin has to approve it before it goes out."
     : data === "scheduled" ? "Scheduled. It goes out within 15 minutes of the send time." : "Sent.");
 }
 export async function reviewMessage(f: FormData) {
   const sb = await createClient(); const id = v(f, "id"); const ok = v(f, "approve") === "1";
-  if (ok) await ensureDesignReady(sb, id);
+  if (ok) await ensureDesignReady(sb, id, true);
   const { data, error } = await sb.rpc("admin_comm_review", { p_id: id, p_approve: ok, p_note: v(f, "note") });
   done(`/admin/comms/${id}`, error, !ok ? "Sent back to draft." : data === "scheduled" ? "Approved. It goes out at the scheduled time." : "Approved and sent.");
 }

@@ -7,7 +7,8 @@ import { CAT, day } from "@/lib/memberships";
 import { CATEGORY, CHANNEL, STATUS, audienceText, type Audience, type Stats } from "@/lib/comms";
 import { cancelMessage, copyMessage, reviewMessage, saveMessage, submitMessage, testMessage } from "../actions";
 import MarketingDesignEditor from "../MarketingDesignEditor";
-import { decodeDesign, isDesignBody, renderMarketing } from "@/lib/marketing-design";
+import { decodeDesign, isDesignBody, previewUnsubscribe, renderMarketing } from "@/lib/marketing-design";
+import { previewContext } from "@/lib/marketing-preview";
 
 type Msg = { id: string; name: string; category: string; subject: string; body: string | null; link_url: string | null; link_label: string | null; channels: string[];
   audience: Audience; template_id: string | null; status: string; scheduled_at: string | null; confirmed_count: number | null; test_sent_at: string | null;
@@ -33,6 +34,7 @@ export default async function CommEdit({ params, searchParams }: { params: Promi
   const src = m ?? (tpl ? { ...tpl, audience: {} as Audience, template_id: tpl.id, name: "", scheduled_at: null } : null);
   const aud: Audience = m?.audience ?? {};
   const designed = isDesignBody(src?.body ?? "");
+  const ctx = await previewContext(s.supabase);
   const draft = !m || m.status === "draft";
   const { data: pv } = m ? await s.supabase.rpc("admin_comm_preview", { p_audience: m.audience, p_category: m.category, p_channels: m.channels }) : { data: null };
   const p = pv as Preview | null;
@@ -63,7 +65,7 @@ export default async function CommEdit({ params, searchParams }: { params: Promi
             {designed ? <input type="hidden" name="category" value="marketing" /> : <label className="f">Type<select name="category" defaultValue={src?.category ?? "marketing"}>{Object.entries(CATEGORY).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select>
               <span className="small mut">{CATEGORY.service[0]}: {CATEGORY.service[1]} {CATEGORY.marketing[0]}: {CATEGORY.marketing[1]}</span></label>}
             <label className="f">Internal name (optional)<input name="name" maxLength={80} defaultValue={m?.name ?? ""} /></label>
-            {designed ? <MarketingDesignEditor body={src?.body} subject={src?.subject} link={src?.link_url} button={src?.link_label} /> : <><label className="f full">Subject (shows in the bell)<input name="subject" required maxLength={160} defaultValue={src?.subject ?? ""} data-testid="comm-subject" /></label>
+            {designed ? <MarketingDesignEditor body={src?.body} subject={src?.subject} link={src?.link_url} button={src?.link_label} ctx={ctx} /> : <><label className="f full">Subject (shows in the bell)<input name="subject" required maxLength={160} defaultValue={src?.subject ?? ""} data-testid="comm-subject" /></label>
             <label className="f full">Message<textarea name="body" rows={7} defaultValue={src?.body ?? ""} />
               <span className="small mut">{"{{first_name}}"} becomes each person&apos;s first name. Formatting: **bold**, *italic*, - bullets, [link](https://…).</span></label>
             <label className="f">Button link (optional, https://… or /page)<input name="link_url" defaultValue={src?.link_url ?? ""} /></label>
@@ -86,7 +88,7 @@ export default async function CommEdit({ params, searchParams }: { params: Promi
 
         {m && <>
           <section className="box sec"><h2 style={{ marginTop: 0 }}>Preview</h2>
-            {decodeDesign(m.body ?? "") ? <iframe title="Saved marketing email preview" sandbox="" srcDoc={renderMarketing(decodeDesign(m.body ?? "")!, { appUrl: "https://myavspace.app", name: "MyAVSpace", subject: m.subject, button: m.link_label || "Open MyAVSpace", link: m.link_url || "/", first: (s.profile?.full_name || "Alex").split(" ")[0], unsubscribe: "/unsubscribe" }).html} style={{ width: "100%", height: 580, border: "1px solid #ddd", background: "white" }} /> : <div className="content-preview"><p className="small mut" style={{ marginTop: 0 }}>{CATEGORY[m.category][0]} message</p><h3 style={{ marginTop: 0 }}>{m.subject}</h3>
+            {decodeDesign(m.body ?? "") ? <iframe title="Saved marketing email preview" sandbox="" srcDoc={renderMarketing(decodeDesign(m.body ?? "")!, { appUrl: ctx.appUrl, name: ctx.name, subject: m.subject, button: m.link_label || "Open MyAVSpace", link: m.link_url || "/messages", first: (s.profile?.full_name || "there").split(" ")[0], unsubscribe: previewUnsubscribe(ctx.appUrl), address: ctx.address, support: ctx.support }).html} style={{ width: "100%", height: 580, border: "1px solid #ddd", background: "white" }} /> : <div className="content-preview"><p className="small mut" style={{ marginTop: 0 }}>{CATEGORY[m.category][0]} message</p><h3 style={{ marginTop: 0 }}>{m.subject}</h3>
               <Markdown text={(m.body ?? "").split("{{first_name}}").join((s.profile?.full_name ?? "there").split(" ")[0])} />
               {m.link_url && <span className="btn sm pri">{m.link_label || "Open"}</span>}</div>}
           </section>

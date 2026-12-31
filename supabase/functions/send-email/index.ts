@@ -4,7 +4,7 @@
 //   RESEND_API_KEY, EMAIL_FROM, EMAIL_WORKER_SECRET, APP_URL (optional EMAIL_REPLY_TO).
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { decodeDesign, isDesignBody, renderMarketing } from "../_shared/marketing-design.ts";
+import { renderDesignedJob } from "../_shared/marketing-design.ts";
 
 type Job = {
   id: number; key: string; to: string; type: string; category: string; subject: string; body: string; button: string; link: string;
@@ -46,16 +46,9 @@ function md(text: string) {
 const plain = (text: string) => text.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, t, u) => `${t} (${abs(u)})`);
 
 function render(j: Job) {
-  if (j.type === "announcement" && isDesignBody(j.body)) {
-    const design = decodeDesign(j.body);
-    if (!design) throw new Error("Invalid marketing email design");
-    const first = j.body.split("\n").slice(2).join("\n");
-    const unsub = j.unsub_token && j.unsub_cat ? APP_URL + "/unsubscribe?t=" + j.unsub_token + "&c=" + j.unsub_cat : null;
-    const result = renderMarketing(design, { appUrl: APP_URL, subject: j.subject, button: j.button, link: j.link,
-      name: j.settings.platform_name || "MyAVSpace", first, unsubscribe: unsub,
-      address: j.settings.mailing_address, support: j.settings.support_email });
-    return { ...result, unsub };
-  }
+  // Designed marketing emails (shared with the admin preview, so both render the same way).
+  const designed = renderDesignedJob(j, APP_URL);
+  if (designed) return designed;
   const name = j.settings.platform_name || "MyAVSpace";
   const link = abs(j.link);
   const unsub = j.unsub_token && j.unsub_cat ? `${APP_URL}/unsubscribe?t=${j.unsub_token}&c=${j.unsub_cat}` : null;

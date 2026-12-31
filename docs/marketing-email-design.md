@@ -9,3 +9,10 @@ The Communications designer saves reusable email-only marketing templates using 
 3. In Admin → Communications → Marketing template designer, save a design. Select Use it, save a campaign draft and send yourself a test through the existing workflow. Check the delivered message and unsubscribe link before sending to an audience.
 
 The design is stored in the existing message body with a versioned, encoded format. Only email is supported for designed templates. The worker escapes text and validates URLs and colors. Marketing consent, unsubscribe handling, recipient confirmation and second-admin approvals remain in the existing communications workflow. No database migration is included.
+
+## Checks before sending (review follow-up)
+
+- **Postal address.** Marketing emails must include a postal address. Submitting or approving a Marketing email is refused until **Admin → Settings → Mailing address** is filled in. Tests to yourself are still allowed.
+- **Readable colours.** A design is refused if white text on the accent or header colour, or the text colour on white, is below 4.5:1 contrast. The editor shows the problem as you edit.
+- **Preview.** It uses the real site address and the platform name, mailing address and support email, so it matches the delivered email. Only the sample name and the unsubscribe token differ.
+- **Shared rendering.** The worker and the previews render through `renderDesignedJob` / `renderMarketing` in `supabase/functions/_shared/marketing-design.ts`.

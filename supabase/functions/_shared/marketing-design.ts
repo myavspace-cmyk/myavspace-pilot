@@ -100,3 +100,41 @@ export function renderMarketing(raw: MarketingDesign, o: RenderOptions): { html:
     (o.button || "Open MyAVSpace") + ": " + primary, fill(d.footer), "You are receiving this because you opted in to news and offers.", "Email preferences: " + base + "/settings#messages", unsub ? "Unsubscribe: " + unsub : "", o.address || ""].filter(Boolean).join("\n\n");
   return { html, text };
 }
+
+// ---- Contrast (WCAG 2.x). Every colour pair the layout uses must stay readable: 4.5:1 for normal-size text. ----
+const lum = (hex: string) => {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+export const contrastRatio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+export const MIN_CONTRAST = 4.5;
+/** Readability problems in a design's colours (empty = fine). Same pairs the renderer uses. */
+export function contrastIssues(raw: MarketingDesign): string[] {
+  const d = normalizeDesign(raw);
+  const out: string[] = [];
+  if (contrastRatio(d.accent, "#ffffff") < MIN_CONTRAST) out.push("White button and headline text is hard to read on the accent colour. Choose a darker accent.");
+  if (contrastRatio(d.header, "#ffffff") < MIN_CONTRAST) out.push("White text is hard to read on the header colour. Choose a darker header.");
+  if (contrastRatio(d.text, "#ffffff") < MIN_CONTRAST) out.push("The text colour is hard to read on the white sections. Choose a darker text colour.");
+  return out;
+}
+
+// ---- One place that turns a queued email into a designed message, for the worker and for previews. ----
+export type DesignedJob = { type: string; subject: string; body: string; button: string; link: string; unsub_token: string | null; unsub_cat: string | null;
+  settings: Record<string, string> };
+export const unsubscribeUrl = (appUrl: string, token: string | null, cat: string | null) =>
+  token && cat ? appUrl.replace(/\/+$/, "") + "/unsubscribe?t=" + token + "&c=" + cat : null;
+/** null = not a designed marketing email (the worker uses its normal layout). Throws if the design can't be read. */
+export function renderDesignedJob(j: DesignedJob, appUrl: string): { html: string; text: string; unsub: string | null } | null {
+  if (j.type !== "announcement" || !isDesignBody(j.body)) return null;
+  const design = decodeDesign(j.body);
+  if (!design) throw new Error("Invalid marketing email design");
+  // The queue replaced the trailing {{first_name}} line with the recipient's first name.
+  const first = j.body.split("\n").slice(2).join("\n");
+  const unsub = unsubscribeUrl(appUrl, j.unsub_token, j.unsub_cat);
+  const result = renderMarketing(design, { appUrl, subject: j.subject, button: j.button, link: j.link,
+    name: j.settings.platform_name || "MyAVSpace", first, unsubscribe: unsub,
+    address: j.settings.mailing_address, support: j.settings.support_email });
+  return { ...result, unsub };
+}
+/** Sample unsubscribe address for previews, shaped exactly like the delivered one (placeholder token). */
+export const previewUnsubscribe = (appUrl: string) => unsubscribeUrl(appUrl, "preview", "announcements")!;
