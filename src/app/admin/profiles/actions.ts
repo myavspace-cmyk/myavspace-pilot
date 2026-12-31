@@ -42,3 +42,25 @@ export async function hideReview(f: FormData) {
   const { error } = await sb.rpc("admin_review_hide", { p_id: v(f, "id"), p_hide: v(f, "hide") === "1", p_reason: v(f, "reason") });
   done(v(f, "back") || "/admin/profiles", error, v(f, "hide") === "1" ? "Review hidden." : "Review restored.");
 }
+
+
+// Create a draft using the existing communications approval and delivery workflow.
+export async function emailTechnician(f: FormData) {
+  const sb = await createClient();
+  const id = v(f, "id");
+  const email = v(f, "email").toLowerCase();
+  const fail = (message: string): never => redirect("/admin/profiles?" + new URLSearchParams({ err: message }));
+  if (!id || !email || email.length > 254) fail("Technician email unavailable.");
+  const { data: profiles, error: lookupError } = await sb.rpc("admin_profiles", { p_q: email, p_filter: "" });
+  if (lookupError) fail("Could not verify the technician.");
+  const technician = (Array.isArray(profiles) ? profiles : []).find(
+    (p: { id: string; email: string }) => p.id === id && p.email?.toLowerCase() === email
+  );
+  if (!technician) fail("Technician not found. Refresh and try again.");
+  const { data: draftId, error } = await sb.rpc("admin_comm_save", { p_id: null, p: {
+    subject: "Message to technician", category: "service", body: "", channels: ["email"],
+    audience: { emails: [email] },
+  } });
+  if (error || !draftId) fail("Could not create the email draft. Check communications access.");
+  redirect(`/admin/comms/${draftId}`);
+}
