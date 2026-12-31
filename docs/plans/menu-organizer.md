@@ -6,20 +6,19 @@ on too. With the switch off, every menu is exactly as before.
 ## What changes
 - **Right-side menu (phone drawer):** only the standard items everyone has: Notifications, Dashboard, Messages,
   Help & support, Plans & Billing and Settings. Profile and Sign out stay at the bottom, and subaccounts stay too.
-- **Bottom bar:** the workstation title comes back (for example "Freelancer Menu", "Production Menu"), with an arrow,
-  on top of the 5 shortcut slots.
-- **Slide-up menu:** tapping the title slides the workstation's full list up from the bottom. That list includes its
+- **Bottom bar:** one bar in the brand color with the workstation name (for example "FREELANCER MENU", "PRODUCTION MENU")
+  and an arrow. There are no shortcut slots (owner, 2026-12-31: "really simple"). Tapping it pops the workstation's full
+  list up from the bottom. That list includes its
   admin pages (Team & invites, Company Admin, MAVS Admin, Account Executive) where the account has them.
-- **Organize:** each user can reorder the list, hide pages and reset to the standard layout. The first 5 visible pages
-  are their bottom bar.
+- **Organize:** each user can reorder the list, hide pages and reset to the standard layout.
 - **Desktop sidebar:** follows the same order. Notifications, Dashboard and Messages come first, then the user's 5
   shortcuts (outlined box), the rest of their list, and Help, Plans & Billing and Settings. "Organize menu" sits at the
   end of the sidebar.
 - **Saved per user and per workstation,** so the order follows them across devices.
 
 ## Defaults
-- **No change until the user organizes.** Without saved preferences, the bar is exactly today's workstation bar,
-  including a Super Admin's custom bottom menu, and the list continues with the workstation's other pages.
+- **Default order until the user organizes.** Without saved preferences, the list starts with the workstation's usual
+  5 shortcuts (including a Super Admin's custom bottom menu), then its other pages.
 - **New pages are never lost.** A page added later keeps its default place after the user's saved ones.
 
 ## Safety

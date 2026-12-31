@@ -1,16 +1,9 @@
-/* Menu organizer (switch: menu_organizer). Phone: the workstation title tab sits on the 5 shortcuts and slides the full
-   workstation menu up from the bottom. Desktop: "Organize menu" at the end of the sidebar. Uses the app's own tokens. */
-.tm-tab, .ms-bg, .msheet { display: none; }
+/* Menu organizer (switch: menu_organizer). Phone: one brand-color bar at the bottom (.tm-bar in demo.css) with the
+   workstation name and an arrow; it slides the full workstation menu up. Desktop: "Organize menu" at the end of the
+   sidebar. Uses the app's own tokens. */
+.ms-bg, .msheet { display: none; }
 @media (max-width: 760px) {
   .app .tmenu.msheet-on { display: flex; flex-direction: column; z-index: 45; background: transparent; }
-  .app .msheet-on .tm-row { background: var(--card); }
-  .app .msheet-on .tm-tab {
-    display: inline-flex; align-items: center; gap: 6px; align-self: center; margin-bottom: -1px; position: relative; z-index: 1;
-    padding: 5px 16px; border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0 !important;
-    background: var(--card); color: var(--ink); font: 600 12px Inter, sans-serif; cursor: pointer;
-  }
-  .app .msheet-on .tm-tab svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .app .msheet-on .tm-tab:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   .app .msheet-on .ms-bg { display: block; position: fixed; inset: 0; border: 0; padding: 0; background: rgba(10, 6, 18, .35); z-index: -1; }
   .app .msheet-on .msheet {
     display: block; background: var(--card); border-top: 1px solid var(--line); border-radius: 18px 18px 0 0;
@@ -23,7 +16,7 @@
   .mnav .ms-list a.on { background: var(--pribg); color: var(--prit); }
   .mnav .ms-list a svg { width: 22px; height: 22px; stroke: var(--mut); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
   .ms-empty { padding: 8px 10px; color: var(--mut); font-size: 13px; }
-  body.has-msheet main { padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px)); }
+  body.has-msheet main { padding-bottom: calc(var(--bottom-height, 52px) + 24px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) { .app .msheet-on .msheet, .app .msheet-on .msheet.open { transition: none; } }
 
