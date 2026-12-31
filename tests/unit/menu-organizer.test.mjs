@@ -89,6 +89,10 @@ test("phone: one brand-color bar with the workstation name and an arrow pops the
   assert.match(sheet, /<MenuOrganizer ws=\{sheet\.ws\}/);
   const css = readFileSync("src/app/menu-organizer.css", "utf8");
   assert.match(css, /prefers-reduced-motion: reduce/);
+  // The right-side menu (z-index 45, backdrop 44 in demo.css) covers the bottom bar.
+  const z = Number(css.match(/\.app \.tmenu\.msheet-on \{[^}]*z-index: (\d+)/)[1]);
+  const demo = readFileSync("src/app/demo.css", "utf8");
+  assert.ok(z < Number(demo.match(/\.dr-bg\{[^}]*z-index:(\d+)/)[1]) && z < Number(demo.match(/\.drawer\{[^}]*z-index:(\d+)/)[1]), "bar sits under the right-side menu");
   const org = readFileSync("src/app/MenuOrganizer.tsx", "utf8");
   for (const id of ["mo-up", "mo-down", "mo-hide", "mo-reset", "mo-done"]) assert.ok(org.includes(`data-testid="${id}"`), id);
   const act = readFileSync("src/app/menu-actions.ts", "utf8");

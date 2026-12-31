@@ -3,7 +3,8 @@
    sidebar. Uses the app's own tokens. */
 .ms-bg, .msheet { display: none; }
 @media (max-width: 760px) {
-  .app .tmenu.msheet-on { display: flex; flex-direction: column; z-index: 45; background: transparent; }
+  /* Same layer as the standard bar (40): under the right-side menu and its backdrop (44-45), above the page. */
+  .app .tmenu.msheet-on { display: flex; flex-direction: column; z-index: 40; background: transparent; }
   .app .msheet-on .ms-bg { display: block; position: fixed; inset: 0; border: 0; padding: 0; background: rgba(10, 6, 18, .35); z-index: -1; }
   .app .msheet-on .msheet {
     display: block; background: var(--card); border-top: 1px solid var(--line); border-radius: 18px 18px 0 0;
