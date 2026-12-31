@@ -74,7 +74,8 @@ test("every workstation has a menu title; the right-side menu keeps the standard
 test("shell: the organizer only runs with both switches on, and keeps today's menus otherwise", () => {
   const s = readFileSync("src/app/Shell.tsx", "utf8");
   assert.match(s, /const orgOn = wsOn && featureOn\("menu_organizer"\) && !!phoneKey;/);
-  assert.match(s, /orgOn \? await sb\.rpc\("my_menu_prefs"\) : \{ data: null \}/);
+  assert.match(s, /const prefData = orgOn \? ud\?\.menuPrefs \?\? null : null;/);
+  assert.match(readFileSync("src/lib/shell-data.ts", "utf8"), /featureOn\("workstations"\) && featureOn\("menu_organizer"\) \? sb\.rpc\("my_menu_prefs"\) : none,/);
   assert.match(s, /bottom=\{wsMenu \? wsMenu\.bar\.map\(toM\) : wsBottom \?\? bottomItems\.map\(mi\)\}/);
   assert.match(s, /rest=\{wsMenu \? shown\.filter\(\(t\) => isStandard\(t\[0\]\) && !isPlatformSub\(t\[0\]\)\)\.map\(mi\) : sideItems/);
   assert.match(s, /\{!orgSide && platformRest\.length > 0 &&/);

@@ -84,5 +84,8 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|brand/).*)"],  // /brand: public logo files (landing page)
+  // Skipped: static files, and public images/icons that are the same for everyone and already skip the sign-in redirect
+  // (/brand, /brand-logo, /app-icons, /api/platform-logo, /api/company-signin-logo, /sw.js). They used to cost a
+  // sign-in check and an account-state check each. Every page, API route and the personal favicon still run it.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|brand/|brand-logo/|app-icons/|api/platform-logo|api/company-signin-logo/|sw\\.js).*)"],
 };

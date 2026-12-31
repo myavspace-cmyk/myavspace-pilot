@@ -10,7 +10,9 @@ const headers = {
   "Cross-Origin-Resource-Policy": "same-origin",
 };
 // Public brand logos (header, faded logos, favicon): the same for everyone, so they can be cached and embedded (emails).
-const publicHeaders = { ...headers, "Cache-Control": "public, max-age=31536000, immutable", "Vary": "Accept-Encoding", "Cross-Origin-Resource-Policy": "cross-origin" };
+// Public logos are addressed by version (?v=), so they never change in place: cache them at the edge too (s-maxage).
+// Menu and admin logos keep "private, no-store".
+const publicHeaders = { ...headers, "Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable", "Vary": "Accept-Encoding", "Cross-Origin-Resource-Policy": "cross-origin" };
 export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
   const version = params.get("v") ?? "", kind = params.get("kind");

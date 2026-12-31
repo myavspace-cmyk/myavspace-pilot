@@ -2,7 +2,12 @@ import { ImageResponse } from "next/og";
 import { createClient } from "@/lib/supabase/server";
 import { byteaToBytes, encodePng, validPixels } from "@/lib/logo-check";
 export const dynamic = "force-dynamic";
-export async function GET(_req: Request, { params }: { params: Promise<{ size: string }> }) {
+// The install manifest links these as /app-icons/192?v=<version>: a versioned icon never changes in place, so it is cached
+// for a year (browser and Vercel's edge). Without a version, five minutes. The icon is the same for everyone. Before,
+// every request redrew it from the database (no-store).
+const cacheFor = (req: Request) => /^[1-9][0-9]{0,14}$/.test(new URL(req.url).searchParams.get("v") ?? "")
+  ? "public, max-age=31536000, s-maxage=31536000, immutable" : "public, max-age=300, s-maxage=300";
+export async function GET(req: Request, { params }: { params: Promise<{ size: string }> }) {
   const { size: raw } = await params;
   if (raw !== "192" && raw !== "512") return new Response(null, { status: 404 });
   const size = Number(raw);
@@ -18,7 +23,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ size: s
           <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "#ffffff" }}>
             {/* eslint-disable-next-line @next/next/no-img-element -- decoded platform icon */}
             <img src={src} width={size} height={size} style={{ objectFit: "contain" }} />
-          </div>, { width: size, height: size, headers: { "Cache-Control": "no-store" } },
+          </div>, { width: size, height: size, headers: { "Cache-Control": cacheFor(req) } },
         );
       }
     }
@@ -32,6 +37,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ size: s
           <path d="M459 99 505 99 550 209 590 99 639 99 550 309Z" />
         </g>
       </svg>
-    </div>, { width: size, height: size },
+    </div>, { width: size, height: size, headers: { "Cache-Control": "public, max-age=300, s-maxage=300" } },
   );
 }

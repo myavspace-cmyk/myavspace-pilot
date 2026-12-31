@@ -1,0 +1,7 @@
+/* Page loading screen (src/app/loading.tsx): a brand-color progress line at the top and a small spinner. */
+.page-loading { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--mut, #6b6575); font: 500 14px Inter, sans-serif; }
+.pl-bar { position: fixed; top: 0; left: 0; height: 3px; width: 40%; background: var(--pri, var(--brand)); animation: pl-slide 1.1s ease-in-out infinite; z-index: 60; }
+.pl-spin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--pri, var(--brand)) 22%, transparent); border-top-color: var(--pri, var(--brand)); animation: pl-turn .8s linear infinite; }
+@keyframes pl-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+@keyframes pl-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pl-bar, .pl-spin { animation: none; } .pl-bar { width: 100%; opacity: .6; } }

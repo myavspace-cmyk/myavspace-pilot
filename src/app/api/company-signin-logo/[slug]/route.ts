@@ -24,5 +24,5 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string }>
   const png = encodePng(px);
   if (!decodePng(png).ok) return none();
   // Short cache: turning the link off takes effect within a few minutes.
-  return new Response(png as unknown as BodyInit, { headers: { ...BASE, "Content-Type": "image/png", "Cache-Control": "public, max-age=300", "Content-Length": String(png.length) } });
+  return new Response(png as unknown as BodyInit, { headers: { ...BASE, "Content-Type": "image/png", "Cache-Control": "public, max-age=300, s-maxage=300, stale-while-revalidate=3600", "Content-Length": String(png.length) } });
 }

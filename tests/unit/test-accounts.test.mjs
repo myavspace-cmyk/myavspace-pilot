@@ -56,7 +56,7 @@ test("switching leaves the admin session first; app pieces stay off without the 
   assert.equal((actions.match(/if \(!featureOn\("test_accounts"\)\) redirect\("\/"\);/g) ?? []).length, 2);
   assert.match(page, /if \(!featureOn\("test_accounts"\)\) notFound\(\);/);
   assert.match(nav, /href: "\/admin\/test-accounts", icon: "users", ok: \(p, s\) => \(s \|\| p\.includes\("support"\)\) && featureOn\("test_accounts"\)/);
-  assert.match(shell, /user && featureOn\("test_accounts"\) \? await sb\.rpc\("my_test_account"\)/);
+  assert.match(readFileSync("src/lib/shell-data.ts", "utf8"), /featureOn\("test_accounts"\) \? sb\.rpc\("my_test_account"\) : none,/);
   assert.match(shell, /data-testid="test-account-banner"/);
 });
 

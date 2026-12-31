@@ -81,7 +81,10 @@ test("brand CSS: scoped to the company shell, light + dark, only hex values", ()
 // Logo files: see company-branding.media.test.mjs (full validation, shared with the database's org_logo_check).
 test("shell wiring: off = today's header; watermark only on Home; per request, nothing stored in the browser", () => {
   const sh = readFileSync("src/app/Shell.tsx", "utf8"), br = readFileSync("src/app/Brand.tsx", "utf8");
-  assert.match(sh, /featureOn\("company_branding"\) \? await loadBrand\(sb, memberships, inAdmin\) : resolveBrand/);
+  // Loaded together with the shell's other reads; on admin pages only after the admin check (same inAdmin rule).
+  assert.match(sh, /featureOn\("company_branding"\) \? \(active\.startsWith\("\/admin"\) && userData\s*\? userData\.then\(\(d\) => loadBrand\(sb, memberships, /);
+  assert.match(sh, /: loadBrand\(sb, memberships, false\)\) : null,/);
+  assert.match(sh, /const brand: Brand = brandLoaded \?\? resolveBrand\(memberships, inAdmin, null\);/);
   assert.match(sh, /<BrandLogo brand=\{brand\} where="side" showPlatformLogo=\{showPlatformLogo\}/);
   assert.match(sh, /const platformAdmin = adm\?\.role === "super_admin" && adm\.state === "ok"/);
   assert.match(sh, /\(inAdmin && platformAdmin\)/);

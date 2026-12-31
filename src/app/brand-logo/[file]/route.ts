@@ -16,6 +16,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ file: st
     const v = !error && data && typeof data === "object" ? Number((data as Record<string, unknown>)[kind]) : 0;
     if (Number.isSafeInteger(v) && v > 0) target = `/api/platform-logo?kind=${kind}&v=${v}`;
   } catch { /* built-in image */ }
-  // Short cache: a new upload shows up within a few minutes everywhere.
-  return new Response(null, { status: 307, headers: { Location: new URL(target, req.url).toString(), "Cache-Control": "public, max-age=300" } });
+  // Short cache, now also at Vercel's edge (s-maxage), so most requests never reach this function: a new upload still
+  // shows up within a few minutes everywhere. The answer is the same for everyone (public logos only).
+  return new Response(null, { status: 307, headers: { Location: new URL(target, req.url).toString(), "Cache-Control": "public, max-age=300, s-maxage=300, stale-while-revalidate=3600" } });
 }

@@ -11,7 +11,7 @@ const back = (q: string) => redirect(`/team/access?${q}`);
 // then enforced again by the database function (admin of that company, never oneself, reason required, members only).
 export async function changeAccess(f: FormData) {
   if (!featureOn("access_admin")) redirect("/team");
-  const s = await requireUser();
+  const s = await requireUser({ shell: false });
   const c = { kind: String(f.get("kind") ?? ""), org: String(f.get("org") ?? ""), user: String(f.get("user") ?? ""),
     on: f.get("on") === "1", reason: String(f.get("reason") ?? "") };
   const adminOrgs = s.memberships.filter((m) => m.role === "admin").map((m) => ({ org_id: m.org_id, kind: m.orgs?.kind ?? "" }));

@@ -16,7 +16,9 @@ try { react = { React: await import("react"), server: await import("react-dom/se
 const needsReact = { skip: react ? false : "react is not installed here (runs in CI after npm ci)" };
 
 test("count is the signed-in person's own unread notifications, on the server and in the refresh endpoint", () => {
-  assert.match(shell, /user \? await sb\.from\("notifications"\)\.select\("id", \{ count: "exact", head: true \}\)\.eq\("user_id", user\.id\)\.is\("read_at", null\)/);
+  // The shell's per-user reads live in src/lib/shell-data.ts (run once per request, only for a signed-in user).
+  assert.match(readFileSync("src/lib/shell-data.ts", "utf8"), /sb\.from\("notifications"\)\.select\("id", \{ count: "exact", head: true \}\)\.eq\("user_id", userId\)\.is\("read_at", null\)/);
+  assert.match(shell, /const userData = user \? userShellData\(sb, user\.id\) : null;/);
   assert.match(route, /if \(!user\) return NextResponse\.json\(\{ count: null \}, \{ status: 401/);
   assert.match(route, /\.eq\("user_id", user\.id\)\.is\("read_at", null\)/);
   assert.match(route, /"Cache-Control": "no-store"/);
