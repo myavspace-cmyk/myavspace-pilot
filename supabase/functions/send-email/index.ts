@@ -5,6 +5,7 @@
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { renderDesignedJob } from "../_shared/marketing-design.ts";
+import { claimer } from "../_shared/email-claim.ts";
 
 type Job = {
   id: number; key: string; to: string; type: string; category: string; subject: string; body: string; button: string; link: string;
@@ -115,8 +116,9 @@ Deno.serve(async (req) => {
   const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
   const started = Date.now();
   let sent = 0, failed = 0;
+  const claim = claimer((fn, args) => db.rpc(fn, args), 10);
   while (Date.now() - started < BUDGET_MS) {
-    const { data, error } = await db.rpc("email_claim", { p_limit: 10 });
+    const { data, error } = await claim();
     if (error) return Response.json({ error: error.message, sent, failed }, { status: 500 });
     const jobs = (data ?? []) as Job[];
     if (!jobs.length) break;
