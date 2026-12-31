@@ -10,16 +10,16 @@ import AdminIdle from "./AdminIdle";
 import AdminNav from "./admin/AdminNav";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import type { Membership } from "@/lib/session";
+import { sessionUser, type Membership } from "@/lib/session";
+import { userShellData } from "@/lib/shell-data";
+import type { createClient } from "@/lib/supabase/server";
 import Bell from "@/app/Bell";
 import MobileMenu from "@/app/MobileMenu";
 import { accountBar, barKey, phoneBarKey, customizePhoneBar, FIXED_TOP, sidebarLayout } from "@/lib/workstation-menu";
 import { isStandard, itemKey, MENU_TITLE, organize, parsePrefs, workstationList, type OItem } from "@/lib/menu-organizer";
 import MenuOrganizer from "./MenuOrganizer";
 import "./menu-organizer.css";
-import { createClient } from "@/lib/supabase/server";
 import SiteBanner from "./SiteBanner";
-import { isEmailVerified } from "@/lib/email-verification";
 import { BrandLogo } from "./Brand";
 import "./platform-logo.css";
 import HeaderLogo from "./HeaderLogo";
@@ -48,24 +48,27 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   const isAdmin = memberships.some((m) => m.role === "admin");
   const org = memberships[0]?.orgs;
   // Job title from the profile; if blank, the role in the active workspace.
-  const sb = await createClient();
-  const { data: { user } } = await sb.auth.getUser();
-  // Company Admin panel (switch company_admin): admins of companies on a paid plan (checked in the database).
-  const companyAdmin = isAdmin && featureOn("company_admin") && user ? await sb.rpc("company_admin_orgs").then((r) => Array.isArray(r.data) && r.data.length > 0, () => false) : false;
-  const [{ data: me }, { data: pref }, { data: adminRows }, { data: offData }, { data: notices }, { data: aeAccess }] = user ? await Promise.all([
-    sb.from("profiles").select("role_title, avatar_path, avatar_pos").eq("id", user.id).maybeSingle(),
-    sb.from("user_positions").select("av_positions(acronym, title)").eq("user_id", user.id).eq("is_preferred", true).is("removed_at", null).maybeSingle(),
-    sb.rpc("my_admin"),
-    sb.rpc("my_features_off"),
-    sb.rpc("content_live", { p_kinds: ["banner", "announcement"] }),
-    // Account Executive access ships disabled (MAVS_FEATURES: account_executives) until its migration is applied;
-    // while off, no page asks the database for it.
-    featureOn("account_executives") ? sb.rpc("ae_access") : Promise.resolve({ data: false }),
-  ]) : [{ data: null }, { data: null }, { data: null }, { data: null }, { data: null }, { data: false }];
-  // Unverified accounts (email code not entered yet) have basic use only; say so on every page.
-  const unverified = user ? !(await isEmailVerified(sb)) : false;
-  // Test accounts (switch: test_accounts): a clear banner while an admin is inside a sample account.
-  const { data: testAs } = user && featureOn("test_accounts") ? await sb.rpc("my_test_account") : { data: null };
+  // One shared sign-in lookup per request (src/lib/session.ts), and the shell's per-user reads started early and run
+  // together (src/lib/shell-data.ts). The company-specific checks below run together in one step as well.
+  const { supabase: sb, user } = await sessionUser();
+  const prodOrg = memberships.find((m) => m.orgs.kind === "production")?.org_id;
+  const userData = user ? userShellData(sb, user.id) : null;
+  const [ud, companyAdmin, seesGearRes, techRes, brandLoaded, uiLoaded] = await Promise.all([
+    userData,
+    // Company Admin panel (switch company_admin): admins of companies on a paid plan (checked in the database).
+    isAdmin && featureOn("company_admin") && user ? sb.rpc("company_admin_orgs").then((r) => Array.isArray(r.data) && r.data.length > 0, () => false) : false,
+    // Warehouse shows for production office staff (not in-house technicians).
+    user && prodOrg ? sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false },
+    // In-house technicians (on their company's own staff roster) see only their own work: office-only items are hidden.
+    user && org && isFreelancer ? sb.rpc("is_inhouse_tech", { p_org: memberships[0].org_id }) : { data: false },
+    // Company branding: on admin pages it depends on the admin check, so only there does it wait for it.
+    featureOn("company_branding") ? (active.startsWith("/admin") && userData
+      ? userData.then((d) => loadBrand(sb, memberships, !!((d.adminRows as unknown[] | null) ?? [])[0]))
+      : loadBrand(sb, memberships, false)) : null,
+    user ? loadUiSettings() : null,
+  ]);
+  const { me, pref, adminRows, offData, notices, aeAccess, unverified, testAs } = ud ?? {
+    me: null, pref: null, adminRows: null, offData: null, notices: null, aeAccess: false, unverified: false, testAs: null };
   // Features switched off for this member (MAVS Admin > Feature Management) drop out of the menu.
   const off = new Set((offData as string[] | null) ?? []);
   const FEATURE_OF: Record<string, string> = { "/gigs": "gigs", "/jobs": "jobs", "/classes": "classes", "/bulletin": "bulletin", "/rentals": "rentals", "/warehouse": "warehouse",
@@ -75,8 +78,8 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   const inAdmin = !!adm && active.startsWith("/admin");
   // Resolve company identity even while company branding is off. Logo and color
   // data are read only through the existing membership-checked branding switch.
-  const brand: Brand = featureOn("company_branding") ? await loadBrand(sb, memberships, inAdmin) : resolveBrand(memberships, inAdmin, null);
-  const { settings: ui, logoVersion, navLogoVersions } = user ? await loadUiSettings() :
+  const brand: Brand = brandLoaded ?? resolveBrand(memberships, inAdmin, null);
+  const { settings: ui, logoVersion, navLogoVersions } = uiLoaded ??
     { settings: (await import("@/lib/ui-customization")).DEFAULT_UI, logoVersion: 0, navLogoVersions: null };
   const platformAdmin = adm?.role === "super_admin" && adm.state === "ok";
   const showPlatformLogo = (inAdmin && platformAdmin) ||
@@ -90,13 +93,9 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   const headerCompanyLogo = brand?.kind === "company" ? brand.logoUrl : null;
   const headerDarkInk = brand?.kind === "company" && brand.primary
     ? tokens(brand.primary, "light").onpri === "#000000" : false;
-  // Warehouse shows for production office staff (not in-house technicians).
-  const prodOrg = memberships.find((m) => m.orgs.kind === "production")?.org_id;
-  const { data: seesGear } = user && prodOrg ? await sb.rpc("sees_gear", { p_org: prodOrg }) : { data: false };
-  // In-house technicians (on their company's own staff roster) see only their own work: office-only items are hidden.
+  const seesGear = seesGearRes.data;
   // Pages enforce access anyway; this keeps the menu honest. If the check fails, the menu is unchanged (as today).
-  const { data: techData } = user && org && isFreelancer ? await sb.rpc("is_inhouse_tech", { p_org: memberships[0].org_id }) : { data: false };
-  const tech = techData === true;
+  const tech = techRes.data === true;
   const OFFICE_ONLY = new Set(["/requests", "/crew", "/find", "/find-av", "/billing", "/evaluations", "/warehouse", "/rentals", "/data"]);
   // Preferred master position first ("A2 — Audio Technician"), then the free-text title, then the workspace role.
   const pp = (pref as { av_positions: { acronym: string; title: string } | null } | null)?.av_positions;
@@ -138,8 +137,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     ["/settings", "Settings", "settings", true],
   ];
   // Unread notifications for the menu badge: this person's own rows only (same query as the header bell).
-  const { count: unreadCount } = user ? await sb.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("read_at", null) : { count: 0 };
-  const unread = unreadCount ?? 0;
+  const unread = ud?.unreadCount ?? 0;
   const unreadAt = new Date().toISOString();
   const eligible = tabs.filter((t) => t[3] && !(FEATURE_OF[t[0]] && off.has(FEATURE_OF[t[0]])) && !(tech && OFFICE_ONLY.has(t[0])));
   const shown = eligible.filter(t => t[0] !== "/profile");
@@ -152,8 +150,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   let ws: Workstation[] = [];
   let dept = new Map<string, string | null>();
   if (wsOn) {
-    const { data: deptRows } = await sb.from("memberships").select("org_id, department").eq("user_id", user!.id);
-    dept = new Map(((deptRows ?? []) as { org_id: string; department: string | null }[]).map((r) => [r.org_id, r.department]));
+    dept = new Map(((ud?.deptRows ?? []) as { org_id: string; department: string | null }[]).map((r) => [r.org_id, r.department]));
     ws = workstations({ isFreelancer, inhouseTech: tech, admin: adm ? { role: adm.role, state: adm.state } : null, platformAe: aeAccess === true,
       memberships: memberships.map((m) => ({ org_id: m.org_id, role: m.role, department: dept.get(m.org_id) ?? null, orgs: m.orgs })) });
   }
@@ -191,7 +188,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   // sidebar. Display only: the list is built from pages already in this account's menu, and each page checks access.
   // Before the database update, my_menu_prefs is missing and everyone simply gets the standard order.
   const orgOn = wsOn && featureOn("menu_organizer") && !!phoneKey;
-  const { data: prefData } = orgOn ? await sb.rpc("my_menu_prefs") : { data: null };
+  const prefData = orgOn ? ud?.menuPrefs ?? null : null;
   const toO = ([href, label, icon]: [string, string, string, boolean]): OItem => ({ href, label, icon });
   const toT = (o: OItem): [string, string, string, boolean] => [o.href, o.label, o.icon, true];
   const toM = (o: OItem) => ({ href: o.href, label: o.label, icon: ICON[o.icon] });

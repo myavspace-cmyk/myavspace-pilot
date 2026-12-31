@@ -39,8 +39,9 @@ test("reserved names and an unchangeable activity log", () => {
 test("app: switch-gated panel, menu entry, branded sign-in page with Powered by MyAVSpace", () => {
   const shell = read("src/app/Shell.tsx");
   assert.match(shell, /\["\/company-admin", "Company Admin", "settings", companyAdmin\]/);
-  assert.match(shell, /const companyAdmin = isAdmin && featureOn\("company_admin"\) && user \? await sb\.rpc\("company_admin_orgs"\)/);
-  assert.ok(shell.indexOf("const { data: { user } } = await sb.auth.getUser();") < shell.indexOf("const companyAdmin ="));
+  assert.match(shell, /isAdmin && featureOn\("company_admin"\) && user \? sb\.rpc\("company_admin_orgs"\)/);
+  // The signed-in user is known before the Company Admin check runs (shared lookup, src/lib/session.ts).
+  assert.ok(shell.indexOf("const { supabase: sb, user } = await sessionUser();") > 0 && shell.indexOf("const { supabase: sb, user } = await sessionUser();") < shell.indexOf('sb.rpc("company_admin_orgs")'));
   assert.match(read("src/app/company-admin/page.tsx"), /if \(!featureOn\("company_admin"\)\) notFound\(\);/);
   assert.match(read("src/app/company-admin/actions.ts"), /if \(!featureOn\("company_admin"\)\) redirect\("\/"\);/);
   const login = read("src/app/login/[slug]/page.tsx");

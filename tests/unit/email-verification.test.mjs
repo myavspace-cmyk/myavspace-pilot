@@ -186,7 +186,10 @@ test("links and password reset finish verification; the shell shows a banner whi
   assert.match(cb, /if \(!r\.ok && r\.needsPassword\) return NextResponse\.redirect\(`\$\{origin\}\/reset-password\?verify=1`\);/);
   assert.match(la, /if \(user!\.email && !\(await isEmailVerified\(supabase\)\)\) \{\s*const r = await completeEmailVerification\(supabase, user!\.email, pw\);/);
   assert.match(sh, /data-testid="verify-email-banner"/);
-  assert.match(sh, /const unverified = user \? !\(await isEmailVerified\(sb\)\) : false;/);
+  const sd = readFileSync("src/lib/shell-data.ts", "utf8");
+  assert.match(sd, /isEmailVerified\(sb\),/);
+  assert.match(sd, /unverified: !verified,/);
+  assert.match(sh, /const \{ me, pref, adminRows, offData, notices, aeAccess, unverified, testAs \} = ud \?\? \{[\s\S]*?unverified: false/);
   assert.ok(read("src/lib/intro.ts").includes('"/verify-email"'));
 });
 

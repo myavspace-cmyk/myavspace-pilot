@@ -12,7 +12,7 @@ export async function submitQuiz(f: FormData) {
     const m = /^q_([0-9a-f-]{36})$/i.exec(k);
     if (m && /^\d$/.test(String(v))) answers[m[1]] = Number(v);
   }
-  const s = await requireUser();
+  const s = await requireUser({ shell: false });
   const { data, error } = await s.supabase.rpc("quiz_submit_session", { p_session: session, p_answers: answers });
   if (error) redirect(`/quiz/${position}?err=${encodeURIComponent(errMsg(error))}`);
   const r = (data as { score: number; total: number; passed: boolean }[])[0];

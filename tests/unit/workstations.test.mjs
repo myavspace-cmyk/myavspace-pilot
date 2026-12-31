@@ -64,7 +64,7 @@ test("menu changes ship disabled and keep every link's own access checks", () =>
   assert.match(shell, /const companySide = wsOn \? sideItems\.filter\(\(t\) => !PLATFORM_ROUTES\.has\(t\[0\]\)\) : sideItems;/);
   assert.match(shell, /const platformSide = wsOn \?/);
   assert.match(shell, /\{here && here.key !== "platform" && <div className="ws-head"/);
-  assert.match(shell, /if \(wsOn\) \{\s*const \{ data: deptRows \}/); // the extra query runs only when on
+  assert.match(readFileSync("src/lib/shell-data.ts", "utf8"), /featureOn\("workstations"\) \? sb\.from\("memberships"\)\.select\("org_id, department"\)\.eq\("user_id", userId\) : none,/); // the extra query runs only when on
   // The Platform group only re-arranges links that were already eligible for this person.
   assert.match(shell, /sideItems\.filter\(\(t\) => PLATFORM_ROUTES\.has\(t\[0\]\) && !isPlatformSub/);
   assert.match(shell, /aria-label="Subaccounts"/);
