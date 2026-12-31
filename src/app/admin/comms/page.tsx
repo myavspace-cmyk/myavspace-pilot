@@ -5,7 +5,7 @@ import LucideIcon from "@/app/LucideIcon";
 import { requireUser } from "@/lib/session";
 import { day } from "@/lib/memberships";
 import { CATEGORY, CHANNEL, STATUS, type Stats } from "@/lib/comms";
-import { saveTemplate } from "./actions";
+import { duplicateTemplate, saveTemplate } from "./actions";
 import { isDesignBody } from "@/lib/marketing-design";
 
 // Communications: messages to members (in-app now, email once Resend is connected), templates, consent.
@@ -64,8 +64,10 @@ export default async function Comms({ searchParams }: { searchParams: Promise<Re
             <div className="acct-body">{isDesignBody(t.body ?? "") ? <div className="row" style={{ gap: 8 }}>
               <Link className="btn sm" href={`/admin/comms/design?template=${t.id}`}>Edit design</Link>
               <Link className="btn sm" href={`/admin/comms/new?template=${t.id}`}>Use it</Link>
+              <form action={duplicateTemplate}><input type="hidden" name="id" value={t.id} /><button className="btn sm" data-testid="tpl-duplicate">Duplicate</button></form>
             </div> : <form action={saveTemplate} className="form"><TplFields t={t} /><div className="row full"><button className="btn sm pri">Save template</button>
-              <Link className="btn sm" href={`/admin/comms/new?template=${t.id}`}>Use it</Link></div></form>}</div></details>)}
+              <Link className="btn sm" href={`/admin/comms/new?template=${t.id}`}>Use it</Link>
+              <button className="btn sm" formAction={duplicateTemplate} formNoValidate data-testid="tpl-duplicate">Duplicate</button></div></form>}</div></details>)}
           <details className="acct"><summary className="acct-sum"><b><LucideIcon name="package" size={16} /> New template</b></summary>
             <div className="acct-body"><form action={saveTemplate} className="form"><TplFields /><div className="row full"><button className="btn sm pri">Create template</button></div></form></div></details>
         </section>

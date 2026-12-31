@@ -4,24 +4,26 @@ export type Section = { heading: string; text: string; url: string; label: strin
 export type MarketingDesign = {
   accent: string; header: string; background: string; text: string;
   headline: string; intro: string; banner: string; bannerAlt: string;
+  // Preview text: the short line inbox apps show next to the subject. Empty = the subject is used.
+  preheader?: string;
   sections: Section[]; footer: string;
 };
 export const emptySection = (): Section => ({ heading: "", text: "", url: "", label: "" });
 export const presets: Record<string, { label: string; design: MarketingDesign }> = {
   weekly: { label: "Weekly newsletter", design: { accent: "#8208c9", header: "#100b19", background: "#f3eff8", text: "#21192b",
-    headline: "MyAVSpace Weekly", intro: "Your weekly update from the live events community.", banner: "", bannerAlt: "",
+    headline: "MyAVSpace Weekly", intro: "Your weekly update from the live events community.", banner: "", bannerAlt: "", preheader: "",
     sections: [{ heading: "This week", text: "Share the latest news and updates.", url: "", label: "" }], footer: "" } },
   gigs: { label: "Gig spotlight", design: { accent: "#8208c9", header: "#100b19", background: "#f3eff8", text: "#21192b",
-    headline: "Opportunity spotlight", intro: "Explore the latest opportunities on MyAVSpace.", banner: "", bannerAlt: "",
+    headline: "Opportunity spotlight", intro: "Explore the latest opportunities on MyAVSpace.", banner: "", bannerAlt: "", preheader: "",
     sections: [{ heading: "Featured opportunity", text: "Add your opportunity details here.", url: "", label: "" }], footer: "" } },
   launch: { label: "Feature launch", design: { accent: "#8208c9", header: "#100b19", background: "#f3eff8", text: "#21192b",
-    headline: "What's new on MyAVSpace", intro: "Discover our latest feature.", banner: "", bannerAlt: "",
+    headline: "What's new on MyAVSpace", intro: "Discover our latest feature.", banner: "", bannerAlt: "", preheader: "",
     sections: [{ heading: "What you can do", text: "Describe the feature and its benefits.", url: "", label: "" }], footer: "" } },
   company: { label: "Company spotlight", design: { accent: "#8208c9", header: "#100b19", background: "#f3eff8", text: "#21192b",
-    headline: "Company spotlight", intro: "Meet a company in the MyAVSpace network.", banner: "", bannerAlt: "",
+    headline: "Company spotlight", intro: "Meet a company in the MyAVSpace network.", banner: "", bannerAlt: "", preheader: "",
     sections: [{ heading: "Featured company", text: "Introduce the company and its services.", url: "", label: "" }], footer: "" } },
   upgrade: { label: "Membership promotion", design: { accent: "#8208c9", header: "#100b19", background: "#f3eff8", text: "#21192b",
-    headline: "Explore membership options", intro: "Learn about the benefits available on MyAVSpace.", banner: "", bannerAlt: "",
+    headline: "Explore membership options", intro: "Learn about the benefits available on MyAVSpace.", banner: "", bannerAlt: "", preheader: "",
     sections: [{ heading: "Membership benefits", text: "Describe the plan and its benefits.", url: "", label: "" }], footer: "" } },
 };
 export const isDesignBody = (body: string) => body.startsWith(DESIGN_PREFIX);
@@ -41,7 +43,7 @@ export function normalizeDesign(value: unknown): MarketingDesign {
   return {
     accent: color(d.accent, "#8208c9"), header: color(d.header, "#100b19"),
     background: color(d.background, "#f3eff8"), text: color(d.text, "#21192b"),
-    headline: str(d.headline, 160), intro: str(d.intro, 2000),
+    headline: str(d.headline, 160), intro: str(d.intro, 2000), preheader: str(d.preheader, 150),
     banner: safeLink(str(d.banner, 1500), true), bannerAlt: str(d.bannerAlt, 200),
     sections: (Array.isArray(d.sections) ? d.sections : []).slice(0, 6).map((raw) => {
       const s = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -66,6 +68,8 @@ export function decodeDesign(body: string): MarketingDesign | null {
     return normalizeDesign(raw);
   } catch { return null; }
 }
+// Invisible spacing after the preview text so inbox apps don't pull body text into the preview line.
+const PREHEADER_PAD = "&#847;&zwnj;&nbsp;".repeat(40);
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 type RenderOptions = { appUrl: string; subject: string; button: string; link: string; name: string; first?: string; unsubscribe?: string | null; address?: string; support?: string };
 export function renderMarketing(raw: MarketingDesign, o: RenderOptions): { html: string; text: string } {
@@ -82,7 +86,7 @@ export function renderMarketing(raw: MarketingDesign, o: RenderOptions): { html:
     (s.text ? '<p style="margin:0">' + para(s.text) + '</p>' : "") +
     (s.url && s.label ? action(s.label, absolute(s.url)) : "") + '</td></tr>').join("");
   const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(o.subject) + '</title></head>' +
-    '<body style="margin:0;padding:0;background:' + d.background + ';-webkit-text-size-adjust:100%"><div style="display:none;max-height:0;overflow:hidden">' + esc(o.subject) + '</div>' +
+    '<body style="margin:0;padding:0;background:' + d.background + ';-webkit-text-size-adjust:100%"><div style="display:none;max-height:0;overflow:hidden;mso-hide:all">' + esc(fill(d.preheader || o.subject)) + PREHEADER_PAD + '</div>' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + d.background + '"><tr><td align="center" style="padding:20px 10px">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px"><tr><td style="background:' + d.header + ';padding:18px 24px;color:#ffffff;font:700 17px Arial,sans-serif">' +
     '<img src="' + esc(base + "/brand-logo/header.png") + '" alt="" height="28" style="height:28px;width:auto;vertical-align:middle;border:0"> &nbsp;' + esc(o.name) + '</td></tr>' +
@@ -100,3 +104,64 @@ export function renderMarketing(raw: MarketingDesign, o: RenderOptions): { html:
     (o.button || "Open MyAVSpace") + ": " + primary, fill(d.footer), "You are receiving this because you opted in to news and offers.", "Email preferences: " + base + "/settings#messages", unsub ? "Unsubscribe: " + unsub : "", o.address || ""].filter(Boolean).join("\n\n");
   return { html, text };
 }
+
+// ---- Contrast (WCAG 2.x). Every colour pair the layout uses must stay readable: 4.5:1 for normal-size text. ----
+const lum = (hex: string) => {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+export const contrastRatio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+export const MIN_CONTRAST = 4.5;
+/** Readability problems in a design's colours (empty = fine). Same pairs the renderer uses. */
+export function contrastIssues(raw: MarketingDesign): string[] {
+  const d = normalizeDesign(raw);
+  const out: string[] = [];
+  if (contrastRatio(d.accent, "#ffffff") < MIN_CONTRAST) out.push("White button and headline text is hard to read on the accent colour. Choose a darker accent.");
+  if (contrastRatio(d.header, "#ffffff") < MIN_CONTRAST) out.push("White text is hard to read on the header colour. Choose a darker header.");
+  if (contrastRatio(d.text, "#ffffff") < MIN_CONTRAST) out.push("The text colour is hard to read on the white sections. Choose a darker text colour.");
+  return out;
+}
+
+// ---- One place that turns a queued email into a designed message, for the worker and for previews. ----
+export type DesignedJob = { type: string; subject: string; body: string; button: string; link: string; unsub_token: string | null; unsub_cat: string | null;
+  settings: Record<string, string> };
+export const unsubscribeUrl = (appUrl: string, token: string | null, cat: string | null) =>
+  token && cat ? appUrl.replace(/\/+$/, "") + "/unsubscribe?t=" + token + "&c=" + cat : null;
+/** null = not a designed marketing email (the worker uses its normal layout). Throws if the design can't be read. */
+export function renderDesignedJob(j: DesignedJob, appUrl: string): { html: string; text: string; unsub: string | null } | null {
+  if (j.type !== "announcement" || !isDesignBody(j.body)) return null;
+  const design = decodeDesign(j.body);
+  if (!design) throw new Error("Invalid marketing email design");
+  // The queue replaced the trailing {{first_name}} line with the recipient's first name.
+  const first = j.body.split("\n").slice(2).join("\n");
+  const unsub = unsubscribeUrl(appUrl, j.unsub_token, j.unsub_cat);
+  const result = renderMarketing(design, { appUrl, subject: j.subject, button: j.button, link: j.link,
+    name: j.settings.platform_name || "MyAVSpace", first, unsubscribe: unsub,
+    address: j.settings.mailing_address, support: j.settings.support_email });
+  return { ...result, unsub };
+}
+/** Sample unsubscribe address for previews, shaped exactly like the delivered one (placeholder token). */
+export const previewUnsubscribe = (appUrl: string) => unsubscribeUrl(appUrl, "preview", "announcements")!;
+
+// ---- Brand presets: colour sets that keep every pair readable (see contrastIssues). Text and sections are kept. ----
+export const palettes: Record<string, { label: string; accent: string; header: string; background: string; text: string }> = {
+  mavs: { label: "MyAVSpace purple", accent: "#8208c9", header: "#100b19", background: "#f3eff8", text: "#21192b" },
+  midnight: { label: "Midnight stage", accent: "#3b2fd1", header: "#0b0d1a", background: "#eef0f8", text: "#1b1d2b" },
+  ocean: { label: "Ocean blue", accent: "#0b5cad", header: "#0a1c2e", background: "#edf3f9", text: "#14222f" },
+  forest: { label: "Forest green", accent: "#1d6b3a", header: "#0d1f14", background: "#eef5f0", text: "#16241b" },
+  crimson: { label: "Crimson", accent: "#b0162c", header: "#1e0a0e", background: "#f8eef0", text: "#2a1418" },
+  charcoal: { label: "Charcoal", accent: "#3a3f47", header: "#14161a", background: "#f1f2f4", text: "#1d2025" },
+};
+export const applyPalette = (d: MarketingDesign, p: { accent: string; header: string; background: string; text: string }): MarketingDesign =>
+  ({ ...d, accent: p.accent, header: p.header, background: p.background, text: p.text });
+
+/** Moves a section up (-1) or down (+1); out-of-range moves leave the list unchanged. */
+export function moveSection(sections: Section[], index: number, dir: -1 | 1): Section[] {
+  const to = index + dir;
+  if (index < 0 || index >= sections.length || to < 0 || to >= sections.length) return sections;
+  const next = sections.slice();
+  [next[index], next[to]] = [next[to], next[index]];
+  return next;
+}
+/** Name for a duplicated template (fits the 80-character limit). */
+export const copyName = (name: string) => ("Copy of " + name.trim()).slice(0, 80);
