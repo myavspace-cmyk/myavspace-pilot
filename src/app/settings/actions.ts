@@ -1,14 +1,6 @@
 "use server";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-
-export async function setTheme(f: FormData) {
-  const t = String(f.get("theme") ?? "system");
-  const jar = await cookies();
-  jar.set("theme", ["light", "dark", "system"].includes(t) ? t : "system", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
-  redirect("/settings?msg=Theme+saved.");
-}
 
 export async function setMessagePrefs(f: FormData) {
   const sb = await createClient();

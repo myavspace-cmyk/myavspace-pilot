@@ -8,14 +8,14 @@ import PwaInstall from "@/app/PwaInstall";
 import { requireUser } from "@/lib/session";
 import PushDevice from "./PushDevice";
 import PushZone from "./PushZone";
-import { sendTestPing, setAdPersonalization, setMessagePrefs, setPushPrefs, setTheme } from "./actions";
-
-const THEMES: [string, string, string][] = [["light", "Light", "Bright background"], ["dark", "Dark", "Easier on the eyes at load-out"], ["system", "System", "Follow this device"]];
+import { sendTestPing, setAdPersonalization, setMessagePrefs, setPushPrefs } from "./actions";
+import ThemePicker from "./ThemePicker";
+import { appearanceFromCookie } from "@/lib/appearance";
 
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireUser();
-  const theme = (await cookies()).get("theme")?.value ?? "system";
+  const theme = appearanceFromCookie((await cookies()).get("theme")?.value);
   const org = s.memberships[0]?.orgs;
   const { data: adPref } = await s.supabase.from("profiles").select("ad_personalization").eq("id", s.user.id).maybeSingle();
   const { data: cp } = await s.supabase.rpc("my_comm_prefs");
@@ -36,15 +36,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <a className="btn" href="/settings/agent-connections">Manage AI connections</a>
       </section>
       <div className="grid g2">
-        <form action={setTheme} className="box" id="prefs-appearance">
-          <div className="bh"><h2>Appearance</h2></div>
-          <div className="list">{THEMES.map(([k, l, d]) => (
-            <label key={k} className="hrow" style={{ cursor: "pointer" }}>
-              <span className="row"><input type="radio" name="theme" value={k} defaultChecked={theme === k} style={{ width: "auto" }} data-testid={`theme-${k}`} /><span><b>{l}</b><div className="small mut">{d}</div></span></span>
-            </label>
-          ))}</div>
-          <button className="btn pri" style={{ marginTop: 10 }} data-testid="save-theme">Save theme</button>
-        </form>
+        <ThemePicker initial={theme} />
         <div className="box" style={{ alignSelf: "start" }}>
           <div className="bh"><h2>Account</h2></div>
           <div className="kv small">
