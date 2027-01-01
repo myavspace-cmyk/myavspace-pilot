@@ -2,6 +2,7 @@
 // Auto logout after inactivity, and "You're still logged in" when the app is reopened with a valid session.
 // Activity in any tab counts for all of them, and a logout in one tab takes the others to sign-in.
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Brand } from "@/lib/brand";
 import { signInPath, type LogoutReason } from "@/lib/auto-logout";
 import { ACTIVITY_URL, announce, checkSession, LAST_KEY, OPEN_KEY, openChannel, readTime, SEEN_KEY, writeTime, type TabMessage } from "@/lib/auto-logout-browser";
 import "./auto-logout.css";
@@ -11,6 +12,21 @@ const PING_MS = 60_000;          // activity is reported to the server at most o
 const REOPEN_MS = 5 * 60_000;    // a tab restored by the browser after this long counts as reopening the app
 const HELLO_MS = 300;            // how long to wait for another open tab to answer
 
+export type SessionBrand = Pick<Brand, "kind" | "name" | "logoUrl">;
+
+function SessionIdentity({ brand }: { brand: SessionBrand }) {
+  const [failed, setFailed] = useState(false);
+  const initials = brand.name.trim().split(/\s+/).slice(0, 2).map(w => Array.from(w)[0] ?? "").join("").toUpperCase();
+  return <div className="al-brand" data-testid="session-brand">
+    {brand.kind === "platform" ? <span className="al-brand-platform" aria-hidden="true" />
+      : brand.logoUrl && !failed ?
+        // eslint-disable-next-line @next/next/no-img-element -- membership-checked company logo
+        <img className="al-brand-image" src={brand.logoUrl} alt="" onError={() => setFailed(true)} />
+        : <span className="al-brand-initials" aria-hidden="true">{initials || "?"}</span>}
+    <span className="al-brand-name">{brand.name}</span>
+  </div>;
+}
+
 type Mode = null | "reopen" | "warn" | "ending";
 let lastPing = 0;
 
@@ -18,7 +34,7 @@ const confirmed = (uid: string) => { try { return sessionStorage.getItem(OPEN_KE
 const confirmVisit = (uid: string) => { try { sessionStorage.setItem(OPEN_KEY, uid); } catch { /* storage blocked */ } };
 const toSignIn = (reason: LogoutReason) => window.location.replace(signInPath(location.pathname, location.search, reason));
 
-export default function AutoLogout({ uid, minutes, admin, fresh }: { uid: string; minutes: number | null; admin: boolean; fresh: boolean }) {
+export default function AutoLogout({ uid, minutes, admin, fresh, brand = { kind: "platform", name: "MyAVSpace", logoUrl: null } }: { uid: string; minutes: number | null; admin: boolean; fresh: boolean; brand?: SessionBrand }) {
   const [limit, setLimit] = useState(minutes);
   const [reopen, setReopen] = useState(false);
   const [idle, setIdle] = useState<"warn" | "ending" | null>(null);
@@ -126,6 +142,7 @@ export default function AutoLogout({ uid, minutes, admin, fresh }: { uid: string
     <dialog ref={dlg} className={`al-dlg${mode === "warn" ? " al-warn" : ""}`} aria-labelledby="al-h" onCancel={(e) => { e.preventDefault(); if (mode === "warn") stay.current(); }}>
       {mode && <div className="box al-card" data-testid={`session-${mode}`}>
         {mode === "reopen" && <>
+          <SessionIdentity key={brand.kind + ":" + (brand.logoUrl ?? brand.name)} brand={brand} />
           <h2 id="al-h">You&apos;re still logged in</h2>
           <p className="small mut">Continue where you left off, or log out if you&apos;re done on this device.</p>
           {err && <p className="flash err" role="alert">{err}</p>}
