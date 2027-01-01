@@ -75,7 +75,7 @@ test("new group page offers the same colors the database accepts", { skip }, asy
 test("Super Admin form: numbers, switches, reasons; a blank ad share stays undecided", { skip }, () => {
   const f = new FormData(); for (const [k, v] of Object.entries({ open: "1", fee_pct: "15", ad_share_pct: "", processing_paid_by: "creator", reasons: "Spam\n\n Other " })) f.set(k, v);
   const r = lib.rulesFromForm(f);
-  assert.equal(r.open, true); assert.equal(r.photos, false); assert.equal(r.fee_pct, 15); assert.equal(r.ad_share_pct, null); assert.deepEqual(r.reasons, ["Spam", "Other"]);
+  assert.equal(r.open, true); assert.equal(r.photos, false); assert.ok(!("always_approve" in r), "approval is the creator's choice"); assert.equal(r.fee_pct, 15); assert.equal(r.ad_share_pct, null); assert.deepEqual(r.reasons, ["Spam", "Other"]);
 });
 test("link: only well-formed tokens, httpOnly cookie, no joining on open", { skip }, () => {
   assert.ok(lib.isToken(TOKEN)); for (const t of ["", "../x", "A".repeat(64), "a".repeat(63)]) assert.ok(!lib.isToken(t));
@@ -86,4 +86,12 @@ test("migration: ships off, new tables only, money settings are only stored", ()
   const sql = read("supabase/migrations/20270101130001_message_groups.sql"); const top = sql.replace(/--.*$/gm, "").replace(/\$\$[\s\S]*?\$\$/g, "");
   assert.match(sql, /open boolean not null default false/); assert.match(sql, /fee_pct numeric\(5,2\) not null default 15/); assert.match(sql, /processing_paid_by text not null default 'creator'/);
   assert.ok([...top.matchAll(/(?:create|alter) table (\S+)/g)].every((m) => m[1].startsWith("public.msg_group"))); assert.doesNotMatch(top, /\b(drop|truncate|delete from|update public)\b/i); assert.doesNotMatch(top, /create or replace/i);
+});
+// The API's database role refuses "update" or "delete" without a where clause; plain PostgreSQL in the DB test doesn't.
+test("every update and delete in the live group functions has a where clause", () => {
+  const body = (f) => read(`supabase/migrations/${f}.sql`).replace(/--.*$/gm, "");
+  const first = body("20270101130001_message_groups"); const at = first.indexOf("create function public.admin_group_rules_save");
+  const live = first.slice(0, at) + first.slice(first.indexOf("end $$;", at)) + body("20270101132358_message_groups_rules_save_fix");
+  const found = [...live.matchAll(/(?<!do |for )\b(?:update public\.|delete from )[^;]*;/g)].map((m) => m[0]);
+  assert.equal(found.length, 18); for (const q of found) assert.match(q, /\bwhere\b/, q.slice(0, 80));
 });

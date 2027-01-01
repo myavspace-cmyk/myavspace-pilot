@@ -17,14 +17,14 @@ export default async function AdminGroups({ searchParams }: { searchParams: Prom
   const sp = await searchParams; const { data, error } = await s.supabase.rpc("admin_groups");
   const d = data as { rules: Rules; total: number; groups: G[] } | null; const r = d?.rules;
   const num = (k: keyof Rules, label: string, min: number, max: number, step = 1, need = true) => <label className="f">{label}<input name={k} type="number" min={min} max={max} step={step} required={need} defaultValue={(r?.[k] as number | null) ?? ""} /></label>;
-  const check = (k: keyof Rules, label: string) => <label className="f row small full" style={{ gap: 6 }}><input type="checkbox" name={k} value="1" defaultChecked={!!r?.[k]} style={{ width: "auto" }} /> {label}</label>;
+  const check = (k: keyof Rules, label: string) => <label className="row small full" style={{ gap: 10, flexWrap: "nowrap", minHeight: 32 }}><input type="checkbox" name={k} value="1" defaultChecked={!!r?.[k]} style={{ width: 20, height: 20, flex: "none" }} /> {label}</label>;
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/admin/groups" title="Message Groups">
       <div className="head"><div><h1>Message Groups</h1><p className="sub">Rules for every group. Changes are recorded in the admin log.</p></div></div><Flash msg={sp.msg} err={sp.err} />
       {error || !r ? <p className="empty">Groups are unavailable. The database update must be applied first.</p> : <>
         <form action={saveRules} className="box sec form" data-testid="group-rules">
           <h2 className="full" style={{ margin: 0 }}>Groups {r.open ? <span className="chip green">On</span> : <span className="chip red">Off</span>}</h2>
-          {check("open", "Members can create, join and use groups")}{check("photos", "Groups may allow photos")}{check("always_approve", "Every group must approve new members")}
+          {check("open", "Members can create, join and use groups")}{check("photos", "Groups may allow photos")}<p className="small mut full" style={{ margin: 0 }}>Each group's creator decides whether new members need approval.</p>
           {num("max_groups", "Groups one person can run", 1, 100)}{num("max_members", "Members per group", 2, 5000)}{num("max_subadmins", "Sub admins per group", 0, 50)}{num("max_message", "Characters per message", 100, 8000)}{num("per_minute", "Messages per person per minute", 1, 120)}
           <label className="f full">Reasons for removing a member (one per line)<textarea name="reasons" rows={7} defaultValue={r.reasons.join("\n")} /><span className="small mut">&quot;Other&quot; always stays and needs a note.</span></label>
           <h2 className="full" style={{ margin: 0 }}>Money <span className="chip">Not active yet</span></h2>

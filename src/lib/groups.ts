@@ -26,7 +26,7 @@ export type Rules = { open: boolean; max_groups: number; max_members: number; ma
 export function rulesFromForm(f: FormData): Record<string, unknown> {
   const n = (k: string) => { const v = String(f.get(k) ?? "").trim(); return v === "" ? null : Number(v); };
   const on = (k: string) => f.get(k) === "1";
-  return { open: on("open"), photos: on("photos"), always_approve: on("always_approve"), max_groups: n("max_groups"), max_members: n("max_members"), max_subadmins: n("max_subadmins"),
+  return { open: on("open"), photos: on("photos"), max_groups: n("max_groups"), max_members: n("max_members"), max_subadmins: n("max_subadmins"),
     max_message: n("max_message"), per_minute: n("per_minute"), fee_pct: n("fee_pct"), ad_share_pct: n("ad_share_pct"), processing_paid_by: String(f.get("processing_paid_by") ?? "creator"),
     reasons: String(f.get("reasons") ?? "").split("\n").map((x) => x.trim()).filter(Boolean) };
 }
