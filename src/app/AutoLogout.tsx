@@ -18,12 +18,11 @@ function SessionIdentity({ brand }: { brand: SessionBrand }) {
   const [failed, setFailed] = useState(false);
   const initials = brand.name.trim().split(/\s+/).slice(0, 2).map(w => Array.from(w)[0] ?? "").join("").toUpperCase();
   return <div className="al-brand" data-testid="session-brand">
-    {brand.kind === "platform" ? <span className="al-brand-platform" aria-hidden="true" />
+    {brand.kind === "platform" ? <span className="al-brand-platform" role="img" aria-label={brand.name} />
       : brand.logoUrl && !failed ?
         // eslint-disable-next-line @next/next/no-img-element -- membership-checked company logo
-        <img className="al-brand-image" src={brand.logoUrl} alt="" onError={() => setFailed(true)} />
-        : <span className="al-brand-initials" aria-hidden="true">{initials || "?"}</span>}
-    <span className="al-brand-name">{brand.name}</span>
+        <img className="al-brand-image" src={brand.logoUrl} alt={brand.name} onError={() => setFailed(true)} />
+        : <span className="al-brand-initials" role="img" aria-label={brand.name}>{initials || "?"}</span>}
   </div>;
 }
 
@@ -37,6 +36,8 @@ const toSignIn = (reason: LogoutReason) => window.location.replace(signInPath(lo
 export default function AutoLogout({ uid, minutes, admin, fresh, brand = { kind: "platform", name: "MyAVSpace", logoUrl: null } }: { uid: string; minutes: number | null; admin: boolean; fresh: boolean; brand?: SessionBrand }) {
   const [limit, setLimit] = useState(minutes);
   const [reopen, setReopen] = useState(false);
+  const [expired, setExpired] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
   const [idle, setIdle] = useState<"warn" | "ending" | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -48,13 +49,21 @@ export default function AutoLogout({ uid, minutes, admin, fresh, brand = { kind:
   // Reopening the app: ask once per visit, unless the person just signed in or the app is already open in another tab.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancelled = false;
+    let answered = false;
     const seen = () => writeTime(SEEN_KEY, Date.now());
     const hidden = () => { if (document.visibilityState === "hidden") seen(); };
     if (fresh || (confirmed(uid) && Date.now() - readTime(SEEN_KEY) < REOPEN_MS)) confirmVisit(uid);
     else {
       try { sessionStorage.removeItem(OPEN_KEY); } catch { /* storage blocked */ }
       // Wait for the logo intro (src/lib/intro.ts) so the two never overlap.
-      const show = () => { if (document.documentElement.hasAttribute("data-intro")) timer = setTimeout(show, 100); else setReopen(true); };
+      const show = () => {
+        if (document.documentElement.hasAttribute("data-intro")) { timer = setTimeout(show, 100); return; }
+        // A restored page can outlive the server session. Check before claiming it is still active.
+        void checkSession("GET").then(ok => {
+          if (!cancelled && !answered) { setExpired(ok === false); setUncertain(ok === null); setReopen(true); }
+        });
+      };
       timer = setTimeout(show, HELLO_MS);
     }
     const ch = openChannel();
@@ -64,7 +73,7 @@ export default function AutoLogout({ uid, minutes, admin, fresh, brand = { kind:
         if (m.t === "signed-out") { void checkSession("GET").then((ok) => { if (ok === false) toSignIn(m.reason); }); return; }
         if (m.uid !== uid) return;
         if (m.t === "hello" && confirmed(uid)) ch.postMessage({ t: "here", uid } satisfies TabMessage);
-        if (m.t === "here" || m.t === "continued") { clearTimeout(timer); confirmVisit(uid); setReopen(false); }
+        if (m.t === "here" || m.t === "continued") { answered = true; clearTimeout(timer); confirmVisit(uid); setReopen(false); }
         if (m.t === "limit") setLimit(m.minutes);
       };
       ch.postMessage({ t: "hello", uid } satisfies TabMessage);
@@ -73,7 +82,7 @@ export default function AutoLogout({ uid, minutes, admin, fresh, brand = { kind:
     // A page brought back by the Back button may be from before a logout.
     const back = (e: PageTransitionEvent) => { if (e.persisted) void checkSession("GET").then((ok) => { if (ok === false) toSignIn("signed-out"); }); };
     window.addEventListener("pagehide", seen); window.addEventListener("pageshow", back); document.addEventListener("visibilitychange", hidden);
-    return () => { clearTimeout(timer); ch?.close(); seen();
+    return () => { cancelled = true; clearTimeout(timer); ch?.close(); seen();
       window.removeEventListener("pagehide", seen); window.removeEventListener("pageshow", back); document.removeEventListener("visibilitychange", hidden); };
   }, [uid, fresh]);
 
@@ -133,8 +142,8 @@ export default function AutoLogout({ uid, minutes, admin, fresh, brand = { kind:
     setBusy(true); setErr("");
     const ok = await checkSession("POST", admin);
     setBusy(false);
-    if (ok === false) { toSignIn("signed-out"); return; }
-    if (ok === null) { setErr("Couldn't reach MyAVSpace. Check your connection and try again."); return; }
+    if (ok === false) { setExpired(true); return; }
+    if (ok === null) { setUncertain(true); setErr("Couldn't verify your session. Check your connection and try again."); return; }
     confirmVisit(uid); announce({ t: "continued", uid }); setReopen(false);
   }, [uid, admin]);
 
@@ -143,12 +152,14 @@ export default function AutoLogout({ uid, minutes, admin, fresh, brand = { kind:
       {mode && <div className="box al-card" data-testid={`session-${mode}`}>
         {mode === "reopen" && <>
           <SessionIdentity key={brand.kind + ":" + (brand.logoUrl ?? brand.name)} brand={brand} />
-          <h2 id="al-h">You&apos;re still logged in</h2>
-          <p className="small mut">Continue where you left off, or log out if you&apos;re done on this device.</p>
+          {expired ? <h2 id="al-h">Session ended</h2> : uncertain ? <h2 id="al-h">Check your session</h2> : <h2 id="al-h">You&apos;re still logged in</h2>}
+          <p className="small mut">{expired ? "Your session is no longer available. Log in again to continue." : uncertain ? "We couldn’t verify your session. Try again when you have a connection." : "Continue where you left off, or log out if you’re done on this device."}</p>
           {err && <p className="flash err" role="alert">{err}</p>}
           <div className="al-act">
-            <button type="button" className="btn pri" autoFocus disabled={busy} onClick={() => void proceed()} data-testid="session-continue">Continue session</button>
-            <form action="/auth/signout" method="post"><button className="btn" data-testid="session-logout">Log out</button></form>
+            {expired ? <button type="button" className="btn pri" autoFocus onClick={() => toSignIn("signed-out")}>Log in</button> : <>
+              <button type="button" className="btn pri" autoFocus disabled={busy} onClick={() => void proceed()} data-testid="session-continue">Continue session</button>
+              <form action="/auth/signout" method="post"><button className="btn" data-testid="session-logout">Log out</button></form>
+            </>}
           </div></>}
         {mode === "warn" && <>
           <h2 id="al-h">Are you still there?</h2>
