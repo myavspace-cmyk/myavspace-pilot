@@ -159,7 +159,7 @@ export default function MeteredAssistant({ accountAware = false }: { accountAwar
   const noVoice = noMessages || !usage || usage.voice_seconds >= usage.voice_limit;
   return <div className="va-root">
     {open && <section className="va-panel" aria-label="MyAVSpace assistant">
-      <div className="va-heading"><AssistantCharacter phase={phase} /><div><strong>MyAVSpace Assistant</strong>
+      <div className="va-heading"><AssistantCharacter phase={phase} /><div><strong>Mic · MyAVSpace Assistant</strong>
         <div className="va-status" role="status">{phase === "idle" ? "Ready" : phase}</div></div>
         <button className="va-close" type="button" aria-label="Close assistant" onClick={close}>×</button></div>
       {usage && <p>{Math.ceil(Math.max(0, usage.voice_limit - usage.voice_seconds) / 60)} voice min · {Math.max(0, usage.message_limit - usage.messages)} messages left. Resets {usage.resets_on} UTC.</p>}
@@ -177,7 +177,7 @@ export default function MeteredAssistant({ accountAware = false }: { accountAwar
         <button disabled={!draft.trim() || busy || phase !== "idle" || noMessages}>Send</button>
       </form>
     </section>}
-    <button type="button" className="va-launch" aria-label={open ? "Close assistant" : "Open MyAVSpace assistant"} aria-expanded={open}
+    <button type="button" className="va-launch" aria-label={open ? "Close assistant" : "Open Mic, MyAVSpace assistant"} aria-expanded={open}
       onClick={() => { if (open) close(); else { setOpen(true); void status(); } }}><AssistantCharacter phase={phase} /></button>
   </div>;
 }
