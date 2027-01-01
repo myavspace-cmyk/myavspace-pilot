@@ -3,14 +3,14 @@
 
 export type DocLine = { label: string; qty: number; rate: number; amount: number; note?: string };
 export type InvoiceDoc = {
-  kind: "client" | "labor" | "crew"; number: string; heading: string; status: string; statusLabel: string;
-  from: string; to: string; show?: string; showDates?: string; issued: string | null; due: string | null;
+  kind: "client" | "labor" | "crew" | "outside"; number: string; heading: string; status: string; statusLabel: string;
+  from: string; to: string; toAddress?: string; show?: string; showDates?: string; issued: string | null; due: string | null;
   lines: DocLine[]; subtotal: number; taxRate: number; tax: number; total: number;
   notes: string | null; paid: string | null; back: string; fileName: string;
 };
 type RawLine = { label?: string; qty?: number | string; rate?: number | string; amount?: number | string; hours?: number | string | null };
 
-export const KINDS = ["client", "labor", "crew"] as const;
+export const KINDS = ["client", "labor", "crew", "outside"] as const;
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const cents = (n: number) => Math.round(n * 100) / 100;
 const day = (ts: string | null | undefined) => (ts ? ts.slice(0, 10) : null);
@@ -59,11 +59,23 @@ export function crewDoc(i: { number: string; lines: unknown; total: number | str
     back: ctx.own ? "/invoices#sent" : "/billing#crew-invoices", fileName: fileName(i.number) };
 }
 
+/** A freelancer's invoice to a company outside MyAVSpace (public.outside_invoices). */
+export function outsideDoc(i: { number: string; lines: unknown; subtotal: number | string; tax_rate: number | string; total: number | string;
+  due_date: string | null; notes: string | null; status: string; sent_at: string | null; created_at: string | null; paid_at: string | null; paid_note: string | null;
+  client_name: string; client_address?: string | null }, ctx: { from: string }): InvoiceDoc {
+  const total = num(i.total), subtotal = num(i.subtotal);
+  return { kind: "outside", number: i.number, heading: "Invoice", status: i.status, statusLabel: STATUS_LABEL[i.status] ?? i.status,
+    from: ctx.from, to: i.client_name, toAddress: i.client_address ?? undefined, issued: day(i.sent_at ?? i.created_at), due: i.due_date,
+    lines: docLines(i.lines), subtotal, taxRate: num(i.tax_rate), tax: cents(total - subtotal), total, notes: i.notes,
+    paid: i.status === "paid" ? [day(i.paid_at), i.paid_note].filter(Boolean).join(" · ") || "Recorded paid" : null,
+    back: "/invoices#outside", fileName: fileName(i.number) };
+}
+
 /** What public.invoice_share_view returns for a private invoice link (no payment notes in it). */
 export type SharedInvoice = {
   kind: string; invoice_kind?: string | null; number: string; status: string; lines: unknown; subtotal: number | string; tax_rate: number | string;
   total: number | string; due_date: string | null; notes: string | null; issued: string | null; paid_at: string | null;
-  show?: string | null; from: string; to: string; expires_at: string;
+  show?: string | null; from: string; to: string; to_address?: string | null; expires_at: string;
 };
 
 /** The same document, for someone the invoice was emailed to. No way back into the app from it. */
@@ -73,6 +85,8 @@ export function sharedDoc(x: SharedInvoice, showDates?: string): InvoiceDoc {
   const d = x.kind === "client"
     ? clientDoc({ ...base, kind: String(x.invoice_kind ?? ""), subtotal: x.subtotal, tax_rate: x.tax_rate, due_date: x.due_date ?? null, sent_at: x.issued ?? null },
         { event: "", show: x.show ?? "Show", showDates, from: x.from, to: x.to })
+    : x.kind === "outside"
+      ? outsideDoc({ ...base, subtotal: x.subtotal, tax_rate: x.tax_rate, due_date: x.due_date ?? null, sent_at: x.issued ?? null, client_name: x.to, client_address: x.to_address }, { from: x.from })
     : x.kind === "labor"
       ? laborDoc({ ...base, due_date: x.due_date ?? null }, { show: x.show ?? "Show", from: x.from, to: x.to })
       : crewDoc(base, { from: x.from, to: x.to, own: false });

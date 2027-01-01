@@ -1,4 +1,4 @@
-import Shell, { fmtDate, money } from "@/app/Shell";
+import Shell, { Chip, fmtDate, money } from "@/app/Shell";
 import Flash from "@/app/Flash";
 import { requireUser } from "@/lib/session";
 import { showFreelancerHome } from "@/lib/freelancer-home";
@@ -7,6 +7,8 @@ import CrewInvoice, { type CrewInv } from "./CrewInvoice";
 import { sendInvoice, voidInvoice } from "./actions";
 import InvoiceGlance from "./InvoiceGlance";
 import { summarize } from "@/lib/invoice-glance";
+import { featureOn } from "@/lib/flags";
+import Link from "next/link";
 
 type Billable = { offer_id: string; labor_org: string; labor_name: string; event_name: string; job_position: string; work_date: string; hours: number; rate: number; amount: number };
 
@@ -17,6 +19,12 @@ export default async function Invoices({ searchParams }: { searchParams: Promise
     s.supabase.rpc("billable_hours"),
     s.supabase.from("crew_invoices").select("id, number, lines, total, notes, status, paid_note, created_at, paid_at, orgs(name)").eq("user_id", s.user.id).order("created_at", { ascending: false }),
   ]);
+  // Invoices to companies outside MyAVSpace (switch "outside_invoices"; freelancers only, checked by the database).
+  const outsideOn = featureOn("outside_invoices");
+  const [{ data: oa }, { data: oi, error: oiErr }] = outsideOn
+    ? await Promise.all([s.supabase.rpc("outside_invoice_allowed"), s.supabase.rpc("outside_invoices_mine")])
+    : [{ data: false }, { data: [], error: null }];
+  const outside = (oi ?? []) as { id: string; number: string; client_name: string; total: number; status: string; due_date: string | null; created_at: string }[];
   const ready = (b ?? []) as Billable[];
   const byOrg = new Map<string, Billable[]>();
   ready.forEach((x) => byOrg.set(x.labor_org, [...(byOrg.get(x.labor_org) ?? []), x]));
@@ -70,6 +78,25 @@ export default async function Invoices({ searchParams }: { searchParams: Promise
           </CrewInvoice>
         ))}</div>
       </section>
+      {outsideOn && oa === true && (
+        <section className="box sec" id="outside" data-testid="outside-invoices">
+          <div className="bh"><h2>Outside clients</h2><Link className="btn pri sm" href="/invoices/outside/new" data-testid="outside-new">+ Invoice an outside company</Link></div>
+          <p className="small mut">Bill companies that aren&apos;t on MyAVSpace. Email the invoice or download it as a PDF.</p>
+          {oiErr && <div className="flash err" role="alert">Couldn&apos;t load these invoices. Refresh the page to try again.</div>}
+          {!oiErr && outside.length === 0 && <div className="empty">No outside invoices yet.</div>}
+          {outside.length > 0 && (
+            <table className="stack oi-list"><thead><tr><th>Invoice</th><th>Client</th><th className="num">Total</th><th>Status</th></tr></thead>
+              <tbody>{outside.map((x) => (
+                <tr key={x.id} data-testid="outside-row">
+                  <td data-l="Invoice"><Link href={x.status === "draft" ? `/invoices/outside/${x.id}` : `/invoices/print/outside/${x.id}`}>{x.number}</Link></td>
+                  <td data-l="Client">{x.client_name}</td>
+                  <td data-l="Total" className="num">{money(x.total)}</td>
+                  <td data-l="Status"><Chip s={x.status === "paid" ? "approved" : x.status === "void" ? "declined" : x.status} label={x.status === "sent" ? (x.due_date && x.due_date < new Date().toISOString().slice(0, 10) ? "overdue" : "open") : x.status === "paid" ? "recorded paid" : x.status} /></td>
+                </tr>
+              ))}</tbody></table>
+          )}
+        </section>
+      )}
       </div>
     </Shell>
   );

@@ -1,0 +1,8 @@
+/* Outside-client invoices (freelancers). Theme tokens only. */
+.oi-client { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; }
+.oi-client legend { font-weight: 600; padding: 0 4px; }
+.oi-new { margin-top: 6px; }
+.oi-lines input { width: 100%; min-width: 0; }
+.oi-lines td.num input { max-width: 110px; text-align: right; }
+.oi-total { margin-left: auto; font-size: 16px; }
+.oi-list td, .oi-list th { vertical-align: middle; }

@@ -13,7 +13,7 @@ export default function InvoiceDocument({ d }: { d: InvoiceDoc }) {
         <div className="ip-title"><h1>{d.heading}</h1><div className="ip-num">{d.number}</div><div className="ip-mut">Status: {d.statusLabel}</div></div>
       </header>
       <section className="ip-meta">
-        <div><div className="ip-k">Bill to</div><div className="ip-v">{d.to}</div></div>
+        <div><div className="ip-k">Bill to</div><div className="ip-v">{d.to}</div>{d.toAddress && <div className="ip-mut ip-addr">{d.toAddress}</div>}</div>
         <div><div className="ip-k">Issued</div><div className="ip-v">{d.issued ? fmtDate(d.issued) : "—"}</div></div>
         <div><div className="ip-k">Due</div><div className="ip-v">{d.due ? fmtDate(d.due) : "On receipt"}</div></div>
         <div><div className="ip-k">Amount due</div><div className="ip-v"><b>{d.status === "sent" ? money(d.total) : money(0)}</b></div></div>

@@ -37,3 +37,4 @@
 .ip-email { max-width: 816px; margin: 16px auto 0; }
 .ip-email h2 { font-size: 16px; margin: 0 0 4px; }
 .ip-sent { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.ip-addr { white-space: pre-line; }

@@ -10,11 +10,13 @@ import { fmtDate } from "@/app/Shell";
 import { requireUser } from "@/lib/session";
 import { clientFinanceAccess } from "@/lib/finance-access";
 import { denyInhouseTech } from "@/lib/office-guard";
-import { clientDoc, crewDoc, KINDS, laborDoc, type InvoiceDoc } from "@/lib/invoice-doc";
+import { clientDoc, crewDoc, KINDS, laborDoc, outsideDoc, type InvoiceDoc } from "@/lib/invoice-doc";
 import InvoiceDocument from "@/app/invoices/InvoiceDocument";
 import { featureOn } from "@/lib/flags";
 import PrintButton from "./PrintButton";
 import EmailInvoice, { type Share } from "./EmailInvoice";
+import OutsideStatus from "@/app/invoices/outside/OutsideStatus";
+import Flash from "@/app/Flash";
 import "./invoice-print.css";
 
 type P = { params: Promise<{ kind: string; id: string }>; searchParams?: Promise<Record<string, string | undefined>> };
@@ -22,7 +24,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
 
 // Cached per request: the page title and the page share one lookup.
 const OUT = ["sent", "paid"];
-type Loaded = InvoiceDoc & { canSend: boolean };
+type Loaded = InvoiceDoc & { canSend: boolean; emailTo?: string };
 const load = cache(async (kind: string, id: string): Promise<Loaded> => {
   if (!(KINDS as readonly string[]).includes(kind) || !UUID.test(id)) notFound();
   const s = await requireUser();
@@ -45,6 +47,14 @@ const load = cache(async (kind: string, id: string): Promise<Loaded> => {
     const dates = ev.start_date ? fmtDate(ev.start_date) + (ev.end_date && ev.end_date !== ev.start_date ? " – " + fmtDate(ev.end_date) : "") : undefined;
     return { ...clientDoc(inv, { event: inv.event_id, show: ev.name, showDates: dates, from: n.get(ev.production_org) ?? "Production company", to: n.get(ev.planner_org) ?? "Client" }),
       canSend: role === "production" && access.write && OUT.includes(inv.status) };
+  }
+  if (kind === "outside") {
+    // A freelancer's invoice to an outside company (switch "outside_invoices"): only its sender can open it.
+    if (!featureOn("outside_invoices")) notFound();
+    const { data: x } = await sb.rpc("outside_invoice_get", { p_id: id });
+    if (!x) notFound();
+    const inv = x as Parameters<typeof outsideDoc>[0] & { client_email: string | null };
+    return { ...outsideDoc(inv, { from: s.profile?.full_name || "Crew member" }), canSend: OUT.includes(inv.status), emailTo: inv.client_email ?? undefined };
   }
   if (kind === "labor") {
     await denyInhouseTech(s);
@@ -87,7 +97,9 @@ export default async function InvoicePrint({ params, searchParams }: P) {
         <PrintButton />
       </div>
       <InvoiceDocument d={d} />
-      {email && <EmailInvoice kind={kind} id={id} shares={shares} msg={sp.msg} err={sp.err} />}
+      {kind === "outside" && !email && (sp.msg || sp.err) && <div className="no-print" style={{ maxWidth: 816, margin: "12px auto 0" }}><Flash msg={sp.msg} err={sp.err} /></div>}
+      {kind === "outside" && <OutsideStatus id={id} status={d.status} />}
+      {email && <EmailInvoice kind={kind} id={id} shares={shares} msg={sp.msg} err={sp.err} defaultTo={d.emailTo} />}
     </main>
   );
 }
