@@ -49,11 +49,15 @@
 .ph-cal td{padding:5px 0;border-radius:var(--ph-r);border:1px solid transparent}
 .ph-cal td.past{opacity:.45}
 .ph-cal td.now{border-color:var(--pri);font-weight:800}
-.ph-cal .main,.ph-legend .main{background:var(--pri);color:var(--onpri,#fff);font-weight:700}
-.ph-cal .need,.ph-legend .need{box-shadow:inset 0 0 0 2px var(--pri);font-weight:700}
+/* A dot under each scheduled day; a ring where something is still needed. Every day keeps the same height. */
+.ph-cal td::after{content:"";display:block;width:6px;height:6px;margin:3px auto 0;border-radius:50%;box-sizing:border-box}
+.ph-cal .main,.ph-cal .need{font-weight:700}
+.ph-cal .main::after,.ph-legend .main{background:var(--pri)}
+.ph-cal .need::after,.ph-legend .need{border:2px solid var(--pri)}
+.ph-cal .need::after{width:8px;height:8px;margin-top:2px;margin-bottom:-1px}
 .ph-legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px}
 .ph-legend span{display:inline-flex;align-items:center;gap:5px}
-.ph-legend i{width:12px;height:12px;border-radius:var(--ph-r);flex:none}
+.ph-legend i{width:8px;height:8px;border-radius:50%;box-sizing:border-box;flex:none}
 .ph-main>.box,.ph-side>.box{margin-top:0;margin-bottom:16px}
 .ph a.btn.pri,.ph a.btn.pri:hover{color:var(--onpri,#fff)}
 @media (min-width:1101px){.ph-glance:has(>:nth-child(8)){grid-template-columns:repeat(4,minmax(0,1fr))}}

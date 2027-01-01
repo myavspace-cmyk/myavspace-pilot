@@ -201,7 +201,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
     after: wsMenu.visible.slice(wsMenu.bar.length).filter((o) => !fixedKeys.has(itemKey(o.href))).map(toT),
     std: shown.filter((t) => isStandard(t[0]) && !fixedKeys.has(t[0]) && !isPlatformSub(t[0])).map(relabel),
   } : null;
-  const navActive = active === "/notifications" || active === "/history" ? "/" : ["/help", "/support", "/suggest"].includes(active) ? "/help" : active;
+  const navActive = active === "/notifications" || active === "/calendar" || active === "/history" ? "/" : ["/help", "/support", "/suggest"].includes(active) ? "/help" : active;
   const mi = (t: [string, string, string, boolean]) => { const [href, label, icon] = relabel(t);
     return { href, label, icon: ICON[icon], group: wsOn && PLATFORM_ROUTES.has(href) ? "Platform Administration" : undefined }; };
   const link = ([href, label, icon]: [string, string, string, boolean]) => (

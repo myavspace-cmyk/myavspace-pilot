@@ -34,7 +34,7 @@ const cal = () => {
   return h;
 };
 
-const glance = [["Next call", "Dec 16", false], ["Offers waiting", "2", true], ["Action required", "3", true], ["Unread notices", "5", false]];
+const glance = [["Next call", "Dec 16", false], ["Offers waiting", "2", true]];
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Freelancer home (mock)</title><style>${css}</style></head><body>
 <div class="app">

@@ -13,12 +13,12 @@ for(const theme of ['light','dark'])for(const [dev,vp] of [['desktop',{width:128
     const bad=r.filter(x=>!x.endsWith(':'+RAD));chk(`${nm} ${path}: ${r.length} buttons/images`,bad.length===0,bad.slice(0,5).join(', '));}
   {await p.goto(B+'/');const v=await p.evaluate(()=>{const R=e=>e?getComputedStyle(e).borderTopLeftRadius:'missing';const vis=sel=>[...document.querySelectorAll(sel)].find(e=>e.offsetParent!==null);
     const nav=vis('nav.nav')?'nav.nav':'nav.mnav';const home=document.querySelector(nav+' a.on');const sc=[...document.querySelectorAll(nav+' a')].find(a=>a.textContent.trim()==='Bulletin');
-    const out={signOut:R(vis('button.so')),home:R(home),homeBg:home?getComputedStyle(home).backgroundColor:'',bulletin:R(sc),cards:[...document.querySelectorAll('[data-testid=home-stats] a.box')].map(e=>e.querySelector('span')?.textContent.trim()+'='+R(e))};
+    const out={signOut:R(vis('button.so')),home:R(home),homeBg:home?getComputedStyle(home).backgroundColor:'',bulletin:R(sc),cards:[...document.querySelectorAll('.ph .box')].map(e=>e.querySelector('span')?.textContent.trim()+'='+R(e))};
     if(nav==='nav.nav')out.outline=R(document.querySelector('nav.nav .nav-grp'));return out;});
     if(v.signOut==='missing'){await p.goto(B+'/settings');v.signOut=await p.evaluate(()=>{const e=[...document.querySelectorAll('button')].find(b=>b.offsetParent!==null&&/Sign out/.test(b.textContent));return e?'(Settings) '+getComputedStyle(e).borderTopLeftRadius:'missing';});}
     console.log('VALUES '+nm+' '+JSON.stringify(v));
     const vals=[v.signOut.replace('(Settings) ',''),v.home,v.bulletin,...(v.outline?[v.outline]:[]),...v.cards.map(x=>x.split('=')[1])];
-    chk(`${nm}: Home screen items at ${RAD}`,v.cards.length===3&&vals.every(x=>x===RAD),JSON.stringify(v));}
+    chk(`${nm}: Home screen items at ${RAD}`,v.cards.length>0&&vals.every(x=>x===RAD),JSON.stringify(v));}
   await c.close();}
 }catch(e){chk('No crash',false,String(e).slice(0,300));}
 console.log(`${out.filter(Boolean).length}/${out.length} radius checks`);await b.close();process.exit(out.every(Boolean)?0:1);

@@ -32,13 +32,13 @@ async function home(who, { rpc = {}, dept = null } = {}) {
 const nav = (h) => [...(/<nav class="nav">(.*?)<\/nav>/s.exec(h)?.[1] ?? "").matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
 const navHtml = (h) => /<nav class="nav">(.*?)<\/nav>/s.exec(h)?.[1] ?? "";
 // Freelancers and in-house technicians get no schedule entry in the sidebar (or the phone menu, built from the same
-// list), but their dashboard keeps its calendar link to the existing /schedule route.
+// list), but their dashboard keeps its calendar link.
 function noScheduleInMenu(h, who) {
   const items = nav(h);
   assert.ok(!items.some((r) => r.startsWith("/schedule")), `${who} menu has no schedule entry`);
   assert.doesNotMatch(navHtml(h), /Schedule/, `${who} menu shows neither My Schedule nor Crew Schedule`);
   assert.doesNotMatch(h, /My Schedule/, `${who} page has no My Schedule link, including the phone menu`);
-  assert.match(h, /<a [^>]*href="\/schedule"[^>]*>Calendar<\/a>/, `${who} dashboard keeps its calendar link`);
+  assert.match(h, /<a [^>]*href="\/calendar"[^>]*>Calendar<\/a>/, `${who} dashboard keeps its calendar link`);
 }
 
 test("Real Shell + crew desk (labor provider): crew menu, Home active, desk inside main", { skip }, async () => {
@@ -106,7 +106,7 @@ test("phones: the month calendar comes before notifications on every dashboard; 
     await home({ memberships: [], isFreelancer: true, freelancerOf: roster }), await home({ memberships: [org("labor", "L")], isFreelancer: true, freelancerOf: roster })];
   for (const h of pages) {
     const cal = h.search(/data-testid="(ph-calendar-phone|mini-calendar-mobile)"/), n = h.indexOf('data-testid="dashboard-notifications"');
-    assert.ok(cal > 0 && n > cal); assert.equal(h.match(/data-testid="dashboard-notifications"/g).length, 1);
+    assert.ok(cal > 0 && n > cal); assert.equal(h.match(/href="\/calendar"[^>]*>Calendar</g).length, 2, "both small calendars link to the full one"); assert.equal(h.match(/data-testid="dashboard-notifications"/g).length, 1);
     const ids = [...h.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]); assert.equal(new Set(ids).size, ids.length, "ids are unique");
   }
 });

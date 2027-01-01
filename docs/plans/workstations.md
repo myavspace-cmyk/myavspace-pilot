@@ -89,6 +89,8 @@ Behind the same `workstations` switch. Rules: `src/lib/workstation-menu.ts` (tes
 - The sidebar follows Light/Dark (a light sidebar in Light, today's dark sidebar in Dark), with a line between it and the page.
 - Notifications are at the top of the Dashboard (latest 5, More, delete) and no longer in any menu; Dashboard carries the unread badge
   (owner, 2026-12-31).
+- The small calendar on each dashboard marks scheduled days with dots and links to the full calendar at `/calendar`
+  (year, month, week, agenda, upcoming and past shows).
 - Dashboard and Messages stay at the top, in that order, for every account (sidebar and phone menu).
 - The outlined box holds each account's own shortcuts: its phone bar minus those two.
 - The phone bottom bar for each account:
