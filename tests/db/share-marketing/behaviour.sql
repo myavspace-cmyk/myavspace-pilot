@@ -16,7 +16,7 @@ begin
   if public.share_claim_visit(v) then raise exception 'Self attribution'; end if;
   perform set_config('test.code',c::text,false); perform set_config('test.visit',v::text,false);
 end $test$;
-select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-0000-000000000002',false);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
 do $test$ begin
   perform public.share_log_action(current_setting('test.code')::uuid,'email');
   if not public.share_claim_visit(current_setting('test.visit')::uuid) then raise exception 'Claim failed'; end if;
