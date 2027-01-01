@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { SIGN_IN_HANDOFF_COOKIE, SIGN_IN_HANDOFF_OPTIONS } from "@/lib/auto-logout";
 import { completeEmailVerification } from "@/lib/email-verification";
 
 // Magic-link sign-in (PKCE). The link must be opened in the same browser that requested it.
@@ -27,7 +28,9 @@ export async function GET(request: NextRequest) {
         const r = user?.email ? await completeEmailVerification(supabase, user.email) : { ok: true as const };
         if (!r.ok && r.needsPassword) return NextResponse.redirect(`${origin}/reset-password?verify=1`);
       }
-      return NextResponse.redirect(`${origin}${back}`);
+      const response = NextResponse.redirect(`${origin}${back}`);
+      if (back === "/") response.cookies.set(SIGN_IN_HANDOFF_COOKIE, "1", SIGN_IN_HANDOFF_OPTIONS);
+      return response;
     }
   }
   return NextResponse.redirect(`${origin}/login?err=${encodeURIComponent("That sign-in link expired or was opened in a different browser. Request a new one here.")}`);
