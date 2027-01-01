@@ -26,7 +26,7 @@ export function introSkippedPath(path: string): boolean {
 const HEAD = `(function(){try{
 var d=document.documentElement,p=location.pathname,s=${JSON.stringify(INTRO_SKIP_PATHS)};
 /* Cookie is a display hint only; the server verifies the session. */
-if(d.hasAttribute("data-auth-cookie")){
+if(d.hasAttribute&&d.hasAttribute("data-auth-cookie")){
   var returning=true;
   try{var open=sessionStorage.getItem(${JSON.stringify(OPEN_KEY)}),seen=Number(localStorage.getItem(${JSON.stringify(SEEN_KEY)}));
     returning=!open||!seen||Date.now()-seen>=${SESSION_REOPEN_MS}}catch(e){}
