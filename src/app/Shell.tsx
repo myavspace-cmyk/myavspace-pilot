@@ -217,6 +217,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
       "--header-height": `${ui.headerHeight}px`, "--bottom-height": `${ui.bottomHeight}px`,
       "--header-logo-size": `${Math.min(ui.headerLogoSize, ui.headerHeight - 8)}px`, "--sidebar-logo-size": `${ui.sidebarLogoSize}px`
     } as CSSProperties} data-brand={brand?.kind} data-brand-org={brand?.orgId ?? undefined}>
+        {user && <AutoLogoutHost admin={!!adm} brand={brand} />}
       {brand?.kind === "company" && brand.primary && <style data-testid="brand-style" dangerouslySetInnerHTML={{ __html: brandCss(brand.primary) }} />}
       <aside className={wsOn ? "side ws-side" : "side"} data-testid={wsOn ? "ws-side" : undefined}>
         <BrandLogo brand={brand} where="side" showPlatformLogo={showPlatformLogo} platformLogoUrl={navLogoUrl("sidebar")}
@@ -268,7 +269,6 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
         <main className={inAdmin ? undefined : fx ? "fx" : pd && featureOn("production_home") ? "pd" : undefined}>{inAdmin ? <div className={`adm-layout${adminSheetOn ? " adm-sheet" : ""}`}><AdminNav active={active} perms={adm!.permissions} isSuper={adm!.role === "super_admin"} /><div className="adm-main">{children}</div></div> : <>{active === "/" && <PushPrompt />}{children}</>}</main>
         {user && !unverified && (!inAdmin || (featureOn("ai_account_lookups") && featureOn("ai_usage_enforcement"))) && assistantAvailable(user.id) && (featureOn("ai_usage_enforcement") ? <MeteredAssistant accountAware={featureOn("ai_account_lookups")} /> : <VoiceAssistant />)}
         {inAdmin && <AdminIdle />}
-        {user && <AutoLogoutHost admin={!!adm} brand={brand} />}
       </div>
     </div>
   );
