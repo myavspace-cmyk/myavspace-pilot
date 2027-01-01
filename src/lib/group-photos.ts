@@ -5,5 +5,7 @@ export async function groupPhotoUrls(sb: SupabaseClient, paths: (string | null)[
   const list = [...new Set(paths.filter((p): p is string => !!p))];
   if (!list.length) return new Map();
   const { data } = await sb.storage.from("group-photos").createSignedUrls(list, 3600);
-  return new Map((data ?? []).filter((d) => d.path && d.signedUrl).map((d) => [d.path as string, d.signedUrl]));
+  const out = new Map<string, string>();
+  for (const d of data ?? []) if (d.path && d.signedUrl) out.set(d.path, d.signedUrl);
+  return out;
 }
