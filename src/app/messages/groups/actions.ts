@@ -1,0 +1,75 @@
+"use server";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { createClient } from "@/lib/supabase/server";
+import { errMsg } from "@/lib/session";
+import { featureOn } from "@/lib/flags";
+import { GROUPS_FLAG, INVITE_COOKIE, isId, isToken } from "@/lib/groups";
+
+const v = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const to = (path: string, error: unknown, msg?: string): never => redirect(`${path}${error || msg ? `?${new URLSearchParams(error ? { err: errMsg(error) } : { msg: msg! })}` : ""}`);
+async function db() { if (!featureOn(GROUPS_FLAG)) redirect("/messages"); return createClient(); }
+function gid(f: FormData) { const id = v(f, "group"); if (!isId(id)) redirect("/messages"); return id; }
+
+export async function createGroup(f: FormData) {
+  const { data, error } = await (await db()).rpc("msg_group_create", { p_title: v(f, "title"), p_details: v(f, "details"), p_color: v(f, "color") });
+  if (error) to("/messages/groups/new", error);
+  revalidatePath("/messages"); to(`/messages/groups/${data}/settings`, null, "Group created. Share the link to invite people.");
+}
+export async function saveGroup(f: FormData) {
+  const id = gid(f); const p: Record<string, string> = {};
+  for (const k of ["title", "details", "color", "join_mode", "post_mode", "photo_mode"]) if (f.has(k)) p[k] = v(f, k);
+  const { error } = await (await db()).rpc("msg_group_save", { p_id: id, p });
+  revalidatePath(`/messages/groups/${id}`); to(`/messages/groups/${id}/settings`, error, "Group settings saved.");
+}
+export async function setInvite(f: FormData) {
+  const id = gid(f); const a = v(f, "action");
+  const { error } = await (await db()).rpc("msg_group_invite", { p_id: id, p_action: a });
+  to(`/messages/groups/${id}/settings`, error, a === "new" ? "New link ready. The old one no longer works." : a === "on" ? "Link turned on." : "Link turned off.");
+}
+const DONE: Record<string, string> = { approve: "Approved.", decline: "Declined.", remove: "Removed from the group. They were told the reason.", restore: "They're back in the group.", make_admin: "Sub admin added.", drop_admin: "They're a regular member now." };
+export async function memberAction(f: FormData) {
+  const id = gid(f); const a = v(f, "action");
+  const { error } = await (await db()).rpc("msg_group_member", { p_id: id, p_user: v(f, "user"), p_action: a, p_reason: v(f, "reason") || null, p_note: v(f, "note") || null });
+  revalidatePath(`/messages/groups/${id}`); to(`/messages/groups/${id}/settings`, error, DONE[a] ?? "Saved.");
+}
+export async function myAction(f: FormData) {
+  const id = gid(f); const a = v(f, "action");
+  const { error } = await (await db()).rpc("msg_group_me", { p_id: id, p_action: a });
+  revalidatePath("/messages");
+  if (!error && ["leave", "close", "cancel"].includes(a)) to("/messages", null, a === "leave" ? "You left the group." : a === "close" ? "Group closed. Members can still read it." : "Request canceled.");
+  to(a === "cancel" ? "/messages" : `/messages/groups/${id}/settings`, error, a === "mute" ? "Alerts are off for this group." : "Alerts are on for this group.");
+}
+export async function joinGroup() {
+  const jar = await cookies(); const t = jar.get(INVITE_COOKIE)?.value;
+  if (!isToken(t)) redirect("/messages");
+  const { data, error } = await (await db()).rpc("msg_group_join", { p_token: t });
+  if (error) to("/messages/join", error);
+  jar.delete(INVITE_COOKIE); revalidatePath("/messages");
+  const r = data as { id: string; status: string };
+  if (r.status === "pending") to("/messages", null, "Request sent. You'll get a notification when a group admin lets you in.");
+  redirect(`/messages/groups/${r.id}`);
+}
+export async function skipInvite() { (await cookies()).delete(INVITE_COOKIE); redirect("/messages"); }
+
+// Called from the browser components; each returns an error message or null.
+export async function postMessage(group: string, body: string, photo: string | null): Promise<string | null> {
+  const { error } = await (await db()).rpc("msg_group_post", { p_id: group, p_body: body, p_photo: photo });
+  if (!error) revalidatePath(`/messages/groups/${group}`);
+  return error ? errMsg(error) : null;
+}
+export async function setGroupPhoto(group: string, photo: string | null): Promise<string | null> {
+  const { error } = await (await db()).rpc("msg_group_save", { p_id: group, p: { photo } });
+  if (!error) revalidatePath(`/messages/groups/${group}`, "layout");
+  return error ? errMsg(error) : null;
+}
+export async function markRead(group: string) { await (await db()).rpc("msg_group_me", { p_id: group, p_action: "read" }); }
+export async function deleteMessage(f: FormData) {
+  const id = gid(f); const { error } = await (await db()).rpc("msg_group_unpost", { p_message: Number(v(f, "message")) });
+  revalidatePath(`/messages/groups/${id}`); to(`/messages/groups/${id}`, error, "Message deleted.");
+}
+export async function reportMessage(f: FormData) {
+  const id = gid(f); const { error } = await (await db()).rpc("msg_group_report", { p_message: Number(v(f, "message")), p_why: v(f, "why") });
+  to(`/messages/groups/${id}`, error, "Report sent to MyAVSpace. You can follow it in Support.");
+}

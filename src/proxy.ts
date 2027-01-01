@@ -1,9 +1,11 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { autoLogoutCookie, idleExpired, isSessionCookie, LAST_ACTIVE_COOKIE, savedMinutes, signedInAt, signInPath, skipsIdleCheck } from "@/lib/auto-logout";
+import { featureOn } from "@/lib/flags";
+import { GROUPS_FLAG, INVITE_COOKIE, INVITE_SEEN, isToken } from "@/lib/groups";
 import { buildCsp, cspHeaderName, cspMode, parseMediaHosts, CSP_REPORT_PATH } from "@/lib/csp";
 
-const PUBLIC = ["/brand-logo/", "/api/company-signin-logo/", "/api/platform-logo", "/.well-known/oauth-", "/api/agent/", "/agent/authorize", "/manifest.webmanifest", "/app-icons/", "/sw.js", "/login", "/auth/", "/signup", "/mavs-admin/login", "/mavs-admin/accept", "/legal", "/p/", "/invoice-link/", "/maintenance", "/unsubscribe", "/api/unsubscribe", "/forgot-password", "/pro/", CSP_REPORT_PATH];
+const PUBLIC = ["/brand-logo/", "/api/company-signin-logo/", "/api/platform-logo", "/.well-known/oauth-", "/api/agent/", "/agent/authorize", "/manifest.webmanifest", "/app-icons/", "/sw.js", "/login", "/auth/", "/signup", "/mavs-admin/login", "/mavs-admin/accept", "/legal", "/p/", "/invoice-link/", "/maintenance", "/unsubscribe", "/api/unsubscribe", "/forgot-password", "/pro/", "/g/", CSP_REPORT_PATH];
 
 export async function proxy(request: NextRequest) {
   // Content security policy (off unless MAVS_CSP is set): a fresh nonce per request, passed to Next.js on the request
@@ -89,6 +91,14 @@ export async function proxy(request: NextRequest) {
       url.search = gate.startsWith("off:") ? `?f=${encodeURIComponent(gate.slice(4))}` : "";
       return NextResponse.redirect(url);
     }
+  }
+  // Opened a group link before signing in (src/app/g): go to the invite once, now that they're in.
+  if (user && path === "/" && featureOn(GROUPS_FLAG) && isToken(request.cookies.get(INVITE_COOKIE)?.value) && !request.cookies.has(INVITE_SEEN)) {
+    const url = request.nextUrl.clone(); url.pathname = "/messages/join"; url.search = "";
+    const to = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((c) => to.cookies.set(c));
+    to.cookies.set(INVITE_SEEN, "1", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 86400 });
+    return to;
   }
   // MAVS Admin area: the database decides (admin membership, AAL2, 15-minute idle lock, 8-hour limit) and keeps the
   // admin session alive on each request. Anything but "ok" goes to the matching admin sign-in step.
