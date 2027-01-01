@@ -96,3 +96,5 @@ jobs:
         run: bash tests/db/menu-prefs/run.sh
       - name: Deleting notifications, per-user isolation and rollback (disposable PostgreSQL)
         run: bash tests/db/notification-delete/run.sh
+      - name: Message groups, roles, privacy and rollback (disposable PostgreSQL)
+        run: bash tests/db/message-groups/run.sh
