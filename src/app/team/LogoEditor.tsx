@@ -168,7 +168,7 @@ const LogoEditor = forwardRef<LogoEditorHandle, { org: string; hasLogo: boolean;
             onPointerUp={up} onPointerCancel={() => { start.current = null; setDrag(null); }}
             style={{ display: "block", maxWidth: "100%", maxHeight: 240, width: "auto", height: "auto", touchAction: "none", cursor: "crosshair", background: checker }} />
           <span aria-hidden="true" style={{ pointerEvents: "none", position: "absolute", left: crop.x * 100 + "%", top: crop.y * 100 + "%",
-            width: crop.width * 100 + "%", height: crop.height * 100 + "%", border: "2px dashed #8208c9", boxSizing: "border-box" }} />
+            width: crop.width * 100 + "%", height: crop.height * 100 + "%", border: "2px dashed var(--pri)", boxSizing: "border-box" }} />
         </div>
         <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
           <label><input type="checkbox" style={{ width: "auto" }} checked={options.removeBackground} onChange={e => change({ removeBackground: e.target.checked })} /> Remove background</label>
