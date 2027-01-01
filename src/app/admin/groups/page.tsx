@@ -17,7 +17,7 @@ export default async function AdminGroups({ searchParams }: { searchParams: Prom
   const sp = await searchParams; const { data, error } = await s.supabase.rpc("admin_groups");
   const d = data as { rules: Rules; total: number; groups: G[] } | null; const r = d?.rules;
   const num = (k: keyof Rules, label: string, min: number, max: number, step = 1, need = true) => <label className="f">{label}<input name={k} type="number" min={min} max={max} step={step} required={need} defaultValue={(r?.[k] as number | null) ?? ""} /></label>;
-  const check = (k: keyof Rules, label: string) => <label className="f row small full" style={{ gap: 6 }}><input type="checkbox" name={k} value="1" defaultChecked={!!r?.[k]} style={{ width: "auto" }} /> {label}</label>;
+  const check = (k: keyof Rules, label: string) => <label className="row small full" style={{ gap: 10, flexWrap: "nowrap", minHeight: 32 }}><input type="checkbox" name={k} value="1" defaultChecked={!!r?.[k]} style={{ width: 20, height: 20, flex: "none" }} /> {label}</label>;
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/admin/groups" title="Message Groups">
       <div className="head"><div><h1>Message Groups</h1><p className="sub">Rules for every group. Changes are recorded in the admin log.</p></div></div><Flash msg={sp.msg} err={sp.err} />
