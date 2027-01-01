@@ -165,3 +165,18 @@ test("wording", () => {
   assert.match(readFileSync("src/app/settings/AutoLogoutPicker.tsx", "utf8"), /Auto logout after inactivity/);
   assert.equal(L.logoutMessage("<b>x</b>"), undefined, "only our own messages are shown");
 });
+
+test("reopened sessions show the same resolved workspace identity as the shell", () => {
+  const shell = readFileSync("src/app/Shell.tsx", "utf8");
+  const host = readFileSync("src/app/AutoLogoutHost.tsx", "utf8");
+  const dialog = readFileSync("src/app/AutoLogout.tsx", "utf8");
+  const css = readFileSync("src/app/auto-logout.css", "utf8");
+  assert.match(shell, /<AutoLogoutHost admin=\{!!adm\} brand=\{brand\} \/>/);
+  assert.match(host, /brand=\{\{ kind: brand\.kind, name: brand\.name, logoUrl: brand\.logoUrl \}\}/);
+  assert.match(dialog, /<SessionIdentity key=/);
+  assert.match(dialog, /src=\{brand\.logoUrl\} alt="" onError=/);
+  assert.match(dialog, /\{brand\.name\}/);
+  assert.match(dialog, /al-brand-initials/);
+  assert.match(css, /\/brand-logo\/watermark\.png/);
+  assert.match(css, /\/brand-logo\/watermark-dark\.png/);
+});
