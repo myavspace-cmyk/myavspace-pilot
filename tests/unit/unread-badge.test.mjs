@@ -24,10 +24,10 @@ test("count is the signed-in person's own unread notifications, on the server an
   assert.match(route, /"Cache-Control": "no-store"/);
 });
 
-test("badge sits only on the Notifications item: sidebar, phone drawer and bottom bar", () => {
-  assert.match(shell, /\{label\}\{href === "\/notifications" && <UnreadBadge initial=\{unread\} at=\{unreadAt\} \/>\}<\/Link>/);
+test("badge sits only on the Dashboard item, where notifications live: sidebar, phone drawer and bottom bar", () => {
+  assert.match(shell, /\{label\}\{href === "\/" && <UnreadBadge initial=\{unread\} at=\{unreadAt\} \/>\}<\/Link>/);
   assert.match(shell, /unread=\{unread\} unreadAt=\{unreadAt\}/);
-  assert.match(mobile, /\{i\.label\}\{i\.href === "\/notifications" && <UnreadBadge initial=\{unread\} at=\{unreadAt\} \/>\}/);
+  assert.match(mobile, /\{i\.label\}\{i\.href === "\/" && <UnreadBadge initial=\{unread\} at=\{unreadAt\} \/>\}/);
 });
 
 test("count updates automatically: polling while visible, on return to the tab, on phone alerts, and from each server render", () => {
@@ -54,7 +54,7 @@ test("display: hidden at zero, 99+ above 99, screen-reader text", { ...needsReac
   const { default: UnreadBadge } = await import("../../src/app/UnreadBadge.tsx");
   const html = (n) => react.server.renderToStaticMarkup(react.React.createElement(UnreadBadge, { initial: n, at: `t${n}` }));
   assert.equal(html(0), "");
-  assert.match(html(3), /class="nav-badge"[^>]*><span aria-hidden="true">3<\/span><span class="sr-only">, 3 unread<\/span>/);
+  assert.match(html(3), /class="nav-badge"[^>]*><span aria-hidden="true">3<\/span><span class="sr-only">, 3 unread notifications<\/span>/);
   assert.match(html(150), /aria-hidden="true">99\+<\/span><span class="sr-only">, 150 unread/);
 });
 

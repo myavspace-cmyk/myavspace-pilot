@@ -12,7 +12,7 @@ export default function HeaderLogo({ companyLogoUrl, darkInk = false, showPlatfo
   useEffect(() => { setFailed(false); }, [pathname, companyLogoUrl, platformLogoUrl]);
   const src = showPlatformLogo ? platformLogoUrl : companyLogoUrl;
   return (
-    <Link href="/" className="account-header-logo" aria-label="Go to dashboard">
+    <Link href="/" className={`account-header-logo${showPlatformLogo || isPlatformBrand ? "" : " company-mark"}`} aria-label="Go to dashboard">
       {src && !failed ? (
         // eslint-disable-next-line @next/next/no-img-element -- checked logo route
         <img className={showPlatformLogo ? "custom-platform-header" : undefined} src={src} alt={showPlatformLogo ? "MyAVSpace" : "Company logo"} onError={() => setFailed(true)} />

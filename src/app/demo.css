@@ -525,8 +525,6 @@ html:root[data-app-theme=dark]{--pri:#9333ea;--prih:#a24ff0;--prit:#cf9dff;--pri
 @media (max-width:900px){.lead2{grid-template-columns:minmax(0,1fr)}}
 /* mobile navigation: right drawer + technician menu */
 .hamb,.drawer,.dr-bg,.tmenu{display:none}
-.side-user{display:flex;align-items:center;gap:10px;padding:12px 8px;border-top:1px solid #24202f;margin-top:auto}
-.side-user b{display:block;font-size:14px;color:#fff}.side-user div span{display:block;font-size:12px;color:#a9a4b8}
 .side .foot{margin-top:0}
 @media (max-width:760px){
  .mnav{display:block;position:static;padding:0;border:0;background:none;overflow:visible}

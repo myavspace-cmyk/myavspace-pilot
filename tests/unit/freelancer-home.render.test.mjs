@@ -81,8 +81,7 @@ test("normal data: today's call, offers (including past-dated), currency, calend
   assert.equal((h.match(/aria-current="date"/g) ?? []).length, 2, "today marked in both calendar copies");
   assert.match(h, /data-testid="mini-calendar"/); assert.match(h, /data-testid="mini-calendar-mobile"/);
   assert.equal(new Set([...h.matchAll(/ id="([^"]+)"/g)].map((m) => m[1])).size, [...h.matchAll(/ id="([^"]+)"/g)].length, "element ids are unique");
-  assert.ok(h.indexOf('data-testid="mini-calendar-mobile"') > h.indexOf('data-testid="pending-offers"') && h.indexOf('data-testid="mini-calendar-mobile"') < h.indexOf('data-testid="home-actions"'),
-    "phone calendar sits right after the booking offers");
+  assert.ok(h.indexOf('data-testid="mini-calendar-mobile"') < h.indexOf('data-testid="fh-glance"'), "phones: the calendar opens the dashboard");
   assert.doesNotMatch(h, /data-testid="load-error"|availability-error|clock-fallback/);
   for (const a of h.match(/<a [^>]*>/g)) assert.match(a, /href="\/[^"]*"/, `every link has an in-app href: ${a}`);
   assert.match(h, /<nav class="fh-glance" aria-label="At a glance"/);
@@ -109,7 +108,7 @@ test("pending call change whose details fail to load: never shows the revision a
 test("every query failing: error states everywhere, never empty states; glance shows —", { skip }, async () => {
   const fx = { tables: { offers: bad, call_changes: bad, crew_invoices: bad, gig_applications: bad }, rpc: { pro_my_slug: bad, quiz_overview: bad } };
   const h = await html("errors", fx, { todoError: true, eventsError: true, unread: null });
-  for (const id of ["next-call", "pending-offers", "home-actions", "hours-awaiting", "invoice-status", "gig-applications", "upcoming-shows", "profile-progress", "quiz-links"])
+  for (const id of ["next-call", "pending-offers", "home-actions", "hours-awaiting", "invoice-status", "gig-applications", "profile-progress", "quiz-links"])
     assert.match(section(h, id), /Couldn't load/, `${id} shows an error`);
   assert.match(h, /data-testid="availability-error-side"/); assert.match(h, /data-testid="availability-error-main"/);
   assert.doesNotMatch(text(h), /No offers waiting|No confirmed calls|No invoices yet|Nothing waiting on you/);

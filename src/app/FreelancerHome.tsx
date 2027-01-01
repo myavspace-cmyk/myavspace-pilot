@@ -11,7 +11,6 @@ import "./fhome.css";
 // Freelancer-only dashboard (Issue #12 functional spec). Reads the same authorized tables as Schedule, Hours, Invoices and Gigs;
 // no new data. Other roles keep the shared home page. A failed query shows an error state, never an empty state.
 type Act = { kind: string; title: string; event_name: string; link: string; due: string | null };
-type Ev = { id: string; name: string; venue: string; city: string; start_date: string; end_date: string; status: string };
 type W = { hours: number; status: string };
 type Offer = { offer_pay: Pay; id: string; status: string; event_id: string; sent_at?: string | null; call_time: string | null; hours: number | null; location: string | null; change_pending: boolean;
   staffing_requests: { position: string; work_date: string; call_time: string; hours: number } | null; events: { name: string; venue: string; city: string } | null;
@@ -28,8 +27,8 @@ function LoadError({ what }: { what: string }) {
   return <div className="flash err fh-err" role="alert" data-testid="load-error">Couldn&apos;t load {what}. Refresh the page to try again.</div>;
 }
 
-export default async function FreelancerHome({ sb, userId, todo, todoError, events, eventsError, today, todayFallback = false, unread, staff }: {
-  sb: SupabaseClient; userId: string; todo: Act[]; todoError: boolean; events: Ev[]; eventsError: boolean; today: string;
+export default async function FreelancerHome({ notices, sb, userId, todo, todoError, today, todayFallback = false, unread, staff }: {
+  /** The notifications box, placed under the calendar on phones and first elsewhere. */ notices?: React.ReactNode; sb: SupabaseClient; userId: string; todo: Act[]; todoError: boolean; today: string;
   /** True when the platform clock (pilot_today) could not be read and `today` is the fallback date. */
   todayFallback?: boolean; unread: number | null;
   /** In-house staff (technicians on their company's own staff roster): their bookings, hours and profile, without the
@@ -79,7 +78,6 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
   const awaiting = rows.filter((r) => r.worked?.status === "submitted");
   const invoices = (invsQ.data ?? []) as Inv[];
   const applications = (appsQ.data ?? []) as unknown as App[];
-  const shows = events.filter((e) => e.end_date >= today).slice(0, 4);
   const quizRows = ((quizQ.data ?? []) as QuizRow[]).filter((q) => !q.evaluated_at);
   const mine = new Set((pro?.positions ?? []).map((p) => p.position_id));
   const toVerify = (mine.size ? quizRows.filter((q) => mine.has(q.position_id)) : quizRows).slice(0, 3);
@@ -109,8 +107,8 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
   ];
 
   // Unknown call (pending change whose details could not be read): never show the unanswered revision as the call.
-  // The month calendar is rendered in two places: the side column (desktop, tablet) and right after the booking offers
-  // in the main column (phones), so it isn't pushed below every other section. Only one is displayed (CSS display:none
+  // The month calendar is rendered in two places: the side column (desktop, tablet) and at the top, before
+  // notifications (phones; owner, 2026-12-31). Only one is displayed (CSS display:none
   // removes the other from the accessibility tree).
   const calendar = (where: "side" | "main") => (
         <section className={`box fh-cal-box fh-cal-${where}`} data-testid={where === "side" ? "mini-calendar" : "mini-calendar-mobile"} aria-labelledby={`fh-cal-h-${where}`}>
@@ -131,6 +129,7 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
           </table>
           <div className="fh-legend small mut" aria-hidden="true"><span><i className="fh-k fh-booked" />Confirmed</span><span><i className="fh-k fh-offer" />Offer</span><span><i className="fh-k fh-available" />Available</span><span><i className="fh-k fh-limited" />Limited</span><span><i className="fh-k fh-unavailable" />Unavailable</span></div>
           <Link className="btn sm fh-wide" href="/profile?tab=availability">Set availability</Link>
+          <Link className="btn sm fh-wide" href="/history">History</Link>
         </section>
   );
 
@@ -148,6 +147,8 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
 
   return (
     <div className="fh" data-testid={staff ? "staff-home" : "freelancer-home"}>
+      {calendar("main")}
+      {notices && <div className="fh-notices">{notices}</div>}
       {staff && <p className="small mut" style={{ margin: "0 0 10px" }} data-testid="staff-note">Your assignments with {staff.orgName}. Hours go to your company for approval; payroll is handled by {staff.orgName}.</p>}
       <nav className="fh-glance" aria-label="At a glance" data-testid="fh-glance">
         {glance.map((g) => <Link key={g.k} href={g.href} className={`fh-tile${g.hot ? " fh-hot" : ""}`} data-testid={g.testid}>
@@ -181,8 +182,6 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
           {payOn && !err.offers && pending.some((r) => payEstimate(r.offer_pay, r.callKnown ? r.hrs : null) != null) && <p className="small mut" data-testid="estimate-note" style={{ margin: "6px 0 0" }}>{ESTIMATE_NOTE}</p>}
         </section>
 
-        {calendar("main")}
-
         <section className="box sec" data-testid="home-actions" aria-labelledby="fh-acts-h">
           <div className="bh"><h2 id="fh-acts-h">Action required</h2>{todo.length > 5 && <Link href="/notifications" className="small fh-more">See all {todo.length}</Link>}</div>
           {todoError ? <LoadError what="your to-do list" /> : todo.length === 0 ? <div className="empty">Nothing waiting on you.</div> : <div className="list">{todo.slice(0, 5).map((a, i) => (
@@ -213,14 +212,6 @@ export default async function FreelancerHome({ sb, userId, todo, todoError, even
               <Chip s={chip} label={label} /></Link>;
           })}</div>}
         </section>}
-
-        <section className="sec" data-testid="upcoming-shows" aria-labelledby="fh-shows-h">
-          <div className="bh"><h2 id="fh-shows-h">Upcoming shows</h2><Link className="small fh-more" href="/#upcoming-shows">All shows</Link></div>
-          {eventsError ? <LoadError what="your shows" /> : shows.length === 0 ? <div className="empty">No upcoming shows are shared with you.</div> : <div className="cards">{shows.map((e) => (
-            <Link key={e.id} href={`/events/${e.id}`} className="box evcard" data-testid="event-card"><div className="row"><h3>{e.name}</h3><span style={{ marginLeft: "auto" }}><Chip s={e.status} /></span></div>
-              <div className="small">{fmtDate(e.start_date)}{e.end_date !== e.start_date ? ` – ${fmtDate(e.end_date)}` : ""}</div>
-              <div className="small mut">{[e.venue, e.city].filter(Boolean).join(", ")}</div></Link>))}</div>}
-        </section>
       </div>
 
       <aside className="fh-side" aria-label="Calendar, profile and verification">

@@ -87,8 +87,10 @@ Functions:
 ## Menu layout (agreed with the owner on Issue #12, 2026-12-28)
 Behind the same `workstations` switch. Rules: `src/lib/workstation-menu.ts` (tests: `tests/unit/workstation-menu.test.mjs`).
 - The sidebar follows Light/Dark (a light sidebar in Light, today's dark sidebar in Dark), with a line between it and the page.
-- Notifications, Dashboard and Messages stay at the top, in that order, for every account (sidebar and phone menu).
-- The outlined box holds each account's own shortcuts: its phone bar minus those three.
+- Notifications are at the top of the Dashboard (latest 5, More, delete) and no longer in any menu; Dashboard carries the unread badge
+  (owner, 2026-12-31).
+- Dashboard and Messages stay at the top, in that order, for every account (sidebar and phone menu).
+- The outlined box holds each account's own shortcuts: its phone bar minus those two.
 - The phone bottom bar for each account:
 
 | Account | Bar |
@@ -98,9 +100,9 @@ Behind the same `workstations` switch. Rules: `src/lib/workstation-menu.ts` (tes
 | Labor Providers | Crew Schedule, Tasks, Coordinator, Staff, Find freelancers (Data takes that spot when built) |
 | Production | Crew Schedule, Quote requests, Staff Roster, Data, Find freelancers (Companies and Labor Department take the last two spots when built) |
 | Labor Department | Crew Schedule, Staff Roster, Find freelancers, Tasks, Messages |
-| Event Planners | Shows, Find AV Services, Quote requests, Messages, Notifications |
+| Event Planners | Shows, Find AV Services, Quote requests, Messages |
 | Super Admin | Super Admin, Account Executive, Messages, Sign-ups, Support |
-| Platform AE | Account Executive, Messages, Notifications |
+| Platform AE | Account Executive, Messages |
 
 - A shortcut shows only when that page is already in the account's menu. If a Super Admin has set a custom bottom
   menu (Admin → Customization), that menu is kept on phones.

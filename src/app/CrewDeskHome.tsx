@@ -1,4 +1,6 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import MiniMonth from "./MiniMonth";
 import { fmtDate, fmtTime, money } from "./Shell";
 import { deskRows, deskTotals, hoursToReview, pastUnresolved, type DeskHours, type DeskOffer, type DeskReq } from "@/lib/labor-home";
 import { addDays } from "@/lib/production-home";
@@ -17,8 +19,8 @@ function LoadError({ what }: { what: string }) {
   return <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load {what}. Refresh the page to try again.</div>;
 }
 
-export default async function CrewDeskHome({ sb, laborOrg, orgName, kind, todo, todoError, today, todayFallback }: {
-  sb: SupabaseClient; laborOrg: string; orgName: string; kind: "labor" | "department"; todo: Act[]; todoError: boolean;
+export default async function CrewDeskHome({ notices, sb, laborOrg, orgName, kind, todo, todoError, today, todayFallback }: {
+  /** The notifications box, placed under the calendar on phones and first elsewhere. */ notices?: ReactNode; sb: SupabaseClient; laborOrg: string; orgName: string; kind: "labor" | "department"; todo: Act[]; todoError: boolean;
   today: string; todayFallback: boolean }) {
   // Lists are bounded (Supabase returns at most 1,000 rows); tiles use exact counts from the database where a list is cut.
   const REQ_LIMIT = 100, PAST_DAYS = 60;
@@ -69,8 +71,15 @@ export default async function CrewDeskHome({ sb, laborOrg, orgName, kind, todo, 
     <Link href={href} className={`ph-tile${hot ? " hot" : ""}`} data-testid={testid}><span>{label}</span><b>{value}</b></Link>);
   const roster = kind === "labor" ? "Crew Roster" : "Staff Roster";
 
+  const calendar = (where: "side" | "phone") => (
+    <MiniMonth where={where} today={today} href="/schedule?mode=crew" linkLabel="Crew Schedule" mainLabel="Every seat offered or filled" needLabel="Seats to fill"
+      main={rows.filter((r) => r.open <= 0).map((r) => r.work_date)} need={rows.filter((r) => r.open > 0).map((r) => r.work_date)}
+      error={staffErr ? "staffing requests" : null} />
+  );
   return (
-    <div className="ph" data-testid="crew-desk">
+    <div className="ph" id="dashboard-calendar" data-testid="crew-desk">
+      {calendar("phone")}
+      {notices}
       {todayFallback && <div className="flash small" role="status" data-testid="clock-fallback">Couldn&apos;t read the platform date; &quot;today&quot; uses the default platform time zone (Chicago).</div>}
       <div className="ph-glance" data-testid="desk-glance">
         {tile("Action required", todoError ? "—" : todo.length, "/notifications", !todoError && todo.length > 0, "tile-actions")}
@@ -85,7 +94,7 @@ export default async function CrewDeskHome({ sb, laborOrg, orgName, kind, todo, 
 
       <div className="ph-cols">
         <div className="ph-main">
-          <section className="box" id="desk-requests" data-testid="desk-requests" aria-labelledby="desk-req-h">
+          <section className="box ph-lead" id="desk-requests" data-testid="desk-requests" aria-labelledby="desk-req-h">
             <div className="bh"><h2 id="desk-req-h">Requests to staff</h2><span className="small mut">Routed to {orgName}</span><Link className="ph-more" href="/schedule?mode=crew">Crew Schedule</Link></div>
             {staffErr ? <LoadError what="staffing requests" /> : rows.length === 0 ? <div className="empty">No upcoming requests routed to you.</div> : (
               <div className="list">{rows.slice(0, 12).map((r) => (
@@ -101,6 +110,13 @@ export default async function CrewDeskHome({ sb, laborOrg, orgName, kind, todo, 
                 </Link>))}
                 {reqTotal > 12 && <div className="small mut" data-testid="desk-more">And {reqTotal - Math.min(rows.length, 12)} more on the <Link href="/schedule?mode=crew">Crew Schedule</Link>.</div>}
               </div>)}
+          </section>
+
+          <section className="box sec" data-testid="desk-actions" aria-labelledby="desk-a-h">
+            <div className="bh"><h2 id="desk-a-h">Action required</h2>{todo.length > 5 && <Link className="ph-more" href="/notifications">All {todo.length}</Link>}</div>
+            {todoError ? <LoadError what="your to-do list" /> : todo.length === 0 ? <div className="empty">Nothing waiting on you.</div> : (
+              <div className="list">{todo.slice(0, 5).map((a, i) => (
+                <Link key={i} href={a.link} className="hrow" data-testid="home-action"><span><b>{a.title}</b><div className="small mut">{a.event_name}{a.due ? ` · ${a.due < today ? "overdue" : fmtDate(a.due)}` : ""}</div></span></Link>))}</div>)}
           </section>
 
           <section className="box sec" id="desk-past" data-testid="desk-past" aria-labelledby="desk-p-h">
@@ -137,11 +153,13 @@ export default async function CrewDeskHome({ sb, laborOrg, orgName, kind, todo, 
         </div>
 
         <aside className="ph-side">
-          <section className="box" data-testid="desk-actions" aria-labelledby="desk-a-h">
-            <div className="bh"><h2 id="desk-a-h">Action required</h2>{todo.length > 5 && <Link className="ph-more" href="/notifications">All {todo.length}</Link>}</div>
-            {todoError ? <LoadError what="your to-do list" /> : todo.length === 0 ? <div className="empty">Nothing waiting on you.</div> : (
-              <div className="list">{todo.slice(0, 5).map((a, i) => (
-                <Link key={i} href={a.link} className="hrow" data-testid="home-action"><span><b>{a.title}</b><div className="small mut">{a.event_name}{a.due ? ` · ${a.due < today ? "overdue" : fmtDate(a.due)}` : ""}</div></span></Link>))}</div>)}
+          {calendar("side")}
+          <section className="box sec" aria-labelledby="desk-t-h">
+            <div className="bh"><h2 id="desk-t-h">{kind === "labor" ? "Labor provider workstation" : "Labor department workstation"}</h2><span className="small mut">{orgName}</span></div>
+            <nav className="ph-tools" aria-label="Crew tools" data-testid="desk-tools">
+              <Link href="/crew">{roster}</Link><Link href="/schedule?mode=crew">Crew Schedule</Link>{kind === "labor" && gigsOn && <Link href="/gigs">Gigs</Link>}
+              {canMoney && <Link href="/billing">Billing</Link>}<Link href="/find">Find freelancers</Link><Link href="/history">History</Link>
+            </nav>
           </section>
           {canMoney && <section className="box sec" data-testid="desk-invoices" aria-labelledby="desk-i-h">
             <div className="bh"><h2 id="desk-i-h">Crew invoices</h2><Link className="ph-more" href="/billing">Billing</Link></div>
@@ -150,13 +168,6 @@ export default async function CrewDeskHome({ sb, laborOrg, orgName, kind, todo, 
                 <Link key={i.id} href="/billing" className="hrow" data-testid="desk-invoice"><span><b>{i.number}</b><div className="small mut">Received {fmtDate(i.created_at.slice(0, 10))}</div></span><span className="ph-acts"><b>{money(i.total)}</b></span></Link>))}
                 {invCount > invs.length && <div className="small mut">And {invCount - invs.length} more in <Link href="/billing">Billing</Link>.</div>}</div>)}
           </section>}
-          <section className="box sec" aria-labelledby="desk-t-h">
-            <div className="bh"><h2 id="desk-t-h">{orgName}</h2></div>
-            <nav className="ph-tools" aria-label="Crew tools" data-testid="desk-tools">
-              <Link href="/crew">{roster}</Link><Link href="/schedule?mode=crew">Crew Schedule</Link>{kind === "labor" && gigsOn && <Link href="/gigs">Gigs</Link>}
-              {canMoney && <Link href="/billing">Billing</Link>}<Link href="/find">Find freelancers</Link><Link href="/history">History</Link>
-            </nav>
-          </section>
         </aside>
       </div>
     </div>

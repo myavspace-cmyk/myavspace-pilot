@@ -3,8 +3,11 @@
 Owner direction on Issue #12 (2026-12-31). Switch: `menu_organizer` in `MAVS_FEATURES` (off). It needs `workstations`
 on too. With the switch off, every menu is exactly as before.
 
+> **Update (owner, 2026-12-31):** "Organize menu" was removed from the sidebar, and saved orders are no longer read; everyone
+> gets the standard order. The database table and functions stay, unused. The notes on organizing below are history.
+
 ## What changes
-- **Right-side menu (phone drawer):** only the standard items everyone has: Notifications, Dashboard, Messages,
+- **Right-side menu (phone drawer):** only the standard items everyone has: Dashboard, Messages,
   Help & support, Plans & Billing and Settings, plus **MAVS Admin** for platform admins (owner, 2026-12-31). Profile and
   Sign out stay at the bottom, and subaccounts stay too.
 - **Bottom bar:** one bar in the brand color with the workstation name (for example "FREELANCER MENU", "PRODUCTION MENU")
@@ -13,7 +16,7 @@ on too. With the switch off, every menu is exactly as before.
   admin pages (Team & invites, Company Admin, Account Executive) where the account has them.
 - **Organize:** each user can reorder the list, hide pages and reset to the standard layout, in **Organize menu** at the
   end of the desktop sidebar. The phone popup is navigation only (owner, 2026-12-31) and follows the saved order.
-- **Desktop sidebar:** follows the same order. Notifications, Dashboard and Messages come first, then the user's 5
+- **Desktop sidebar:** follows the same order. Dashboard and Messages come first, then the user's 5
   shortcuts (outlined box), the rest of their list, and Help, Plans & Billing and Settings. "Organize menu" sits at the
   end of the sidebar.
 - **Saved per user and per workstation,** so the order follows them across devices.

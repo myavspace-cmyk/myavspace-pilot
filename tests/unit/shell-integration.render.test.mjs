@@ -79,8 +79,8 @@ test("Real Shell + in-house technician: staff dashboard, no schedule in the menu
   const items = nav(h);
   assert.match(h, /data-testid="staff-home"/);
   for (const r of ["/requests", "/crew", "/find", "/billing", "/evaluations", "/warehouse"]) assert.ok(!items.includes(r), `technician menu has no ${r}`);
-  for (const r of ["/", "/notifications"]) assert.ok(items.includes(r), `technician menu has ${r}`);
-  assert.ok(!items.includes("/profile")); assert.match(h, /href="\/profile" class="side-user"/);
+  assert.ok(items.includes("/"), "technician menu has /"); assert.ok(!items.includes("/notifications"), "notifications are on the Dashboard, not in the menu");
+  assert.ok(!items.includes("/profile")); assert.match(h, /href="\/profile" class="who-link"/); assert.doesNotMatch(h, /side-user/, "no user info in the sidebar");
   noScheduleInMenu(h, "technician");
 });
 test("Real Shell + independent freelancer: freelancer menu (gigs, invoices), no company items", { skip }, async () => {
@@ -98,4 +98,15 @@ test("Real Shell: a failed technician check leaves the company menu unchanged", 
 test("The schedule route stays in place for dashboard and office links", async () => {
   const { existsSync } = await import("node:fs");
   assert.ok(existsSync(new URL("../../src/app/schedule/page.tsx", import.meta.url)), "src/app/schedule/page.tsx exists");
+});
+
+test("phones: the month calendar comes before notifications on every dashboard; one calendar shows at a time", { skip }, async () => {
+  const pages = [await home({ memberships: [org("labor", "L")] }), await home({ memberships: [org("production", "P")] }), await home({ memberships: [org("production", "P")] }, { dept: "labor" }),
+    await home({ memberships: [{ org_id: "A", role: "admin", orgs: { id: "A", name: "Acme Planning", kind: "planner" } }] }),
+    await home({ memberships: [], isFreelancer: true, freelancerOf: roster }), await home({ memberships: [org("labor", "L")], isFreelancer: true, freelancerOf: roster })];
+  for (const h of pages) {
+    const cal = h.search(/data-testid="(ph-calendar-phone|mini-calendar-mobile)"/), n = h.indexOf('data-testid="dashboard-notifications"');
+    assert.ok(cal > 0 && n > cal); assert.equal(h.match(/data-testid="dashboard-notifications"/g).length, 1);
+    const ids = [...h.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]); assert.equal(new Set(ids).size, ids.length, "ids are unique");
+  }
 });
