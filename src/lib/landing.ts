@@ -78,7 +78,15 @@ export function ecosystemOf(nodes: string[]): { label: string; icon: string }[] 
 export type LoginLook = { image: string; darkness: number; logo: string; heading: string; subtitle: string; slogan: string;
   providers: { google?: boolean; apple?: boolean; azure?: boolean } };
 export const LOGIN_DEFAULT: LoginLook = { image: "/brand/hero-live-events.webp", darkness: 75, logo: "", heading: "Welcome Back",
-  subtitle: "Log in to your MyAVSpace account.", slogan: "Connect. Collaborate. Create.", providers: {} };
+  subtitle: "Log in to your account.", slogan: "Your Crew. Your Shows. Your Space.", providers: {} };
+
+// Existing saved landing content can contain the previous built-in login copy.
+export function normalizeLoginLook(look: LoginLook): LoginLook {
+  return { ...look,
+    subtitle: look.subtitle === "Log in to your MyAVSpace account." ? LOGIN_DEFAULT.subtitle : look.subtitle,
+    slogan: look.slogan === "Connect. Collaborate. Create." ? LOGIN_DEFAULT.slogan : look.slogan,
+  };
+}
 
 // ---- Platform sections (landing redesign). Stored in the same landing JSON (no database change): content saved before
 // these existed falls back to the defaults below, so the page is complete either way and admins can edit every word.

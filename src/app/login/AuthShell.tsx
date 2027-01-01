@@ -1,25 +1,29 @@
 import "./login.css";
 import type { CSSProperties, ReactNode } from "react";
 import { createClient } from "@/lib/supabase/server";
-import { LOGIN_DEFAULT, type LoginLook } from "@/lib/landing";
+import { LOGIN_DEFAULT, normalizeLoginLook, type LoginLook } from "@/lib/landing";
 
-// Shared look for sign-in, forgot password and reset password: plain black background (#000), logo, heading and slogan footer.
+// Shared look for sign-in, forgot password and reset password.
 export async function loginLook(): Promise<LoginLook> {
   const sb = await createClient();
   const { data } = await sb.rpc("landing_public");
-  return { ...LOGIN_DEFAULT, ...((data as { login?: LoginLook } | null)?.login ?? {}) };
+  return normalizeLoginLook({ ...LOGIN_DEFAULT, ...((data as { login?: LoginLook } | null)?.login ?? {}) });
 }
 
 // company: a company's own sign-in link (/login/<link>): its logo and color, with "Powered by MyAVSpace" in the footer.
 export default function AuthShell({ look, heading, subtitle, children, company }: { look: LoginLook; heading: string; subtitle?: string; children: ReactNode;
   company?: { name: string; logo: string | null; accent: { pri: string; onpri: string } | null } }) {
+  const platformLogo = !look.logo || /^\/brand-logo\/(header|watermark)(-dark)?\.png$/.test(look.logo);
   return (
     <div className="lg" style={company?.accent ? ({ "--lg-accent": company.accent.pri, "--lg-on": company.accent.onpri } as CSSProperties) : undefined} data-company={company ? "" : undefined}>
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Merriweather:wght@700;900&display=swap" precedence="default" />
       <main className="lg-main">
         {company ? (company.logo ? <img src={company.logo} alt={company.name} className="lg-logo lg-co-logo" data-testid="company-signin-logo" />
             : <p className="lg-co-name" data-testid="company-signin-name">{company.name}</p>)
-          : <a href="/" className="lg-logo-link" aria-label="MyAVSpace home"><img src={look.logo || "/brand-logo/header.png"} alt="MyAVSpace, MAVS Ventures" className="lg-logo" /></a>}
+          : <a href="/" className="lg-logo-link" aria-label="MyAVSpace home">{platformLogo ? <>
+              <img src="/brand-logo/watermark.png" alt="" className="lg-logo lg-logo-light" />
+              <img src="/brand-logo/watermark-dark.png" alt="" className="lg-logo lg-logo-dark" />
+            </> : <img src={look.logo} alt="MyAVSpace, MAVS Ventures" className="lg-logo" />}</a>}
         <h1 className="lg-h1">{heading}</h1>
         {subtitle && <p className="lg-sub">{subtitle}</p>}
         {children}
