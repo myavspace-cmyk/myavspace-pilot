@@ -59,8 +59,8 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
   const collect = summarize([...issued, ...laborSent]);
   const pay = summarize([...addressed, ...crew, ...toPay]);
   const hasCollect = myProd.size > 0 || !!outside;
-  const collectHref = myProd.size > 0 ? "#client-invoices" : "#labor-sent";
-  const payHref = toPay.length ? "#labor-to-pay" : crew.length ? "#crew-invoices" : "#client-invoices";
+  const collectHref = myProd.size > 0 ? "/billing#client-invoices" : "/billing#labor-sent";
+  const payHref = toPay.length ? "/billing#labor-to-pay" : crew.length ? "/billing#crew-invoices" : "/billing#client-invoices";
   const glanceCards: GlanceCard[] = [
     ...(hasCollect ? [
       { key: "overdue", label: "Overdue to collect", tally: { count: collect.overdue.count + collect.stale.count, total: Math.round((collect.overdue.total + collect.stale.total) * 100) / 100 }, href: collectHref, tone: "danger" as const },
