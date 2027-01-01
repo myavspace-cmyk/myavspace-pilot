@@ -30,8 +30,14 @@ export async function proxy(request: NextRequest) {
       },
     },
   );
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
+  // A temporary Auth outage cannot establish whether a session ended. Do not turn it into a login redirect.
+  // Access remains denied until verification succeeds.
+  if (path === "/api/session-activity" && !user && authError &&
+      (authError.name === "AuthRetryableFetchError" || authError.status === 0 || (authError.status ?? 0) >= 500)) {
+    return NextResponse.json({ error: "Session verification temporarily unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
   // Auto logout (Settings): a session inactive for longer than its saved limit ends here, before anything is read or
   // shown. Only this device's session ends. Accounts with no saved limit skip this entirely.
   const minutes = user && !skipsIdleCheck(path, request.method) ? savedMinutes(request.cookies.get(autoLogoutCookie(user.id))?.value) : null;

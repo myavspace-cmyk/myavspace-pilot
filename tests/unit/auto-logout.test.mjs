@@ -174,9 +174,21 @@ test("reopened sessions show the same resolved workspace identity as the shell",
   assert.match(shell, /<AutoLogoutHost admin=\{!!adm\} brand=\{brand\} \/>/);
   assert.match(host, /brand=\{\{ kind: brand\.kind, name: brand\.name, logoUrl: brand\.logoUrl \}\}/);
   assert.match(dialog, /<SessionIdentity key=/);
-  assert.match(dialog, /src=\{brand\.logoUrl\} alt="" onError=/);
+  assert.match(dialog, /src=\{brand\.logoUrl\} alt=\{brand\.name\} onError=/);
   assert.match(dialog, /\{brand\.name\}/);
   assert.match(dialog, /al-brand-initials/);
   assert.match(css, /\/brand-logo\/watermark\.png/);
   assert.match(css, /\/brand-logo\/watermark-dark\.png/);
+});
+
+test("session confirmation distinguishes ended sessions from verification failures", () => {
+  const dialog = readFileSync("src/app/AutoLogout.tsx", "utf8");
+  const browser = readFileSync("src/lib/auto-logout-browser.ts", "utf8");
+  const proxy = readFileSync("src/proxy.ts", "utf8");
+  assert.match(dialog, /checkSession\("GET"\)\.then\(ok =>/);
+  assert.match(dialog, /if \(ok === false\) \{ setExpired\(true\); return; \}/);
+  assert.match(dialog, /setUncertain\(true\)/);
+  assert.match(browser, /if \(!r\.ok\) return null/);
+  assert.match(proxy, /AuthRetryableFetchError/);
+  assert.match(proxy, /status: 503/);
 });

@@ -11,10 +11,10 @@
 .al-act>.btn,.al-act form,.al-act form .btn{flex:1 1 150px}
 .al-act form{display:flex}
 
-.al-brand{display:flex;align-items:center;gap:12px;margin-bottom:16px;min-width:0}
-.al-brand-platform{display:block;flex:0 0 72px;height:40px;background:url(/brand-logo/watermark.png) no-repeat center/contain}
+
+.al-brand{display:flex;justify-content:center;align-items:center;margin:0 0 20px;min-width:0}
+.al-brand-platform{display:block;width:min(160px,100%);height:82px;background:url(/brand-logo/watermark.png) no-repeat center/contain}
 html:root[data-app-theme=dark] .al-brand-platform{background-image:url(/brand-logo/watermark-dark.png)}
 @media (prefers-color-scheme:dark){html:root:not([data-app-theme=light]) .al-brand-platform{background-image:url(/brand-logo/watermark-dark.png)}}
-.al-brand-image,.al-brand-initials{width:56px;height:44px;flex:0 0 56px;object-fit:contain}
-.al-brand-initials{display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;font-weight:700}
-.al-brand-name{font-weight:700;overflow-wrap:anywhere;min-width:0}
+.al-brand-image{display:block;width:min(190px,100%);height:76px;object-fit:contain}
+.al-brand-initials{display:grid;place-items:center;width:64px;height:64px;border:1px solid var(--line);border-radius:8px;font-size:22px;font-weight:700}
