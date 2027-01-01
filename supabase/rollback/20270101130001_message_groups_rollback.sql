@@ -1,4 +1,4 @@
--- Rollback for 20270101110000_message_groups. Run by hand only, after Geovani approves.
+-- Rollback for 20270101130001_message_groups. Run by hand only, after Geovani approves.
 -- Turn the message_groups switch off first. Every group, membership, message and group rule is lost. Uploaded files are
 -- removed in the Supabase dashboard (empty, then delete the group-photos bucket): storage refuses deletes from SQL.
 begin;

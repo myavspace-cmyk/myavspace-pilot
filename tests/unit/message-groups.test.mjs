@@ -69,7 +69,7 @@ test("settings: creator gets everything, sub admin only members, member neither"
 });
 test("new group page offers the same colors the database accepts", { skip }, async () => {
   assert.equal(((await page("new", P.fresh, {})).h.match(/type="radio"/g) ?? []).length, lib.COLORS.length);
-  const sql = read("supabase/migrations/20270101110000_message_groups.sql").match(/color in \(([^)]+)\)/)[1];
+  const sql = read("supabase/migrations/20270101130001_message_groups.sql").match(/color in \(([^)]+)\)/)[1];
   assert.deepEqual(sql.match(/#[0-9a-f]{6}/g), lib.COLORS.map((c) => c[0]));
 });
 test("Super Admin form: numbers, switches, reasons; a blank ad share stays undecided", { skip }, () => {
@@ -83,7 +83,7 @@ test("link: only well-formed tokens, httpOnly cookie, no joining on open", { ski
   const p = read("src/proxy.ts"); assert.match(p, /"\/g\/"/); assert.match(p, /path === "\/" && featureOn\(GROUPS_FLAG\)/);
 });
 test("migration: ships off, new tables only, money settings are only stored", () => {
-  const sql = read("supabase/migrations/20270101110000_message_groups.sql"); const top = sql.replace(/--.*$/gm, "").replace(/\$\$[\s\S]*?\$\$/g, "");
+  const sql = read("supabase/migrations/20270101130001_message_groups.sql"); const top = sql.replace(/--.*$/gm, "").replace(/\$\$[\s\S]*?\$\$/g, "");
   assert.match(sql, /open boolean not null default false/); assert.match(sql, /fee_pct numeric\(5,2\) not null default 15/); assert.match(sql, /processing_paid_by text not null default 'creator'/);
   assert.ok([...top.matchAll(/(?:create|alter) table (\S+)/g)].every((m) => m[1].startsWith("public.msg_group"))); assert.doesNotMatch(top, /\b(drop|truncate|delete from|update public)\b/i); assert.doesNotMatch(top, /create or replace/i);
 });

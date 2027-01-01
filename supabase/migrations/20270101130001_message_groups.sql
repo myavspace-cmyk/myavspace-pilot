@@ -1,4 +1,4 @@
--- Message groups, part 1 (Messages page, switch message_groups). Owner direction, 2027-01-01. Needs approval to apply.
+-- Message groups, part 1 (Messages page, switch message_groups). Owner direction, 2027-01-01. Applied to production 2027-01-01 (groups closed).
 -- Any member can create a group and share its link; anyone signed in with the link can join, or ask to join when the
 -- creator approves members. Only the creator changes settings. Sub admins approve and remove members and take down
 -- messages. Platform rules are set by a Super Admin.
@@ -7,7 +7,7 @@
 -- every function below refuses, so applying this changes nothing for members.
 -- Money settings (member fee %, who pays card processing, ad share) are only saved. Nothing charges or pays anyone.
 -- No direct access to any table: everything goes through the functions, which check the signed-in user each time.
--- Rollback: supabase/rollback/20270101110000_message_groups_rollback.sql (groups and their messages are lost).
+-- Rollback: supabase/rollback/20270101130001_message_groups_rollback.sql (groups and their messages are lost).
 
 create table public.msg_group_rules (
   id boolean primary key default true check (id),

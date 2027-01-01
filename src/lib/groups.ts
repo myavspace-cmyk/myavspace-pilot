@@ -1,5 +1,5 @@
 // Message groups (switch: message_groups; off until MAVS_FEATURES lists it and a Super Admin opens groups).
-// The database decides who may do what (20270101110000_message_groups.sql); these are display helpers only.
+// The database decides who may do what (20270101130001_message_groups.sql); these are display helpers only.
 export const GROUPS_FLAG = "message_groups";
 export const INVITE_COOKIE = "mavs_group_invite";
 // Set once the invite has been shown, so Home isn't redirected again. A new link clears it.

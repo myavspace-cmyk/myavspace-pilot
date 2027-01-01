@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Local-only check of supabase/migrations/20270101110000_message_groups.sql and its rollback, on a throwaway PostgreSQL.
+# Local-only check of supabase/migrations/20270101130001_message_groups.sql and its rollback, on a throwaway PostgreSQL.
 # Usage: PGHOST=/path/to/socket PGUSER=postgres bash tests/db/message-groups/run.sh
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
-db="mg_check_$$"; dir=tests/db/message-groups; name=20270101110000_message_groups
+db="mg_check_$$"; dir=tests/db/message-groups; name=20270101130001_message_groups
 psql -q -c "create database $db"
 trap 'psql -q -c "drop database if exists $db" >/dev/null' EXIT
 q() { psql -q -X -d "$db" -v ON_ERROR_STOP=1 "$@"; }
