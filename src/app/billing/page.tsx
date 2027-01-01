@@ -9,8 +9,10 @@ import { markCrewPaid } from "@/app/invoices/actions";
 import LaborInvoice, { type LaborInv } from "./LaborInvoice";
 import { payLaborInvoice, saveBillRate, voidLaborInvoice } from "./labor-actions";
 import { denyInhouseTech } from "@/lib/office-guard";
+import InvoiceGlance, { type GlanceCard } from "@/app/invoices/InvoiceGlance";
+import { summarize } from "@/lib/invoice-glance";
 
-type Row = { id: string; number: string; kind: string; total: number; status: string; due_date: string | null; event_id: string; events: { name: string } | null };
+type Row = { id: string; number: string; kind: string; total: number; status: string; due_date: string | null; paid_at?: string | null; event_id: string; events: { name: string } | null };
 
 export default async function Billing({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -27,7 +29,7 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
   // (dual-role people keep the invoices of their other roles, e.g. as a planner). Fails closed.
   const techAt = new Set<string>();
   for (const m of s.memberships.filter((x) => x.orgs?.kind === "production")) { const a = await orgFinanceAccess(s.supabase, m.org_id); if (!a.read) techAt.add(m.org_id); }
-  const { data, error: invErr } = await s.supabase.from("invoices").select("id, number, kind, total, status, due_date, event_id, events(name, production_org)").neq("status", "void").order("created_at", { ascending: false }).limit(100);
+  const { data, error: invErr } = await s.supabase.from("invoices").select("id, number, kind, total, status, due_date, paid_at, event_id, events(name, production_org)").neq("status", "void").order("created_at", { ascending: false }).limit(100);
   const rows = ((data ?? []) as unknown as (Row & { events: { name: string; production_org?: string } | null })[]).filter((r) => !r.events?.production_org || !techAt.has(r.events.production_org));
   const crewQ = labor ? await s.supabase.from("crew_invoices").select("id, number, user_id, lines, total, notes, status, paid_note, created_at, paid_at").eq("labor_org", labor.org_id).neq("status", "void").order("created_at", { ascending: false }) : { data: [], error: null };
   const crewErr = !!crewQ.error;
@@ -37,7 +39,7 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
   const open = rows.filter((r) => r.status === "sent").reduce((a, r) => a + Number(r.total), 0);
   // Labor invoices: outside labor companies bill production companies for approved hours.
   type Rate = { id: string; position: string; rate: number; min_hours: number | null };
-  const LI_COLS = "id, number, event_id, total, status, notes, due_date, created_at, paid_note, lines, events(name)";
+  const LI_COLS = "id, number, event_id, total, status, notes, due_date, created_at, paid_note, paid_at, lines, events(name)";
   const prodMem = s.memberships.find((m) => m.orgs?.kind === "production");
   const prodCoord = prodMem ? (await s.supabase.rpc("is_labor_coordinator", { p_org: prodMem.org_id })).data === true : false;
   const [rateRes, sentRes, toPayRes] = await Promise.all([
@@ -49,12 +51,36 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
   const laborSent = (sentRes.data ?? []) as unknown as LaborInv[];
   const toPay = (toPayRes.data ?? []) as unknown as (LaborInv & { labor_org?: string })[];
   const laborAdmin = outside?.role === "admin";
+  // At a glance (owner request): money to collect (invoices this company issued) and money to pay (invoices addressed
+  // to it) are summarized separately, from the rows already loaded above. Read-only; every section below is unchanged.
+  const myProd = new Set(s.memberships.filter((m) => m.orgs?.kind === "production").map((m) => m.org_id));
+  const issued = rows.filter((r) => !!r.events?.production_org && myProd.has(r.events.production_org));
+  const addressed = rows.filter((r) => !(r.events?.production_org && myProd.has(r.events.production_org)));
+  const collect = summarize([...issued, ...laborSent]);
+  const pay = summarize([...addressed, ...crew, ...toPay]);
+  const hasCollect = myProd.size > 0 || !!outside;
+  const collectHref = myProd.size > 0 ? "#client-invoices" : "#labor-sent";
+  const payHref = toPay.length ? "#labor-to-pay" : crew.length ? "#crew-invoices" : "#client-invoices";
+  const glanceCards: GlanceCard[] = [
+    ...(hasCollect ? [
+      { key: "overdue", label: "Overdue to collect", tally: { count: collect.overdue.count + collect.stale.count, total: Math.round((collect.overdue.total + collect.stale.total) * 100) / 100 }, href: collectHref, tone: "danger" as const },
+      { key: "due-soon", label: "Due in the next 30 days", tally: collect.dueSoon, href: collectHref },
+      { key: "collected", label: "Collected, last 30 days", tally: collect.paid30, href: collectHref, tone: "good" as const },
+    ] : []),
+    ...(pay.open.count || addressed.length || crew.length || toPay.length ? [
+      { key: "to-pay", label: "To pay", tally: pay.open, href: payHref },
+      { key: "overdue-pay", label: "Overdue to pay", tally: { count: pay.overdue.count + pay.stale.count, total: Math.round((pay.overdue.total + pay.stale.total) * 100) / 100 }, href: payHref, tone: "danger" as const },
+    ] : []),
+  ];
+  // New client and labor invoices are made from a show's billing page, so "New invoice" starts at the shows list.
+  const glanceCreate = hasCollect ? { label: "New invoice", href: "/events" } : undefined;
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/billing" title="Billing">
       <div className="head"><div><h1>Billing</h1><p className="sub">Invoices across your shows</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
+      <InvoiceGlance cards={glanceCards} create={glanceCreate} />
       <div className="sim-note">Live billing is turned off for the pilot. No cards are charged, no payouts are sent, and no invoices are emailed. &quot;Paid&quot; records a payment made outside the app.</div>
-      <section className="box" style={{ marginTop: 16 }}>
+      <section className="box" style={{ marginTop: 16 }} id="client-invoices">
         <div className="bh"><h2>Invoices</h2>{rows.length > 0 && <span className="small mut">Open: <b>{money(open)}</b></span>}</div>
         {invErr ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load invoices. Refresh the page to try again.</div> : rows.length === 0 ? <div className="empty">No invoices yet. Production companies build quotes and invoices from each show.</div> : (
           <table className="stack" data-testid="billing-invoices"><thead><tr><th>Invoice</th><th>Show</th><th>Type</th><th>Due</th><th className="num">Total</th><th>Status</th></tr></thead>
@@ -64,7 +90,7 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
         )}
       </section>
       {labor && (
-        <section className="box sec" data-testid="crew-invoices">
+        <section className="box sec" data-testid="crew-invoices" id="crew-invoices">
           <div className="bh"><h2>Crew invoices</h2>{crew.length > 0 && <span className="small mut">Open: <b>{money(crew.filter((c) => c.status === "sent").reduce((a, c) => a + Number(c.total), 0))}</b></span>}</div>
           {crewErr ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load crew invoices. Refresh the page to try again.</div> : crew.length === 0 ? <div className="empty">{prod ? "No crew invoices yet. Your in-house freelancers bill you here once you approve their hours. Team members on payroll don't send invoices." : "No crew invoices yet. Freelancers bill you here once you approve their hours."}</div> : (
             <div className="list">{crew.map((c) => (
@@ -80,7 +106,7 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
         </section>
       )}
       {prodMem && prodCoord && (
-        <section className="box sec" data-testid="labor-to-pay">
+        <section className="box sec" data-testid="labor-to-pay" id="labor-to-pay">
           <div className="bh"><h2>Labor company invoices</h2>{toPay.length > 0 && <span className="small mut">Open: <b>{money(toPay.filter((c) => c.status === "sent").reduce((a, c) => a + Number(c.total), 0))}</b></span>}</div>
           {toPay.length === 0 ? <div className="empty">No invoices from outside labor companies yet. They bill you here from approved hours.</div> : toPay.map((c) => (
             <LaborInvoice key={c.id} inv={c} who="from the labor company">
@@ -116,7 +142,7 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
         </section>
       )}
       {outside && (
-        <section className="box sec" data-testid="labor-sent">
+        <section className="box sec" data-testid="labor-sent" id="labor-sent">
           <div className="bh"><h2>Invoices to production companies</h2></div>
           {laborSent.length === 0 ? <div className="empty">None yet. After a show, open it and choose Bill for hours.</div> : laborSent.map((c) => (
             <LaborInvoice key={c.id} inv={c} who="to the production company">
