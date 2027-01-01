@@ -11,6 +11,8 @@
 // Safety nets: intro.css fades the cover out by itself at 7 s even if no script runs again, and every step is wrapped
 // so an error just ends the intro. Nothing is stored except one sessionStorage flag (no cookie, nothing sent).
 
+import { OPEN_KEY, SEEN_KEY, SESSION_REOPEN_MS } from "./auto-logout-browser";
+
 export const INTRO_SRC = "/brand/intro/logo-intro.mp4";
 export const INTRO_SEEN_KEY = "mavs-intro-seen";
 /** Sign-in, password, admin, unsubscribe and other utility pages never show the intro. */
@@ -23,6 +25,14 @@ export function introSkippedPath(path: string): boolean {
 
 const HEAD = `(function(){try{
 var d=document.documentElement,p=location.pathname,s=${JSON.stringify(INTRO_SKIP_PATHS)};
+/* Cookie is a display hint only; the server verifies the session. */
+if(d.hasAttribute&&d.hasAttribute("data-auth-cookie")){
+  var returning=true;
+  try{var open=sessionStorage.getItem(${JSON.stringify(OPEN_KEY)}),seen=Number(localStorage.getItem(${JSON.stringify(SEEN_KEY)}));
+    returning=!open||!seen||Date.now()-seen>=${SESSION_REOPEN_MS}}catch(e){}
+  if(returning)d.setAttribute("data-session-launch","1");
+  return;
+}
 for(var i=0;i<s.length;i++){if(p===s[i]||p.indexOf(s[i]+"/")===0)return}
 if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;
 var c=navigator.connection;if(c&&c.saveData)return;

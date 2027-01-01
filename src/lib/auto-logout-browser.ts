@@ -3,6 +3,7 @@
 // grants access: the server checks every request (src/proxy.ts).
 import type { LogoutReason } from "@/lib/auto-logout";
 
+export const SESSION_REOPEN_MS = 5 * 60_000;
 export const ACTIVITY_URL = "/api/session-activity";
 export const OPEN_KEY = "mavs-app-open";      // sessionStorage: this tab's visit has been confirmed
 export const LAST_KEY = "mavs-last-active";   // localStorage: last activity in any tab (this device's clock)

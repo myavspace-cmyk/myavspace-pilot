@@ -8,6 +8,7 @@ import "./intro.css";
 import AccountFavicon from "./AccountFavicon";
 import { InstallListener } from "./PwaInstall";
 import SystemBars from "./SystemBars";
+import { isSessionCookie } from "@/lib/auto-logout";
 import { appearanceViewport } from "@/lib/appearance";
 import { INTRO_BODY_SCRIPT, INTRO_HEAD_SCRIPT } from "@/lib/intro";
 
@@ -20,12 +21,14 @@ export async function generateViewport() {
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const t = (await cookies()).get("theme")?.value;
+  const jar = await cookies();
+  const t = jar.get("theme")?.value;
+  const hasSessionCookie = jar.getAll().some(({ name }) => isSessionCookie(name));
   // CSP nonce for the intro's two inline scripts (the proxy puts the policy on the request headers when MAVS_CSP is on).
   const h = await headers();
   const nonce = /'nonce-([^']+)'/.exec(h.get("content-security-policy") ?? h.get("content-security-policy-report-only") ?? "")?.[1];
   return (
-    <html lang="en" data-app-theme={t === "light" || t === "dark" ? t : undefined}>
+    <html lang="en" suppressHydrationWarning data-auth-cookie={hasSessionCookie ? "" : undefined} data-app-theme={t === "light" || t === "dark" ? t : undefined}>
       <head>
         {/* App intro: decides before the first paint whether this visit shows the logo intro (src/lib/intro.ts). */}
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: INTRO_HEAD_SCRIPT }} />
