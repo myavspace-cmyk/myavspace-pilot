@@ -62,3 +62,10 @@ test("the rollback restores the invoice email functions exactly", () => {
   const rb = read("supabase/rollback/20261231060000_outside_invoices_rollback.sql");
   for (const n of ["invoice_share_sender_ok", "invoice_share_doc"]) assert.equal(fn(rb, n), fn(prev, n), n);
 });
+
+test("independent freelancers (no company, no roster) can use it too; in-house staff and company accounts can't", () => {
+  const fix = read("supabase/migrations/20261231070000_outside_invoices_independents.sql");
+  assert.match(fix, /exists \(select 1 from public\.labor_roster r where r\.user_id = \(select auth\.uid\(\)\) and not r\.staff\)\s*or \(not exists \(select 1 from public\.memberships m where m\.user_id = \(select auth\.uid\(\)\)\)\s*and not exists \(select 1 from public\.labor_roster r where r\.user_id = \(select auth\.uid\(\)\)\)\)/);
+  const a = (src) => { const i = src.indexOf("create or replace function public.outside_invoice_allowed("); return src.slice(i, src.indexOf("$$;", src.indexOf("as $$", i)) + 3); };
+  assert.equal(a(read("supabase/rollback/20261231070000_outside_invoices_independents_rollback.sql")), a(mig));
+});
