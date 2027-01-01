@@ -19,7 +19,7 @@ type Audit = { id: number; at: string; admin_email: string | null; action: strin
 
 const PERMS: AdminPerm[] = ["accounts", "billing", "content", "support", "advertising", "communications", "moderation", "analytics", "settings"];
 const ROLES = Object.keys(ROLE_LABEL);
-const ALERT_LABEL: Record<string, string> = { new_device: "New device", password_changed: "Password changed", email_changed: "Sign-in email changed",
+const ALERT_LABEL: Record<string, string> = { new_device: "New device", password_changed: "Password changed", email_changed: "Sign-in email changed", email_failures: "Emails failing",
   suspicious_login: "Repeated failed sign-ins", admin_added: "Administrator added", mfa_reset: "Authenticator reset", emergency_recovery: "Emergency recovery" };
 const at = (iso: string | null) => iso ? new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) + " ET" : "—";
 const device = (ua: string | null) => {

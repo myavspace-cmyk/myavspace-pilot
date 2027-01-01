@@ -24,6 +24,14 @@ Written by Claude on Sat Dec 5, 2026 (ET) for Geovani Lopez, founder of MAVS Ven
 - Suggest a Change is app-wide, and only MyAVSpace admins review it. The admin test account is admin.jamie@example.com.
 
 ## What's built in the pilot
+- EMAIL IMPROVEMENTS (Jan 1, 2027, Claude) — migration 20270101230020_email_improvements (rollback copies in rollback_platform_p12), Edge Functions send-email v18 and email-events v1:
+  - Delivery tracking: Resend webhook -> email-events (Svix signature, RESEND_WEBHOOK_SECRET) -> email_event(): delivered/delayed/bounced/complained/failed on email_outbox.delivery; hard bounces, complaints and Resend suppressions go on email_suppressions (soft removal with removed_at; complaint removal needs a note). email_block_reason() is checked at queue time and send time. Webhook still needs adding in Resend (docs/email-setup.md 4b).
+  - Instant sending: statement-level trigger email_kick_soon on email_outbox calls email_kick() (debounced 3 s via email_worker_state). Verified live: 0.8 s from queue to sent.
+  - Daily summary: email_types.digestible (offer_response, hours, staffing_update, application_received, class_signup, signup_admin); comm_prefs.work_digest holds them (next_attempt_at = infinity, reason "Waiting for the daily summary"); mavs-email-digest (hourly :12, runs at 7 AM platform time) sends one daily_digest email. Turning the summary off releases anything waiting.
+  - New email types: application_received/update, class_signup/canceled, join_request, signup_admin.
+  - comm_prefs.email_off: per-reminder-type opt-outs (set_email_choices). Settings checkboxes aligned.
+  - Admin: live template preview (shared renderer supabase/functions/_shared/transactional-email.ts, re-exported by src/lib/transactional-email.ts), delivery stats, do-not-email list page, delivery column and filters in the log. Security alert kind email_failures (3+ failures/bounces in an hour).
+  - email_claim and admin_email_overview (changed by others) were patched with checked text replacements, not rewritten.
 - Dec 9: corner radius is 4px everywhere (--r-btn), the email-less Super Admin setup link was revoked, and docs/HANDOFF-PERPLEXITY.md holds the handoff note for Perplexity (takes over Dec 10).
 - PHASE 11 EMAIL NOTIFICATIONS (Dec 8) — built and deployed, sending OFF until Resend is set up (docs/email-setup.md):
   - Emails ride on the existing in-app notifications: trigger notification_email copies each emailable notification to public.email_outbox for the same person, so recipients follow the same access rules (no second permission system). Communications "held" email deliveries flow into the same outbox. Email text is the notification line plus a button back into the app; no contacts, pay, files or notes.

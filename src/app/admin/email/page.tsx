@@ -5,10 +5,13 @@ import LucideIcon from "@/app/LucideIcon";
 import { requireUser } from "@/lib/session";
 import { EMAIL_CATEGORY, when, type EmailType } from "@/lib/email";
 import { discardHeld, resumeHeld, saveEmailType, switchEmail, testEmailType } from "./actions";
+import TemplateFields from "./TemplateFields";
+import { SITE_URL } from "@/lib/env";
 
 // Email: which emails MyAVSpace sends, their subject and text, on/off for optional ones, and the sending switch.
 // Provider keys are never shown or stored here; they live in Supabase Edge Function secrets.
-type O = { provider: string; worker_configured: boolean; counts: Record<string, number>; waiting: number; held_marketing?: number; mailing_address_set?: boolean; failed_24h: number; last_sent: string | null; types: EmailType[] };
+type O = { provider: string; worker_configured: boolean; counts: Record<string, number>; waiting: number; held_marketing?: number; mailing_address_set?: boolean; failed_24h: number; last_sent: string | null; types: EmailType[];
+  suppressed?: number; last_event?: string | null; delivery_7d?: Record<string, number>; settings?: Record<string, string> };
 
 export default async function EmailAdmin({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -43,6 +46,11 @@ export default async function EmailAdmin({ searchParams }: { searchParams: Promi
           </div>
           <p className="small" style={{ margin: "8px 0" }}>Last 7 days: {d.counts.sent ?? 0} sent · {d.counts.failed ?? 0} failed · {d.counts.skipped ?? 0} not sent (opted out, switched off or expired) · {d.waiting} waiting now.
             {d.last_sent ? ` Last sent ${when(d.last_sent)}.` : ""}</p>
+          <p className="small" style={{ margin: "8px 0" }} data-testid="email-delivery">
+            <b>Delivery (from Resend):</b>{" "}
+            {d.last_event ? <>{d.delivery_7d?.delivered ?? 0} delivered · {d.delivery_7d?.bounced ?? 0} bounced · {d.delivery_7d?.complained ?? 0} marked as spam · {d.delivery_7d?.delayed ?? 0} delayed in the last 7 days. Last report {when(d.last_event)}.</>
+              : <span className="mut">No reports yet. Connect the Resend webhook (docs/email-setup.md) to see delivered, bounced and spam reports.</span>}
+            {" "}<Link href="/admin/email/suppressions" data-testid="email-suppressions-link">Do-not-email list ({d.suppressed ?? 0})</Link></p>
           {d.failed_24h > 0 && <p className="small"><LucideIcon name="triangle-alert" size={14} /> {d.failed_24h} failed in the last 24 hours. <Link href="/admin/email/log?status=failed">Review and retry</Link></p>}
           {!d.worker_configured && <p className="small mut">The send-email function and its Vault entries (email_worker_url, email_worker_secret) aren&apos;t set up yet. See docs/email-setup.md.</p>}
           <form action={switchEmail} className="row" style={{ gap: 8, marginTop: 8 }}>
@@ -54,7 +62,7 @@ export default async function EmailAdmin({ searchParams }: { searchParams: Promi
 
         <section className="box sec">
           <h2 style={{ marginTop: 0 }}>App emails</h2>
-          <p className="small mut">Use {"{{title}}"} (the notification line, e.g. &quot;New booking offer: A1 · Fall Client Mixer&quot;), {"{{first_name}}"} and {"{{platform}}"}. Invitations also have {"{{inviter}}"} and {"{{org}}"}. Text supports **bold**, bullets and [links](/path). Don&apos;t add contact details, rates or file links: the button takes people to the signed-in app for those.</p>
+          <p className="small mut">Use {"{{title}}"} (the notification line, e.g. &quot;New booking offer: A1 · Fall Client Mixer&quot;), {"{{first_name}}"} and {"{{platform}}"}. Invitations also have {"{{inviter}}"} and {"{{org}}"}; the daily summary needs {"{{items}}"}. Each email shows a live preview as you type. Text supports **bold**, bullets and [links](/path). Don&apos;t add contact details, rates or file links: the button takes people to the signed-in app for those.</p>
           {app.map((t) => {
             const [cl, cc, essential] = EMAIL_CATEGORY[t.category] ?? [t.category, "", true];
             const fromMessage = t.key === "service_message" || t.key === "announcement";
@@ -62,15 +70,17 @@ export default async function EmailAdmin({ searchParams }: { searchParams: Promi
               <details key={t.key} id={`t-${t.key}`} className="acct" data-testid="email-type">
                 <summary className="acct-sum"><span className="acct-who"><b>{t.label}</b><span className="small mut" style={{ display: "block" }}>{t.recipients}</span></span>
                   <span className="acct-chips"><span className={`chip ${cc}`}>{cl}</span>{essential ? <span className="chip">Always on</span> : <span className={`chip ${t.enabled ? "green" : ""}`}>{t.enabled ? "On" : "Off"}</span>}
+                    {t.digestible && <span className="chip" title="Members who chose the daily summary get this in it">Daily summary</span>}
                     <span className="chip">{t.sent_7d} sent / 7 days</span></span></summary>
                 <div className="acct-body">
                   {t.description && <p className="small mut">{t.description}</p>}
                   <form action={saveEmailType} className="form">
                     <input type="hidden" name="key" value={t.key} />
                     {essential && <input type="hidden" name="essential" value="1" />}
-                    {fromMessage ? <input type="hidden" name="subject" value={t.subject} /> : <label className="f full">Subject<input name="subject" required maxLength={200} defaultValue={t.subject} /></label>}
-                    {fromMessage ? <input type="hidden" name="body" value={t.body} /> : <label className="f full">Text<textarea name="body" rows={6} maxLength={4000} defaultValue={t.body} /></label>}
-                    {fromMessage ? <input type="hidden" name="button_label" value={t.button_label} /> : <label className="f">Button<input name="button_label" required maxLength={40} defaultValue={t.button_label} /></label>}
+                    {fromMessage ? <>
+                      <input type="hidden" name="subject" value={t.subject} /><input type="hidden" name="body" value={t.body} /><input type="hidden" name="button_label" value={t.button_label} />
+                    </> : <TemplateFields typeKey={t.key} category={t.category} subject={t.subject} body={t.body} button={t.button_label}
+                      settings={d.settings ?? {}} firstName={(s.profile?.full_name ?? "").split(" ")[0] || "Alex"} appUrl={SITE_URL} />}
                     {!essential && <label className="f row small" style={{ gap: 6 }}><input type="checkbox" name="enabled" value="1" defaultChecked={t.enabled} style={{ width: "auto" }} /> Send this email</label>}
                     <div className="row full" style={{ gap: 8 }}><button className="btn sm pri">Save</button>
                       {!fromMessage && <button className="btn sm" formAction={testEmailType}>Send me a sample</button>}

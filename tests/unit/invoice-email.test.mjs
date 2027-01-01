@@ -36,8 +36,11 @@ test("email_claim changes by exactly one field (reply_to); the rollback restores
 test("the worker: replies go to the sender only for invoice emails, and their footer fits someone outside MyAVSpace", () => {
   const w = read("supabase/functions/send-email/index.ts");
   assert.match(w, /if \(SHARED\(j\) && j\.reply_to && EMAIL_RE\.test\(j\.reply_to\)\) payload\.reply_to = j\.reply_to;\s*else if \(env\("EMAIL_REPLY_TO"\)\) payload\.reply_to = env\("EMAIL_REPLY_TO"\);/);
-  assert.match(w, /const SHARED = \(j: Job\) => j\.type === "invoice_share";/);
-  assert.match(w, /\$\{SHARED\(j\) \? "" : ` <a href="\$\{APP_URL\}\/settings#messages"/);
+  assert.match(w, /const SHARED = \(j: Job\) => isShared\(j\);/);
+  // The layout moved to _shared/transactional-email.ts (also used by the admin preview).
+  const t = read("supabase/functions/_shared/transactional-email.ts");
+  assert.match(t, /export const isShared = \(j: Pick<EmailJob, "type">\) => j\.type === "invoice_share";/);
+  assert.match(t, /\$\{shared \? "" : ` <a href="\$\{appUrl\}\/settings#messages"/);
 });
 
 test("switch and access: off unless invoice_email is on; only the side that sent it sees the form", () => {

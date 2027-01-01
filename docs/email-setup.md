@@ -39,6 +39,14 @@ select vault.create_secret('<the same random value>', 'email_worker_secret');
 ```
 MAVS Admin > Email then shows "Worker connected".
 
+## 4b. Delivery reports (Resend webhook)
+So the delivery log shows Delivered / Bounced / Marked as spam, and bad addresses go on the do-not-email list:
+1. Resend > Webhooks > Add endpoint: `https://vfegzpurhlsdansctrpl.supabase.co/functions/v1/email-events`.
+2. Events: `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed`, `email.suppressed`.
+3. Copy the endpoint's signing secret (starts with `whsec_`) into Supabase Edge Function secrets as `RESEND_WEBHOOK_SECRET`.
+4. Send yourself a sample from MAVS Admin > Email. Within a minute the delivery log should show "Delivered", and the Email page "Last report".
+Without the secret the function answers 503 and nothing changes; events with a bad signature are refused.
+
 ## 5. Platform Settings
 Fill in the mailing address and support email at MAVS Admin > Platform Settings. The mailing address appears in every email footer (required for marketing email under CAN-SPAM).
 
@@ -49,6 +57,13 @@ Fill in the mailing address and support email at MAVS Admin > Platform Settings.
 4. Check Gmail "Show original": SPF, DKIM and DMARC should all say PASS.
 
 Waiting emails older than their limit (3 days for work emails, 20 hours for reminders, 7 days for service and 14 days for announcements) are dropped instead of being sent late when email is first turned on.
+
+## What else runs (Jan 2027 improvements)
+- Instant sending: queuing a due email pokes the worker right away (at most once every 3 seconds). The every-minute job is the backup.
+- Daily summary: members can choose one morning email (7 AM platform time, job `mavs-email-digest`) for FYI updates: crew replies, hours, staffing hand-backs, applications, class sign-ups, new sign-ups. Offers, schedule changes, cancellations and invoices always go right away.
+- Members can turn off each reminder type separately (Settings > Email & notifications).
+- 3 or more failed or bounced emails within an hour raise a Security Center alert ("Emails failing").
+- Do-not-email list: MAVS Admin > Email > Do-not-email list. Spam complaints also turn off that member's optional email; lifting one needs a note.
 
 ## Changing or removing
 - Edit subjects and text at MAVS Admin > Email. Security, service and transaction emails can't be switched off; reminders and announcements can.
