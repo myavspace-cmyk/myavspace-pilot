@@ -1,3 +1,4 @@
+import { claimShareVisit } from "@/lib/share-claim";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { SIGN_IN_HANDOFF_COOKIE, SIGN_IN_HANDOFF_OPTIONS } from "@/lib/auto-logout";
@@ -21,6 +22,7 @@ export async function GET(request: NextRequest) {
     const next = searchParams.get("next") ?? "";
     const back = /^\/mavs-admin\/accept\?token=[a-f0-9]{1,64}$/.test(next) || next === "/reset-password" ? next : "/";
     if (!error) {
+      await claimShareVisit(supabase);
       // The link proved this inbox. Accounts without a password are verified now; accounts with one choose their
       // password next (that also takes the account back if someone else registered this email first).
       if (back !== "/reset-password") {

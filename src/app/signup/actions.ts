@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { claimShareVisit } from "@/lib/share-claim";
 import { errMsg } from "@/lib/session";
 
 const v = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -35,6 +36,7 @@ export async function submitSignup(f: FormData) {
     redirect(`/signup?${keep}`);
   }
   if (data.session) {
+    await claimShareVisit(sb);
     // Freelancers can enter the app immediately. Sensitive actions still require email verification.
     if (kind === "freelancer") redirect("/");
     // Signed in for basic use straight away; the emailed code unlocks the rest (/verify-email).

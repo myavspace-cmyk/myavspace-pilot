@@ -1,0 +1,19 @@
+.dashboard-share-trigger {
+  grid-column: 1; grid-row: 1; justify-self: start; display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 10px; min-height: 40px; border: 1px solid currentColor; border-radius: 4px;
+  background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer;
+}
+.dashboard-share-trigger:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.dashboard-share-dialog {
+  width: min(480px, calc(100% - 28px)); max-height: calc(100% - 28px); padding: 0; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--card); color: var(--ink); overflow: auto;
+}
+.dashboard-share-dialog::backdrop { background: rgba(0,0,0,.55); }
+.dashboard-share-card { padding: 20px; }
+.dashboard-share-heading, .dashboard-share-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dashboard-share-heading { justify-content: space-between; }
+.dashboard-share-heading h2 { margin: 0; }
+.dashboard-share-card textarea { width: 100%; resize: vertical; }
+@media (max-width: 420px) {
+  .dashboard-share-trigger { padding: 7px; gap: 4px; font-size: 13px; }
+}

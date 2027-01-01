@@ -1,3 +1,5 @@
+import DashboardShare from "./DashboardShare";
+import { shareWorkstation } from "@/lib/share-marketing";
 import PushPrompt from "./PushPrompt";
 import VoiceAssistant from "./VoiceAssistant";
 import MeteredAssistant from "./MeteredAssistant";
@@ -183,6 +185,14 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
   const boxItems = sidebarBar.filter((b) => !(FIXED_TOP as readonly string[]).includes(b.href)).map((b): [string, string, string, boolean] => [b.href, b.label, b.icon, true]);
   const platformRest = platformSide;
   const phoneKey = wsOn ? phoneBarKey(here, hereMem ? { role: hereMem.role, department: dept.get(hereMem.org_id) ?? null } : undefined, active, !free) : null;
+  // Dashboard sharing follows the same personal/company workstation context as the navigation.
+  let shareDepartment = memberships[0] ? dept.get(memberships[0].org_id) : null;
+  if (active === "/" && user && !wsOn && !isFreelancer && memberships[0]?.orgs.kind === "production") {
+    const { data } = await sb.from("memberships").select("department").eq("user_id", user.id).eq("org_id", memberships[0].org_id).maybeSingle();
+    shareDepartment = data?.department ?? null;
+  }
+  const shareKey = shareWorkstation({ freelancer: isFreelancer, inhouse: tech, kind: memberships[0]?.orgs.kind,
+    role: memberships[0]?.role, department: shareDepartment });
   const phoneBar = wsOn ? customizePhoneBar(accountBar(phoneKey, shown.map((t) => t[0])), ui.bottom) : [];
   const wsBottom = wsOn ? phoneBar.map((b) => ({ href: b.href, label: b.label, icon: ICON[b.icon] })) : null;
   // Menu organizer (switch: menu_organizer, on top of workstations). The right-side menu keeps the standard items; this
@@ -242,6 +252,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
         <header className="top account-header">
           <HeaderLogo companyLogoUrl={headerCompanyLogo} companyLogoDarkUrl={headerCompanyDarkLogo} darkInk={headerDarkInk} showPlatformLogo={showPlatformLogo}
             platformLogoUrl={navLogoUrl("header")} fallbackName={brand.name} isPlatformBrand={brand.kind === "platform"} />
+          {active === "/" && user && <DashboardShare workstation={shareKey} />}
           <div className="who"><Bell /><Link href="/profile" className="who-link" aria-label={`Open profile for ${name}`}><Avatar name={name} photo={me} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span></Link>
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
           </div>

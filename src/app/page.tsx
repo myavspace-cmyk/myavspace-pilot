@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/env";
 import { featureOn } from "@/lib/flags";
 import Landing from "./landing/Landing";
 import type { LandingContent } from "@/lib/landing";
@@ -23,8 +24,8 @@ import { crewDeskOrg } from "@/lib/labor-home";
 export async function generateMetadata() {
   const title = "MyAVSpace | Live event planning, production and staffing in one platform";
   const description = "From the first quote to the final strike: MyAVSpace connects event planners, AV production companies, labor departments, labor providers, freelance technicians and in-house staff on every show. Billing is off.";
-  return { title, description, openGraph: { title, description, type: "website", siteName: "MyAVSpace", images: [{ url: "/brand-logo/watermark.png", alt: "MyAVSpace" }] },
-    twitter: { card: "summary", title, description } };
+  return { title, description, openGraph: { title, description, type: "website", siteName: "MyAVSpace", images: [{ url: SITE_URL + "/share-preview.png", width: 1200, height: 630, alt: "MyAVSpace" }] },
+    twitter: { card: "summary_large_image", title, description, images: [SITE_URL + "/share-preview.png"] } };
 }
 
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

@@ -121,3 +121,26 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test company logo themes and permissions on disposable PostgreSQL
         run: bash tests/db/company-logo-themes/run.sh
+
+  share-marketing-db:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: local_test_only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test share marketing permissions and attribution
+        run: bash tests/db/share-marketing/run.sh
