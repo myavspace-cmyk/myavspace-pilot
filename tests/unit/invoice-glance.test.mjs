@@ -56,10 +56,18 @@ test("billing: to collect and to pay are kept apart; every existing section stay
 
 test("freelancer invoices: new cards only when invoices loaded; stats and lists unchanged", () => {
   const p = readFileSync("src/app/invoices/page.tsx", "utf8");
-  assert.match(p, /\{!invErr && <InvoiceGlance create=\{\{ label: "New invoice", href: "#bill" \}\}/);
+  assert.match(p, /\{!invErr && <InvoiceGlance create=\{\{ label: "New invoice", href: "\/invoices#bill" \}\}/);
   assert.match(p, /key: "stale", label: "Unpaid over 30 days"/);
   for (const id of ['data-testid="invoice-stats"', 'data-testid="stat-open"', 'data-testid="send-invoice"', 'id="bill"', 'id="sent"']) assert.ok(p.includes(id), id);
   const c = readFileSync("src/app/invoices/InvoiceGlance.tsx", "utf8");
   assert.match(c, /aria-labelledby="glance-h"/);
   assert.doesNotMatch(readFileSync("src/app/invoices/invoice-glance.css", "utf8"), /#[0-9a-f]{3,6}\b/i, "theme tokens only");
+});
+
+test("glance links use full paths, so clicking twice doesn't stack #sent#sent onto the address", () => {
+  for (const f of ["src/app/invoices/page.tsx", "src/app/billing/page.tsx"]) {
+    const s = readFileSync(f, "utf8");
+    assert.doesNotMatch(s, /href: "#|Href = [^;]*"#/, f);
+  }
+  assert.match(readFileSync("src/app/invoices/page.tsx", "utf8"), /href: "\/invoices#sent"/);
 });

@@ -32,9 +32,9 @@ export default async function Invoices({ searchParams }: { searchParams: Promise
       <div className="head"><div><h1>Invoices</h1><p className="sub">Bill labor companies for the hours they approved.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
       <div className="sim-note">Live billing is off for the pilot. Invoices are recorded in the app only. Nothing is emailed or paid out, and &quot;paid&quot; means the company recorded a payment made outside the app.</div>
-      {!invErr && <InvoiceGlance create={{ label: "New invoice", href: "#bill" }} cards={[
-        { key: "stale", label: "Unpaid over 30 days", tally: g.stale, href: "#sent", tone: "danger" },
-        { key: "collected", label: "Paid, last 30 days", tally: g.paid30, href: "#sent", tone: "good" },
+      {!invErr && <InvoiceGlance create={{ label: "New invoice", href: "/invoices#bill" }} cards={[
+        { key: "stale", label: "Unpaid over 30 days", tally: g.stale, href: "/invoices#sent", tone: "danger" },
+        { key: "collected", label: "Paid, last 30 days", tally: g.paid30, href: "/invoices#sent", tone: "good" },
       ]} />}
       <div className="grid g3 sec" data-testid="invoice-stats">
         <div className="box stat"><span className="small mut">Ready to bill</span><b>{bErr ? "—" : money(ready.reduce((a, x) => a + Number(x.amount), 0))}</b></div>
