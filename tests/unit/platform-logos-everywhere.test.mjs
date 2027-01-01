@@ -50,7 +50,8 @@ test("every place that showed the built-in logo now uses the upload-backed addre
   assert.equal((read("src/app/landing/Landing.tsx").match(/\/brand-logo\/header\.png/g) ?? []).length, 3);
   for (const f of ["src/app/pro/[slug]/page.tsx", "src/app/pro/[slug]/print/page.tsx", "src/app/login/AuthShell.tsx", "src/app/pro/ProfileView.tsx"])
     assert.match(read(f), /\/brand-logo\/header\.png/, f);
-  assert.match(read("src/app/page.tsx"), /url: "\/brand-logo\/watermark\.png"/);
+  assert.match(read("src/app/page.tsx"), /url: SITE_URL \+ "\/share-preview\.png"/);
+  assert.match(read("src/app/share-preview.png/route.tsx"), /"get_platform_public_logo", \{ p_kind: "watermark_dark", p_version: version \}/);
   assert.match(read("src/app/api/account-favicon/route.ts"), /new URL\("\/brand-logo\/favicon\.png", req\.url\)/);
   assert.match(read("supabase/functions/_shared/transactional-email.ts"), /\$\{appUrl\}\/brand-logo\/header\.png/);
 });

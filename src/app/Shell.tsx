@@ -56,7 +56,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
   const { supabase: sb, user } = await sessionUser();
   const prodOrg = memberships.find((m) => m.orgs.kind === "production")?.org_id;
   const userData = user ? userShellData(sb, user.id) : null;
-  const [ud, companyAdmin, seesGearRes, techRes, brandLoaded, uiLoaded] = await Promise.all([
+  const [ud, companyAdmin, seesGearRes, techRes, brandLoaded, uiLoaded, shareDeptRes] = await Promise.all([
     userData,
     // Company Admin panel (switch company_admin): admins of companies on a paid plan (checked in the database).
     isAdmin && featureOn("company_admin") && user ? sb.rpc("company_admin_orgs").then((r) => Array.isArray(r.data) && r.data.length > 0, () => false) : false,
@@ -69,6 +69,8 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
       ? userData.then((d) => loadBrand(sb, memberships, !!((d.adminRows as unknown[] | null) ?? [])[0]))
       : loadBrand(sb, memberships, false)) : null,
     user ? loadUiSettings() : null,
+    active === "/" && user && !featureOn("workstations") && !isFreelancer && org?.kind === "production"
+      ? sb.from("memberships").select("department").eq("user_id", user.id).eq("org_id", memberships[0].org_id).maybeSingle() : null,
   ]);
   const { me, pref, adminRows, offData, notices, aeAccess, unverified, testAs } = ud ?? {
     me: null, pref: null, adminRows: null, offData: null, notices: null, aeAccess: false, unverified: false, testAs: null };
@@ -188,8 +190,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
   // Dashboard sharing follows the same personal/company workstation context as the navigation.
   let shareDepartment = memberships[0] ? dept.get(memberships[0].org_id) : null;
   if (active === "/" && user && !wsOn && !isFreelancer && memberships[0]?.orgs.kind === "production") {
-    const { data } = await sb.from("memberships").select("department").eq("user_id", user.id).eq("org_id", memberships[0].org_id).maybeSingle();
-    shareDepartment = data?.department ?? null;
+    shareDepartment = shareDeptRes?.data?.department ?? null;
   }
   const shareKey = shareWorkstation({ freelancer: isFreelancer, inhouse: tech, kind: memberships[0]?.orgs.kind,
     role: memberships[0]?.role, department: shareDepartment });
