@@ -67,8 +67,9 @@ test("Notifications: list fails -> error", { skip }, async () => {
 test("Messages: list, new badge, error state", { skip }, async () => {
   const h = await page("messages", P.messages, { rpc: { my_messages: ok([{ id: 7, subject: "Welcome to the MyAVSpace pilot", category: "service", at: "2026-12-10T12:00:00Z", read: false }]) } });
   assert.match(h, FX); assert.match(text(h), /Account notice/); assert.match(h, /href="\/messages\/7"/);
+  assert.match(h, /<h1>Messages<\/h1>/); assert.match(h, /Announcements<\/h2>/); assert.doesNotMatch(text(h), /Messages from MyAVSpace/);
   const e = text(await page("messages-error", P.messages, { rpc: { my_messages: bad } }));
-  assert.match(e, /Messages couldn't load/); assert.doesNotMatch(e, /No messages yet/);
+  assert.match(e, /Announcements couldn't load/); assert.doesNotMatch(e, /No announcements yet/);
 });
 test("Message detail: renders; a failed lookup is an error, not a 404", { skip }, async () => {
   const h = await page("message", P.message, { rpc: { my_message: ok({ subject: "Pilot update", category: "news", body: "**New:** Classes are live.", link_url: "/classes", link_label: "See classes", at: "2026-12-10T12:00:00Z" }) } }, { params: { id: "7" } });
