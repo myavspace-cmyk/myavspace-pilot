@@ -6,21 +6,10 @@ import "./voice-assistant.css";
 type Phase = "idle" | "connecting" | "listening" | "thinking" | "speaking";
 type Connection = { abort: AbortController; pc?: RTCPeerConnection; stream?: MediaStream; dc?: RTCDataChannel; timer?: ReturnType<typeof setTimeout> };
 
+/** Mic is shared by the voice and metered assistants. The illustration is decorative. */
 export function AssistantCharacter({ phase }: { phase: Phase }) {
-  return <svg className={"va-character va-" + phase} viewBox="0 0 120 120" aria-hidden="true">
-    <circle cx="60" cy="60" r="57" fill="#251035" stroke="#a855f7" strokeWidth="3" />
-    <path d="M24 104 Q28 83 46 81 L74 81 Q92 83 96 104" fill="#17141e" stroke="#b87df0" strokeWidth="2" />
-    <path d="M45 82 L60 96 L75 82" fill="none" stroke="#a855f7" strokeWidth="4" />
-    <path d="M30 53 Q28 22 60 20 Q92 22 90 53" fill="none" stroke="#c4a2e6" strokeWidth="6" />
-    <rect x="33" y="31" width="54" height="51" rx="23" fill="#e4d7ef" />
-    <path d="M34 49 Q33 27 59 27 Q84 28 86 45 Q67 43 56 36 Q46 49 34 49" fill="#433052" />
-    <g fill="#382644" className="va-eyes"><ellipse cx="48" cy="54" rx="3" ry="4" /><ellipse cx="72" cy="54" rx="3" ry="4" /></g>
-    <path className="va-mouth" d="M51 66 Q60 73 69 66" fill="none" stroke="#624478" strokeWidth="3" strokeLinecap="round" />
-    <rect x="25" y="47" width="9" height="20" rx="4" fill="#a855f7" />
-    <rect x="86" y="47" width="9" height="20" rx="4" fill="#a855f7" />
-    <path d="M92 63 Q88 75 72 75" fill="none" stroke="#60407a" strokeWidth="3" />
-    <circle cx="71" cy="75" r="3" fill="#a855f7" />
-  </svg>;
+  return <img className={"va-character va-" + phase} src="/assistants/mic.webp"
+    alt="" aria-hidden="true" draggable={false} />;
 }
 
 function dispose(c: Connection) {
@@ -132,7 +121,7 @@ export default function VoiceAssistant() {
   return <div className="va-root">
     <audio ref={audio} autoPlay />
     {open && <section className="va-panel" aria-label="MyAVSpace voice assistant">
-      <div className="va-heading"><AssistantCharacter phase={phase} /><div><strong>MyAVSpace Assistant</strong>
+      <div className="va-heading"><AssistantCharacter phase={phase} /><div><strong>Mic · MyAVSpace Assistant</strong>
         <div role="status" className="va-status">{phase === "idle" ? "Ready" : phase[0].toUpperCase() + phase.slice(1)}</div></div>
         <button type="button" className="va-close" aria-label="Close assistant" onClick={() => { stop(); setOpen(false); }}>×</button>
       </div>
@@ -155,7 +144,7 @@ export default function VoiceAssistant() {
         <button type="submit" disabled={!draft.trim()}>Send</button>
       </form>}
     </section>}
-    <button type="button" className="va-launch" aria-label={open ? "Close assistant" : "Open MyAVSpace assistant"}
+    <button type="button" className="va-launch" aria-label={open ? "Close assistant" : "Open Mic, MyAVSpace assistant"}
       aria-expanded={open} onClick={() => { if (open) stop(); setOpen(!open); }}>
       <AssistantCharacter phase={phase} />
     </button>
