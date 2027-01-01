@@ -58,3 +58,23 @@ export function crewDoc(i: { number: string; lines: unknown; total: number | str
     notes: i.notes, paid: i.status === "paid" ? [day(i.paid_at), i.paid_note].filter(Boolean).join(" · ") || "Recorded paid" : null,
     back: ctx.own ? "/invoices#sent" : "/billing#crew-invoices", fileName: fileName(i.number) };
 }
+
+/** What public.invoice_share_view returns for a private invoice link (no payment notes in it). */
+export type SharedInvoice = {
+  kind: string; invoice_kind?: string | null; number: string; status: string; lines: unknown; subtotal: number | string; tax_rate: number | string;
+  total: number | string; due_date: string | null; notes: string | null; issued: string | null; paid_at: string | null;
+  show?: string | null; from: string; to: string; expires_at: string;
+};
+
+/** The same document, for someone the invoice was emailed to. No way back into the app from it. */
+export function sharedDoc(x: SharedInvoice, showDates?: string): InvoiceDoc {
+  const base = { number: String(x.number ?? ""), lines: x.lines, total: x.total, notes: x.notes ?? null, status: String(x.status ?? ""),
+    created_at: x.issued ?? null, paid_at: x.paid_at ?? null, paid_note: null };
+  const d = x.kind === "client"
+    ? clientDoc({ ...base, kind: String(x.invoice_kind ?? ""), subtotal: x.subtotal, tax_rate: x.tax_rate, due_date: x.due_date ?? null, sent_at: x.issued ?? null },
+        { event: "", show: x.show ?? "Show", showDates, from: x.from, to: x.to })
+    : x.kind === "labor"
+      ? laborDoc({ ...base, due_date: x.due_date ?? null }, { show: x.show ?? "Show", from: x.from, to: x.to })
+      : crewDoc(base, { from: x.from, to: x.to, own: false });
+  return { ...d, back: "" };
+}
