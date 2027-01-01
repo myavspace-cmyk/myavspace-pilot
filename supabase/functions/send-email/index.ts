@@ -9,8 +9,11 @@ import { claimer } from "../_shared/email-claim.ts";
 
 type Job = {
   id: number; key: string; to: string; type: string; category: string; subject: string; body: string; button: string; link: string;
-  unsub_token: string | null; unsub_cat: string | null; settings: Record<string, string>;
+  unsub_token: string | null; unsub_cat: string | null; settings: Record<string, string>; reply_to?: string | null;
 };
+// An invoice emailed to someone (public.invoice_share_send): often not a MyAVSpace member, and it's the sender's email.
+const SHARED = (j: Job) => j.type === "invoice_share";
+const EMAIL_RE = /^[^\s@<>",;]{1,64}@[^\s@<>",;]{1,190}\.[a-z]{2,}$/i;
 
 const env = (k: string, d = "") => Deno.env.get(k) ?? d;
 const APP_URL = env("APP_URL", "https://myavspace-pilot.vercel.app").replace(/\/+$/, "");
@@ -53,7 +56,8 @@ function render(j: Job) {
   const name = j.settings.platform_name || "MyAVSpace";
   const link = abs(j.link);
   const unsub = j.unsub_token && j.unsub_cat ? `${APP_URL}/unsubscribe?t=${j.unsub_token}&c=${j.unsub_cat}` : null;
-  const why = j.category === "announcement" ? "You're getting this because you opted in to news and offers by email."
+  const why = SHARED(j) ? "You're getting this because someone emailed you an invoice using " + name + ". Reply to this email to reach them."
+    : j.category === "announcement" ? "You're getting this because you opted in to news and offers by email."
     : j.category === "reminder" ? "You're getting this reminder because of your bookings and shows on " + name + "."
     : "This is a service email about your " + name + " account or work. It can't be turned off.";
   const addr = j.settings.mailing_address ? `<br>${esc(j.settings.mailing_address)}` : "";
@@ -71,12 +75,12 @@ function render(j: Job) {
 ${md(j.body)}
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px"><tr><td style="background:#7a12c9;border-radius:6px">
 <a href="${esc(link)}" style="display:inline-block;padding:12px 22px;font:600 15px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#ffffff;text-decoration:none">${esc(j.button)}</a></td></tr></table>
-<p style="margin:0 0 20px;font-size:13px;color:#6b6575">For your security, details like call sheets, contacts, rates and files stay in the app. Sign in to see them.</p>
+${SHARED(j) ? "" : `<p style="margin:0 0 20px;font-size:13px;color:#6b6575">For your security, details like call sheets, contacts, rates and files stay in the app. Sign in to see them.</p>`}
 </td></tr>
 <tr><td style="background:#ffffff;border-radius:0 0 6px 6px;border-top:1px solid #ece9f2;padding:16px 24px;font:12px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#8a8496">
-${why} <a href="${APP_URL}/settings#messages" style="color:#8a8496">Email preferences</a>${unsub ? ` · <a href="${unsub}" style="color:#8a8496">Unsubscribe</a>` : ""}${support}${addr}
+${why}${SHARED(j) ? "" : ` <a href="${APP_URL}/settings#messages" style="color:#8a8496">Email preferences</a>`}${unsub ? ` · <a href="${unsub}" style="color:#8a8496">Unsubscribe</a>` : ""}${support}${addr}
 </td></tr></table></td></tr></table></body></html>`;
-  const text = `${plain(j.body)}\n\n${j.button}: ${link}\n\n---\n${why}\nEmail preferences: ${APP_URL}/settings#messages${unsub ? `\nUnsubscribe: ${unsub}` : ""}${j.settings.mailing_address ? `\n${j.settings.mailing_address}` : ""}`;
+  const text = `${plain(j.body)}\n\n${j.button}: ${link}\n\n---\n${why}${SHARED(j) ? "" : `\nEmail preferences: ${APP_URL}/settings#messages`}${unsub ? `\nUnsubscribe: ${unsub}` : ""}${j.settings.mailing_address ? `\n${j.settings.mailing_address}` : ""}`;
   return { html, text, unsub };
 }
 
@@ -91,7 +95,9 @@ async function send(j: Job): Promise<{ ok: boolean; id?: string; error?: string;
     from: env("EMAIL_FROM"), to: [j.to], subject: j.subject.slice(0, 200), html, text, headers,
     tags: [{ name: "type", value: j.type.replace(/[^a-zA-Z0-9_-]/g, "_") }],
   };
-  if (env("EMAIL_REPLY_TO")) payload.reply_to = env("EMAIL_REPLY_TO");
+  // Invoice emails: replies go to the person who sent the invoice (set by the database, from their own account).
+  if (SHARED(j) && j.reply_to && EMAIL_RE.test(j.reply_to)) payload.reply_to = j.reply_to;
+  else if (env("EMAIL_REPLY_TO")) payload.reply_to = env("EMAIL_REPLY_TO");
   try {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",

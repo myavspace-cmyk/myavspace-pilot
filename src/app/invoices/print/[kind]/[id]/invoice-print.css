@@ -32,3 +32,8 @@
   .ip-doc { border: 0; border-radius: 0; padding: 0; box-shadow: none; }
   .ip-stamp { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Email this invoice (signed-in senders only; never printed). */
+.ip-email { max-width: 816px; margin: 16px auto 0; }
+.ip-email h2 { font-size: 16px; margin: 0 0 4px; }
+.ip-sent { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 4px; }
