@@ -30,7 +30,7 @@ export default async function OutsideInvoice({ params, searchParams }: P) {
     return (
       <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/invoices" title="Invoices">
         <div className="head"><div><h1>Invoice an outside company</h1></div></div>
-        <div className="empty" data-testid="outside-not-allowed">This is for freelancers. Join a labor company&apos;s roster as a freelancer to invoice your own clients.</div>
+        <div className="empty" data-testid="outside-not-allowed">This is for freelancers. In-house staff and company accounts bill through their company&apos;s Billing page.</div>
       </Shell>
     );
   }
