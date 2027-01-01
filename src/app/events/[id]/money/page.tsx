@@ -139,6 +139,7 @@ export default async function MoneyPage({ params, searchParams }: { params: Prom
               <Lines lines={i.lines} sub={Number(i.subtotal)} tax={i.tax_rate} total={Number(i.total)} />
               {i.notes && <p className="small mut" style={{ marginTop: 4 }}>{i.notes}</p>}
               {i.status === "paid" && <p className="small" style={{ marginTop: 4 }}>Recorded paid {i.paid_at ? fmtDate(i.paid_at.slice(0, 10)) : ""}{i.paid_note ? ` · ${i.paid_note}` : ""}</p>}
+              <p className="small" style={{ marginTop: 4 }}><Link href={`/invoices/print/client/${i.id}`} data-testid="invoice-pdf">Download PDF</Link></p>
               {role === "planner" && i.status === "sent" && <p className="small mut" style={{ marginTop: 4 }}>Pay by your usual method. Online payment is off in the pilot.</p>}
               {prod && (i.status === "draft" || i.status === "sent") && (
                 <div className="row" style={{ marginTop: 8, flexWrap: "wrap" }}>
