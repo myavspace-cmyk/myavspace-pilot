@@ -72,7 +72,7 @@ export default async function CrewDeskHome({ notices, sb, laborOrg, orgName, kin
   const roster = kind === "labor" ? "Crew Roster" : "Staff Roster";
 
   const calendar = (where: "side" | "phone") => (
-    <MiniMonth where={where} today={today} href="/schedule?mode=crew" linkLabel="Crew Schedule" mainLabel="Every seat offered or filled" needLabel="Seats to fill"
+    <MiniMonth where={where} today={today} mainLabel="Every seat offered or filled" needLabel="Seats to fill"
       main={rows.filter((r) => r.open <= 0).map((r) => r.work_date)} need={rows.filter((r) => r.open > 0).map((r) => r.work_date)}
       error={staffErr ? "staffing requests" : null} />
   );
@@ -82,7 +82,6 @@ export default async function CrewDeskHome({ notices, sb, laborOrg, orgName, kin
       {notices}
       {todayFallback && <div className="flash small" role="status" data-testid="clock-fallback">Couldn&apos;t read the platform date; &quot;today&quot; uses the default platform time zone (Chicago).</div>}
       <div className="ph-glance" data-testid="desk-glance">
-        {tile("Action required", todoError ? "—" : todo.length, "/notifications", !todoError && todo.length > 0, "tile-actions")}
         {tile(reqMore ? `Seats to fill (next ${REQ_LIMIT} requests)` : "Seats to fill", staffErr ? "—" : t.openSeats, "#desk-requests", !staffErr && t.openSeats > 0, "tile-open")}
         {tile("Past requests still open", pastErr ? "—" : unresolved.length, "#desk-past", !pastErr && unresolved.length > 0, "tile-past")}
         {tile("Waiting on crew", staffErr ? "—" : t.waiting, "#desk-requests", false, "tile-waiting")}

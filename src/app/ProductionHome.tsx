@@ -20,9 +20,9 @@ function LoadError({ what }: { what: string }) {
 }
 const STAGE = { not_routed: ["Not routed", "amber"], with_labor: ["With labor", "blue"] } as const;
 
-export default async function ProductionHome({ notices, sb, orgId, orgName, todo, todoError, events, eventsError, today, todayFallback, unread, seesGear, gearError = false }: {
+export default async function ProductionHome({ notices, sb, orgId, orgName, todo, todoError, events, eventsError, today, todayFallback, seesGear, gearError = false }: {
   /** The notifications box, placed under the calendar on phones and first elsewhere. */ notices?: ReactNode; sb: SupabaseClient; orgId: string; orgName: string; todo: Act[]; todoError: boolean; events: ProdEvent[]; eventsError: boolean;
-  today: string; todayFallback: boolean; unread: number | null; seesGear: boolean;
+  today: string; todayFallback: boolean; seesGear: boolean;
   /** The gear-access check (sees_gear) itself failed: show that, instead of silently treating it as "no gear access". */
   gearError?: boolean }) {
   const shows = upcomingShows(events, orgId, today);
@@ -55,7 +55,7 @@ export default async function ProductionHome({ notices, sb, orgId, orgName, todo
     <Link href={href} className={`ph-tile${hot ? " hot" : ""}`} data-testid={testid}><span>{label}</span><b>{value}</b></Link>);
 
   const calendar = (where: "side" | "phone") => (
-    <MiniMonth where={where} today={today} href="/schedule?mode=crew" linkLabel="Crew Schedule" mainLabel="Show day" needLabel="Crew needed"
+    <MiniMonth where={where} today={today} mainLabel="Show day" needLabel="Crew needed"
       main={events.filter((e) => e.production_org === orgId && activeShow(e)).flatMap((e) => datesInMonth(e.start_date, e.end_date, today.slice(0, 7)))}
       need={gaps.map((g) => g.work_date)} error={eventsError ? "your shows" : staffErr ? "staffing requests" : null} />
   );
@@ -65,14 +65,12 @@ export default async function ProductionHome({ notices, sb, orgId, orgName, todo
       {notices}
       {todayFallback && <div className="flash small" role="status" data-testid="clock-fallback">Couldn&apos;t read the platform date; &quot;today&quot; uses the default platform time zone (Chicago).</div>}
       <div className="ph-glance" data-testid="ph-glance">
-        {tile("Action required", todoError ? "—" : todo.length, "/notifications", !todoError && todo.length > 0, "tile-actions")}
         {tile("Shows next 14 days", eventsError ? "—" : shows.length, "/#upcoming-shows", false, "tile-shows")}
         {tile("Open crew positions", staffErr || eventsError ? "—" : openSeats, "#ph-staffing", !staffErr && openSeats > 0, "tile-staffing")}
         {tile("Quotes out", quotesErr ? "—" : awaiting.length, "#ph-quotes", false, "tile-quotes")}
         {tile("New quote requests", qrQ.error ? "—" : asks.length, "/requests", !qrQ.error && asks.length > 0, "tile-requests")}
         {seesGear && tile("Gear shortages", shortQ.error ? "—" : shorts.length, "/warehouse", !shortQ.error && shorts.length > 0, "tile-gear")}
         {!seesGear && gearError && <div className="ph-tile" data-testid="tile-gear"><span>Gear shortages</span><b>—</b></div>}
-        {tile("Unread notices", unread ?? "—", "/notifications", false, "tile-unread")}
       </div>
 
       <div className="ph-cols">

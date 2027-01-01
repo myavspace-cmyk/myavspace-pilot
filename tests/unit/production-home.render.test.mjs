@@ -122,14 +122,14 @@ async function homePage(name, who, rpc = {}) {
 }
 test("Home: production office staff get the production dashboard", { skip }, async () => {
   const { h } = await homePage("production", { memberships: [PROD] });
-  assert.match(h, /data-testid="production-home"/); assert.match(h, /data-ad-slot="dashboard"/, "ad slot kept"); assert.doesNotMatch(h, /data-testid="home-stats"/);
+  assert.match(h, /data-testid="production-home"/); assert.match(h, /data-ad-slot="dashboard"/, "ad slot kept"); assert.doesNotMatch(h, /data-testid="shared-home"/);
 });
 test("Home: in-house technician, failed technician check, and dual-role keep the shared home (labor staff: crew desk; planners: planner home)", { skip }, async () => {
   for (const [name, who, rpc] of [["tech", { memberships: [PROD] }, { is_inhouse_tech: ok(true) }], ["tech-error", { memberships: [PROD] }, { is_inhouse_tech: bad }],
     ["dual-role", { memberships: [PROD], isFreelancer: true, freelancerOf: [{ labor_org: "l1", orgs: { id: "l1", name: "Lakeside Labor" } }] }, {}],
     ]) {
     const { h, calls } = await homePage(name, who, rpc);
-    assert.doesNotMatch(h, /data-testid="production-home"/, name); assert.match(h, /data-testid="home-stats"/, name);
+    assert.doesNotMatch(h, /data-testid="production-home"/, name); assert.match(h, /data-testid="shared-home"/, name);
     // dual-role accounts are now checked for in-house staff (staff-home tests); here the check says no, so the shared home stays.
   }
 });
@@ -157,7 +157,7 @@ test("Switches off: production office, labor desk, planner and in-house technici
     for (const [name, who, rpc] of [["off-production", { memberships: [PROD] }, {}], ["off-labor", { memberships: [LABOR] }, {}],
       ["off-planner", { memberships: [PLAN] }, {}], ["off-staff", { memberships: [PROD], isFreelancer: true }, { is_inhouse_tech: ok(true) }]]) {
       const { h, calls } = await homePage(name, who, rpc);
-      assert.match(h, /data-testid="home-stats"/, `${name}: shared home`);
+      assert.match(h, /data-testid="shared-home"/, `${name}: shared home`);
       for (const id of ["production-home", "planner-home", "crew-desk", "staff-home"]) assert.doesNotMatch(h, new RegExp(`data-testid="${id}"`), `${name}: no ${id}`);
       assert.ok(!calls.some((c) => c[0] === "rpc" && c[1] === "warehouse_shortages"), `${name}: no dashboard-only reads`);
     }

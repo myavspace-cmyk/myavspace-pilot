@@ -27,10 +27,10 @@ function LoadError({ what }: { what: string }) {
   return <div className="flash err fh-err" role="alert" data-testid="load-error">Couldn&apos;t load {what}. Refresh the page to try again.</div>;
 }
 
-export default async function FreelancerHome({ notices, sb, userId, todo, todoError, today, todayFallback = false, unread, staff }: {
+export default async function FreelancerHome({ notices, sb, userId, todo, todoError, today, todayFallback = false, staff }: {
   /** The notifications box, placed under the calendar on phones and first elsewhere. */ notices?: React.ReactNode; sb: SupabaseClient; userId: string; todo: Act[]; todoError: boolean; today: string;
   /** True when the platform clock (pilot_today) could not be read and `today` is the fallback date. */
-  todayFallback?: boolean; unread: number | null;
+  todayFallback?: boolean;
   /** In-house staff (technicians on their company's own staff roster): their bookings, hours and profile, without the
    *  freelancer-only crew invoices and gig applications (staff on payroll don't invoice their company or apply to gigs). */
   staff?: { orgName: string; orgId?: string } }) {
@@ -102,8 +102,6 @@ export default async function FreelancerHome({ notices, sb, userId, todo, todoEr
   const glance: { k: string; label: string; value: string; href: string; hot: boolean; testid: string }[] = [
     { k: "next", label: next?.date === today ? "Today's call" : "Next call", value: err.offers ? "—" : next ? (next.date === today ? "Today" : `${tile(next.date).mon} ${tile(next.date).day}`) : "None", href: next ? `/events/${next.event_id}` : "/schedule?v=agenda", hot: false, testid: "glance-next" },
     { k: "offers", label: "Offers waiting", value: err.offers ? "—" : String(pending.length), href: "/schedule?v=agenda", hot: !err.offers && pending.length > 0, testid: "glance-offers" },
-    { k: "todo", label: "Action required", value: todoError ? "—" : String(todo.length), href: "/notifications", hot: !todoError && todo.length > 0, testid: "glance-todo" },
-    { k: "unread", label: "Unread notices", value: unread == null ? "—" : String(unread), href: "/notifications", hot: false, testid: "glance-unread" },
   ];
 
   // Unknown call (pending change whose details could not be read): never show the unanswered revision as the call.
@@ -112,7 +110,7 @@ export default async function FreelancerHome({ notices, sb, userId, todo, todoEr
   // removes the other from the accessibility tree).
   const calendar = (where: "side" | "main") => (
         <section className={`box fh-cal-box fh-cal-${where}`} data-testid={where === "side" ? "mini-calendar" : "mini-calendar-mobile"} aria-labelledby={`fh-cal-h-${where}`}>
-          <div className="bh"><h2 id={`fh-cal-h-${where}`}>{monthName}</h2><Link className="small fh-more" href="/schedule">Calendar</Link></div>
+          <div className="bh"><h2 id={`fh-cal-h-${where}`}>{monthName}</h2><Link className="small fh-more" href="/calendar">Calendar</Link></div>
           {err.offers && (offersShort ? <div className="flash err" role="alert" data-testid="offers-short">Not all of your bookings loaded, so counts are hidden. Open Schedule to see every booking.</div> : <LoadError what="your bookings, so the calendar may be incomplete" />)}
           {err.profile && <div className="flash err fh-err" role="alert" data-testid={`availability-error-${where}`}>Couldn&apos;t load your availability, so available, limited and unavailable days aren&apos;t marked.</div>}
           {todayFallback && <div className="flash fh-err" role="status" data-testid={`clock-fallback-${where}`}>Couldn&apos;t read the platform date; &quot;today&quot; uses the default platform time zone (Chicago).</div>}

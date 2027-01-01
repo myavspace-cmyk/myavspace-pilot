@@ -55,14 +55,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   type Ev = { id: string; name: string; venue: string; city: string; start_date: string; end_date: string; status: string; production_org: string;
     planner: { name: string } | null; production: { name: string } | null; labor: { name: string } | null };
   const list = (events ?? []) as unknown as Ev[];
-  // Every team on each show you can see: in-house, outside companies, or (for an outside company) just your own.
-  const { data: shares } = list.length
-    ? await s.supabase.from("staffing_requests").select("event_id, labor_org").in("event_id", list.map((e) => e.id)).not("labor_org", "is", null)
-    : { data: [] as { event_id: string; labor_org: string }[] };
-  const shareOrgs = [...new Set((shares ?? []).map((x) => x.labor_org as string))];
-  const { data: shareNames } = shareOrgs.length ? await s.supabase.from("orgs").select("id, name").in("id", shareOrgs) : { data: [] as { id: string; name: string }[] };
-  const orgName = new Map((shareNames ?? []).map((o) => [o.id, o.name]));
-  const teams = (e: Ev) => [...new Set((shares ?? []).filter((x) => x.event_id === e.id).map((x) => x.labor_org === e.production_org ? "In-house team" : orgName.get(x.labor_org) ?? null).filter(Boolean))];
   const first = (s.profile?.full_name ?? "").split(" ")[0];
   // Welcome message written in MAVS Admin > Content Management (shown to the account types it targets).
   const { data: wData } = await s.supabase.rpc("content_live", { p_kinds: ["welcome"] });
@@ -79,7 +71,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <Flash msg={sp.msg} err={sp.err} />
         {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Learn more"}</a>}</section>)}
         <AdSlot placement="dashboard" />
-        <FreelancerHome notices={notices} sb={s.supabase} userId={s.user.id} todo={todo} todoError={!!actsError} today={clock.today} todayFallback={clock.fallback} unread={unreadError ? null : unread ?? 0} />
+        <FreelancerHome notices={notices} sb={s.supabase} userId={s.user.id} todo={todo} todoError={!!actsError} today={clock.today} todayFallback={clock.fallback} />
       </Shell>
     );
   }
@@ -97,7 +89,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Learn more"}</a>}</section>)}
           <AdSlot placement="dashboard" />
           <FreelancerHome notices={notices} sb={s.supabase} userId={s.user.id} todo={todo} todoError={!!actsError} today={clock.today} todayFallback={clock.fallback}
-            unread={unreadError ? null : unread ?? 0} staff={{ orgName: sm.orgs.name, orgId: sm.org_id }} />
+            staff={{ orgName: sm.orgs.name, orgId: sm.org_id }} />
         </Shell>
       );
     }
@@ -158,7 +150,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Get started"}</a>}</section>)}
           <AdSlot placement="dashboard" />
           <ProductionHome notices={notices} sb={s.supabase} orgId={prodOrg} orgName={orgName} todo={todo} todoError={!!actsError} events={list as unknown as ProdEvent[]} eventsError={!!eventsError}
-            today={clock.today} todayFallback={clock.fallback} unread={unreadError ? null : unread ?? 0} seesGear={gear.data === true} gearError={!!gear.error} />
+            today={clock.today} todayFallback={clock.fallback} seesGear={gear.data === true} gearError={!!gear.error} />
         </Shell>
       );
     }
@@ -179,12 +171,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       <div className="ph" id="dashboard-calendar" data-testid="shared-home">
         {calendar("phone")}
         {notices}
-        <div className="ph-glance" data-testid="home-stats">
-          <Link href="/notifications" className={`box ph-tile${todo.length ? " hot" : ""}`}><span>Action required</span><b data-testid="stat-actions">{actsError ? "—" : todo.length}</b></Link>
-          <Link href="/notifications" className="box ph-tile"><span>Unread notices</span><b>{unreadError ? "—" : unread ?? 0}</b></Link>
-          <Link href="/#upcoming-shows" className="box ph-tile"><span>Current shows</span><b>{eventsError ? "—" : current.length}</b></Link>
-          {s.isFreelancer && <Link href="/schedule?v=agenda" className={`box ph-tile${pending ? " hot" : ""}`}><span>Booking offers</span><b>{pending ?? "—"}</b></Link>}
-        </div>
         <div className="ph-cols">
           <div className="ph-main">
             <section className="box ph-lead" data-testid="home-actions">

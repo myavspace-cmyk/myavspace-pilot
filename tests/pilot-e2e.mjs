@@ -73,7 +73,7 @@ try {
 
   // 4. Freelancer confirms.
   const tech = await session("tech.jordan@example.com");
-  await tech.page.goto(`${BASE}/calendar`);
+  await tech.page.goto(`${BASE}/schedule?v=agenda`);
   const item = tech.page.locator("[data-testid=calendar-item]", { hasText: SHOW });
   check("Freelancer sees the offer with their rate", /\$57\.50/.test(await item.innerText()));
   await item.locator("[data-testid=confirm-offer]").click();

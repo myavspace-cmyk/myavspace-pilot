@@ -112,7 +112,7 @@ test("every query failing: error states everywhere, never empty states; glance s
     assert.match(section(h, id), /Couldn't load/, `${id} shows an error`);
   assert.match(h, /data-testid="availability-error-side"/); assert.match(h, /data-testid="availability-error-main"/);
   assert.doesNotMatch(text(h), /No offers waiting|No confirmed calls|No invoices yet|Nothing waiting on you/);
-  assert.equal((text(h).match(/ — /g) ?? []).length >= 3, true);
+  assert.equal((text(h).match(/ — /g) ?? []).length >= 2, true);
 });
 
 test("short offers load (API row cap): counts hidden and stated, never an undercount", { skip }, async () => {

@@ -40,7 +40,8 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const canCrew = org?.kind === "production" || org?.kind === "labor";
   const crewMode = canCrew && (sp.mode === "crew" || (!sp.mode && org?.kind === "labor"));
   if (!isFree && !crewMode) {
-    redirect(sp.v === "agenda" ? "/#upcoming-shows" : "/#dashboard-calendar");
+    const month = sp.d?.match(/^(\d{4}-(?:0[1-9]|1[0-2]))-\d{2}$/)?.[1];
+    redirect(month ? `/calendar?month=${month}` : sp.v === "agenda" ? "/calendar?view=agenda" : "/calendar");
   }
   const mode: "crew" | "me" = isFree ? "me" : "crew";
   const title = mode === "me" ? "My Schedule" : "Crew Schedule";
@@ -278,7 +279,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
         <div><h1>{title}</h1><p className="sub">{mode === "me" ? "Your calls, offers and pay" : "Every crew assignment on your shows"}</p></div>
         {canCrew && mode === "crew" && (
           <div className="acts"><div className="seg">
-            <Link className="btn sm ghost" href="/#upcoming-shows">Dashboard shows</Link>
+            <Link className="btn sm ghost" href={`/calendar?month=${sel.slice(0, 7)}`}>Show calendar</Link>
             <Link className={`btn sm ${mode === "crew" ? "" : "ghost"}`} href={`/schedule?mode=crew&v=${v}&d=${sel}`}>Crew</Link>
           </div></div>
         )}

@@ -15,7 +15,8 @@ for(const [email,label] of [['labor.taylor@example.com','Taylor (Labor Provider)
   chk(`${label}: records belong only to this account`,rec.foreign===0);
   const c=await b.newContext({viewport:{width:1280,height:900}});const p=await login(c,email);await p.goto(B+'/');
   chk(`${label}: Notifications on the dashboard, not in the desktop sidebar`,await p.locator('[data-testid=dashboard-notifications]').isVisible()&&await p.locator('aside.side nav.nav a[href="/notifications"]').count()===0);
-  const dashActs=+await p.locator('[data-testid=stat-actions],[data-testid=tile-actions] b').first().innerText();
+  const all=p.locator('a[href="/notifications"]',{hasText:/^(See all|All) \d+$/});
+  const dashActs=await all.count()?parseInt((await all.first().innerText()).replace(/\D/g,''),10):await p.locator('[data-testid=home-action]').count();
   const chip=p.locator('[data-testid=dn-unread]');const dashUnread=await chip.count()?parseInt(await chip.innerText(),10):0;
   await p.goto(B+'/notifications');
   const rows=await p.locator('[data-testid=notification]').count();const unreadRows=await p.locator('[data-testid=notification][data-unread="1"]').count();

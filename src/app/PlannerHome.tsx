@@ -64,7 +64,6 @@ export default async function PlannerHome({ notices, sb, orgId, orgName, todo, t
       {notices}
       {todayFallback && <div className="flash small" role="status" data-testid="clock-fallback">Couldn&apos;t read the platform date; &quot;today&quot; uses the default platform time zone (Chicago).</div>}
       <div className="ph-glance">
-        {tile("Action required", todoError ? "—" : todo.length, "/notifications", !todoError && todo.length > 0, "tile-actions")}
         {tile("Shows next 30 days", eventsError ? "—" : shows.length, "/#upcoming-shows", false, "tile-shows")}
         {tile("Decisions waiting", decErr ? "—" : decide, "#pl-decide", !decErr && decide > 0, "tile-decide")}
         {tile("Open quote requests", briefQ.error ? "—" : briefTotal, "/requests", false, "tile-briefs")}
