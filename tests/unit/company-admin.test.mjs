@@ -64,5 +64,5 @@ test("branding editor reused in the panel and returns there after saving", () =>
   assert.match(act, /const dest = f\.get\("back"\) === "company-admin" \? "\/company-admin" : "\/team";/);
   assert.ok(!/^let dest/m.test(act), "no shared module state");
   assert.match(read("src/app/team/BrandingEditor.tsx"), /\{back && <input type="hidden" name="back" value=\{back\} \/>\}/);
-  assert.match(read("src/app/company-admin/page.tsx"), /<BrandingEditor orgs=\{orgs\} rows=\{branding\.rows\} status=\{branding\.status\} back="company-admin" \/>/);
+  assert.match(read("src/app/company-admin/page.tsx"), /<BrandingEditor orgs=\{orgs\} rows=\{branding\.rows\} status=\{branding\.status\} themesAvailable=\{branding\.themesAvailable\} back="company-admin" \/>/);
 });

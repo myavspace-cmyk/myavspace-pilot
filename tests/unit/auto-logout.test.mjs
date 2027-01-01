@@ -172,7 +172,7 @@ test("reopened sessions show the same resolved workspace identity as the shell",
   const dialog = readFileSync("src/app/AutoLogout.tsx", "utf8");
   const css = readFileSync("src/app/auto-logout.css", "utf8");
   assert.match(shell, /<AutoLogoutHost admin=\{!!adm\} brand=\{brand\} \/>/);
-  assert.match(host, /brand=\{\{ kind: brand\.kind, name: brand\.name, logoUrl: brand\.logoUrl \}\}/);
+  assert.match(host, /brand=\{\{ kind: brand\.kind, name: brand\.name, logoUrl: brand\.logoUrl, logoDarkUrl: brand\.logoDarkUrl \}\}/);
   assert.match(dialog, /<SessionIdentity key=/);
   assert.match(dialog, /src=\{brand\.logoUrl\} alt=\{brand\.name\} onError=/);
   assert.match(dialog, /\{brand\.name\}/);
