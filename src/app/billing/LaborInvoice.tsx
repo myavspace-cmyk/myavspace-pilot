@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Chip, fmtDate, money } from "@/app/Shell";
 
 export type LaborInv = { id: string; number: string; event_id: string; total: number; status: string; notes: string | null; due_date: string | null; created_at: string; paid_note: string | null;
@@ -20,6 +21,7 @@ export default function LaborInvoice({ inv, who, children }: { inv: LaborInv; wh
         {inv.notes && <p style={{ margin: "6px 0 0" }}>Note: {inv.notes}</p>}
         {inv.paid_note && <p className="mut" style={{ margin: "6px 0 0" }}>Payment: {inv.paid_note}</p>}
       </details>
+      <div className="small" style={{ marginTop: 4 }}><Link href={`/invoices/print/labor/${inv.id}`} data-testid="invoice-pdf">Download PDF</Link></div>
       {children}
     </div>);
 }

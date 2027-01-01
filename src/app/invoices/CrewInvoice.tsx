@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Chip, fmtDate, money } from "@/app/Shell";
 
 export type CrewInv = { id: string; number: string; lines: { label: string; qty: number; rate: number }[]; total: number; notes: string | null; status: string; paid_note: string | null; created_at: string; paid_at: string | null; orgs?: { name: string } | null };
@@ -14,6 +15,7 @@ export default function CrewInvoice({ inv, who, children }: { inv: CrewInv; who:
       ))}</tbody></table>
       {inv.notes && <div className="small mut">Note: {inv.notes}</div>}
       {inv.status === "paid" && <div className="small mut">Paid {inv.paid_at ? fmtDate(inv.paid_at.slice(0, 10)) : ""}{inv.paid_note ? ` · ${inv.paid_note}` : ""}</div>}
+      <div className="small" style={{ marginTop: 4 }}><Link href={`/invoices/print/crew/${inv.id}`} data-testid="invoice-pdf">Download PDF</Link></div>
       {children}
     </div>
   );
