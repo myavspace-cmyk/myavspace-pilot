@@ -4,12 +4,16 @@ import Link from "next/link";
 import PwaInstall from "./PwaInstall";
 import UnreadBadge from "./UnreadBadge";
 import { useEffect, useState } from "react";
+import LucideIcon from "./LucideIcon";
 
 export type MItem = { href: string; label: string; icon: string; group?: string };
 // Slide-up workstation menu (switch: menu_organizer): the bottom is one bar in the brand color with the workstation
 // name and an arrow (no shortcut slots). It pops the full list up, in the standard order. The phone popup is navigation
 // only (owner, 2026-12-31).
-export type MSheet = { title: string; ws: string; items: MItem[]; hidden: MItem[] };
+export type MSheet = { title: string; ws: string; items: MItem[]; hidden: MItem[]; groups?: MGroup[] };
+// Super Admin workstation: the popup holds the MAVS Admin sections, grouped, instead of the workstation list (owner,
+// 2027-01-01). On phones this replaces the admin section list at the top of admin pages; computers keep the left column.
+export type MGroup = { title: string; items: (MItem & { lucide?: string; current?: boolean })[] };
 const Ico = ({ html }: { html: string }) => <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />;
 
 // Phone menu: hamburger opens a right-side drawer (menu + Sign out). The work shortcuts live in a collapsible bar at the bottom
@@ -20,7 +24,7 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
   const [menu, setMenu] = useState<"drawer" | "bar" | "sheet" | null>(null);
   const open = menu === "drawer";
   const setOpen = (v: boolean) => setMenu(v ? "drawer" : null);
-  const hasBar = bottom.length > 0 || !!sheet?.items.length || !!sheet?.hidden.length;
+  const hasBar = bottom.length > 0 || !!sheet?.items.length || !!sheet?.hidden.length || !!sheet?.groups?.length;
   const sheetOpen = menu === "sheet";
   // Grouped items (Platform Administration, when workstations are on) follow the workstation's own items.
   // With workstations on, Dashboard and Messages always come first, in that order; Notifications are on the Dashboard (owner, 2026-12-31).
@@ -87,8 +91,21 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
           <div className="tmenu msheet-on" data-testid="tmenu">
             {sheetOpen && <button type="button" className="ms-bg" aria-label={`Close ${sheet.title}`} tabIndex={-1} onClick={() => setMenu(null)} />}
             <div id="m-sheet" className={`msheet${sheetOpen ? " open" : ""}`} role="dialog" aria-modal="false" aria-label={sheet.title} inert={!sheetOpen} aria-hidden={!sheetOpen} data-testid="msheet">
-              <div className="ms-list">{sheet.items.map(link)}
-                {sheet.items.length === 0 && <p className="ms-empty">No pages here.</p>}</div>
+              {sheet.groups?.length ? (
+                <div className="ms-list" data-testid="ms-admin">{sheet.groups.map((g) => (
+                  <div key={g.title || "overview"} className="ms-group" role="group" aria-label={g.title || "Overview"}>
+                    {g.title && <span className="ms-gh" role="heading" aria-level={2}>{g.title}</span>}
+                    {g.items.map((i) => (
+                      <Link key={i.href} href={i.href} className={i.current ? "on" : ""} aria-current={i.current ? "page" : undefined} onClick={() => setMenu(null)}>
+                        <LucideIcon name={i.lucide ?? "presentation"} size={22} />{i.label}
+                      </Link>
+                    ))}
+                  </div>
+                ))}</div>
+              ) : (
+                <div className="ms-list">{sheet.items.map(link)}
+                  {sheet.items.length === 0 && <p className="ms-empty">No pages here.</p>}</div>
+              )}
             </div>
             <button type="button" className="tm-bar" aria-expanded={sheetOpen} aria-controls="m-sheet" onClick={() => setMenu(sheetOpen ? null : "sheet")} data-testid="tm-tab">
               {sheet.title}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
