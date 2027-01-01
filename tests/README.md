@@ -27,6 +27,10 @@ Screenshots go to `shots/` (not committed).
 - `seed-demo.mjs` fills the pilot with a fictional scenario at every stage. Run once.
 - `import-av-directory.mjs` imports the master position directory. Safe to run twice.
 
+## Auto logout (no deployment needed)
+
+`tests/browser/auto-logout-check.mjs` checks the timer, tabs, reopening and Settings control with simulated time and an in-memory auth server. The command is at the top of the file.
+
 ## After each change
 
 1. CI on GitHub runs the type check and build on every push and pull request.

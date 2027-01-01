@@ -9,7 +9,7 @@ export function fakeSupabase({ tables = {}, rpc = {}, user = { id: "u1" }, stora
     b.then = (res, rej) => Promise.resolve(tables[table] ?? { data: [], error: null }).then(res, rej);
     return b;
   };
-  const auth = { getUser: async () => ({ data: { user }, error: null }) };
+  const auth = { getUser: async () => ({ data: { user }, error: null }), getSession: async () => ({ data: { session: null }, error: null }) };
   // storage.from(bucket).createSignedUrl / functions.invoke: fixtures keyed by method or function name.
   const st = { from: (bucket) => ({ createSignedUrl: (path, exp) => { calls.push(["storage", bucket, "createSignedUrl", path, exp]);
     return Promise.resolve(storage.createSignedUrl ?? { data: { signedUrl: `https://signed.test/${bucket}/${path}` }, error: null }); } }) };

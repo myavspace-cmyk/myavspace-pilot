@@ -1,0 +1,12 @@
+/* "You're still logged in", the inactivity warning and "Logging you out" (src/app/AutoLogout.tsx).
+   Reopening and logging out cover the page completely; the warning only dims it. */
+.al-dlg{position:fixed;inset:0;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:24px 16px;border:0;background:var(--bg);color:var(--ink);overflow:auto}
+.al-dlg[open]{display:grid;place-items:center}
+.al-dlg.al-warn{background:rgba(6,5,10,.55)}
+.al-dlg::backdrop{background:transparent}
+.al-card{width:min(420px,100%)}
+.al-card h2{margin:0 0 8px;font-size:20px}
+.al-act{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.al-act form{margin:0}
+.al-act>.btn,.al-act form,.al-act form .btn{flex:1 1 150px}
+.al-act form{display:flex}

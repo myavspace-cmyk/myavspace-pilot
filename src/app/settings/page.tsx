@@ -11,11 +11,17 @@ import PushZone from "./PushZone";
 import { sendTestPing, setAdPersonalization, setMessagePrefs, setPushPrefs } from "./actions";
 import ThemePicker from "./ThemePicker";
 import { appearanceFromCookie } from "@/lib/appearance";
+import AutoLogoutPicker from "./AutoLogoutPicker";
+import { autoLogoutCookie, effectiveChoice } from "@/lib/auto-logout";
+import { userShellData } from "@/lib/shell-data";
 
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireUser();
   const theme = appearanceFromCookie((await cookies()).get("theme")?.value);
+  // MAVS administrators can't turn auto logout off (same lookup the app shell makes, shared within this request).
+  const offAllowed = !(((await userShellData(s.supabase, s.user.id)).adminRows as unknown[] | null) ?? []).length;
+  const autoLogout = effectiveChoice((await cookies()).get(autoLogoutCookie(s.user.id))?.value, offAllowed);
   const org = s.memberships[0]?.orgs;
   const { data: adPref } = await s.supabase.from("profiles").select("ad_personalization").eq("id", s.user.id).maybeSingle();
   const { data: cp } = await s.supabase.rpc("my_comm_prefs");
@@ -37,6 +43,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       </section>
       <div className="grid g2">
         <ThemePicker initial={theme} />
+        <AutoLogoutPicker initial={autoLogout} uid={s.user.id} offAllowed={offAllowed} />
         <div className="box" style={{ alignSelf: "start" }}>
           <div className="bh"><h2>Account</h2></div>
           <div className="kv small">

@@ -1,6 +1,8 @@
 import AuthShell, { loginLook } from "./AuthShell";
 import LoginForm from "./LoginForm";
 import { sendSignInLink, signInWithPassword, signInWithProvider } from "./actions";
+import SignedOutNotice from "../SignedOutNotice";
+import { logoutMessage } from "@/lib/auto-logout";
 import { PROVIDERS, configuredProviders } from "@/lib/auth-providers";
 
 export const metadata = { title: "Log in · MyAVSpace" };
@@ -19,6 +21,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
   const social = PROVIDERS.filter((p) => look.providers?.[p.id] && ready[p.id]);
   return (
     <AuthShell look={look} heading={look.heading} subtitle={look.subtitle}>
+      <SignedOutNotice />
+      {!sp.err && logoutMessage(sp.reason) && <p className="lg-msg lg-ok" role="status" data-testid="logged-out">{logoutMessage(sp.reason)}</p>}
       {sp.err && <p className="lg-msg lg-err" role="alert" data-testid="login-error">{sp.err}</p>}
       {sp.sent && <p className="lg-msg lg-ok" role="status">Check {sp.email} for a sign-in link. Open it in this same browser.</p>}
       <LoginForm email={sp.email ?? ""} login={signInWithPassword} link={sendSignInLink} />
