@@ -24,7 +24,7 @@ export default async function AdminGroups({ searchParams }: { searchParams: Prom
       {error || !r ? <p className="empty">Groups are unavailable. The database update must be applied first.</p> : <>
         <form action={saveRules} className="box sec form" data-testid="group-rules">
           <h2 className="full" style={{ margin: 0 }}>Groups {r.open ? <span className="chip green">On</span> : <span className="chip red">Off</span>}</h2>
-          {check("open", "Members can create, join and use groups")}{check("photos", "Groups may allow photos")}{check("always_approve", "Every group must approve new members")}
+          {check("open", "Members can create, join and use groups")}{check("photos", "Groups may allow photos")}<p className="small mut full" style={{ margin: 0 }}>Each group's creator decides whether new members need approval.</p>
           {num("max_groups", "Groups one person can run", 1, 100)}{num("max_members", "Members per group", 2, 5000)}{num("max_subadmins", "Sub admins per group", 0, 50)}{num("max_message", "Characters per message", 100, 8000)}{num("per_minute", "Messages per person per minute", 1, 120)}
           <label className="f full">Reasons for removing a member (one per line)<textarea name="reasons" rows={7} defaultValue={r.reasons.join("\n")} /><span className="small mut">&quot;Other&quot; always stays and needs a note.</span></label>
           <h2 className="full" style={{ margin: 0 }}>Money <span className="chip">Not active yet</span></h2>

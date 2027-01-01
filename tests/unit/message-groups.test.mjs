@@ -75,7 +75,7 @@ test("new group page offers the same colors the database accepts", { skip }, asy
 test("Super Admin form: numbers, switches, reasons; a blank ad share stays undecided", { skip }, () => {
   const f = new FormData(); for (const [k, v] of Object.entries({ open: "1", fee_pct: "15", ad_share_pct: "", processing_paid_by: "creator", reasons: "Spam\n\n Other " })) f.set(k, v);
   const r = lib.rulesFromForm(f);
-  assert.equal(r.open, true); assert.equal(r.photos, false); assert.equal(r.fee_pct, 15); assert.equal(r.ad_share_pct, null); assert.deepEqual(r.reasons, ["Spam", "Other"]);
+  assert.equal(r.open, true); assert.equal(r.photos, false); assert.ok(!("always_approve" in r), "approval is the creator's choice"); assert.equal(r.fee_pct, 15); assert.equal(r.ad_share_pct, null); assert.deepEqual(r.reasons, ["Spam", "Other"]);
 });
 test("link: only well-formed tokens, httpOnly cookie, no joining on open", { skip }, () => {
   assert.ok(lib.isToken(TOKEN)); for (const t of ["", "../x", "A".repeat(64), "a".repeat(63)]) assert.ok(!lib.isToken(t));
