@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import AuthShell, { loginLook } from "../AuthShell";
 import LoginForm from "../LoginForm";
+import SignedOutNotice from "@/app/SignedOutNotice";
 import { sendSignInLink, signInWithPassword } from "../actions";
 import { featureOn } from "@/lib/flags";
 import { createClient } from "@/lib/supabase/server";
@@ -34,6 +35,7 @@ export default async function CompanyLogin({ params, searchParams }: { params: P
   return (
     <AuthShell look={look} heading={`Sign in to ${c.name}`} subtitle={c.slogan ?? undefined}
       company={{ name: c.name, logo: c.logo_version > 0 ? `/api/company-signin-logo/${slug}?v=${c.logo_version}` : null, accent: t ? { pri: t.pri, onpri: t.onpri } : null }}>
+      <SignedOutNotice />
       {sp.err && <p className="lg-msg lg-err" role="alert" data-testid="login-error">{sp.err}</p>}
       {sp.sent && <p className="lg-msg lg-ok" role="status">Check {sp.email} for a sign-in link. Open it in this same browser.</p>}
       <LoginForm email={sp.email ?? ""} login={signInWithPassword} link={sendSignInLink} from={`/login/${slug}`} />

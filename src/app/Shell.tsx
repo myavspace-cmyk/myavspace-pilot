@@ -7,6 +7,7 @@ import { currentWorkstation, PLATFORM_ROUTES, workstations, type Workstation } f
 import "./person-avatar.css";
 import Avatar from "./PersonAvatar";
 import AdminIdle from "./AdminIdle";
+import AutoLogoutHost from "./AutoLogoutHost";
 import AdminNav from "./admin/AdminNav";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
@@ -265,6 +266,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
         <main className={inAdmin ? undefined : fx ? "fx" : pd && featureOn("production_home") ? "pd" : undefined}>{inAdmin ? <div className="adm-layout"><AdminNav active={active} perms={adm!.permissions} isSuper={adm!.role === "super_admin"} /><div className="adm-main">{children}</div></div> : <>{active === "/" && <PushPrompt />}{children}</>}</main>
         {user && !unverified && (!inAdmin || (featureOn("ai_account_lookups") && featureOn("ai_usage_enforcement"))) && assistantAvailable(user.id) && (featureOn("ai_usage_enforcement") ? <MeteredAssistant accountAware={featureOn("ai_account_lookups")} /> : <VoiceAssistant />)}
         {inAdmin && <AdminIdle />}
+        {user && <AutoLogoutHost admin={!!adm} />}
       </div>
     </div>
   );

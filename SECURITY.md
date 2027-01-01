@@ -17,6 +17,15 @@ Platform administrators ("MAVS Admins") are separate from company admins inside 
 - **Audit log:** `public.admin_audit` records every admin change to accounts, plans, settings, positions, quizzes, study material, gear, administrators and invites, plus session, MFA and recovery actions. Each record holds who, what, the record, before and after values (secrets removed), the time, the reason, the session, the AAL and the IP. A trigger refuses updates, deletes and truncation. App roles can't read the table directly; only Super Admins can, through the Security Center.
 - **Alerts:** new-device admin sign-ins, password or email changes on admin accounts, repeated failed sign-ins, new administrators, authenticator resets and emergency recovery. They show in the Security Center. Email delivery is pending Resend setup.
 
+## Auto logout after inactivity (every account)
+
+- **Setting:** Settings > Auto logout after inactivity: 15 minutes, 30 minutes, 1 hour, 4 hours or Off. It's kept on the device, per account, in cookies only the server can read (no database change). Members start on Off.
+- **Administrators:** Off isn't offered or accepted. 4 hours applies until they choose. This is in addition to the admin rules above: the 15-minute lock, 8-hour limit, two-step sign-in and fresh sign-in for sensitive actions are unchanged, and continuing a session never satisfies them.
+- **Enforcement:** the proxy (`src/proxy.ts`) checks every request against the server's own clock and ends that one session in Supabase Auth; the person then signs in normally. The page timer (`src/app/AutoLogout.tsx`) does the same on time while a page is open. Activity is recorded at most once a minute, and background requests don't count.
+- **Reopening:** with a valid session, "You're still logged in" offers Continue session (no password) or Log out. It is a convenience prompt, not an access check.
+- **Limits:** the setting belongs to the browser, so someone who controls that browser can clear it. It is not an organization policy.
+- **Tests:** `tests/unit/auto-logout.test.mjs` and `tests/browser/auto-logout-check.mjs`.
+
 ## Recovery
 
 - **Lost phone:** another Super Admin uses "Reset authenticator" (a reason is required and recorded). The admin sets up a new authenticator at their next sign-in.

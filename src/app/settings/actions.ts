@@ -1,6 +1,28 @@
 "use server";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { autoLogoutCookie, COOKIE_MAX_AGE, LAST_ACTIVE_COOKIE, parseChoice } from "@/lib/auto-logout";
 import { createClient } from "@/lib/supabase/server";
+
+// Auto logout after inactivity: kept on this device for this account, in cookies only the server can read or write.
+// Off is refused for MAVS administrators, and also when that can't be checked.
+export async function setAutoLogout(value: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const choice = parseChoice(value);
+  if (!choice) return { ok: false, error: "Pick one of the times shown." };
+  const sb = await createClient();
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return { ok: false, error: "Your session ended. Log in again." };
+  if (choice === "off") {
+    const { data, error } = await sb.rpc("my_admin");
+    if (error) return { ok: false, error: "That didn't save. Try again." };
+    if (((data as unknown[] | null) ?? []).length > 0) return { ok: false, error: "Off isn't available for administrator accounts." };
+  }
+  const jar = await cookies();
+  const opts = { path: "/", maxAge: COOKIE_MAX_AGE, sameSite: "lax" as const, httpOnly: true, secure: process.env.NODE_ENV === "production" };
+  jar.set(autoLogoutCookie(user.id), choice, opts);
+  jar.set(LAST_ACTIVE_COOKIE, String(Date.now()), opts);
+  return { ok: true };
+}
 
 export async function setMessagePrefs(f: FormData) {
   const sb = await createClient();

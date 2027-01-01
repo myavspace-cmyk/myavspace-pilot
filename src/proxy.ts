@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { autoLogoutCookie, idleExpired, isSessionCookie, LAST_ACTIVE_COOKIE, savedMinutes, signedInAt, signInPath, skipsIdleCheck } from "@/lib/auto-logout";
 import { buildCsp, cspHeaderName, cspMode, parseMediaHosts, CSP_REPORT_PATH } from "@/lib/csp";
 
 const PUBLIC = ["/brand-logo/", "/api/company-signin-logo/", "/api/platform-logo", "/.well-known/oauth-", "/api/agent/", "/agent/authorize", "/manifest.webmanifest", "/app-icons/", "/sw.js", "/login", "/auth/", "/signup", "/mavs-admin/login", "/mavs-admin/accept", "/legal", "/p/", "/invoice-link/", "/maintenance", "/unsubscribe", "/api/unsubscribe", "/forgot-password", "/pro/", CSP_REPORT_PATH];
@@ -31,6 +32,28 @@ export async function proxy(request: NextRequest) {
   );
   const { data: { user } } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
+  // Auto logout (Settings): a session inactive for longer than its saved limit ends here, before anything is read or
+  // shown. Only this device's session ends. Accounts with no saved limit skip this entirely.
+  const minutes = user && !skipsIdleCheck(path, request.method) ? savedMinutes(request.cookies.get(autoLogoutCookie(user.id))?.value) : null;
+  if (user && minutes) {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (idleExpired({ minutes, lastActive: request.cookies.get(LAST_ACTIVE_COOKIE)?.value, signedIn: signedInAt(session?.access_token), now: Date.now() })) {
+      const stale = request.cookies.getAll().map((c) => c.name).filter(isSessionCookie);
+      await supabase.auth.signOut({ scope: "local" });
+      // The cookies go even if the auth server couldn't be reached.
+      stale.forEach((n) => request.cookies.delete(n));
+      const isPublic = path !== "/" && PUBLIC.some((p) => path.startsWith(p));
+      if (isPublic) response = pass();
+      else {
+        const [p0, s0] = signInPath(path, request.nextUrl.search, "inactive").split("?");
+        const url = request.nextUrl.clone(); url.pathname = p0; url.search = `?${s0}`;
+        response = NextResponse.redirect(url);
+      }
+      stale.forEach((n) => response.cookies.set(n, "", { path: "/", maxAge: 0 }));
+      if (csp && policy) response.headers.set(csp, policy);
+      return response;
+    }
+  }
   if (!user && path !== "/" && path !== "/api/account-favicon" && !PUBLIC.some((p) => path.startsWith(p))) {  // "/" is the public landing page for visitors
     const url = request.nextUrl.clone();
     const adminArea = path === "/admin" || path.startsWith("/admin/") || path.startsWith("/mavs-admin/");
