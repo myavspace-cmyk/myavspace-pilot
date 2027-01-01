@@ -42,8 +42,21 @@ export const ADMIN_GROUPS: { title: string; items: Item[] }[] = [
   ] },
 ];
 
+/** Is this section the page being shown? Shared with the phone's bottom menu. */
+export const adminItemOn = (it: Item, active: string) =>
+  !!it.href && (active === it.href || (it.href !== "/admin" && active.startsWith(it.href)) || (it.match ?? []).some((m) => active.startsWith(m)));
+
+/** The MAVS Admin sections this admin may open, grouped, for the phone's bottom menu (Super Admin workstation). */
+export function adminSheetGroups(perms: string[], isSuper: boolean, active: string) {
+  return ADMIN_GROUPS.map((g) => ({
+    title: g.title === "Overview" ? "" : g.title,
+    items: g.items.filter((it) => it.href && it.ok(perms, isSuper))
+      .map((it) => ({ href: it.href!, label: it.label, icon: "", lucide: it.icon, current: adminItemOn(it, active) })),
+  })).filter((g) => g.items.length > 0);
+}
+
 export default function AdminNav({ active, perms, isSuper }: { active: string; perms: string[]; isSuper: boolean }) {
-  const on = (it: Item) => !!it.href && (active === it.href || (it.href !== "/admin" && active.startsWith(it.href)) || (it.match ?? []).some((m) => active.startsWith(m)));
+  const on = (it: Item) => adminItemOn(it, active);
   return (
     <nav className="adm-nav" aria-label="MAVS Admin sections" data-testid="admin-nav">
       <div className="adm-nav-title"><LucideIcon name="shield-check" size={15} /> MAVS Admin</div>

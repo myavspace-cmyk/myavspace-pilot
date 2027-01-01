@@ -8,7 +8,7 @@ import "./person-avatar.css";
 import Avatar from "./PersonAvatar";
 import AdminIdle from "./AdminIdle";
 import AutoLogoutHost from "./AutoLogoutHost";
-import AdminNav from "./admin/AdminNav";
+import AdminNav, { adminSheetGroups } from "./admin/AdminNav";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { sessionUser, type Membership } from "@/lib/session";
@@ -194,6 +194,11 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
   const toT = (o: OItem): [string, string, string, boolean] => [o.href, o.label, o.icon, true];
   const toM = (o: OItem) => ({ href: o.href, label: o.label, icon: ICON[o.icon] });
   const wsMenu = orgOn ? organize(workstationList(phoneBar, shown.filter((t) => !isPlatformSub(t[0])).map(relabel).map(toO))) : null;
+  // Super Admin workstation on a phone: the bottom popup holds the MAVS Admin sections this admin may open, instead of
+  // the workstation list, and admin pages drop their section list at the top (owner, 2027-01-01). Computers keep the
+  // left column. Only when the popup is on, so no one is left without a way between admin sections.
+  const adminSheet = wsMenu && phoneKey === "super_admin" && adm ? adminSheetGroups(adm.permissions, adm.role === "super_admin", active) : undefined;
+  const adminSheetOn = !!adminSheet?.length;
   const fixedKeys = new Set<string>(FIXED_TOP);
   const orgSide = wsMenu ? {
     top: FIXED_TOP.map((h) => shown.find((t) => t[0] === h)).filter((t): t is [string, string, string, boolean] => !!t),
@@ -245,7 +250,9 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
             unread={unread} unreadAt={unreadAt}
             bottom={wsMenu ? wsMenu.bar.map(toM) : wsBottom ?? bottomItems.map(mi)}
             rest={wsMenu ? shown.filter((t) => isStandard(t[0]) && !isPlatformSub(t[0])).map(mi) : sideItems.filter((t) => !isPlatformSub(t[0])).map(mi)}
-            sheet={wsMenu ? { title: MENU_TITLE[phoneKey!], ws: phoneKey!, items: wsMenu.visible.map(toM), hidden: wsMenu.hidden.map(toM) } : undefined}
+            sheet={wsMenu ? { title: MENU_TITLE[phoneKey!], ws: phoneKey!, items: wsMenu.visible.map(toM), hidden: wsMenu.hidden.map(toM),
+              // Super Admin: the MAVS Admin sections this admin may open, in place of the workstation list (owner, 2027-01-01).
+              groups: adminSheet } : undefined}
             subaccounts={subItems.map(([href, label, icon]) => ({ href, label, icon: ICON[icon], group: "Subaccounts" }))}
             workstation={here && here.key !== "platform" ? [here.label, here.orgName].filter(Boolean).join(" · ") : undefined} />
         </header>
@@ -258,7 +265,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
           <div><b>Verify your email</b><span> to join companies, apply to gigs, see pay and receive offers.</span> <a href="/verify-email">Enter your code</a></div>
         </div></div>}
         {!inAdmin && <SiteBanner items={(notices ?? []) as { id: string; kind: string; title: string; body: string | null; link_url: string | null; link_label: string | null }[]} />}
-        <main className={inAdmin ? undefined : fx ? "fx" : pd && featureOn("production_home") ? "pd" : undefined}>{inAdmin ? <div className="adm-layout"><AdminNav active={active} perms={adm!.permissions} isSuper={adm!.role === "super_admin"} /><div className="adm-main">{children}</div></div> : <>{active === "/" && <PushPrompt />}{children}</>}</main>
+        <main className={inAdmin ? undefined : fx ? "fx" : pd && featureOn("production_home") ? "pd" : undefined}>{inAdmin ? <div className={`adm-layout${adminSheetOn ? " adm-sheet" : ""}`}><AdminNav active={active} perms={adm!.permissions} isSuper={adm!.role === "super_admin"} /><div className="adm-main">{children}</div></div> : <>{active === "/" && <PushPrompt />}{children}</>}</main>
         {user && !unverified && (!inAdmin || (featureOn("ai_account_lookups") && featureOn("ai_usage_enforcement"))) && assistantAvailable(user.id) && (featureOn("ai_usage_enforcement") ? <MeteredAssistant accountAware={featureOn("ai_account_lookups")} /> : <VoiceAssistant />)}
         {inAdmin && <AdminIdle />}
         {user && <AutoLogoutHost admin={!!adm} brand={brand} />}

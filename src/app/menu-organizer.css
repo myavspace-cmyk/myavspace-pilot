@@ -15,6 +15,12 @@
   .mnav .ms-list a.on { background: var(--pribg); color: var(--prit); }
   .mnav .ms-list a svg { width: 22px; height: 22px; stroke: var(--mut); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
   .ms-empty { padding: 8px 10px; color: var(--mut); font-size: 13px; }
+  /* Super Admin: grouped MAVS Admin sections in the popup; the admin section list at the top of admin pages goes
+     (phones only: computers keep the left column). */
+  .ms-group { display: flex; flex-direction: column; }
+  .ms-group + .ms-group { margin-top: 6px; }
+  .ms-gh { padding: 8px 10px 2px; font: 600 11px Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); }
+  .adm-layout.adm-sheet > .adm-nav { display: none; }
   body.has-msheet main { padding-bottom: calc(var(--bottom-height, 52px) + 24px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) { .app .msheet-on .msheet, .app .msheet-on .msheet.open { transition: none; } }
