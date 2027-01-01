@@ -27,12 +27,17 @@ export function writeTime(key: string, at: number) {
   try { localStorage.setItem(key, String(at)); } catch { /* storage blocked: this tab keeps its own time */ }
 }
 
-/** Is the session still valid? Asks the server. null = couldn't tell (offline). "POST" also records activity. */
+/** Ask the server. null means verification was unavailable. POST also records activity. */
 export async function checkSession(method: "GET" | "POST", adminDefault = false): Promise<boolean | null> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
   try {
-    const r = await fetch(ACTIVITY_URL, { method, cache: "no-store", redirect: "manual", credentials: "same-origin", ...(method === "POST" ? { body: JSON.stringify({ adminDefault }) } : {}) });
-    // The proxy answers an ended session with a redirect to the sign-in page.
+    const r = await fetch(ACTIVITY_URL, { method, cache: "no-store", redirect: "manual", credentials: "same-origin",
+      signal: controller.signal, ...(method === "POST" ? { body: JSON.stringify({ adminDefault }) } : {}) });
     if (r.type === "opaqueredirect" || r.status === 401) return false;
-    return r.ok ? true : null;
-  } catch { return null; }
+    if (!r.ok) return null;
+    const data: unknown = await r.json();
+    if (!data || typeof data !== "object" || !("signedIn" in data)) return null;
+    return typeof data.signedIn === "boolean" ? data.signedIn : null;
+  } catch { return null; } finally { clearTimeout(timeout); }
 }
