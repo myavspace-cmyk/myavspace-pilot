@@ -111,7 +111,7 @@ test("admin settings: switch-gated, admins only, validated, one locked database 
   const act = readFileSync("src/app/team/branding-actions.ts", "utf8"), page = readFileSync("src/app/team/page.tsx", "utf8");
   const ed = readFileSync("src/app/team/BrandingEditor.tsx", "utf8");
   assert.match(act, /if \(!featureOn\("company_branding"\)\) redirect/);
-  assert.ok(act.indexOf("logoFromUpload(") < act.indexOf('sb.rpc("set_org_branding"'), "upload fully decoded before the database");
+  assert.ok(act.indexOf("logoFromUpload(") < act.indexOf('await sb.rpc('), "upload fully decoded before the database");
   assert.match(act, /p_logo_rgba: logo\?\.p_logo_rgba \?\? null, p_logo_width: logo\?\.p_logo_width \?\? null, p_logo_height: logo\?\.p_logo_height \?\? null/, "pixels and size only");
   assert.match(act, /p_expected_version: version/, "saves carry the version the page was loaded at");
   assert.doesNotMatch(act, /\.storage\b|\.upload\(|\.remove\(|Date\.now\(\)/, "no Storage upload, delete or timestamp keys");

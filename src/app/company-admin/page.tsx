@@ -33,7 +33,7 @@ export default async function CompanyAdmin({ searchParams }: { searchParams: Pro
   return shell(<>
     <div className="head"><div><h1>Company Admin</h1><p className="sub">Your company&apos;s own admin panel. More tools (people, announcements, activity) are coming here.</p></div></div>
     <Flash msg={sp.msg} err={sp.err} />
-    {branding && <BrandingEditor orgs={orgs} rows={branding.rows} status={branding.status} back="company-admin" />}
+    {branding && <BrandingEditor orgs={orgs} rows={branding.rows} status={branding.status} themesAvailable={branding.themesAvailable} back="company-admin" />}
     <section className="box sec" id="signin" data-testid="signin-link">
       <div className="bh"><h2>Your sign-in link</h2></div>
       <p className="small mut">Give your team a sign-in page with your logo, color and name, and &quot;Powered by MyAVSpace&quot;. While it&apos;s on, anyone with the link can see your company name, slogan and logo there.</p>

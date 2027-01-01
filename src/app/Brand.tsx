@@ -1,5 +1,6 @@
 import type { Brand } from "@/lib/brand";
 import PlatformLogo from "./PlatformLogo";
+import CompanyLogoImages from "./CompanyLogoImages";
 import PlatformNavImage from "./PlatformNavImage";
 
 const DARK_PLATFORM_LOGO = "/brand/logo-watermark-white.png";
@@ -23,7 +24,7 @@ export function BrandLogo({ brand, where, showPlatformLogo = false, platformLogo
     <div className={cls + (brand.logoUrl ? "" : " brand-fallback")} data-testid={`brand-${where}`} data-brand-kind={brand.kind}>
       {brand.kind === "company" && brand.logoUrl &&
         // eslint-disable-next-line @next/next/no-img-element -- checked company logo route
-        <img className="brand-img" src={brand.logoUrl} alt={`${brand.name} logo`} referrerPolicy="no-referrer" />}
+        <CompanyLogoImages light={brand.logoUrl} dark={brand.logoDarkUrl} name={brand.name} imageClass="brand-img" />}
       <span className="brand-txt"><b className="brand-name">{brand.name}</b>{brand.slogan && where === "side" && <span className="brand-slogan">{brand.slogan}</span>}</span>
     </div>
   );

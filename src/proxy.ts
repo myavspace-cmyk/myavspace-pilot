@@ -82,7 +82,7 @@ export async function proxy(request: NextRequest) {
     }
   }
   // Feature switches and maintenance mode (checked on the server for every member page; the database checks again on writes).
-  const exempt = ["/admin", "/mavs-admin", "/auth/", "/account-status", "/maintenance", "/feature-off", "/legal", "/p/", "/api/", "/login", "/signup", "/unsubscribe"];
+  const exempt = ["/launch", "/admin", "/mavs-admin", "/auth/", "/account-status", "/maintenance", "/feature-off", "/legal", "/p/", "/api/", "/login", "/signup", "/unsubscribe"];
   if (user && !exempt.some((p) => path === p || path.startsWith(p.endsWith("/") ? p : `${p}/`) || path === p.replace(/\/$/, ""))) {
     const { data: gate } = await supabase.rpc("feature_gate", { p_path: path });
     if (typeof gate === "string" && gate !== "ok") {

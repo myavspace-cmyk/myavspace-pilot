@@ -20,7 +20,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
   const [look, ready] = await Promise.all([loginLook(), configuredProviders()]);
   const social = PROVIDERS.filter((p) => look.providers?.[p.id] && ready[p.id]);
   return (
-    <AuthShell look={look} heading={look.heading} subtitle={look.subtitle}>
+    <AuthShell look={{ ...look, slogan: "Your Crew. Your Shows. Your Space." }} heading={look.heading} subtitle={look.subtitle} showSlogan>
       <SignedOutNotice />
       {!sp.err && logoutMessage(sp.reason) && <p className="lg-msg lg-ok" role="status" data-testid="logged-out">{logoutMessage(sp.reason)}</p>}
       {sp.err && <p className="lg-msg lg-err" role="alert" data-testid="login-error">{sp.err}</p>}

@@ -8,6 +8,7 @@ export type Brand = {
   orgId: string | null;          // the one company whose branding applies (null = MyAVSpace)
   name: string;
   slogan: string | null;
+  logoDarkUrl?: string | null;   // optional dark-background variant, checked on every request
   logoUrl: string | null;        // this app's own /api/company-logo/<company>?v=<n> path (checked on every request), or null (monogram)
   primary: string | null;        // validated #rrggbb, or null = MyAVSpace colors
   reason: string;                // why this brand was chosen (tests and debugging; never shown)

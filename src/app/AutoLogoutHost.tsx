@@ -14,5 +14,5 @@ export default async function AutoLogoutHost({ admin, brand }: { admin: boolean;
   const choice = effectiveChoice(jar.get(autoLogoutCookie(user.id))?.value, !admin);
   const { data: { session } } = await supabase.auth.getSession();
   const at = signedInAt(session?.access_token);
-  return <AutoLogout brand={{ kind: brand.kind, name: brand.name, logoUrl: brand.logoUrl }} uid={user.id} minutes={savedMinutes(choice)} admin={admin} fresh={jar.get(SIGN_IN_HANDOFF_COOKIE)?.value === "1" && at !== null && Date.now() - at < JUST_SIGNED_IN_MS} />;
+  return <AutoLogout brand={{ kind: brand.kind, name: brand.name, logoUrl: brand.logoUrl, logoDarkUrl: brand.logoDarkUrl }} uid={user.id} minutes={savedMinutes(choice)} admin={admin} fresh={jar.get(SIGN_IN_HANDOFF_COOKIE)?.value === "1" && at !== null && Date.now() - at < JUST_SIGNED_IN_MS} />;
 }

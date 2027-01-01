@@ -57,7 +57,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
             </div>))}
           <p className="small mut" style={{ margin: "6px 0 0" }}>Only approve people you know work with you. Approved people sign in at {SITE_URL}/login with that email.</p>
         </section>)}
-      {branding && <BrandingEditor orgs={brandOrgs} rows={branding.rows} status={branding.status} />}
+      {branding && <BrandingEditor orgs={brandOrgs} rows={branding.rows} status={branding.status} themesAvailable={branding.themesAvailable} />}
       <section className="box sec">
         <div className="bh"><h2>Invite someone</h2></div>
         <p className="small mut" style={{ marginBottom: 12 }}>After inviting, send them <b>{SITE_URL}/login</b>. They request a sign-in link with the invited email.</p>

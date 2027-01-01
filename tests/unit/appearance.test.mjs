@@ -44,7 +44,7 @@ test('installed app splash is white while system bars follow appearance', async 
   }
   const route = readFileSync(new URL('../../src/app/manifest.webmanifest/route.ts', import.meta.url), 'utf8');
   assert.match(route, /const colors = appearanceManifestColors\(\(await cookies\(\)\)\.get\("theme"\)\?\.value\);/);
-  assert.match(route, /\.\.\.info, start_url: "\/", scope: "\/", display: "standalone",\s*\.\.\.colors,/);
+  assert.match(route, /\.\.\.info, id: "\/", start_url: "\/launch", scope: "\/", display: "standalone",\s*\.\.\.colors,/);
   assert.doesNotMatch(route, /#8208c9[\s\S]*theme_color: launch/, 'the brand purple is never the installed app system-bar color');
 });
 

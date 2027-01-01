@@ -92,6 +92,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
     : kind !== "sidebar_dark" && logoVersion ? `/api/platform-logo?v=${logoVersion}` : null;
   // Super Admins can preview the platform logo. Company workspaces retain company branding.
   const headerCompanyLogo = brand?.kind === "company" ? brand.logoUrl : null;
+  const headerCompanyDarkLogo = brand?.kind === "company" ? brand.logoDarkUrl : null;
   const headerDarkInk = brand?.kind === "company" && brand.primary
     ? tokens(brand.primary, "light").onpri === "#000000" : false;
   const seesGear = seesGearRes.data;
@@ -239,7 +240,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
       </aside>
       <div>
         <header className="top account-header">
-          <HeaderLogo companyLogoUrl={headerCompanyLogo} darkInk={headerDarkInk} showPlatformLogo={showPlatformLogo}
+          <HeaderLogo companyLogoUrl={headerCompanyLogo} companyLogoDarkUrl={headerCompanyDarkLogo} darkInk={headerDarkInk} showPlatformLogo={showPlatformLogo}
             platformLogoUrl={navLogoUrl("header")} fallbackName={brand.name} isPlatformBrand={brand.kind === "platform"} />
           <div className="who"><Bell /><Link href="/profile" className="who-link" aria-label={`Open profile for ${name}`}><Avatar name={name} photo={me} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span></Link>
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
@@ -289,12 +290,16 @@ export function Chip({ s, label, testid }: { s: string; label?: string; testid?:
 async function loadBrand(sb: Awaited<ReturnType<typeof createClient>>, memberships: Membership[], inAdminArea: boolean): Promise<Brand> {
   const first = resolveBrand(memberships, inAdminArea, null);
   if (first.kind !== "company" || !first.orgId) return first;
-  const { data, error } = await sb.rpc("get_org_branding", { p_org: first.orgId });
+  const themes = await sb.rpc("get_org_branding_themes", { p_org: first.orgId });
+  const { data, error } = (themes.error || themes.data === null) ? await sb.rpc("get_org_branding", { p_org: first.orgId }) : themes;
   const row = !error && Array.isArray(data) && data.length === 1
-    ? (data[0] as { org_id: string; primary_color: string | null; slogan: string | null; has_logo: boolean; logo_version: number })
+    ? (data[0] as { org_id: string; primary_color: string | null; slogan: string | null; has_logo: boolean; logo_version: number; has_dark_logo?: boolean; dark_logo_version?: number })
     : null;
   if (!row || row.org_id !== first.orgId) return first;
+  const darkLogo = row.has_dark_logo && row.dark_logo_version ? logoPath(first.orgId, row.dark_logo_version) : null;
+  const darkUrl = darkLogo ? darkLogo + "&theme=dark" : null;
   const logo_url = row.has_logo === true ? logoPath(first.orgId, row.logo_version) : null;
   const b: OrgBranding = { org_id: row.org_id, primary_color: row.primary_color, slogan: row.slogan, logo_url };
-  return resolveBrand(memberships, inAdminArea, b);
+  const resolved = resolveBrand(memberships, inAdminArea, b);
+  return { ...resolved, logoUrl: row.has_logo ? resolved.logoUrl : darkUrl, logoDarkUrl: row.has_logo && darkUrl ? darkUrl : null };
 }

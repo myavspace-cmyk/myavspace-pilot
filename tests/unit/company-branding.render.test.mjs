@@ -36,6 +36,7 @@ const SCENARIOS = {
   "flag-off":            { on: false, who: [mem(D, "Test Productions", "production", "admin")], active: "/", branding: row(D, "#0e7490", "Sound you can feel") },
   "freelancer":          { who: [], active: "/" },
   "production-admin":    { who: [mem(D, "Test Productions", "production", "admin")], active: "/", branding: row(D, "#0e7490", "Sound you can feel") },
+  "themed-logo": { who: [mem(D, "Test Productions", "production", "admin")], active: "/", branding: row(D, "#0e7490", null), themes: ok([{ org_id: D, primary_color: "#0e7490", slogan: null, has_logo: true, logo_version: 3, has_dark_logo: true, dark_logo_version: 5, version: 5 }]) },
   "production-tech":     { who: [mem(D, "Test Productions", "production")], active: "/schedule", branding: row(D, "#0e7490", "Sound you can feel") },
   "labor-no-logo":       { who: [mem(B, "Test Labor", "labor", "admin")], active: "/", branding: row(B, "#c2410c", "Crews on call", false) },
   "planner":             { who: [mem(A, "Test Planning", "planner", "admin")], active: "/", branding: row(A, "#be185d", null) },
@@ -52,7 +53,7 @@ async function shell(name) {
   const prev = process.env.MAVS_FEATURES;
   if (s.on !== false) process.env.MAVS_FEATURES = "company_branding"; else delete process.env.MAVS_FEATURES;
   const sb = fakeSupabase({ user: { id: "u1" }, tables: { profiles: ok({ role_title: null }), user_positions: ok(null), notifications: { data: null, count: 2, error: null } },
-    rpc: { my_admin: s.admin ? ADMIN : ok([]), my_features_off: ok([]), content_live: ok([]), action_items: ok([]), sees_gear: ok(false), get_org_branding: s.branding ?? ok([]) } });
+    rpc: { my_admin: s.admin ? ADMIN : ok([]), my_features_off: ok([]), content_live: ok([]), action_items: ok([]), sees_gear: ok(false), get_org_branding: s.branding ?? ok([]), get_org_branding_themes: s.themes ?? { data: null, error: null } } });
   const isFreelancer = s.freelancer ?? s.who.length === 0;
   globalThis.__TEST_SESSION__ = { supabase: sb, user: { id: "u1", email: "jordan@example.com" }, profile: { id: "u1", full_name: "Jordan Reyes" }, memberships: s.who, isFreelancer };
   try {
@@ -131,4 +132,12 @@ test("dashboard watermark appears only when the header uses company branding", {
 });
 test("render every scenario (CI prints them for the screenshots)", { skip }, async () => {
   for (const n of Object.keys(SCENARIOS)) await shell(n);
+});
+
+test("company light and dark logos use the same organization", { skip }, async () => {
+  const { out, calls } = await shell("themed-logo");
+  assert.ok(out.includes(`/api/company-logo/${D}?v=3`));
+  assert.ok(out.includes(`/api/company-logo/${D}?v=5&amp;theme=dark`));
+  assert.ok(!out.includes(`/api/company-logo/${E}`));
+  assert.ok(calls.some(c => c[0] === "rpc" && c[1] === "get_org_branding_themes" && c[2].p_org === D));
 });

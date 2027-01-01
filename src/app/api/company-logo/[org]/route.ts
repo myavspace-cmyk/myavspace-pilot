@@ -28,7 +28,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ org: string }> 
   if (!UUID_RE.test(org)) return none();
   const known = /^"v([1-9][0-9]{0,14})"$/.exec(req.headers.get("if-none-match") ?? "")?.[1];
   const sb = await createClient();
-  const { data, error } = await sb.rpc("get_org_logo", { p_org: org, p_known_version: known ? Number(known) : null });
+  const dark = new URL(req.url).searchParams.get("theme") === "dark";
+  const { data, error } = await sb.rpc(dark ? "get_org_dark_logo" : "get_org_logo", { p_org: org, p_known_version: known ? Number(known) : null });
   const row = !error && Array.isArray(data) && data.length === 1 ? (data[0] as Row) : null;
   if (!row || !Number.isSafeInteger(row.logo_version) || row.logo_version < 1) return none();
   const headers = { ...BASE, "Cache-Control": "private, no-cache", ETag: `"v${row.logo_version}"`, Vary: "Cookie" };

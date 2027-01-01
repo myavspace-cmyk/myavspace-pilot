@@ -26,8 +26,8 @@ function Preview({ pixels, label, background }: { pixels: LogoPixels; label: str
   </figure>;
 }
 const checker = "repeating-conic-gradient(#ddd 0% 25%, #fff 0% 50%) 50% / 16px 16px";
-const LogoEditor = forwardRef<LogoEditorHandle, { org: string; hasLogo: boolean; logoVersion: number; brandColor: string; onBusy: (busy: boolean) => void }>(
-  function LogoEditor({ org, hasLogo, logoVersion, brandColor, onBusy }, ref) {
+const LogoEditor = forwardRef<LogoEditorHandle, { org: string; variant?: "light" | "dark"; hasLogo: boolean; logoVersion: number; brandColor: string; onBusy: (busy: boolean) => void }>(
+  function LogoEditor({ org, variant = "light", hasLogo, logoVersion, brandColor, onBusy }, ref) {
     const [source, setSource] = useState<Source | null>(null);
     const [options, setOptions] = useState<LogoOptions>(initial);
     const [mode, setMode] = useState<"crop" | "sample">("crop");
@@ -141,15 +141,15 @@ const LogoEditor = forwardRef<LogoEditorHandle, { org: string; hasLogo: boolean;
     }), [result]);
     const crop = drag ?? options.crop;
     return <fieldset style={{ border: "1px solid var(--line)", borderRadius: 8, padding: 12, minWidth: 0 }}>
-      <legend>Logo editor</legend>
-      <input ref={output} type="file" name="logo" hidden tabIndex={-1} />
+      <legend>{variant === "dark" ? "Dark background logo" : "Light background logo"}</legend>
+      <input ref={output} type="file" name={variant === "dark" ? "dark_logo" : "logo"} hidden tabIndex={-1} />
       <label className="f">Upload a logo or image
-        <input ref={upload} type="file" accept="image/png,image/jpeg,image/webp" data-testid="branding-logo"
+        <input ref={upload} type="file" accept="image/png,image/jpeg,image/webp" data-testid={variant === "dark" ? "branding-logo-dark" : "branding-logo"}
           onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void load(async () => file); }} />
       </label>
       <p className="small mut">PNG, JPEG or WebP, up to 512 KB and 2048 × 2048 pixels. Crop and remove a solid background to isolate a logo.</p>
       {hasLogo && !source && <button type="button" className="btn ghost" disabled={busy} onClick={() => void load(async () => {
-        const r = await fetch("/api/company-logo/" + org + "?v=" + logoVersion, { cache: "no-store", credentials: "same-origin" });
+        const r = await fetch("/api/company-logo/" + org + "?v=" + logoVersion + (variant === "dark" ? "&theme=dark" : ""), { cache: "no-store", credentials: "same-origin" });
         if (!r.ok) throw new Error("Could not load the current logo.");
         return new File([await r.blob()], "current-logo.png", { type: "image/png" });
       })}>Edit current logo</button>}

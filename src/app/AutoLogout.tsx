@@ -6,20 +6,22 @@ import type { Brand } from "@/lib/brand";
 import { signInPath, SIGN_IN_HANDOFF_COOKIE, type LogoutReason } from "@/lib/auto-logout";
 import { ACTIVITY_URL, announce, checkSession, LAST_KEY, OPEN_KEY, openChannel, readTime, SEEN_KEY, SESSION_REOPEN_MS, writeTime, type TabMessage } from "@/lib/auto-logout-browser";
 import "./auto-logout.css";
+import CompanyLogoImages from "./CompanyLogoImages";
 
 const WARN_MS = 60_000;          // "Are you still there?" shows for the last minute
 const PING_MS = 60_000;          // activity is reported to the server at most once a minute
 
-export type SessionBrand = Pick<Brand, "kind" | "name" | "logoUrl">;
+export type SessionBrand = Pick<Brand, "kind" | "name" | "logoUrl" | "logoDarkUrl">;
 
 function SessionIdentity({ brand }: { brand: SessionBrand }) {
   const [failed, setFailed] = useState(false);
   const initials = brand.name.trim().split(/\s+/).slice(0, 2).map(w => Array.from(w)[0] ?? "").join("").toUpperCase();
   return <div className="al-brand" data-testid="session-brand">
     {brand.kind === "platform" ? <span className="al-brand-platform" role="img" aria-label={brand.name} />
-      : brand.logoUrl && !failed ?
+      : brand.logoUrl && !failed ? brand.logoDarkUrl ?
+        <CompanyLogoImages light={brand.logoUrl} dark={brand.logoDarkUrl} name={brand.name} imageClass="al-brand-image" onError={() => setFailed(true)} />
         // eslint-disable-next-line @next/next/no-img-element -- membership-checked company logo
-        <img className="al-brand-image" src={brand.logoUrl} alt={brand.name} onError={() => setFailed(true)} />
+        : <img className="al-brand-image" src={brand.logoUrl} alt={brand.name} onError={() => setFailed(true)} />
         : <span className="al-brand-initials" role="img" aria-label={brand.name}>{initials || "?"}</span>}
   </div>;
 }
@@ -49,12 +51,13 @@ export default function AutoLogout({ uid, minutes, admin, fresh, brand = { kind:
   useEffect(() => {
     let cancelled = false;
     let answered = false;
+    const launched = new URLSearchParams(location.search).get("app_launch") === "1";
     setHydrated(true);
     if (fresh) document.cookie = `${SIGN_IN_HANDOFF_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
     document.documentElement.removeAttribute("data-session-launch");
     const seen = () => writeTime(SEEN_KEY, Date.now());
     const hidden = () => { if (document.visibilityState === "hidden") seen(); };
-    if (fresh || (confirmed(uid) && Date.now() - readTime(SEEN_KEY) < SESSION_REOPEN_MS)) confirmVisit(uid);
+    if (!launched && (fresh || (confirmed(uid) && Date.now() - readTime(SEEN_KEY) < SESSION_REOPEN_MS))) confirmVisit(uid);
     else {
       try { sessionStorage.removeItem(OPEN_KEY); } catch { /* storage blocked */ }
       // Show the card immediately. A restored page can outlive its session, so verify in the background.
@@ -70,7 +73,7 @@ export default function AutoLogout({ uid, minutes, admin, fresh, brand = { kind:
         if (m.t === "signed-out") { void checkSession("GET").then((ok) => { if (ok === false) toSignIn(m.reason); }); return; }
         if (m.uid !== uid) return;
         if (m.t === "hello" && confirmed(uid)) ch.postMessage({ t: "here", uid } satisfies TabMessage);
-        if (m.t === "here" || m.t === "continued") { answered = true; confirmVisit(uid); setReopen(false); }
+        if (!launched && (m.t === "here" || m.t === "continued")) { answered = true; confirmVisit(uid); setReopen(false); }
         if (m.t === "limit") setLimit(m.minutes);
       };
       ch.postMessage({ t: "hello", uid } satisfies TabMessage);
@@ -141,6 +144,10 @@ export default function AutoLogout({ uid, minutes, admin, fresh, brand = { kind:
     setBusy(false);
     if (ok === false) { setExpired(true); return; }
     if (ok === null) { setUncertain(true); setErr("Couldn't verify your session. Check your connection and try again."); return; }
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("app_launch")) {
+      url.searchParams.delete("app_launch"); window.history.replaceState(window.history.state, "", url);
+    }
     confirmVisit(uid); announce({ t: "continued", uid }); setReopen(false);
   }, [uid, admin]);
 
