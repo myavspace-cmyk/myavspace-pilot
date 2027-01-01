@@ -3,14 +3,12 @@
 // Activity in any tab counts for all of them, and a logout in one tab takes the others to sign-in.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Brand } from "@/lib/brand";
-import { signInPath, type LogoutReason } from "@/lib/auto-logout";
-import { ACTIVITY_URL, announce, checkSession, LAST_KEY, OPEN_KEY, openChannel, readTime, SEEN_KEY, writeTime, type TabMessage } from "@/lib/auto-logout-browser";
+import { signInPath, SIGN_IN_HANDOFF_COOKIE, type LogoutReason } from "@/lib/auto-logout";
+import { ACTIVITY_URL, announce, checkSession, LAST_KEY, OPEN_KEY, openChannel, readTime, SEEN_KEY, SESSION_REOPEN_MS, writeTime, type TabMessage } from "@/lib/auto-logout-browser";
 import "./auto-logout.css";
 
 const WARN_MS = 60_000;          // "Are you still there?" shows for the last minute
 const PING_MS = 60_000;          // activity is reported to the server at most once a minute
-const REOPEN_MS = 5 * 60_000;    // a tab restored by the browser after this long counts as reopening the app
-const HELLO_MS = 300;            // how long to wait for another open tab to answer
 
 export type SessionBrand = Pick<Brand, "kind" | "name" | "logoUrl">;
 
@@ -36,6 +34,7 @@ const toSignIn = (reason: LogoutReason) => window.location.replace(signInPath(lo
 export default function AutoLogout({ uid, minutes, admin, fresh, brand = { kind: "platform", name: "MyAVSpace", logoUrl: null } }: { uid: string; minutes: number | null; admin: boolean; fresh: boolean; brand?: SessionBrand }) {
   const [limit, setLimit] = useState(minutes);
   const [reopen, setReopen] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
   const [expired, setExpired] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [idle, setIdle] = useState<"warn" | "ending" | null>(null);
@@ -48,23 +47,21 @@ export default function AutoLogout({ uid, minutes, admin, fresh, brand = { kind:
 
   // Reopening the app: ask once per visit, unless the person just signed in or the app is already open in another tab.
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
     let answered = false;
+    setHydrated(true);
+    if (fresh) document.cookie = `${SIGN_IN_HANDOFF_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
+    document.documentElement.removeAttribute("data-session-launch");
     const seen = () => writeTime(SEEN_KEY, Date.now());
     const hidden = () => { if (document.visibilityState === "hidden") seen(); };
-    if (fresh || (confirmed(uid) && Date.now() - readTime(SEEN_KEY) < REOPEN_MS)) confirmVisit(uid);
+    if (fresh || (confirmed(uid) && Date.now() - readTime(SEEN_KEY) < SESSION_REOPEN_MS)) confirmVisit(uid);
     else {
       try { sessionStorage.removeItem(OPEN_KEY); } catch { /* storage blocked */ }
-      // Wait for the logo intro (src/lib/intro.ts) so the two never overlap.
-      const show = () => {
-        if (document.documentElement.hasAttribute("data-intro")) { timer = setTimeout(show, 100); return; }
-        // A restored page can outlive the server session. Check before claiming it is still active.
-        void checkSession("GET").then(ok => {
-          if (!cancelled && !answered) { setExpired(ok === false); setUncertain(ok === null); setReopen(true); }
-        });
-      };
-      timer = setTimeout(show, HELLO_MS);
+      // Show the card immediately. A restored page can outlive its session, so verify in the background.
+      setReopen(true);
+      void checkSession("GET").then(ok => {
+        if (!cancelled && !answered) { setExpired(ok === false); setUncertain(ok === null); }
+      });
     }
     const ch = openChannel();
     if (ch) {
@@ -73,7 +70,7 @@ export default function AutoLogout({ uid, minutes, admin, fresh, brand = { kind:
         if (m.t === "signed-out") { void checkSession("GET").then((ok) => { if (ok === false) toSignIn(m.reason); }); return; }
         if (m.uid !== uid) return;
         if (m.t === "hello" && confirmed(uid)) ch.postMessage({ t: "here", uid } satisfies TabMessage);
-        if (m.t === "here" || m.t === "continued") { answered = true; clearTimeout(timer); confirmVisit(uid); setReopen(false); }
+        if (m.t === "here" || m.t === "continued") { answered = true; confirmVisit(uid); setReopen(false); }
         if (m.t === "limit") setLimit(m.minutes);
       };
       ch.postMessage({ t: "hello", uid } satisfies TabMessage);
@@ -82,7 +79,7 @@ export default function AutoLogout({ uid, minutes, admin, fresh, brand = { kind:
     // A page brought back by the Back button may be from before a logout.
     const back = (e: PageTransitionEvent) => { if (e.persisted) void checkSession("GET").then((ok) => { if (ok === false) toSignIn("signed-out"); }); };
     window.addEventListener("pagehide", seen); window.addEventListener("pageshow", back); document.addEventListener("visibilitychange", hidden);
-    return () => { cancelled = true; clearTimeout(timer); ch?.close(); seen();
+    return () => { cancelled = true; ch?.close(); seen();
       window.removeEventListener("pagehide", seen); window.removeEventListener("pageshow", back); document.removeEventListener("visibilitychange", hidden); };
   }, [uid, fresh]);
 
@@ -147,7 +144,19 @@ export default function AutoLogout({ uid, minutes, admin, fresh, brand = { kind:
     confirmVisit(uid); announce({ t: "continued", uid }); setReopen(false);
   }, [uid, admin]);
 
-  return (
+  return (<>
+    {/* Server-rendered first paint. The head script only reveals this for a returning visit. */}
+    {!hydrated && !fresh && <div className="al-launch" role="dialog" aria-modal="true" aria-labelledby="al-launch-h">
+      <div className="box al-card">
+        <SessionIdentity brand={brand} />
+        <h2 id="al-launch-h">You&apos;re still logged in</h2>
+        <p className="small mut">Continue where you left off, or log out if you’re done on this device.</p>
+        <div className="al-act">
+          <button type="button" className="btn pri" onClick={() => void proceed()}>Continue session</button>
+          <form action="/auth/signout" method="post"><button className="btn">Log out</button></form>
+        </div>
+      </div>
+    </div>}
     <dialog ref={dlg} className={`al-dlg${mode === "warn" ? " al-warn" : ""}`} aria-labelledby="al-h" onCancel={(e) => { e.preventDefault(); if (mode === "warn") stay.current(); }}>
       {mode && <div className="box al-card" data-testid={`session-${mode}`}>
         {mode === "reopen" && <>
@@ -168,5 +177,5 @@ export default function AutoLogout({ uid, minutes, admin, fresh, brand = { kind:
         {mode === "ending" && <><h2 id="al-h">Logging you out</h2><p className="small mut" role="status">There was no activity for a while.</p></>}
       </div>}
     </dialog>
-  );
+  </>);
 }
