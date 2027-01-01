@@ -1,7 +1,7 @@
--- People can delete their own notifications (owner request, 2026-12-31). Needs approval before it is applied.
+-- People can delete their own notifications (owner request, 2026-12-31). Applied to production 2026-12-31 (ET).
 -- Soft delete: the row stays with removed_at set, so a reminder that was already sent once (dedupe_key) is never sent
 -- again. The read rule hides removed rows, so every list, count and badge leaves them out without further changes.
--- No data is changed by this migration. Rollback: supabase/rollback/20261231080000_notification_delete_rollback.sql
+-- No data is changed by this migration. Rollback: supabase/rollback/20270101041404_notification_delete_rollback.sql
 alter table public.notifications add column removed_at timestamptz;
 alter policy notifications_select on public.notifications using (user_id = auth.uid() and removed_at is null);
 

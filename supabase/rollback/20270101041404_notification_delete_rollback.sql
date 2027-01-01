@@ -1,4 +1,4 @@
--- Rollback for 20261231080000_notification_delete. Run by hand only, after Geovani approves.
+-- Rollback for 20270101041404_notification_delete. Run by hand only, after Geovani approves.
 -- Notifications people deleted become visible again (marked read).
 begin;
 drop function public.remove_notification(uuid);
