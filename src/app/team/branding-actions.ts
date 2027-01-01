@@ -36,11 +36,26 @@ export async function saveBranding(f: FormData) {
     if (!px.ok) back(`err=${encodeURIComponent(px.error)}`);
     else logo = { p_logo_rgba: bytesToBytea(px.rgba), p_logo_width: px.width, p_logo_height: px.height };
   }
+  const clearDark = f.get("clear_dark_logo") === "1";
+  let dark: { rgba: string; width: number; height: number } | null = null;
+  const darkFile = f.get("dark_logo");
+  if (darkFile instanceof File && darkFile.size > 0) {
+    if (clearDark) back(`err=${encodeURIComponent("Upload a dark logo or remove it, not both.")}`);
+    if (darkFile.size > LOGO_FILE_MAX) back(`err=${encodeURIComponent("The dark logo must be 512 KB or smaller.")}`);
+    const px = logoFromUpload(new Uint8Array(await darkFile.arrayBuffer()));
+    if (!px.ok) back(`err=${encodeURIComponent(px.error)}`);
+    else dark = { rgba: bytesToBytea(px.rgba), width: px.width, height: px.height };
+  }
   const sb = await createClient();
-  const { error } = await sb.rpc("set_org_branding", {
+  const base = {
     p_org: org, p_expected_version: version, p_color: color, p_slogan: slogan,
     p_logo_rgba: logo?.p_logo_rgba ?? null, p_logo_width: logo?.p_logo_width ?? null, p_logo_height: logo?.p_logo_height ?? null,
     p_clear_logo: clear,
+  };
+  const themes = f.get("logo_themes") === "1";
+  const { error } = await sb.rpc(themes ? "set_org_branding_themes" : "set_org_branding", {
+    ...base, ...(themes ? { p_dark_rgba: dark?.rgba ?? null, p_dark_width: dark?.width ?? null,
+      p_dark_height: dark?.height ?? null, p_clear_dark: clearDark } : {}),
   });
   revalidatePath("/", "layout");
   if (error) back(`err=${encodeURIComponent(errMsg(error))}`);

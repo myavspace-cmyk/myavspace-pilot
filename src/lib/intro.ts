@@ -30,9 +30,12 @@ if(d.hasAttribute&&d.hasAttribute("data-auth-cookie")){
   var returning=true;
   try{var open=sessionStorage.getItem(${JSON.stringify(OPEN_KEY)}),seen=Number(localStorage.getItem(${JSON.stringify(SEEN_KEY)}));
     returning=!open||!seen||Date.now()-seen>=${SESSION_REOPEN_MS}}catch(e){}
+  if(p==="/"&&/(?:^|[?&])app_launch=1(?:&|$)/.test(location.search||""))returning=true;
   if(returning)d.setAttribute("data-session-launch","1");
   return;
 }
+/* Installed apps launch without the animated intro. */
+if((window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true)return;
 for(var i=0;i<s.length;i++){if(p===s[i]||p.indexOf(s[i]+"/")===0)return}
 if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;
 var c=navigator.connection;if(c&&c.saveData)return;

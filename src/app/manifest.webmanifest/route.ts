@@ -18,7 +18,7 @@ export async function GET() {
     }
   } catch { /* Use the bundled install settings before the migration is available. */ }
   return Response.json({
-    ...info, start_url: "/", scope: "/", display: "standalone",
+    ...info, id: "/", start_url: "/launch", scope: "/", display: "standalone",
     ...colors,
     icons: [192, 512].map(size => ({ src: `/app-icons/${size}${iconVersion ? `?v=${iconVersion}` : ""}`, sizes: `${size}x${size}`, type: "image/png", purpose: "any" })),
   }, { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "no-store" } });

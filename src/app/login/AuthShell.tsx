@@ -11,7 +11,7 @@ export async function loginLook(): Promise<LoginLook> {
 }
 
 // company: a company's own sign-in link (/login/<link>): its logo and color, with "Powered by MyAVSpace" in the footer.
-export default function AuthShell({ look, heading, subtitle, children, company }: { look: LoginLook; heading: string; subtitle?: string; children: ReactNode;
+export default function AuthShell({ look, heading, subtitle, children, company, showSlogan = false }: { look: LoginLook; heading: string; subtitle?: string; children: ReactNode; showSlogan?: boolean;
   company?: { name: string; logo: string | null; accent: { pri: string; onpri: string } | null } }) {
   const platformLogo = !look.logo || /^\/brand-logo\/(header|watermark)(-dark)?\.png$/.test(look.logo);
   return (
@@ -30,7 +30,7 @@ export default function AuthShell({ look, heading, subtitle, children, company }
       </main>
       <footer className="lg-foot">
         {company ? <p className="lg-powered" data-testid="powered-by"><span>Powered by</span><img src="/brand-logo/header.png" alt="MyAVSpace" /></p>
-          : look.slogan && <p className="lg-slogan"><i aria-hidden="true" />{look.slogan}<i aria-hidden="true" /></p>}
+          : showSlogan && look.slogan && <p className="lg-slogan"><i aria-hidden="true" />{look.slogan}<i aria-hidden="true" /></p>}
         <nav aria-label="Legal" className="lg-links"><a href="/legal/privacy">Privacy Policy</a><a href="/legal/terms">Terms of Service</a><a href="/">Back to Home</a></nav>
       </footer>
     </div>

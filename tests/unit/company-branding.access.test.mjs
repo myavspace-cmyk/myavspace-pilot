@@ -197,3 +197,28 @@ test("save: the database's refusal (stale page, not an admin, switched off) is s
   const off = await save(form({ logo: file(solidPng(4, 4, [1, 2, 3])) }));
   assert.equal(off.to, "/team"); assert.equal(off.sb.calls.length, 0);
 });
+
+
+test("dark logos use their own membership-checked route", async () => {
+  on();
+  const sb = session({ get_org_dark_logo: ok([ROW]) });
+  const r = await GET(new Request(`https://app.test/api/company-logo/${D}?theme=dark`), { params: Promise.resolve({ org: D }) });
+  assert.equal(r.status, 200);
+  assert.deepEqual(sb.calls, [["rpc", "get_org_dark_logo", { p_org: D, p_known_version: null }]]);
+  session({ get_org_dark_logo: ok([]) });
+  assert.equal((await GET(new Request(`https://app.test/api/company-logo/${D}?theme=dark`), { params: Promise.resolve({ org: D }) })).status, 404);
+});
+
+test("save: dark logo is decoded and saved with the same versioned update", async () => {
+  on();
+  const { to, sb } = await save(form({ logo_themes: "1", dark_logo: file(solidPng(4, 4, [10, 20, 30])) }), { set_org_branding_themes: ok(5) });
+  assert.match(q(to), /msg=Branding saved/);
+  assert.equal(sb.calls.length, 1);
+  assert.equal(sb.calls[0][1], "set_org_branding_themes");
+  assert.equal(sb.calls[0][2].p_expected_version, 4);
+  assert.equal(sb.calls[0][2].p_dark_width, 4);
+  assert.equal(sb.calls[0][2].p_dark_height, 4);
+  assert.equal(sb.calls[0][2].p_dark_rgba.length, 2 + 4 * 4 * 4 * 2);
+  const bad = await save(form({ logo_themes: "1", dark_logo: file(new Uint8Array([1, 2, 3])) }));
+  assert.equal(bad.sb.calls.length, 0);
+});

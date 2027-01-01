@@ -40,3 +40,16 @@ html:root[data-app-theme=dark] .platform-logo-dark { display: inline-flex; }
   html:root:not([data-app-theme=light]) .platform-logo-light { display: none; }
   html:root:not([data-app-theme=light]) .platform-logo-dark { display: inline-flex; }
 }
+
+/* Company variants follow the same active appearance as the rest of the app. */
+.company-logo-light { display: contents; }
+.company-logo-dark { display: none; }
+html:root[data-app-theme=dark] .company-logo-light { display: none; }
+html:root[data-app-theme=dark] .company-logo-dark { display: contents; }
+@media (prefers-color-scheme:dark) {
+  html:root:not([data-app-theme=light]) .company-logo-light { display: none; }
+  html:root:not([data-app-theme=light]) .company-logo-dark { display: contents; }
+}
+
+/* Preserve transparency in company marks on both backgrounds. */
+.brand-img { background: transparent; }
