@@ -25,7 +25,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const org = s.memberships[0]?.orgs;
   const { data: adPref } = await s.supabase.from("profiles").select("ad_personalization").eq("id", s.user.id).maybeSingle();
   const { data: cp } = await s.supabase.rpc("my_comm_prefs");
-  const prefs = { marketing_in_app: true, marketing_email: false, email_reminders: true, ...(cp ?? {}) } as { marketing_in_app: boolean; marketing_email: boolean; email_reminders: boolean };
+  const prefs = { marketing_in_app: true, marketing_email: false, email_reminders: true, email_off: [], work_digest: false, reminder_types: [], ...(cp ?? {}) } as {
+    marketing_in_app: boolean; marketing_email: boolean; email_reminders: boolean; email_off: string[]; work_digest: boolean; reminder_types: { key: string; label: string }[] };
   const { data: pp } = await s.supabase.rpc("my_push_prefs");
   const push = { level: "urgent", quiet_on: true, quiet_start: "22:00", quiet_end: "07:00", urgent_in_quiet: true, tz: "America/New_York", devices: 0, service_on: false, ...(pp ?? {}) } as
     { level: string; quiet_on: boolean; quiet_start: string; quiet_end: string; urgent_in_quiet: boolean; tz: string; devices: number; service_on: boolean };
@@ -58,10 +59,25 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <form action={setMessagePrefs} className="box" id="messages" style={{ alignSelf: "start" }} data-testid="msg-prefs">
           <div className="bh"><h2>Email &amp; notifications</h2></div>
           <p className="small" style={{ marginTop: 0 }}><b>Always on:</b> sign-in and security emails, plus emails about your own work: quotes, staffing requests, booking offers and confirmations, call time and schedule changes, cancellations, invoices and account notices. They only say what happened and link back here; details stay in the app.</p>
-          <p className="small" style={{ margin: "10px 0 4px" }}><b>Your choice:</b></p>
-          <label className="row small" style={{ gap: 8 }}><input type="checkbox" name="reminders" value="1" defaultChecked={prefs.email_reminders} style={{ width: "auto" }} data-testid="pref-reminders" /> Reminders by email (call tomorrow, check-in due, invoice needed, show recap ready)</label>
-          <label className="row small" style={{ gap: 8, marginTop: 6 }}><input type="checkbox" name="email" value="1" defaultChecked={prefs.marketing_email} style={{ width: "auto" }} data-testid="pref-announcements" /> News, announcements and offers by email</label>
-          <label className="row small" style={{ gap: 8, marginTop: 6 }}><input type="checkbox" name="in_app" value="1" defaultChecked={prefs.marketing_in_app} style={{ width: "auto" }} /> News, announcements and offers in the app</label>
+          <p className="small" style={{ margin: "10px 0 4px" }}><b>Updates about other people&apos;s actions</b> (crew replies, hours, applications, class sign-ups, new sign-ups):</p>
+          {([["0", "Email each one as it happens"], ["1", "One summary email each morning"]] as const).map(([v, l]) => (
+            <label key={v} className="row small" style={{ gap: 8, marginTop: 6, alignItems: "flex-start", flexWrap: "nowrap" }}>
+              <input type="radio" name="digest" value={v} defaultChecked={prefs.work_digest === (v === "1")} style={{ width: "auto", flex: "none" }} data-testid={`pref-digest-${v}`} />
+              <span>{l}</span>
+            </label>))}
+          <p className="small mut" style={{ margin: "4px 0 0" }}>Offers, schedule changes, cancellations and invoices always come right away.</p>
+          <p className="small" style={{ margin: "12px 0 4px" }}><b>Your choice:</b></p>
+          <label className="row small" style={{ gap: 8, marginTop: 6, alignItems: "flex-start", flexWrap: "nowrap" }}><input type="checkbox" name="reminders" value="1" defaultChecked={prefs.email_reminders} style={{ width: "auto", flex: "none" }} data-testid="pref-reminders" /> <span>Reminders by email</span></label>
+          {prefs.reminder_types.length > 0 && <div style={{ marginLeft: 24 }}>
+            {prefs.reminder_types.map((t) => (
+              <label key={t.key} className="row small" style={{ gap: 8, marginTop: 6, alignItems: "flex-start", flexWrap: "nowrap" }}>
+                <input type="checkbox" name="reminder_type" value={t.key} defaultChecked={!prefs.email_off.includes(t.key)} style={{ width: "auto", flex: "none" }} data-testid={`pref-rem-${t.key}`} />
+                <span>{t.label}</span>
+              </label>))}
+            <input type="hidden" name="reminder_types_shown" value={prefs.reminder_types.map((t) => t.key).join(",")} />
+          </div>}
+          <label className="row small" style={{ gap: 8, marginTop: 6, alignItems: "flex-start", flexWrap: "nowrap" }}><input type="checkbox" name="email" value="1" defaultChecked={prefs.marketing_email} style={{ width: "auto", flex: "none" }} data-testid="pref-announcements" /> <span>News, announcements and offers by email</span></label>
+          <label className="row small" style={{ gap: 8, marginTop: 6, alignItems: "flex-start", flexWrap: "nowrap" }}><input type="checkbox" name="in_app" value="1" defaultChecked={prefs.marketing_in_app} style={{ width: "auto", flex: "none" }} /> <span>News, announcements and offers in the app</span></label>
           <button className="btn" style={{ marginTop: 10 }}>Save choices</button>
           <p className="small mut"><Link href="/messages">See your messages</Link></p>
         </form>

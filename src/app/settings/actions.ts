@@ -26,7 +26,13 @@ export async function setAutoLogout(value: string): Promise<{ ok: true } | { ok:
 
 export async function setMessagePrefs(f: FormData) {
   const sb = await createClient();
-  const { error } = await sb.rpc("set_message_prefs", { p_in_app: f.get("in_app") === "1", p_email: f.get("email") === "1", p_reminders: f.get("reminders") === "1" });
+  let { error } = await sb.rpc("set_message_prefs", { p_in_app: f.get("in_app") === "1", p_email: f.get("email") === "1", p_reminders: f.get("reminders") === "1" });
+  if (!error) {
+    // Reminder types shown on the page but left unticked are turned off; the daily summary choice is a radio.
+    const shown = String(f.get("reminder_types_shown") ?? "").split(",").filter(Boolean);
+    const on = new Set(f.getAll("reminder_type").map(String));
+    ({ error } = await sb.rpc("set_email_choices", { p_off: shown.filter((k) => !on.has(k)), p_digest: f.get("digest") === "1" }));
+  }
   redirect(`/settings?${error ? `err=${encodeURIComponent(error.message)}` : "msg=Message+choices+saved."}#messages`);
 }
 

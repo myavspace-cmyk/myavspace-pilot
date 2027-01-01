@@ -41,3 +41,14 @@ export async function discardHeld(f: FormData) {
   const { data, error } = await sb.rpc("admin_email_discard_held", { p_confirm: Number(v(f, "confirm")) || -1 });
   done("/admin/email", error, `${data ?? 0} held Marketing email${data === 1 ? "" : "s"} will not be sent.`);
 }
+// Do-not-email list (migration 20270101230020): lifting keeps the entry as history; a spam complaint needs a note.
+export async function unsuppressEmail(f: FormData) {
+  const sb = await createClient();
+  done("/admin/email/suppressions", (await sb.rpc("admin_email_unsuppress", { p_email: v(f, "email"), p_note: v(f, "note") })).error,
+    "Removed from the do-not-email list. New emails to that address will go out again.");
+}
+export async function suppressEmail(f: FormData) {
+  const sb = await createClient();
+  done("/admin/email/suppressions", (await sb.rpc("admin_email_suppress", { p_email: v(f, "email"), p_note: v(f, "note") })).error,
+    "Added to the do-not-email list. MyAVSpace won't email that address.");
+}

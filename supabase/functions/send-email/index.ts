@@ -6,13 +6,11 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { renderDesignedJob } from "../_shared/marketing-design.ts";
 import { claimer } from "../_shared/email-claim.ts";
+import { isShared, renderTransactional, type EmailJob } from "../_shared/transactional-email.ts";
 
-type Job = {
-  id: number; key: string; to: string; type: string; category: string; subject: string; body: string; button: string; link: string;
-  unsub_token: string | null; unsub_cat: string | null; settings: Record<string, string>; reply_to?: string | null;
-};
+type Job = EmailJob & { id: number; key: string; to: string; reply_to?: string | null; unsub_token: string | null; unsub_cat: string | null; settings: Record<string, string> };
 // An invoice emailed to someone (public.invoice_share_send): often not a MyAVSpace member, and it's the sender's email.
-const SHARED = (j: Job) => j.type === "invoice_share";
+const SHARED = (j: Job) => isShared(j);
 const EMAIL_RE = /^[^\s@<>",;]{1,64}@[^\s@<>",;]{1,190}\.[a-z]{2,}$/i;
 
 const env = (k: string, d = "") => Deno.env.get(k) ?? d;
@@ -26,62 +24,13 @@ function sameSecret(a: string, b: string) {
   for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return x === 0;
 }
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const abs = (l: string) => (l.startsWith("https://") ? l : l.startsWith("/") && !l.startsWith("//") ? APP_URL + l : APP_URL + "/notifications");
-
-// Same small Markdown subset the app uses (src/app/Markdown.tsx): paragraphs, bullets, **bold**, *italic*, [links](https://… or /…). No raw HTML.
-function inline(t: string) {
-  return esc(t)
-    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
-    .replace(/\*([^*]+)\*/g, "<em>$1</em>")
-    .replace(/\[([^\]]+)\]\(((?:https:\/\/|\/)[^\s)]+)\)/g, (_m, txt, url) => `<a href="${esc(abs(url.replace(/&amp;/g, "&")))}" style="color:#7a12c9">${txt}</a>`);
-}
-function md(text: string) {
-  return text.replace(/\r/g, "").split(/\n{2,}/).map((b) => {
-    const lines = b.split("\n").filter((l) => l.trim());
-    if (!lines.length) return "";
-    if (lines.every((l) => /^\s*[-*]\s+/.test(l)))
-      return `<ul style="margin:0 0 16px;padding-left:20px">${lines.map((l) => `<li style="margin:4px 0">${inline(l.replace(/^\s*[-*]\s+/, ""))}</li>`).join("")}</ul>`;
-    const h = /^#{1,3}\s+(.*)$/.exec(lines[0]);
-    if (h && lines.length === 1) return `<p style="margin:0 0 12px;font-size:17px;font-weight:700">${inline(h[1])}</p>`;
-    return `<p style="margin:0 0 16px">${lines.map(inline).join("<br>")}</p>`;
-  }).join("");
-}
-const plain = (text: string) => text.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, t, u) => `${t} (${abs(u)})`);
 
 function render(j: Job) {
   // Designed marketing emails (shared with the admin preview, so both render the same way).
   const designed = renderDesignedJob(j, APP_URL);
   if (designed) return designed;
-  const name = j.settings.platform_name || "MyAVSpace";
-  const link = abs(j.link);
-  const unsub = j.unsub_token && j.unsub_cat ? `${APP_URL}/unsubscribe?t=${j.unsub_token}&c=${j.unsub_cat}` : null;
-  const why = SHARED(j) ? "You're getting this because someone emailed you an invoice using " + name + ". Reply to this email to reach them."
-    : j.category === "announcement" ? "You're getting this because you opted in to news and offers by email."
-    : j.category === "reminder" ? "You're getting this reminder because of your bookings and shows on " + name + "."
-    : "This is a service email about your " + name + " account or work. It can't be turned off.";
-  const addr = j.settings.mailing_address ? `<br>${esc(j.settings.mailing_address)}` : "";
-  const support = j.settings.support_email ? ` · <a href="mailto:${esc(j.settings.support_email)}" style="color:#8a8496">${esc(j.settings.support_email)}</a>` : "";
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light only"><title>${esc(j.subject)}</title></head>
-<body style="margin:0;padding:0;background:#f4f2f7;-webkit-text-size-adjust:100%">
-<div style="display:none;max-height:0;overflow:hidden">${esc(j.subject)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f2f7"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
-<tr><td style="background:#0d0b14;border-radius:6px 6px 0 0;padding:18px 24px">
-<img src="${APP_URL}/brand-logo/header.png" alt="${esc(name)}" height="28" style="height:28px;width:auto;border:0;display:inline-block;vertical-align:middle">
-<span style="font:700 17px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#ece9f5;vertical-align:middle;margin-left:8px">${esc(name)}</span></td></tr>
-<tr><td style="background:#ffffff;padding:28px 24px 8px;font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1d1a24">
-${md(j.body)}
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px"><tr><td style="background:#7a12c9;border-radius:6px">
-<a href="${esc(link)}" style="display:inline-block;padding:12px 22px;font:600 15px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#ffffff;text-decoration:none">${esc(j.button)}</a></td></tr></table>
-${SHARED(j) ? "" : `<p style="margin:0 0 20px;font-size:13px;color:#6b6575">For your security, details like call sheets, contacts, rates and files stay in the app. Sign in to see them.</p>`}
-</td></tr>
-<tr><td style="background:#ffffff;border-radius:0 0 6px 6px;border-top:1px solid #ece9f2;padding:16px 24px;font:12px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#8a8496">
-${why}${SHARED(j) ? "" : ` <a href="${APP_URL}/settings#messages" style="color:#8a8496">Email preferences</a>`}${unsub ? ` · <a href="${unsub}" style="color:#8a8496">Unsubscribe</a>` : ""}${support}${addr}
-</td></tr></table></td></tr></table></body></html>`;
-  const text = `${plain(j.body)}\n\n${j.button}: ${link}\n\n---\n${why}${SHARED(j) ? "" : `\nEmail preferences: ${APP_URL}/settings#messages`}${unsub ? `\nUnsubscribe: ${unsub}` : ""}${j.settings.mailing_address ? `\n${j.settings.mailing_address}` : ""}`;
-  return { html, text, unsub };
+  // Everything else: the branded layout, shared with the admin template preview (_shared/transactional-email.ts).
+  return renderTransactional(j, APP_URL);
 }
 
 async function send(j: Job): Promise<{ ok: boolean; id?: string; error?: string; permanent?: boolean }> {

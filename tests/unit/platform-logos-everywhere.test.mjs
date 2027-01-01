@@ -52,7 +52,7 @@ test("every place that showed the built-in logo now uses the upload-backed addre
     assert.match(read(f), /\/brand-logo\/header\.png/, f);
   assert.match(read("src/app/page.tsx"), /url: "\/brand-logo\/watermark\.png"/);
   assert.match(read("src/app/api/account-favicon/route.ts"), /new URL\("\/brand-logo\/favicon\.png", req\.url\)/);
-  assert.match(read("supabase/functions/send-email/index.ts"), /\$\{APP_URL\}\/brand-logo\/header\.png/);
+  assert.match(read("supabase/functions/_shared/transactional-email.ts"), /\$\{appUrl\}\/brand-logo\/header\.png/);
 });
 
 test("MAVS Admin sign-in shows the uploaded logo instead of the dot and text", () => {
