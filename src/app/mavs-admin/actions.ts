@@ -1,5 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { SIGN_IN_HANDOFF_COOKIE, SIGN_IN_HANDOFF_OPTIONS } from "@/lib/auto-logout";
 import { createClient } from "@/lib/supabase/server";
 import { errMsg } from "@/lib/session";
 import { clientInfo, myAdmin, routeFor, safeNext } from "@/lib/admin";
@@ -45,6 +47,7 @@ export async function adminSignIn(f: FormData) {
     return back(GENERIC);
   }
   if (me.state === "unverified") { await sb.auth.signOut({ scope: "local" }); return back("Confirm your email address before signing in as an admin."); }
+  (await cookies()).set(SIGN_IN_HANDOFF_COOKIE, "1", SIGN_IN_HANDOFF_OPTIONS);
   await goOn(sb, next);
 }
 
