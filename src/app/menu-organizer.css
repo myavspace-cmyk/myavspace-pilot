@@ -1,6 +1,5 @@
 /* Menu organizer (switch: menu_organizer). Phone: one brand-color bar at the bottom (.tm-bar in demo.css) with the
-   workstation name and an arrow; it slides the full workstation menu up. Desktop: "Organize menu" at the end of the
-   sidebar. Uses the app's own tokens. */
+   workstation name and an arrow; it slides the full workstation menu up. Uses the app's own tokens. */
 .ms-bg, .msheet { display: none; }
 @media (max-width: 760px) {
   /* Same layer as the standard bar (40): under the right-side menu and its backdrop (44-45), above the page. */
@@ -19,27 +18,3 @@
   body.has-msheet main { padding-bottom: calc(var(--bottom-height, 52px) + 24px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) { .app .msheet-on .msheet, .app .msheet-on .msheet.open { transition: none; } }
-
-/* Organizer list (phone sheet and desktop sidebar). */
-.mo { padding: 0 14px 12px; }
-.mo-hint, .mo-msg { margin: 4px 0 8px; font-size: 12px; color: var(--mut); }
-.mo-msg:empty { display: none; }
-.mo-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.mo-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-radius: 10px; font-size: 13px; }
-.mo-row svg { width: 18px; height: 18px; stroke: var(--mut); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.mo-row.off .mo-l, .mo-row.off svg { opacity: .55; }
-.mo-n { width: 16px; text-align: center; font-size: 11px; font-weight: 700; color: var(--prit, var(--ink)); flex: none; }
-.mo-l { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mo-l small { color: var(--mut); }
-.mo-b { min-width: 32px; min-height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: 600 13px Inter, sans-serif; cursor: pointer; }
-.mo-b:disabled { opacity: .5; cursor: default; }
-.mo-h { min-width: 52px; }
-.mo-act { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; }
-
-/* Desktop sidebar: a quiet disclosure under the menu. */
-.ws-org { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
-.ws-org > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--mut); padding: 6px 10px; list-style: none; }
-.ws-org > summary::-webkit-details-marker { display: none; }
-.ws-org > summary::after { content: " ▾"; }
-.ws-org[open] > summary::after { content: " ▴"; }
-.ws-org .mo { padding: 0 4px 8px; }

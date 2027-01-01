@@ -36,7 +36,7 @@ test("the shell's reads start early and run together, not one after another", ()
   const sd = read("src/lib/shell-data.ts");
   assert.match(sd, /export const userShellData = cache\(async \(sb: SupabaseClient, userId: string\) =>/);
   for (const q of ['from("profiles")', 'from("user_positions")', 'rpc("my_admin")', 'rpc("my_features_off")', 'rpc("content_live"', 'rpc("ae_access")',
-    "isEmailVerified(sb)", 'rpc("my_test_account")', 'from("notifications")', 'from("memberships")', 'rpc("my_menu_prefs")']) assert.ok(sd.includes(q), q);
+    "isEmailVerified(sb)", 'rpc("my_test_account")', 'from("notifications")', 'from("memberships")']) assert.ok(sd.includes(q), q);
   for (const q of ['rpc("company_admin_orgs")', 'rpc("sees_gear"', 'rpc("is_inhouse_tech"', "loadBrand(sb, memberships", "loadUiSettings()"]) assert.ok(body.includes(q), q);
 });
 

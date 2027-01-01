@@ -14,8 +14,9 @@ for(const [email,label] of [['labor.taylor@example.com','Taylor (Labor Provider)
   const rec=await db(email);console.log('RECORDS '+label+' '+JSON.stringify(rec));
   chk(`${label}: records belong only to this account`,rec.foreign===0);
   const c=await b.newContext({viewport:{width:1280,height:900}});const p=await login(c,email);await p.goto(B+'/');
-  const side=p.locator('aside.side nav.nav a[href="/notifications"]');chk(`${label}: Notifications in the desktop sidebar`,await side.isVisible()&&(await side.innerText()).trim()==='Notifications');
-  const stats=await p.locator('[data-testid=home-stats] b').allInnerTexts();const dashActs=+stats[0],dashUnread=+stats[1];
+  chk(`${label}: Notifications on the dashboard, not in the desktop sidebar`,await p.locator('[data-testid=dashboard-notifications]').isVisible()&&await p.locator('aside.side nav.nav a[href="/notifications"]').count()===0);
+  const dashActs=+await p.locator('[data-testid=stat-actions],[data-testid=tile-actions] b').first().innerText();
+  const chip=p.locator('[data-testid=dn-unread]');const dashUnread=await chip.count()?parseInt(await chip.innerText(),10):0;
   await p.goto(B+'/notifications');
   const rows=await p.locator('[data-testid=notification]').count();const unreadRows=await p.locator('[data-testid=notification][data-unread="1"]').count();
   const empty=await p.locator('[data-testid=notif-empty]').count()?(await p.locator('[data-testid=notif-empty]').innerText()).trim():null;
@@ -29,7 +30,7 @@ for(const [email,label] of [['labor.taylor@example.com','Taylor (Labor Provider)
   chk(`${label}: Action Required counted on its own (${rec.acts}, dashboard ${dashActs})`,actRows===rec.acts&&dashActs===rec.acts&&(rec.acts===0?actEmpty===1:true),`${actRows} shown`);
   await c.close();
   const pc=await b.newContext({...devices['iPhone 13']});const pp=await login(pc,email);await pp.click('[data-testid=hamb]');await pp.waitForTimeout(350);
-  const dn=pp.locator('[data-testid=drawer] a[href="/notifications"]');chk(`${label}: Notifications in the phone menu`,await dn.isVisible());
+  chk(`${label}: Notifications not in the phone menu`,await pp.locator('[data-testid=drawer] a[href="/notifications"]').count()===0);
   await pc.close();
 }
 }catch(e){chk('No crash',false,String(e).slice(0,400));}

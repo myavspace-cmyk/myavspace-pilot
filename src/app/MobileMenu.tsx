@@ -7,8 +7,8 @@ import { useEffect, useState } from "react";
 
 export type MItem = { href: string; label: string; icon: string; group?: string };
 // Slide-up workstation menu (switch: menu_organizer): the bottom is one bar in the brand color with the workstation
-// name and an arrow (no shortcut slots). It pops the full list up, in the user's saved order. Reordering, hiding and
-// resetting happen in "Organize menu" on desktop; the phone popup is navigation only (owner, 2026-12-31).
+// name and an arrow (no shortcut slots). It pops the full list up, in the standard order. The phone popup is navigation
+// only (owner, 2026-12-31).
 export type MSheet = { title: string; ws: string; items: MItem[]; hidden: MItem[] };
 const Ico = ({ html }: { html: string }) => <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />;
 
@@ -23,8 +23,8 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
   const hasBar = bottom.length > 0 || !!sheet?.items.length || !!sheet?.hidden.length;
   const sheetOpen = menu === "sheet";
   // Grouped items (Platform Administration, when workstations are on) follow the workstation's own items.
-  // With workstations on, Notifications, Dashboard and Messages always come first, in that order (agreed on Issue #12).
-  const FIXED = workstation ? ["/notifications", "/", "/messages"] : [];
+  // With workstations on, Dashboard and Messages always come first, in that order; Notifications are on the Dashboard (owner, 2026-12-31).
+  const FIXED = workstation ? ["/", "/messages"] : [];
   const own = rest.filter((i) => !i.group);
   const ordered = [...FIXED.map((h) => own.find((i) => i.href === h)).filter((i): i is MItem => !!i),
     ...own.filter((i) => !FIXED.includes(i.href)), ...rest.filter((i) => i.group)];
@@ -52,7 +52,7 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
     const isActive = active === i.href || (i.href.startsWith("/schedule?") && active === "/schedule");
     return (
     <Link key={i.href} href={i.href} className={isActive ? "on" : ""} aria-current={isActive ? "page" : undefined} onClick={() => setMenu(null)}>
-      <Ico html={i.icon} />{i.label}{i.href === "/notifications" && <UnreadBadge initial={unread} at={unreadAt} />}
+      <Ico html={i.icon} />{i.label}{i.href === "/" && <UnreadBadge initial={unread} at={unreadAt} />}
     </Link>
     );
   };
@@ -88,7 +88,7 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
             {sheetOpen && <button type="button" className="ms-bg" aria-label={`Close ${sheet.title}`} tabIndex={-1} onClick={() => setMenu(null)} />}
             <div id="m-sheet" className={`msheet${sheetOpen ? " open" : ""}`} role="dialog" aria-modal="false" aria-label={sheet.title} inert={!sheetOpen} aria-hidden={!sheetOpen} data-testid="msheet">
               <div className="ms-list">{sheet.items.map(link)}
-                {sheet.items.length === 0 && <p className="ms-empty">All pages here are hidden. Use Organize menu on a computer to show them again.</p>}</div>
+                {sheet.items.length === 0 && <p className="ms-empty">No pages here.</p>}</div>
             </div>
             <button type="button" className="tm-bar" aria-expanded={sheetOpen} aria-controls="m-sheet" onClick={() => setMenu(sheetOpen ? null : "sheet")} data-testid="tm-tab">
               {sheet.title}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>

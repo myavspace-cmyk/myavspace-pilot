@@ -94,3 +94,5 @@ jobs:
         run: bash tests/db/marketing-send-hold/run.sh
       - name: Menu organizer storage, per-user isolation and rollback (disposable PostgreSQL)
         run: bash tests/db/menu-prefs/run.sh
+      - name: Deleting notifications, per-user isolation and rollback (disposable PostgreSQL)
+        run: bash tests/db/notification-delete/run.sh

@@ -1,5 +1,8 @@
 import Link from "next/link";
-import { Chip, fmtDate, money } from "./Shell";
+import type { ReactNode } from "react";
+import ShowRows from "./ShowRows";
+import MiniMonth, { datesInMonth } from "./MiniMonth";
+import { fmtDate, money } from "./Shell";
 import { recentWraps, upcomingShows, type ProdEvent } from "@/lib/production-home";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import "./phome.css";
@@ -13,15 +16,17 @@ type Q = { id: string; event_id: string; title: string; amount: number; status: 
 type CR = { id: string; event_id: string; title: string; status: string };
 type Inv = { id: string; number: string; total: number; status: string; due_date: string | null; event_id: string };
 
+const activeShow = (e: { status: string }) => !["cancelled", "canceled"].includes(e.status.toLowerCase());
 function LoadError({ what }: { what: string }) {
   return <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load {what}. Refresh the page to try again.</div>;
 }
 
-export default async function PlannerHome({ sb, orgId, orgName, todo, todoError, events, eventsError, today, todayFallback }: {
-  sb: SupabaseClient; orgId: string; orgName: string; todo: Act[]; todoError: boolean; events: PEv[]; eventsError: boolean; today: string; todayFallback: boolean }) {
+export default async function PlannerHome({ notices, sb, orgId, orgName, todo, todoError, events, eventsError, today, todayFallback }: {
+  /** The notifications box, placed under the calendar on phones and first elsewhere. */ notices?: ReactNode; sb: SupabaseClient; orgId: string; orgName: string; todo: Act[]; todoError: boolean; events: PEv[]; eventsError: boolean; today: string; todayFallback: boolean }) {
   // upcomingShows/recentWraps filter on production_org; for a planner the owning org is planner_org.
   const mine = events.filter((e) => e.planner_org === orgId).map((e) => ({ ...e, production_org: orgId }));
   const shows = upcomingShows(mine, orgId, today, 30);
+  const coming = upcomingShows(mine, orgId, today, 3650).filter(activeShow);
   const past = recentWraps(mine, orgId, today, 30);
   const ids = mine.map((e) => e.id);
   const none = Promise.resolve({ data: [], error: null, count: 0 });
@@ -48,8 +53,15 @@ export default async function PlannerHome({ sb, orgId, orgName, todo, todoError,
   const tile = (label: string, value: string | number, href: string, hot: boolean, testid: string) => (
     <Link href={href} className={`ph-tile${hot ? " hot" : ""}`} data-testid={testid}><span>{label}</span><b>{value}</b></Link>);
 
+  const calendar = (where: "side" | "phone") => (
+    <MiniMonth where={where} today={today} mainLabel="Show day" needLabel="Quotes due"
+      main={mine.filter(activeShow).flatMap((e) => datesInMonth(e.start_date, e.end_date, today.slice(0, 7)))}
+      need={briefs.flatMap((b) => b.deadline ? [b.deadline] : [])} error={eventsError ? "your shows" : briefQ.error ? "quote requests" : null} />
+  );
   return (
-    <div className="ph" data-testid="planner-home">
+    <div className="ph" id="dashboard-calendar" data-testid="planner-home">
+      {calendar("phone")}
+      {notices}
       {todayFallback && <div className="flash small" role="status" data-testid="clock-fallback">Couldn&apos;t read the platform date; &quot;today&quot; uses the default platform time zone (Chicago).</div>}
       <div className="ph-glance">
         {tile("Action required", todoError ? "—" : todo.length, "/notifications", !todoError && todo.length > 0, "tile-actions")}
@@ -60,7 +72,7 @@ export default async function PlannerHome({ sb, orgId, orgName, todo, todoError,
       </div>
       <div className="ph-cols">
         <div className="ph-main">
-          <section className="box" id="pl-decide" data-testid="pl-decide" aria-labelledby="pl-d-h">
+          <section className="box ph-lead" id="pl-decide" data-testid="pl-decide" aria-labelledby="pl-d-h">
             <div className="bh"><h2 id="pl-d-h">Waiting for your decision</h2></div>
             {decErr ? <LoadError what={evErr ? "your shows, so quotes and changes can't be listed" : "quotes and changes"} /> : decide === 0 ? <div className="empty">Nothing waiting for your approval.</div> : (
               <div className="list">
@@ -71,14 +83,16 @@ export default async function PlannerHome({ sb, orgId, orgName, todo, todoError,
                   <span className="ph-acts"><span className="chip amber">Review change</span></span></Link>)}
               </div>)}
           </section>
-          <section className="box sec" data-testid="pl-shows" aria-labelledby="pl-s-h">
-            <div className="bh"><h2 id="pl-s-h">Upcoming shows</h2><span className="small mut">Next 30 days</span><Link className="ph-more" href="/#dashboard-calendar">Dashboard calendar</Link></div>
-            {eventsError ? <LoadError what="your shows" /> : shows.length === 0 ? <div className="empty">No shows in the next 30 days. <Link href="/find-av">Find AV services</Link>.</div> : (
-              <div className="list">{shows.map((e) => (
-                <Link key={e.id} href={`/events/${e.id}`} className="hrow" data-testid="pl-show">
-                  <span><b>{e.name}</b><div className="small mut">{fmtDate(e.start_date)}{e.end_date !== e.start_date ? ` to ${fmtDate(e.end_date)}` : ""}{e.venue ? ` · ${e.venue}` : ""} · {(e as PEv).production?.name ?? "Production not set"}</div></span>
-                  <span className="ph-acts"><Chip s={e.status} /></span>
-                </Link>))}</div>)}
+
+          <section className="box sec" data-testid="ph-actions" aria-labelledby="pl-a-h">
+            <div className="bh"><h2 id="pl-a-h">Action required</h2></div>
+            {todoError ? <LoadError what="your to-do list" /> : todo.length === 0 ? <div className="empty">Nothing waiting on you.</div> : (
+              <div className="list">{todo.slice(0, 5).map((a, i) => <Link key={i} href={a.link} className="hrow" data-testid="home-action"><span><b>{a.title}</b><div className="small mut">{a.event_name}{a.due ? ` · ${a.due < today ? "overdue" : fmtDate(a.due)}` : ""}</div></span></Link>)}</div>)}
+          </section>
+          <section className="box sec" id="upcoming-shows" data-testid="pl-shows" aria-labelledby="pl-s-h">
+            <div className="bh"><h2 id="pl-s-h">Your shows</h2><Link className="ph-more" href="/history">History</Link></div>
+            {eventsError ? <LoadError what="your shows" /> : coming.length === 0 ? <div className="empty">No current shows. <Link href="/find-av">Find AV services</Link>.</div>
+              : <ShowRows shows={coming.map((e) => ({ ...e, note: (e as PEv).production?.name ?? "Production not set" }))} />}
           </section>
           <section className="box sec" data-testid="pl-briefs" aria-labelledby="pl-b-h">
             <div className="bh"><h2 id="pl-b-h">Quote requests</h2><Link className="ph-more" href="/requests">All requests</Link></div>
@@ -90,10 +104,9 @@ export default async function PlannerHome({ sb, orgId, orgName, todo, todoError,
           </section>
         </div>
         <aside className="ph-side">
-          <section className="box" data-testid="ph-actions" aria-labelledby="pl-a-h">
-            <div className="bh"><h2 id="pl-a-h">Action required</h2></div>
-            {todoError ? <LoadError what="your to-do list" /> : todo.length === 0 ? <div className="empty">Nothing waiting on you.</div> : (
-              <div className="list">{todo.slice(0, 5).map((a, i) => <Link key={i} href={a.link} className="hrow" data-testid="home-action"><span><b>{a.title}</b><div className="small mut">{a.event_name}{a.due ? ` · ${a.due < today ? "overdue" : fmtDate(a.due)}` : ""}</div></span></Link>)}</div>)}
+          {calendar("side")}
+          <section className="box sec" aria-labelledby="pl-t-h"><div className="bh"><h2 id="pl-t-h">Event planner workstation</h2><span className="small mut">{orgName}</span></div>
+            <nav className="ph-tools" aria-label="Planner tools"><Link href="/find-av">Find AV services</Link><Link href="/requests">Quote requests</Link><Link href="/tasks">Checklists</Link><Link href="/history">History</Link></nav>
           </section>
           <section className="box sec" id="pl-invoices" data-testid="pl-invoices" aria-labelledby="pl-i-h">
             <div className="bh"><h2 id="pl-i-h">Invoices to pay</h2><Link className="ph-more" href="/billing">Billing</Link></div>
@@ -106,9 +119,6 @@ export default async function PlannerHome({ sb, orgId, orgName, todo, todoError,
             <div className="bh"><h2 id="pl-p-h">Recent shows</h2><Link className="ph-more" href="/history">History</Link></div>
             {eventsError ? <LoadError what="your shows" /> : past.length === 0 ? <div className="empty">No shows ended in the last 30 days.</div> : (
               <div className="list">{past.map((e) => <Link key={e.id} href={`/events/${e.id}/recap`} className="hrow" data-testid="pl-past-show"><span><b>{e.name}</b><div className="small mut">Ended {fmtDate(e.end_date)}</div></span></Link>)}</div>)}
-          </section>
-          <section className="box sec" aria-labelledby="pl-t-h"><div className="bh"><h2 id="pl-t-h">{orgName}</h2></div>
-            <nav className="ph-tools" aria-label="Planner tools"><Link href="/find-av">Find AV services</Link><Link href="/requests">Quote requests</Link><Link href="/#dashboard-calendar">Dashboard calendar</Link><Link href="/tasks">Checklists</Link><Link href="/history">History</Link></nav>
           </section>
         </aside>
       </div>

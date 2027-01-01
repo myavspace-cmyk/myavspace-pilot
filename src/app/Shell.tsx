@@ -17,8 +17,7 @@ import type { createClient } from "@/lib/supabase/server";
 import Bell from "@/app/Bell";
 import MobileMenu from "@/app/MobileMenu";
 import { accountBar, barKey, phoneBarKey, customizePhoneBar, FIXED_TOP, sidebarLayout } from "@/lib/workstation-menu";
-import { isStandard, itemKey, MENU_TITLE, organize, parsePrefs, workstationList, type OItem } from "@/lib/menu-organizer";
-import MenuOrganizer from "./MenuOrganizer";
+import { isStandard, itemKey, MENU_TITLE, organize, workstationList, type OItem } from "@/lib/menu-organizer";
 import "./menu-organizer.css";
 import SiteBanner from "./SiteBanner";
 import { BrandLogo } from "./Brand";
@@ -43,8 +42,9 @@ const KIND: Record<string, string> = { planner: "Event Planner", production: "Pr
 // Purely visual: nothing about data, navigation or permissions depends on it.
 // pd: the viewer is production company staff (isProductionMember), so <main> gets the production styles in pd.css, which
 // keep the company's own colors. Visual only, like fx.
-export default async function Shell({ name, memberships, isFreelancer, active, title, children, fx, pd }: {
-  name: string; memberships: Membership[]; isFreelancer: boolean; active: string; title?: string; children: ReactNode; fx?: boolean; pd?: boolean;
+export default async function Shell({ name, memberships, isFreelancer, active, children, fx, pd }: {
+  name: string; memberships: Membership[]; isFreelancer: boolean; active: string;
+  /** The page's name. Not shown in the header (owner, 2026-12-31): each page has its own heading. */ title?: string; children: ReactNode; fx?: boolean; pd?: boolean;
 }) {
   const isAdmin = memberships.some((m) => m.role === "admin");
   const org = memberships[0]?.orgs;
@@ -106,7 +106,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   const free = !org;
   // Menu order follows the demo. Each item shows only for the roles that have it.
   const tabs: [string, string, string, boolean][] = [
-    ["/notifications", "Notifications", "bell", true],
+    // Notifications are on the Dashboard (DashboardNotices), not in the menus; Dashboard carries the unread badge.
     ["/", "Dashboard", "dashboard", true],
     ["/messages", "Messages", "bulletin", true],
     // Grouped in one outlined box in the desktop sidebar (see GROUP below).
@@ -185,16 +185,15 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
   const phoneBar = wsOn ? customizePhoneBar(accountBar(phoneKey, shown.map((t) => t[0])), ui.bottom) : [];
   const wsBottom = wsOn ? phoneBar.map((b) => ({ href: b.href, label: b.label, icon: ICON[b.icon] })) : null;
   // Menu organizer (switch: menu_organizer, on top of workstations). The right-side menu keeps the standard items; this
-  // workstation's pages, in the user's own order, fill the slide-up menu, the bottom bar (first 5) and the desktop
+  // workstation's pages fill the slide-up menu, the bottom bar (first 5) and the desktop
   // sidebar. Display only: the list is built from pages already in this account's menu, and each page checks access.
-  // Before the database update, my_menu_prefs is missing and everyone simply gets the standard order.
+  // Everyone gets the standard order: "Organize menu" was removed (owner, 2026-12-31), so saved orders are ignored and
+  // nobody is left with pages they hid and can no longer bring back.
   const orgOn = wsOn && featureOn("menu_organizer") && !!phoneKey;
-  const prefData = orgOn ? ud?.menuPrefs ?? null : null;
   const toO = ([href, label, icon]: [string, string, string, boolean]): OItem => ({ href, label, icon });
   const toT = (o: OItem): [string, string, string, boolean] => [o.href, o.label, o.icon, true];
   const toM = (o: OItem) => ({ href: o.href, label: o.label, icon: ICON[o.icon] });
-  const wsMenu = orgOn ? organize(workstationList(phoneBar, shown.filter((t) => !isPlatformSub(t[0])).map(relabel).map(toO)),
-    parsePrefs(prefData)[phoneKey!]) : null;
+  const wsMenu = orgOn ? organize(workstationList(phoneBar, shown.filter((t) => !isPlatformSub(t[0])).map(relabel).map(toO))) : null;
   const fixedKeys = new Set<string>(FIXED_TOP);
   const orgSide = wsMenu ? {
     top: FIXED_TOP.map((h) => shown.find((t) => t[0] === h)).filter((t): t is [string, string, string, boolean] => !!t),
@@ -202,11 +201,11 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
     after: wsMenu.visible.slice(wsMenu.bar.length).filter((o) => !fixedKeys.has(itemKey(o.href))).map(toT),
     std: shown.filter((t) => isStandard(t[0]) && !fixedKeys.has(t[0]) && !isPlatformSub(t[0])).map(relabel),
   } : null;
-  const navActive = active === "/history" ? "/" : ["/help", "/support", "/suggest"].includes(active) ? "/help" : active;
+  const navActive = active === "/notifications" || active === "/history" ? "/" : ["/help", "/support", "/suggest"].includes(active) ? "/help" : active;
   const mi = (t: [string, string, string, boolean]) => { const [href, label, icon] = relabel(t);
     return { href, label, icon: ICON[icon], group: wsOn && PLATFORM_ROUTES.has(href) ? "Platform Administration" : undefined }; };
   const link = ([href, label, icon]: [string, string, string, boolean]) => (
-    <Link key={href} href={href} className={navActive === href || (href.startsWith("/schedule?") && navActive === "/schedule") || (href === "/admin" && navActive.startsWith("/admin") && !bar.some((x) => x.href !== "/admin" && x.href === navActive)) ? "on" : ""} aria-current={navActive === href || (href.startsWith("/schedule?") && navActive === "/schedule") ? "page" : undefined}><Svg k={icon} />{label}{href === "/notifications" && <UnreadBadge initial={unread} at={unreadAt} />}</Link>
+    <Link key={href} href={href} className={navActive === href || (href.startsWith("/schedule?") && navActive === "/schedule") || (href === "/admin" && navActive.startsWith("/admin") && !bar.some((x) => x.href !== "/admin" && x.href === navActive)) ? "on" : ""} aria-current={navActive === href || (href.startsWith("/schedule?") && navActive === "/schedule") ? "page" : undefined}><Svg k={icon} />{label}{href === "/" && <UnreadBadge initial={unread} at={unreadAt} />}</Link>
   );
   return (
     <div className="app" style={{
@@ -227,10 +226,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
           {!orgSide && platformRest.length > 0 && <div className="ws-grp" role="group" aria-label="Platform Administration" data-testid="ws-platform">
             <span className="ws-k">Platform Administration</span>{platformRest.map(link)}</div>}
           {subItems.length > 0 && <div className="ws-grp" role="group" aria-label="Subaccounts" data-testid="ws-subaccounts">
-            <span className="ws-k">Subaccounts</span>{subItems.map(link)}</div>}
-          {wsMenu && <details className="ws-org" data-testid="ws-organize"><summary>Organize menu</summary>
-            <MenuOrganizer ws={phoneKey!} items={wsMenu.visible.map(toM)} hidden={wsMenu.hidden.map(toM)} /></details>}</nav>
-        <Link href="/profile" className="side-user" aria-label={`Open profile for ${name}`}><Avatar name={name} photo={me} /><div style={{ minWidth: 0 }}><b>{name}</b><span>{jobTitle}</span></div></Link>
+            <span className="ws-k">Subaccounts</span>{subItems.map(link)}</div>}</nav>
         <div className="foot">Pilot. Every company, person and show is fictional. Billing is off.
           <form action="/auth/signout" method="post"><button className="so" style={{ marginTop: 10 }}>Sign out</button></form>
         </div>
@@ -239,8 +235,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, t
         <header className="top account-header">
           <HeaderLogo companyLogoUrl={headerCompanyLogo} darkInk={headerDarkInk} showPlatformLogo={showPlatformLogo}
             platformLogoUrl={navLogoUrl("header")} fallbackName={brand.name} isPlatformBrand={brand.kind === "platform"} />
-          {title && <span className="ptitle">{title}</span>}
-          <div className="who"><Bell /><Avatar name={name} photo={me} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span>
+          <div className="who"><Bell /><Link href="/profile" className="who-link" aria-label={`Open profile for ${name}`}><Avatar name={name} photo={me} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span></Link>
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
           </div>
           <MobileMenu active={navActive} name={name} role={jobTitle} barLabel={wsMenu ? MENU_TITLE[phoneKey!] : wsOn && phoneKey === "freelancer" ? "Freelancer Menu" : free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} photo={me} />}

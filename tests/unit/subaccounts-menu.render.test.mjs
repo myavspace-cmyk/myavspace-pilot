@@ -29,7 +29,7 @@ async function render({ admin = null, ae = false, memberships = [], freelancer =
 }
 test("eligible platform subaccounts appear last in both menus", async () => {
   const out = await render({ admin: { role: "super_admin", state: "ok", permissions: [] }, ae: true });
-  const side = out.slice(out.indexOf('<nav class="nav"'), out.indexOf('class="side-user"'));
+  const side = out.slice(out.indexOf('<nav class="nav"'), out.indexOf('class="foot"'));
   const drawer = out.slice(out.indexOf('class="dr-nav"'), out.indexOf('class="drawer-install"'));
   assert.match(side, /aria-label="Subaccounts"/);
   for (const menu of [side, drawer]) {
@@ -37,7 +37,8 @@ test("eligible platform subaccounts appear last in both menus", async () => {
     assert.ok(start >= 0);
     assert.match(menu.slice(start), /Super Admin/);
     assert.match(menu.slice(start), /Account Executive/);
-    assert.ok(menu.indexOf("Notifications") < start);
+    assert.ok(menu.indexOf("Dashboard") < start);
+    assert.doesNotMatch(menu, /href="\/notifications"/);
   }
   assert.doesNotMatch(out, /data-testid="ws-head-m"[^]*?>Platform Administration<\/span>/);
 });

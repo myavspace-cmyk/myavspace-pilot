@@ -1,10 +1,10 @@
 "use client";
 import { useState, type ReactNode, type FormEvent } from "react";
-import { DEFAULT_UI, DEFAULT_BOTTOM, MENU_CATALOG, MENU_ICON_NAMES, safeMenuHref, type MenuEntry, type UiCustomization } from "@/lib/ui-customization";
+import { DEFAULT_UI, DEFAULT_BOTTOM, MENU_CHOICES, MENU_ICON_NAMES, safeMenuHref, type MenuEntry, type UiCustomization } from "@/lib/ui-customization";
 
 type MenuKind = "side" | "bottom";
 function defaults(kind: MenuKind): MenuEntry[] {
-  return (kind === "side" ? MENU_CATALOG : DEFAULT_BOTTOM.flatMap(h => MENU_CATALOG.filter(x => x.href === h))).map(x => ({ ...x }));
+  return (kind === "side" ? MENU_CHOICES : DEFAULT_BOTTOM.flatMap(h => MENU_CHOICES.filter(x => x.href === h))).map(x => ({ ...x }));
 }
 function MenuEditor({ kind, value, onChange, children }: {
   kind: MenuKind; value: MenuEntry[] | null; onChange: (v: MenuEntry[] | null) => void; children: ReactNode;
@@ -37,10 +37,10 @@ function MenuEditor({ kind, value, onChange, children }: {
     </div>)}
     <div className="form sec">
       <label className="f">Add an existing page<select value={selected} onChange={e => setSelected(e.target.value)}>
-        <option value="">Choose a page</option>{MENU_CATALOG.filter(x => !rows.some(r => r.href === x.href)).map(x => <option key={x.href} value={x.href}>{x.label}</option>)}
+        <option value="">Choose a page</option>{MENU_CHOICES.filter(x => !rows.some(r => r.href === x.href)).map(x => <option key={x.href} value={x.href}>{x.label}</option>)}
       </select></label>
       <button type="button" className="btn sm" disabled={!selected} onClick={() => {
-        const entry = MENU_CATALOG.find(x => x.href === selected);
+        const entry = MENU_CHOICES.find(x => x.href === selected);
         if (entry) add({ ...entry }); setSelected("");
       }}>Add page</button>
       <label className="f">External HTTPS link<input type="url" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://" /></label>

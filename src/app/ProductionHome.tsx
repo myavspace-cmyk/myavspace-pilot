@@ -1,4 +1,7 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import ShowRows from "./ShowRows";
+import MiniMonth, { datesInMonth } from "./MiniMonth";
 import { Chip, fmtDate, fmtTime, money } from "./Shell";
 import { crewCount, quotePipeline, recentWraps, staffingGaps, upcomingShows, type ProdEvent, type ProdOffer, type ProdQuote, type ProdReq } from "@/lib/production-home";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -11,17 +14,21 @@ type Act = { kind: string; title: string; event_name: string; link: string; due:
 type QR = { id: string; status: string; briefs: { id: string; title: string; start_date: string | null; deadline: string | null; orgs: { name: string } | null } | null };
 type Short = { event_id: string; event_name: string; start_date: string; item_name: string; short: number };
 
+const activeShow = (e: { status: string }) => !["cancelled", "canceled"].includes(e.status.toLowerCase());
 function LoadError({ what }: { what: string }) {
   return <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load {what}. Refresh the page to try again.</div>;
 }
 const STAGE = { not_routed: ["Not routed", "amber"], with_labor: ["With labor", "blue"] } as const;
 
-export default async function ProductionHome({ sb, orgId, orgName, todo, todoError, events, eventsError, today, todayFallback, unread, seesGear, gearError = false }: {
-  sb: SupabaseClient; orgId: string; orgName: string; todo: Act[]; todoError: boolean; events: ProdEvent[]; eventsError: boolean;
+export default async function ProductionHome({ notices, sb, orgId, orgName, todo, todoError, events, eventsError, today, todayFallback, unread, seesGear, gearError = false }: {
+  /** The notifications box, placed under the calendar on phones and first elsewhere. */ notices?: ReactNode; sb: SupabaseClient; orgId: string; orgName: string; todo: Act[]; todoError: boolean; events: ProdEvent[]; eventsError: boolean;
   today: string; todayFallback: boolean; unread: number | null; seesGear: boolean;
   /** The gear-access check (sees_gear) itself failed: show that, instead of silently treating it as "no gear access". */
   gearError?: boolean }) {
   const shows = upcomingShows(events, orgId, today);
+  // Shows past the two-week window stay reachable here.
+  const soon = new Set(shows.map((e) => e.id));
+  const later = upcomingShows(events, orgId, today, 3650).filter((e) => !soon.has(e.id) && activeShow(e));
   const wraps = recentWraps(events, orgId, today);
   const ownIds = events.filter((e) => e.production_org === orgId).map((e) => e.id);
   const upIds = shows.map((e) => e.id);
@@ -47,8 +54,15 @@ export default async function ProductionHome({ sb, orgId, orgName, todo, todoErr
   const tile = (label: string, value: string | number, href: string, hot: boolean, testid: string) => (
     <Link href={href} className={`ph-tile${hot ? " hot" : ""}`} data-testid={testid}><span>{label}</span><b>{value}</b></Link>);
 
+  const calendar = (where: "side" | "phone") => (
+    <MiniMonth where={where} today={today} href="/schedule?mode=crew" linkLabel="Crew Schedule" mainLabel="Show day" needLabel="Crew needed"
+      main={events.filter((e) => e.production_org === orgId && activeShow(e)).flatMap((e) => datesInMonth(e.start_date, e.end_date, today.slice(0, 7)))}
+      need={gaps.map((g) => g.work_date)} error={eventsError ? "your shows" : staffErr ? "staffing requests" : null} />
+  );
   return (
-    <div className="ph" data-testid="production-home">
+    <div className="ph" id="dashboard-calendar" data-testid="production-home">
+      {calendar("phone")}
+      {notices}
       {todayFallback && <div className="flash small" role="status" data-testid="clock-fallback">Couldn&apos;t read the platform date; &quot;today&quot; uses the default platform time zone (Chicago).</div>}
       <div className="ph-glance" data-testid="ph-glance">
         {tile("Action required", todoError ? "—" : todo.length, "/notifications", !todoError && todo.length > 0, "tile-actions")}
@@ -63,7 +77,7 @@ export default async function ProductionHome({ sb, orgId, orgName, todo, todoErr
 
       <div className="ph-cols">
         <div className="ph-main">
-          <section className="box" data-testid="ph-schedule" aria-labelledby="ph-sched-h">
+          <section className="box ph-lead" id="upcoming-shows" data-testid="ph-schedule" aria-labelledby="ph-sched-h">
             <div className="bh"><h2 id="ph-sched-h">Production schedule</h2><span className="small mut">Next 14 days</span><Link className="ph-more" href="/schedule?mode=crew">Crew Schedule</Link></div>
             {eventsError ? <LoadError what="your shows" /> : shows.length === 0 ? <div className="empty">No shows in the next two weeks. <Link href="/requests">Check quote requests</Link>.</div> : (
               <div className="list">{shows.map((e) => {
@@ -84,6 +98,14 @@ export default async function ProductionHome({ sb, orgId, orgName, todo, todoErr
                   </div>);
               })}</div>
             )}
+            {!eventsError && later.length > 0 && <details className="ph-moreshows" data-testid="ph-later"><summary>Later shows ({later.length})</summary><ShowRows shows={later} first={later.length} /></details>}
+          </section>
+
+          <section className="box sec" data-testid="ph-actions" aria-labelledby="ph-act-h">
+            <div className="bh"><h2 id="ph-act-h">Action required</h2>{todo.length > 5 && <Link className="ph-more" href="/notifications">All {todo.length}</Link>}</div>
+            {todoError ? <LoadError what="your to-do list" /> : todo.length === 0 ? <div className="empty">Nothing waiting on you.</div> : (
+              <div className="list">{todo.slice(0, 5).map((a, i) => (
+                <Link key={i} href={a.link} className="hrow" data-testid="home-action"><span><b>{a.title}</b><div className="small mut">{a.event_name}{a.due ? ` · ${a.due < today ? "overdue" : fmtDate(a.due)}` : ""}</div></span></Link>))}</div>)}
           </section>
 
           <section className="box sec" id="ph-staffing" data-testid="ph-staffing" aria-labelledby="ph-staff-h">
@@ -117,11 +139,14 @@ export default async function ProductionHome({ sb, orgId, orgName, todo, todoErr
         </div>
 
         <aside className="ph-side">
-          <section className="box" data-testid="ph-actions" aria-labelledby="ph-act-h">
-            <div className="bh"><h2 id="ph-act-h">Action required</h2>{todo.length > 5 && <Link className="ph-more" href="/notifications">All {todo.length}</Link>}</div>
-            {todoError ? <LoadError what="your to-do list" /> : todo.length === 0 ? <div className="empty">Nothing waiting on you.</div> : (
-              <div className="list">{todo.slice(0, 5).map((a, i) => (
-                <Link key={i} href={a.link} className="hrow" data-testid="home-action"><span><b>{a.title}</b><div className="small mut">{a.event_name}{a.due ? ` · ${a.due < today ? "overdue" : fmtDate(a.due)}` : ""}</div></span></Link>))}</div>)}
+          {calendar("side")}
+          <section className="box sec" aria-labelledby="ph-tools-h">
+            <div className="bh"><h2 id="ph-tools-h">Production workstation</h2><span className="small mut">{orgName}</span></div>
+            <nav className="ph-tools" aria-label="Production tools" data-testid="ph-tools">
+              <Link href="/requests">Quote requests</Link><Link href="/crew">Staff roster</Link><Link href="/find">Find freelancers</Link>
+              {seesGear && <Link href="/warehouse">Warehouse</Link>}{seesGear && <Link href="/rentals">Rentals</Link>}
+              <Link href="/evaluations">Evaluations</Link><Link href="/tasks">Checklists</Link><Link href="/history">History</Link>
+            </nav>
           </section>
           {!seesGear && gearError && (
             <section className="box sec" data-testid="ph-gear" aria-labelledby="ph-gear-h">
@@ -141,14 +166,6 @@ export default async function ProductionHome({ sb, orgId, orgName, todo, todoErr
               <div className="list">{wraps.slice(0, 5).map((e) => (
                 <div key={e.id} className="hrow" data-testid="ph-wrap-show"><span><b>{e.name}</b><div className="small mut">Ended {fmtDate(e.end_date)}</div></span>
                   <span className="ph-acts"><Link className="btn sm" href={`/events/${e.id}/wrap`}>Wrap</Link><Link className="btn sm" href={`/events/${e.id}/recap`}>Recap</Link></span></div>))}</div>)}
-          </section>
-          <section className="box sec" aria-labelledby="ph-tools-h">
-            <div className="bh"><h2 id="ph-tools-h">{orgName}</h2></div>
-            <nav className="ph-tools" aria-label="Production tools" data-testid="ph-tools">
-              <Link href="/requests">Quote requests</Link><Link href="/crew">Staff roster</Link><Link href="/find">Find freelancers</Link>
-              {seesGear && <Link href="/warehouse">Warehouse</Link>}{seesGear && <Link href="/rentals">Rentals</Link>}
-              <Link href="/evaluations">Evaluations</Link><Link href="/tasks">Checklists</Link><Link href="/history">History</Link>
-            </nav>
           </section>
         </aside>
       </div>

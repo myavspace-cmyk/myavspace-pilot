@@ -6,7 +6,10 @@ import Markdown from "./Markdown";
 import AdSlot from "@/app/AdSlot";
 import Link from "next/link";
 import Shell, { fmtDate } from "./Shell";
-import DashboardSchedule from "./DashboardSchedule";
+import DashboardNotices, { type Notice } from "./DashboardNotices";
+import ShowRows from "./ShowRows";
+import MiniMonth, { datesInMonth } from "./MiniMonth";
+import "./phome.css";
 import Flash from "./Flash";
 import { requireUser } from "@/lib/session";
 import FreelancerHome from "./FreelancerHome";
@@ -37,12 +40,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const { data: events, error: eventsReadError, count: eventsCount } = await s.supabase.from("events")
     .select("id, name, venue, city, start_date, end_date, status, production_org, planner_org, planner:planner_org(name), production:production_org(name), labor:labor_org(name)", { count: "exact" })
     .order("start_date");
-  // A capped response cannot represent the complete dashboard calendar.
+  // A capped response cannot represent the complete dashboard.
   const eventsError = eventsReadError || (eventsCount != null && eventsCount > (events ?? []).length);
-  const [{ count: pending }, { data: acts, error: actsError }, { count: unread, error: unreadError }] = await Promise.all([
+  const [{ count: pending }, { data: acts, error: actsError }, { count: unread, error: unreadError }, { data: notes, error: notesError }] = await Promise.all([
     s.supabase.from("offers").select("id", { count: "exact", head: true }).eq("freelancer_id", s.user.id).eq("status", "sent"),
     s.supabase.rpc("action_items"),
     s.supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", s.user.id).is("read_at", null),
+    s.supabase.from("notifications").select("id, title, link, read_at, created_at").eq("user_id", s.user.id).order("created_at", { ascending: false }).limit(5),
   ]);
   type Act = { kind: string; title: string; event_name: string; link: string; due: string | null };
   const todo = (acts ?? []) as Act[];
@@ -64,9 +68,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const { data: wData } = await s.supabase.rpc("content_live", { p_kinds: ["welcome"] });
   const welcome = ((wData ?? []) as { id: string; title: string; body: string | null; link_url: string | null; link_label: string | null }[]).slice(0, 1);
   const clock = platformToday(await s.supabase.rpc("pilot_today"));
-  const dashboard = <DashboardSchedule today={clock.today} clockFallback={clock.fallback} month={sp.month} view={sp.view} date={sp.date} error={!!eventsError}
-    shows={list.map((e) => ({ ...e, plannerName: e.planner?.name ?? null, productionName: e.production?.name ?? null,
-      laborNames: teams(e).length ? teams(e).filter((name): name is string => !!name) : e.labor?.name ? [e.labor.name] : [] }))} />;
+  // Notifications open every dashboard; on phones the month calendar comes first, then notifications (owner, 2026-12-31).
+  // Each dashboard places them, because the calendar is its own.
+  const notices = <DashboardNotices items={(notes ?? []) as Notice[]} unread={unreadError ? null : unread ?? 0} error={!!notesError} />;
   // Independent freelancers (on a labor roster, no company membership) get the freelancer dashboard; every other role keeps this page.
   if (showFreelancerHome(s)) {
     return (
@@ -75,8 +79,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <Flash msg={sp.msg} err={sp.err} />
         {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Learn more"}</a>}</section>)}
         <AdSlot placement="dashboard" />
-        {dashboard}
-        <FreelancerHome sb={s.supabase} userId={s.user.id} todo={todo} todoError={!!actsError} events={list} eventsError={!!eventsError} today={clock.today} todayFallback={clock.fallback} unread={unreadError ? null : unread ?? 0} />
+        <FreelancerHome notices={notices} sb={s.supabase} userId={s.user.id} todo={todo} todoError={!!actsError} today={clock.today} todayFallback={clock.fallback} unread={unreadError ? null : unread ?? 0} />
       </Shell>
     );
   }
@@ -93,8 +96,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           <Flash msg={sp.msg} err={sp.err} />
           {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Learn more"}</a>}</section>)}
           <AdSlot placement="dashboard" />
-        {dashboard}
-          <FreelancerHome sb={s.supabase} userId={s.user.id} todo={todo} todoError={!!actsError} events={list} eventsError={!!eventsError} today={clock.today} todayFallback={clock.fallback}
+          <FreelancerHome notices={notices} sb={s.supabase} userId={s.user.id} todo={todo} todoError={!!actsError} today={clock.today} todayFallback={clock.fallback}
             unread={unreadError ? null : unread ?? 0} staff={{ orgName: sm.orgs.name, orgId: sm.org_id }} />
         </Shell>
       );
@@ -110,8 +112,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <Flash msg={sp.msg} err={sp.err} />
         {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Get started"}</a>}</section>)}
         <AdSlot placement="dashboard" />
-        {dashboard}
-        <PlannerHome sb={s.supabase} orgId={pm.org_id} orgName={pm.orgs.name} todo={todo} todoError={!!actsError} events={list as unknown as Parameters<typeof PlannerHome>[0]["events"]}
+        <PlannerHome notices={notices} sb={s.supabase} orgId={pm.org_id} orgName={pm.orgs.name} todo={todo} todoError={!!actsError} events={list as unknown as Parameters<typeof PlannerHome>[0]["events"]}
           eventsError={!!eventsError} today={clock.today} todayFallback={clock.fallback} />
       </Shell>
     );
@@ -136,8 +137,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           <Flash msg={sp.msg} err={sp.err} />
           {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Get started"}</a>}</section>)}
           <AdSlot placement="dashboard" />
-        {dashboard}
-          <CrewDeskHome sb={s.supabase} laborOrg={deskOrg} orgName={orgName} kind={m0.orgs.kind === "labor" ? "labor" : "department"} todo={todo} todoError={!!actsError}
+          <CrewDeskHome notices={notices} sb={s.supabase} laborOrg={deskOrg} orgName={orgName} kind={m0.orgs.kind === "labor" ? "labor" : "department"} todo={todo} todoError={!!actsError}
             today={clock.today} todayFallback={clock.fallback} />
         </Shell>
       );
@@ -157,13 +157,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           <Flash msg={sp.msg} err={sp.err} />
           {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Get started"}</a>}</section>)}
           <AdSlot placement="dashboard" />
-        {dashboard}
-          <ProductionHome sb={s.supabase} orgId={prodOrg} orgName={orgName} todo={todo} todoError={!!actsError} events={list as unknown as ProdEvent[]} eventsError={!!eventsError}
+          <ProductionHome notices={notices} sb={s.supabase} orgId={prodOrg} orgName={orgName} todo={todo} todoError={!!actsError} events={list as unknown as ProdEvent[]} eventsError={!!eventsError}
             today={clock.today} todayFallback={clock.fallback} unread={unreadError ? null : unread ?? 0} seesGear={gear.data === true} gearError={!!gear.error} />
         </Shell>
       );
     }
   }
+  const current = list.filter((e) => e.end_date >= clock.today && !["cancelled", "canceled"].includes(e.status.toLowerCase()));
+  const calendar = (where: "side" | "phone") => (
+    <MiniMonth where={where} today={clock.today} mainLabel="Show day" error={eventsError ? "your shows" : null}
+      main={list.filter((e) => !["cancelled", "canceled"].includes(e.status.toLowerCase())).flatMap((e) => datesInMonth(e.start_date, e.end_date, clock.today.slice(0, 7)))} />
+  );
   return (
     <Shell name={s.profile?.full_name ?? s.user.email ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/" title="Dashboard">
       <div className="home-hero">
@@ -172,23 +176,39 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       <Flash msg={sp.msg} err={sp.err} />
       {welcome.map((w) => <section key={w.id} className="box sec welcome" data-testid="welcome"><h2 style={{ marginTop: 0 }}>{w.title}</h2><Markdown text={w.body} />{w.link_url && <a className="btn sm pri" href={w.link_url}>{w.link_label || "Get started"}</a>}</section>)}
       <AdSlot placement="dashboard" />
-        {dashboard}
-      {s.isFreelancer && (pending ?? 0) > 0 && (
-        <div className="box sec"><div className="row"><b>You have {pending} booking offer{pending === 1 ? "" : "s"} waiting.</b><Link className="btn pri sm" href="/schedule?v=agenda" style={{ marginLeft: "auto" }}>Review offers</Link></div></div>
-      )}
-      <div className="grid g3 sec home-stats" data-testid="home-stats">
-        <Link href="/notifications" className="box stat"><span className="small mut">Action required</span><b style={{ fontSize: 26 }} data-testid="stat-actions">{todo.length}</b></Link>
-        <Link href="/notifications" className="box stat"><span className="small mut">Unread notices</span><b style={{ fontSize: 26 }}>{unread ?? 0}</b></Link>
-        <Link href="/#upcoming-shows" className="box stat"><span className="small mut">Upcoming shows</span><b style={{ fontSize: 26 }}>{list.filter((e) => e.end_date >= new Date().toISOString().slice(0, 10)).length}</b></Link>
+      <div className="ph" id="dashboard-calendar" data-testid="shared-home">
+        {calendar("phone")}
+        {notices}
+        <div className="ph-glance" data-testid="home-stats">
+          <Link href="/notifications" className={`box ph-tile${todo.length ? " hot" : ""}`}><span>Action required</span><b data-testid="stat-actions">{actsError ? "—" : todo.length}</b></Link>
+          <Link href="/notifications" className="box ph-tile"><span>Unread notices</span><b>{unreadError ? "—" : unread ?? 0}</b></Link>
+          <Link href="/#upcoming-shows" className="box ph-tile"><span>Current shows</span><b>{eventsError ? "—" : current.length}</b></Link>
+          {s.isFreelancer && <Link href="/schedule?v=agenda" className={`box ph-tile${pending ? " hot" : ""}`}><span>Booking offers</span><b>{pending ?? "—"}</b></Link>}
+        </div>
+        <div className="ph-cols">
+          <div className="ph-main">
+            <section className="box ph-lead" data-testid="home-actions">
+              <div className="bh"><h2>Action required</h2>{todo.length > 5 && <Link href="/notifications" className="ph-more">See all {todo.length}</Link>}</div>
+              {actsError ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load your to-do list. Refresh the page to try again.</div> : todo.length === 0 ? <div className="empty">Nothing waiting on you.</div> : (
+                <div className="list">{todo.slice(0, 5).map((a, i) => (
+                  <Link key={i} href={a.kind === "change" && approvalsOn ? "/approvals" : a.link} className="hrow" data-testid="home-action"><span><b>{a.title}</b><div className="small mut">{a.event_name}{a.due ? ` · ${fmtDate(a.due)}` : ""}</div></span><span className="small">Open →</span></Link>
+                ))}</div>
+              )}
+            </section>
+            {s.isFreelancer && (pending ?? 0) > 0 && (
+              <section className="box sec"><div className="row"><b>You have {pending} booking offer{pending === 1 ? "" : "s"} waiting.</b><Link className="btn pri sm" href="/schedule?v=agenda" style={{ marginLeft: "auto" }}>Review offers</Link></div></section>
+            )}
+            <section className="box sec" id="upcoming-shows" data-testid="home-shows">
+              <div className="bh"><h2>Your shows</h2><Link href="/history" className="ph-more">History</Link></div>
+              {eventsError ? <div className="flash err" role="alert" data-testid="load-error">Couldn&apos;t load your shows. Refresh the page to try again.</div>
+                : current.length === 0 ? <div className="empty">No current shows are shared with you.</div> : <ShowRows shows={current} />}
+            </section>
+          </div>
+          <aside className="ph-side">
+            {calendar("side")}
+          </aside>
+        </div>
       </div>
-      <section className="box sec" data-testid="home-actions">
-        <div className="bh"><h2>Action required</h2>{todo.length > 5 && <Link href="/notifications" className="small" style={{ marginLeft: "auto" }}>See all {todo.length}</Link>}</div>
-        {todo.length === 0 ? <div className="empty">Nothing waiting on you.</div> : (
-          <div className="list">{todo.slice(0, 5).map((a, i) => (
-            <Link key={i} href={a.kind === "change" && approvalsOn ? "/approvals" : a.link} className="hrow" data-testid="home-action"><span><b>{a.title}</b><div className="small mut">{a.event_name}{a.due ? ` · ${fmtDate(a.due)}` : ""}</div></span><span className="small" style={{ color: "var(--blue)" }}>Open →</span></Link>
-          ))}</div>
-        )}
-      </section>
     </Shell>
   );
 }

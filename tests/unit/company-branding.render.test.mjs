@@ -125,6 +125,8 @@ test("dashboard watermark appears only when the header uses company branding", {
     const { out } = await shell(n);
     const expected = scenario.active === "/" && !platform.has(n);
     assert.equal((out.match(/data-testid="watermark"/g) || []).length, expected ? 1 : 0, n);
+    assert.equal(/class="account-header-logo company-mark"/.test(out), !platform.has(n), `${n}: only a company mark is hidden on desktop`);
+    assert.doesNotMatch(out, /class="ptitle"/, `${n}: no page name in the header`);
   }
 });
 test("render every scenario (CI prints them for the screenshots)", { skip }, async () => {

@@ -72,7 +72,7 @@ test("My Schedule: platform clock unavailable -> Chicago date with a notice", { 
 test("Company show schedules return to the dashboard calendar", { skip }, async () => {
   const company = { memberships: [{ org_id: "o1", role: "owner", orgs: { id: "o1", name: "Acme Planning", kind: "planner" } }], isFreelancer: false, freelancerOf: [] };
   await assert.rejects(() => page("schedule-company", Schedule, {}, {}, company), /redirect\(\/#dashboard-calendar\)/);
-  await assert.rejects(() => page("schedule-month", Schedule, {}, { mode: "show", d: "2027-01-14" }, company), /redirect\(\/\?month=2027-01#dashboard-calendar\)/);
+  await assert.rejects(() => page("schedule-month", Schedule, {}, { mode: "show", d: "2027-01-14" }, company), /redirect\(\/#dashboard-calendar\)/);
   await assert.rejects(() => page("schedule-agenda", Schedule, {}, { v: "agenda" }, company), /redirect\(\/#upcoming-shows\)/);
 });
 

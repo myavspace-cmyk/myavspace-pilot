@@ -33,6 +33,10 @@ export const MENU_CATALOG: MenuEntry[] = [
   ["/plans", "Plans & Billing", "plans"], ["/settings", "Settings", "settings"],
 ].map(([href, label, icon]) => ({ href, label, icon }));
 
+/** Pages a Super Admin can add to a menu. Notifications live on the Dashboard; the route stays in MENU_CATALOG so menus
+ *  saved before that change still load. */
+export const MENU_CHOICES: MenuEntry[] = MENU_CATALOG.filter((x) => x.href !== "/notifications");
+
 export const MENU_ICON_NAMES = ["productions", "schedule", "crew", "team", "profile", "dashboard", "settings", "bulletin", "tasks", "classes", "jobs", "bell", "gigs", "find", "suggest", "plans", "warehouse", "rentals", "invoices"] as const;
 export const DEFAULT_BOTTOM = ["/bulletin", "/tasks", "/classes", "/gigs", "/jobs"];
 export const menuKey = (href: string) => href === "/schedule?mode=crew" ? "/schedule" : href;

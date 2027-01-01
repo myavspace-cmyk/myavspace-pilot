@@ -39,3 +39,25 @@
 .ph-links a:hover,.ph-tools a:hover{border-color:var(--pri);color:var(--pri)}
 .ph a:focus-visible,.ph button:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.ph *{transition:none!important}}
+
+/* Same arrangement as the freelancer dashboard: lead card with the brand edge, month calendar at the top of the side column. */
+.ph-lead{border-left:4px solid var(--pri)!important}
+.ph-side{position:sticky;top:calc(var(--header-height,64px) + 14px)}
+@media (max-width:1100px){.ph-side{position:static;margin-top:18px}}
+.ph-cal{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;text-align:center;font-size:13px}
+.ph-cal th{color:var(--mut);font-weight:700;font-size:11.5px;padding:0}
+.ph-cal td{padding:5px 0;border-radius:var(--ph-r);border:1px solid transparent}
+.ph-cal td.past{opacity:.45}
+.ph-cal td.now{border-color:var(--pri);font-weight:800}
+.ph-cal .main,.ph-legend .main{background:var(--pri);color:var(--onpri,#fff);font-weight:700}
+.ph-cal .need,.ph-legend .need{box-shadow:inset 0 0 0 2px var(--pri);font-weight:700}
+.ph-legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px}
+.ph-legend span{display:inline-flex;align-items:center;gap:5px}
+.ph-legend i{width:12px;height:12px;border-radius:var(--ph-r);flex:none}
+.ph-main>.box,.ph-side>.box{margin-top:0;margin-bottom:16px}
+.ph a.btn.pri,.ph a.btn.pri:hover{color:var(--onpri,#fff)}
+@media (min-width:1101px){.ph-glance:has(>:nth-child(8)){grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ph-moreshows{margin-top:8px}.ph-moreshows summary{cursor:pointer;font-weight:600;color:var(--pri);padding:6px 0}
+/* Month calendar: side column normally; on phones it opens the dashboard, above notifications. */
+.ph-cal-phone{display:none}
+@media (max-width:860px){.ph>.ph-cal-phone{display:block;margin:0 0 16px}.ph-side>.ph-cal-side{display:none}}

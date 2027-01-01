@@ -2,8 +2,8 @@
 // Display only: a shortcut appears only when the account already has that page in its menu (or the page itself
 // decides, as noted), and every page keeps its own access checks.
 //
-//   Sidebar:  Notifications · Dashboard · Messages (fixed, same spot for everyone)
-//             [outlined box: this account's own shortcuts = its phone bar minus the fixed three]
+//   Sidebar:  Dashboard · Messages (fixed; notifications are on the Dashboard, same spot for everyone)
+//             [outlined box: this account's own shortcuts = its phone bar minus the fixed two]
 //             everything else, then the Platform Administration group
 //   Phone:    the same shortcuts as the bottom bar.
 //
@@ -11,7 +11,7 @@
 
 import type { Workstation } from "./workstation";
 
-export const FIXED_TOP = ["/notifications", "/", "/messages"] as const;
+export const FIXED_TOP = ["/", "/messages"] as const;
 
 export type BarKey = "freelancer" | "staff" | "labor_provider" | "production" | "labor_department" | "event_planner" | "super_admin" | "platform_ae";
 // [href, label, icon, needs]: needs = the menu route that must already be in this account's menu, or null when the
@@ -30,11 +30,10 @@ export const BARS: Record<BarKey, BarEntry[]> = {
   labor_department: [["/schedule?mode=crew", "Crew Schedule", "schedule", "/schedule"], ["/crew", "Staff Roster", "crew", "/crew"],
     ["/find", "Find freelancers", "find", "/find"], ["/tasks", "Tasks", "tasks", "/tasks"], ["/messages", "Messages", "bulletin", "/messages"]],
   event_planner: [["/", "Shows", "productions", "/"], ["/find-av", "Find AV Services", "find", "/find-av"], ["/requests", "Quote requests", "invoices", "/requests"],
-    ["/messages", "Messages", "bulletin", "/messages"], ["/notifications", "Notifications", "bell", "/notifications"]],
+    ["/messages", "Messages", "bulletin", "/messages"]],
   super_admin: [["/admin", "Super Admin", "settings", "/admin"], ["/account-executive", "Account Executive", "crew", "/account-executive"],
     ["/messages", "Messages", "bulletin", "/messages"], ["/admin/signups", "Sign-ups", "team", "/admin"], ["/admin/support", "Support", "suggest", "/admin"]],
-  platform_ae: [["/account-executive", "Account Executive", "crew", "/account-executive"], ["/messages", "Messages", "bulletin", "/messages"],
-    ["/notifications", "Notifications", "bell", "/notifications"]],
+  platform_ae: [["/account-executive", "Account Executive", "crew", "/account-executive"], ["/messages", "Messages", "bulletin", "/messages"]],
 };
 
 /** Agreed shortcuts whose pages don't exist yet. Until they're built, their spots hold existing pages (owner, 2026-12-28):
@@ -67,7 +66,7 @@ export function accountBar(k: BarKey | null, menuHrefs: string[]): { href: strin
   return BARS[k].filter(([, , , needs]) => needs === null || have.has(key(needs))).map(([href, label, icon]) => ({ href, label, icon }));
 }
 
-/** Splits the sidebar: fixed top three, the outlined box (bar minus the fixed three), then everything else. */
+/** Splits the sidebar: fixed top two, the outlined box (bar minus the fixed two), then everything else. */
 export function sidebarLayout<T extends [string, ...unknown[]]>(items: T[], bar: { href: string }[]) {
   const fixed = new Set<string>(FIXED_TOP);
   const boxKeys = new Set(bar.filter((b) => !fixed.has(b.href)).map((b) => key(b.href)));

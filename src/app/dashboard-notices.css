@@ -1,0 +1,22 @@
+/* Notifications on the dashboard (DashboardNotices.tsx). Uses the app theme, so company colors and dark mode apply. */
+.dn{margin-top:0;margin-bottom:18px}
+.dn-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.dn-head h2{margin:0;font-size:18px;font-family:Merriweather,Georgia,serif}
+.app .chip.dn-new{background:var(--pri);color:var(--onpri,#fff)}
+.dn-acts{margin-left:auto;display:flex;align-items:center;gap:12px}
+.dn-acts form{margin:0}
+.dn-row{display:flex;align-items:center;gap:8px;margin:0;border-top:1px solid var(--line)}
+.dn-row:first-child{border-top:0}
+.dn-open{display:flex;align-items:baseline;gap:12px;flex:1;min-width:0;padding:10px 0 10px 16px;position:relative;background:none;border:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.dn-title{flex:1;min-width:0;overflow-wrap:anywhere}
+.dn-row time{flex:none}
+.dn-unread .dn-title{font-weight:600}
+.dn-unread .dn-open::before{content:"";position:absolute;left:0;top:16px;width:8px;height:8px;border-radius:50%;background:var(--pri)}
+.dn-open:hover .dn-title{text-decoration:underline}
+.dn-row button:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.dn a.dn-more{display:flex;justify-content:center;width:100%;margin-top:10px;color:var(--ink);text-decoration:none}
+.dn a.dn-more:hover{border-color:var(--pri)}
+.notif-x{flex:none;width:36px;height:36px;display:grid;place-items:center;background:none;border:1px solid transparent;border-radius:4px;color:var(--mut);font:400 22px/1 Inter,system-ui,sans-serif;cursor:pointer}
+.notif-x:hover{color:var(--red,#e5322d);border-color:var(--line)}
+.notif-x:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+@media (max-width:600px){.dn-open{flex-direction:column;gap:2px}.dn-acts{margin-left:0;width:100%;justify-content:space-between}}

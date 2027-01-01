@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { cleanPref, isStandard, MENU_TITLE, organize, parsePrefs, workstationList, STANDARD } from "../../src/lib/menu-organizer.ts";
+import { isStandard, MENU_TITLE, organize, workstationList, STANDARD } from "../../src/lib/menu-organizer.ts";
 import { BARS } from "../../src/lib/workstation-menu.ts";
 
 const it = (href, label = href) => ({ href, label, icon: "x" });
@@ -18,7 +18,7 @@ test("default order: today's bar first, then the workstation's other pages; stan
 
 test("a workstation bar that already uses standard pages keeps them (Event Planner)", () => {
   const bar = BARS.event_planner.map(([h, l, i]) => ({ href: h, label: l, icon: i }));
-  assert.deepEqual(hrefs(organize(workstationList(bar, [it("/messages"), it("/billing")])).bar), hrefs(bar));
+  assert.deepEqual(hrefs(organize(workstationList(bar, [it("/messages"), it("/billing")])).bar), [...hrefs(bar), "/billing"]); // the slot Notifications left is filled by the next page
 });
 
 test("user order: saved pages first in their order; new pages keep their default place after; unknown pages ignored", () => {
@@ -42,20 +42,6 @@ test("query-string pages count as one page (Crew Schedule)", () => {
   assert.deepEqual(hrefs(o.visible), ["/crew", "/schedule?mode=crew"], "keeps the page's own link");
 });
 
-test("what may be saved: paths only, each once, hidden only if ordered, at most 60", () => {
-  assert.deepEqual(cleanPref(["/a", "/a", "/schedule?mode=crew", "https://evil.example", "//x", "/A", 5, null, "/ok-1/x_y"], ["/a", "/zzz"]),
-    { order: ["/a", "/schedule", "/ok-1/x_y"], hidden: ["/a"] });
-  assert.equal(cleanPref(Array.from({ length: 80 }, (_, n) => "/p" + n), []).order.length, 60);
-  assert.deepEqual(cleanPref("nope", {}), { order: [], hidden: [] });
-});
-
-test("reading saved preferences ignores anything unexpected", () => {
-  assert.deepEqual(parsePrefs(null), {});
-  assert.deepEqual(parsePrefs([1]), {});
-  const p = parsePrefs({ production: { order: ["/crew", "/find"], hidden: ["/find"] }, bogus: { order: ["/a"] }, staff: "x" });
-  assert.deepEqual(p, { production: { order: ["/crew", "/find"], hidden: ["/find"] } });
-});
-
 test("MAVS Admin stays in the right-side menu, even for the Super Admin workstation", () => {
   const bar = BARS.super_admin.map(([h, l, i]) => ({ href: h, label: l, icon: i }));
   const list = workstationList(bar, [it("/admin"), it("/account-executive")]);
@@ -74,12 +60,11 @@ test("every workstation has a menu title; the right-side menu keeps the standard
 test("shell: the organizer only runs with both switches on, and keeps today's menus otherwise", () => {
   const s = readFileSync("src/app/Shell.tsx", "utf8");
   assert.match(s, /const orgOn = wsOn && featureOn\("menu_organizer"\) && !!phoneKey;/);
-  assert.match(s, /const prefData = orgOn \? ud\?\.menuPrefs \?\? null : null;/);
-  assert.match(readFileSync("src/lib/shell-data.ts", "utf8"), /featureOn\("workstations"\) && featureOn\("menu_organizer"\) \? sb\.rpc\("my_menu_prefs"\) : none,/);
+  assert.doesNotMatch(readFileSync("src/lib/shell-data.ts", "utf8"), /my_menu_prefs/, "saved orders are no longer read");
   assert.match(s, /bottom=\{wsMenu \? wsMenu\.bar\.map\(toM\) : wsBottom \?\? bottomItems\.map\(mi\)\}/);
   assert.match(s, /rest=\{wsMenu \? shown\.filter\(\(t\) => isStandard\(t\[0\]\) && !isPlatformSub\(t\[0\]\)\)\.map\(mi\) : sideItems/);
   assert.match(s, /\{!orgSide && platformRest\.length > 0 &&/);
-  assert.match(s, /data-testid="ws-organize"/);
+  assert.doesNotMatch(s, /Organize menu<|MenuOrganizer/, "Organize menu removed (owner, 2026-12-31)");
   // The list is built from pages already in this account's menu.
   assert.match(s, /workstationList\(phoneBar, shown\.filter\(/);
 });
@@ -95,11 +80,9 @@ test("phone: one brand-color bar with the workstation name and an arrow pops the
   assert.match(sheet, /aria-expanded=\{sheetOpen\} aria-controls="m-sheet"/);
   assert.match(sheet, /inert=\{!sheetOpen\}/);
   // Navigation only on the phone (owner, 2026-12-31): no Organize button, no editing mode, no header row.
-  assert.match(sheet, /<div className="ms-list">\{sheet\.items\.map\(link\)\}/, "every saved, visible page is a link");
+  assert.match(sheet, /<div className="ms-list">\{sheet\.items\.map\(link\)\}/, "every page is a link");
   assert.doesNotMatch(m, /MenuOrganizer|organizing|ms-organize|className="ms-h"/);
   assert.doesNotMatch(readFileSync("src/app/menu-organizer.css", "utf8"), /\.ms-h\b/, "no leftover header space");
-  // Organizing stays available on desktop, and the phone menu still follows the saved order.
-  assert.match(readFileSync("src/app/Shell.tsx", "utf8"), /data-testid="ws-organize"><summary>Organize menu<\/summary>\s*<MenuOrganizer ws=\{phoneKey!\}/);
   assert.match(readFileSync("src/app/Shell.tsx", "utf8"), /sheet=\{wsMenu \? \{ title: MENU_TITLE\[phoneKey!\], ws: phoneKey!, items: wsMenu\.visible\.map\(toM\)/);
   const css = readFileSync("src/app/menu-organizer.css", "utf8");
   assert.match(css, /prefers-reduced-motion: reduce/);
@@ -107,12 +90,6 @@ test("phone: one brand-color bar with the workstation name and an arrow pops the
   const z = Number(css.match(/\.app \.tmenu\.msheet-on \{[^}]*z-index: (\d+)/)[1]);
   const demo = readFileSync("src/app/demo.css", "utf8");
   assert.ok(z < Number(demo.match(/\.dr-bg\{[^}]*z-index:(\d+)/)[1]) && z < Number(demo.match(/\.drawer\{[^}]*z-index:(\d+)/)[1]), "bar sits under the right-side menu");
-  const org = readFileSync("src/app/MenuOrganizer.tsx", "utf8");
-  for (const id of ["mo-up", "mo-down", "mo-hide", "mo-reset", "mo-done"]) assert.ok(org.includes(`data-testid="${id}"`), id);
-  const act = readFileSync("src/app/menu-actions.ts", "utf8");
-  assert.match(act, /^"use server";/);
-  assert.match(act, /featureOn\("menu_organizer"\)/);
-  assert.match(act, /sb\.rpc\("my_menu_save", \{ p_workstation: ws, p_order: p\.order, p_hidden: p\.hidden \}\)/);
 });
 
 test("migration: own rows only, no direct table access, nothing else changed", () => {

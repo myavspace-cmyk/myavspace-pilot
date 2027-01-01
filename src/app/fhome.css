@@ -83,8 +83,10 @@ html:root[data-app-theme=dark] .fh,html:root[data-app-theme=dark] .fh-head{--fh-
 .fh-prog ul{margin:0;padding-left:16px;font-size:14px;display:grid;gap:4px;min-width:0}
 .fh-prog a{color:var(--fh-p-ink)}
 
-/* Calendar placement: side column on wide screens, after booking offers on phones (one copy displayed). */
-.fh-cal-main{display:none;margin-top:16px}
+/* Calendar placement: side column on wide screens, first on phones (one copy displayed). */
+.fh-cal-main{display:none}
+.fh-notices,.fh>.fh-cal-main{grid-column:1/-1;min-width:0}
+.fh-notices .dn{margin:0}
 @media (max-width:860px){.fh-cal-main{display:block}.fh-cal-side{display:none}}
 
 /* Tablet: narrower side column. Phone: one column, glance tiles two by two. */
@@ -92,3 +94,5 @@ html:root[data-app-theme=dark] .fh,html:root[data-app-theme=dark] .fh-head{--fh-
 @media (max-width:860px){.fh{grid-template-columns:1fr}.fh-side{position:static}.fh-pair{grid-template-columns:1fr}.fh-glance{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:420px){.fh-prog{flex-direction:column;align-items:flex-start}.fh .btn.sm{white-space:normal}.fh-tile-v{font-size:21px}.fh-date{width:56px}}
 @media (prefers-reduced-motion:reduce){.fh *{transition:none!important}}
+.fh-side>.box{margin-top:0;margin-bottom:16px}
+.fh>.fh-cal-main{margin:0}

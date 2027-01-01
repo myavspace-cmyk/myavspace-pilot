@@ -2,8 +2,7 @@
 //   * Right-side menu: the standard items everyone has (STANDARD below).
 //   * Bottom: the workstation's title with an arrow, above 5 shortcut slots. The title slides the workstation's full
 //     list up from the bottom.
-//   * Each user can reorder that list, hide items and reset it. The first 5 visible items are their bottom bar, and
-//     the desktop sidebar follows the same order. Saved per user and per workstation (my_menu_prefs / my_menu_save).
+//   * The desktop sidebar follows the same order. Reordering by each user ("Organize menu") was removed the same day.
 // Display only: a page appears only if it is already in this account's menu, and every page keeps its own access checks.
 // Pure rules, unit-tested (tests/unit/menu-organizer.test.mjs).
 
@@ -56,24 +55,4 @@ export function organize(list: OItem[], pref?: MenuPref | null): { visible: OIte
   const hide = new Set((pref?.hidden ?? []).map(itemKey));
   const visible = ordered.filter((i) => !hide.has(itemKey(i.href)));
   return { visible, hidden: ordered.filter((i) => hide.has(itemKey(i.href))), bar: visible.slice(0, BAR_SLOTS) };
-}
-
-const KEY_RE = /^\/([a-z0-9_-][a-z0-9/_-]{0,79})?$/;
-/** What may be saved: page paths only (no query, no host), each once, hidden ones also in the order, at most 60. */
-export function cleanPref(order: unknown, hidden: unknown): MenuPref {
-  const list = (v: unknown) => (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === "string").map(itemKey).filter((k) => KEY_RE.test(k));
-  const o = [...new Set(list(order))].slice(0, MAX_ITEMS);
-  const h = [...new Set(list(hidden))].filter((k) => o.includes(k));
-  return { order: o, hidden: h };
-}
-
-/** Reads my_menu_prefs(): { [workstation]: { order, hidden } }. Anything unexpected reads as "no preferences". */
-export function parsePrefs(data: unknown): Partial<Record<BarKey, MenuPref>> {
-  const out: Partial<Record<BarKey, MenuPref>> = {};
-  if (!data || typeof data !== "object" || Array.isArray(data)) return out;
-  for (const [k, v] of Object.entries(data as Record<string, unknown>)) {
-    if (!(k in MENU_TITLE) || !v || typeof v !== "object") continue;
-    out[k as BarKey] = cleanPref((v as { order?: unknown }).order, (v as { hidden?: unknown }).hidden);
-  }
-  return out;
 }

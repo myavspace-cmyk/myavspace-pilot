@@ -428,10 +428,10 @@ html:root[data-app-theme=dark] .brand-mark.native{background-image:url(/brand-lo
 .top .brand-logo.mlogo .brand-name{font-size:15px;color:var(--ink)}
 @media (max-width:760px){.top .who .brand-mark{display:none}}
 
-/* Unread notifications badge beside "Notifications" in the sidebar, phone drawer and bottom bar (UnreadBadge.tsx).
+/* Unread notifications badge beside "Dashboard" in the sidebar, phone drawer and bottom bar (UnreadBadge.tsx).
    Purple circle, bold white number centered; widens into a pill for 2-3 characters ("12", "99+"). Same in light and dark. */
 .nav-badge{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;min-width:20px;height:20px;padding:0 6px;margin-left:auto;border-radius:999px;background:#7c3aed;color:#fff;font:700 11px/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:0;box-shadow:0 0 0 2px rgba(124,58,237,.18)}
-.nav a.on .nav-badge,.mnav a.on .nav-badge{background:#7c3aed;color:#fff}
+.nav a.on .nav-badge,.mnav a.on .nav-badge{background:#fff;color:#6d28d9}
 .mnav .tm-row a{position:relative}
 .mnav .tm-row a .nav-badge{position:absolute;top:4px;left:calc(50% + 6px);margin:0;min-width:18px;height:18px;padding:0 5px;font-size:10px}
 @media (forced-colors:active){.nav-badge{border:1px solid CanvasText}}
@@ -473,9 +473,7 @@ html:root[data-app-theme=light] .side.ws-side .nav a.on{background:var(--pri);co
 html:root[data-app-theme=light] .side.ws-side .nav-grp{border-color:color-mix(in srgb,var(--ink) 22%,transparent)}
 html:root[data-app-theme=light] .side.ws-side .ws-grp{border-top-color:var(--line)}
 html:root[data-app-theme=light] .side.ws-side .ws-k{color:var(--mut)}
-html:root[data-app-theme=light] .side.ws-side .side-user{border-top-color:var(--line)}
-html:root[data-app-theme=light] .side.ws-side .side-user b{color:var(--ink)}
-html:root[data-app-theme=light] .side.ws-side .side-user div span,html:root[data-app-theme=light] .side.ws-side .foot{color:var(--mut)}
+html:root[data-app-theme=light] .side.ws-side .foot{color:var(--mut)}
 html:root[data-app-theme=light] .side.ws-side .so,html:root[data-app-theme=light] .side.ws-side .foot button{border-color:var(--line);color:var(--ink)}
 html:root[data-app-theme=light] .side.ws-side .so:hover,html:root[data-app-theme=light] .side.ws-side .foot button:hover{border-color:var(--mut)}
 @media (prefers-color-scheme:light){
@@ -486,9 +484,7 @@ html:root[data-app-theme=light] .side.ws-side .so:hover,html:root[data-app-theme
   html:root:not([data-app-theme=dark]) .side.ws-side .nav-grp{border-color:color-mix(in srgb,var(--ink) 22%,transparent)}
   html:root:not([data-app-theme=dark]) .side.ws-side .ws-grp{border-top-color:var(--line)}
   html:root:not([data-app-theme=dark]) .side.ws-side .ws-k{color:var(--mut)}
-  html:root:not([data-app-theme=dark]) .side.ws-side .side-user{border-top-color:var(--line)}
-  html:root:not([data-app-theme=dark]) .side.ws-side .side-user b{color:var(--ink)}
-  html:root:not([data-app-theme=dark]) .side.ws-side .side-user div span,html:root:not([data-app-theme=dark]) .side.ws-side .foot{color:var(--mut)}
+  html:root:not([data-app-theme=dark]) .side.ws-side .foot{color:var(--mut)}
   html:root:not([data-app-theme=dark]) .side.ws-side .so,html:root:not([data-app-theme=dark]) .side.ws-side .foot button{border-color:var(--line);color:var(--ink)}
   html:root:not([data-app-theme=dark]) .side.ws-side .so:hover,html:root:not([data-app-theme=dark]) .side.ws-side .foot button:hover{border-color:var(--mut)}
 }

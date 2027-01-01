@@ -103,7 +103,7 @@
   width: min(100%, var(--sidebar-logo-size, 55px));
   height: var(--sidebar-logo-size, 55px);
 }
-.side-user, .drawer-profile { text-decoration: none; color: inherit; }
+.drawer-profile { text-decoration: none; color: inherit; }
 .drawer-profile { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
 @media (max-width: 760px) {
   .app .tmenu .tm-bar {
@@ -146,3 +146,10 @@
    need beside it, which would make them wrap and the header grow. Company logos keep the wider area. */
 .account-header-logo:has(.custom-platform-header) { width: min(clamp(72px, 24vw, 220px), calc(var(--header-logo-size, 52px) * 275 / 150)); }
 .drawer-install { padding: 12px 18px; border-top: 1px solid var(--line); }
+/* Name and photo open the profile (the sidebar no longer repeats them). */
+.account-header .who-link { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; }
+.account-header .who-link:hover b { text-decoration: underline; }
+.side .foot { margin-top: auto; }
+/* Desktop: a company's logo or name shows in the sidebar, and the faded MyAVSpace logo on the Dashboard, not in the header
+   (owner, 2026-12-31). Phones have no sidebar, so their header keeps it. */
+@media (min-width: 761px) { .account-header .account-header-logo.company-mark { display: none; } }

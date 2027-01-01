@@ -10,7 +10,7 @@ const shell = readFileSync("src/app/Shell.tsx", "utf8");
 const css = readFileSync("src/app/globals.css", "utf8");
 const labels = (b) => b.map((x) => x.label);
 const ws = (key, subs = []) => ({ key, label: key, subs: subs.map((k) => ({ key: k, label: k, href: "/" })) });
-const ALL = ["/notifications", "/", "/messages", "/bulletin", "/tasks", "/classes", "/gigs", "/jobs", "/schedule?mode=crew", "/schedule", "/requests",
+const ALL = ["/", "/messages", "/bulletin", "/tasks", "/classes", "/gigs", "/jobs", "/schedule?mode=crew", "/schedule", "/requests",
   "/crew", "/find", "/find-av", "/data", "/admin", "/account-executive", "/settings"];
 
 test("phone bars match what the owner agreed (pages not built yet are held back)", () => {
@@ -21,9 +21,9 @@ test("phone bars match what the owner agreed (pages not built yet are held back)
   // Data only where job costing is on (it is in the menu only then).
   assert.deepEqual(labels(accountBar("production", ALL.filter((h) => h !== "/data"))), ["Crew Schedule", "Quote requests", "Staff Roster", "Find freelancers"]);
   assert.deepEqual(labels(accountBar("labor_department", ALL)), ["Crew Schedule", "Staff Roster", "Find freelancers", "Tasks", "Messages"]);
-  assert.deepEqual(labels(accountBar("event_planner", ALL)), ["Shows", "Find AV Services", "Quote requests", "Messages", "Notifications"]);
+  assert.deepEqual(labels(accountBar("event_planner", ALL)), ["Shows", "Find AV Services", "Quote requests", "Messages"]);
   assert.deepEqual(labels(accountBar("super_admin", ALL)), ["Super Admin", "Account Executive", "Messages", "Sign-ups", "Support"]);
-  assert.deepEqual(labels(accountBar("platform_ae", ALL)), ["Account Executive", "Messages", "Notifications"]);
+  assert.deepEqual(labels(accountBar("platform_ae", ALL)), ["Account Executive", "Messages"]);
   assert.deepEqual(NOT_BUILT, { staff: ["Check-in"], labor_provider: ["Data"], production: ["Companies", "Labor Department"] });
 });
 
@@ -50,8 +50,8 @@ test("which bar: by workstation, Labor Department members, Super Admin vs platfo
   assert.equal(barKey(currentWorkstation(sa, "/"), undefined), "freelancer");
 });
 
-test("sidebar: fixed three on top in order, box = bar minus the fixed three, nothing listed twice", () => {
-  const items = ["/messages", "/bulletin", "/", "/tasks", "/notifications", "/crew", "/schedule?mode=crew", "/settings"].map((h) => [h, h, "x", true]);
+test("sidebar: fixed two on top in order, box = bar minus the fixed two, nothing listed twice", () => {
+  const items = ["/messages", "/bulletin", "/", "/tasks", "/crew", "/schedule?mode=crew", "/settings"].map((h) => [h, h, "x", true]);
   const bar = accountBar("labor_department", items.map((t) => t[0]));
   const { top, rest, inBox } = sidebarLayout(items, bar);
   assert.deepEqual(top.map((t) => t[0]), [...FIXED_TOP]);
