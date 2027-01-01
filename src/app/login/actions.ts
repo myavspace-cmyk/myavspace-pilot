@@ -1,6 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { SIGN_IN_HANDOFF_COOKIE, SIGN_IN_HANDOFF_OPTIONS } from "@/lib/auto-logout";
 import { createClient } from "@/lib/supabase/server";
 import { PROVIDERS, configuredProviders, type ProviderId } from "@/lib/auth-providers";
 import { completeEmailVerification, isEmailVerified } from "@/lib/email-verification";
@@ -19,6 +20,7 @@ export async function signInWithPassword(form: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) back({ err: /confirm/i.test(error.message) ? "Confirm your email first: use the link we sent you." : "Email or password is wrong.", email }, page);
+  (await cookies()).set(SIGN_IN_HANDOFF_COOKIE, "1", SIGN_IN_HANDOFF_OPTIONS);
   redirect("/");  // "/" sends each person to the right dashboard; blocked, suspended or unapproved accounts go to /account-status
 }
 
