@@ -15,6 +15,9 @@ export const AUTO_LOGOUT_LABEL: Record<AutoLogoutChoice, string> = { "15": "15 m
 export const ADMIN_DEFAULT_MINUTES = 240;
 
 export const LAST_ACTIVE_COOKIE = "last_active";
+// A short-lived UI hint set only on a successful sign-in. It never grants access.
+export const SIGN_IN_HANDOFF_COOKIE = "mavs-sign-in-handoff";
+export const SIGN_IN_HANDOFF_OPTIONS = { path: "/", maxAge: 60, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production" };
 /** One cookie per account, so two people sharing a device keep their own choice. */
 export const autoLogoutCookie = (userId: string) => `auto_logout_${userId.replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase()}`;
 export const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
