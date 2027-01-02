@@ -7,7 +7,9 @@ self.addEventListener("fetch", event => {
 
 // Phone pings. A push carries no content: it only wakes this device. The worker then asks the app, over the
 // signed-in person's own session, which pings are waiting (each is returned once) and shows them.
+// Android masks the badge to a monochrome silhouette in the status bar.
 const ICON = "/app-icons/192";
+const BADGE = "/brand/notification-badge-v1.png";
 const safeLink = l => (typeof l === "string" && /^\/(?![/\\])/.test(l) ? l : "/notifications");
 
 async function showWaiting() {
@@ -18,17 +20,17 @@ async function showWaiting() {
   } catch { /* offline or signed out: show the generic ping below */ }
   // Browsers require every push to show something; without details (signed out, already shown) show a plain one.
   if (!items.length) {
-    return self.registration.showNotification("MyAVSpace", { body: "You have a new notification.", icon: ICON, badge: ICON, tag: "mavs", data: { link: "/notifications" } });
+    return self.registration.showNotification("MyAVSpace", { body: "You have a new notification.", icon: ICON, badge: BADGE, tag: "mavs", data: { link: "/notifications" } });
   }
   const shown = items.slice(0, 3);
   for (const n of shown) {
     await self.registration.showNotification(n.urgent ? "MyAVSpace: urgent" : "MyAVSpace", {
-      body: String(n.title || "New notification").slice(0, 240), icon: ICON, badge: ICON,
+      body: String(n.title || "New notification").slice(0, 240), icon: ICON, badge: BADGE,
       tag: `mavs-${n.id}`, data: { link: safeLink(n.link) }, requireInteraction: !!n.urgent,
     });
   }
   if (items.length > shown.length) {
-    await self.registration.showNotification("MyAVSpace", { body: `${items.length - shown.length} more waiting`, icon: ICON, badge: ICON, tag: "mavs-more", data: { link: "/notifications" } });
+    await self.registration.showNotification("MyAVSpace", { body: `${items.length - shown.length} more waiting`, icon: ICON, badge: BADGE, tag: "mavs-more", data: { link: "/notifications" } });
   }
 }
 
