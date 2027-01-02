@@ -27,7 +27,7 @@ p.chat-day:not(:has(>*)){background:var(--card);border-radius:12px;padding:10px;
 .cm-quote b,.cm-quote span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60vw}.cm.mine .cm-quote{background:rgba(0,0,0,.24);border-color:#fff;color:#fff}
 .cm-more{flex:none;width:32px;height:36px;border:0;background:none;color:var(--ink);opacity:.6;cursor:pointer;padding:0}.cm-more:hover,.cm-more:focus-visible{opacity:1}
 .chat[data-backdrop=night] .cm-more,.chat[data-backdrop=photo] .cm-more{opacity:.9;color:#fff;filter:drop-shadow(0 0 2px #000)}
-.cm-re{display:flex;flex-wrap:wrap;gap:4px;margin:-4px 8px 2px;position:relative}.cm-re button{min-height:28px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:1px 9px;font-size:13px;cursor:pointer}.cm-re .on{border-color:var(--prit);background:var(--pribg)}
+.cm-re{display:flex;flex-wrap:wrap;gap:4px;margin:-4px 8px 2px;position:relative}.cm-re button{min-height:34px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:1px 9px 1px 4px;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:3px}.cm-re .on{border-color:var(--prit);background:var(--pribg)}
 .cm-state{margin:3px 4px;font-size:12.5px;background:var(--card);color:var(--ink);border-radius:8px;padding:4px 8px}
 .cm.hit .cm-bub{outline:3px solid var(--prit)}
 .chat-new{position:absolute;right:14px;bottom:92px;display:inline-flex;align-items:center;gap:4px;min-height:36px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);padding:4px 14px;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}
@@ -45,15 +45,16 @@ p.chat-foot{text-align:center;color:var(--mut)}
 .chat-sheet::backdrop,.chat-zoom::backdrop{background:rgba(6,5,10,.6)}
 .chat-sheet>button,.chat-sheet form>button{display:block;width:100%;min-height:48px;text-align:left;border:0;border-radius:10px;background:none;color:inherit;font:inherit;font-size:16px;padding:10px 14px;cursor:pointer}.chat-sheet>button:hover{background:var(--pribg)}
 .chat-sheet .sh-bad{color:var(--redd)}.chat-sheet .sh-do{background:var(--pri);color:var(--onpri);text-align:center;margin-top:8px}.chat-sheet p,.chat-sheet label{display:block;padding:4px 14px;margin:0}.chat-sheet label textarea{width:100%;margin-top:6px;font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
-.sh-emoji{display:flex;justify-content:space-between;padding:4px 6px 10px;border-bottom:1px solid var(--line);margin-bottom:6px}.sh-emoji button{width:48px;height:48px;border:0;border-radius:50%;background:none;font-size:27px;line-height:1;cursor:pointer}.sh-emoji .on,.sh-emoji button:hover{background:var(--pribg)}
+.sh-emoji{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;justify-items:center;padding:4px 0 10px;border-bottom:1px solid var(--line);margin-bottom:6px;max-height:min(46dvh,340px);overflow-y:auto}.sh-emoji button{display:grid;place-items:center;width:58px;max-width:100%;height:58px;border:0;background:none;padding:2px;cursor:pointer}.sh-emoji img{max-width:100%;height:auto}.sh-emoji .on,.sh-emoji button:hover{background:var(--pribg)}
 .chat-zoom{width:100vw;height:100dvh;max-width:none;max-height:none;border:0;margin:0;padding:0;background:#000;color:#fff}.chat-zoom img{width:100%;height:100%;object-fit:contain}.chat-zoom .chat-x{position:absolute;top:10px;right:10px;width:48px;height:48px;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;cursor:pointer}
 .bd-pick{display:flex;flex-wrap:wrap;gap:10px;border:0;padding:0;margin:0}.bd-pick label{display:grid;justify-items:center;gap:4px;font-size:12.5px;cursor:pointer}.bd-pick .chat{width:56px;height:56px;min-height:0;background:var(--bd);border-radius:10px;display:block}.bd-pick input{width:auto}
 /* Phones: the whole screen, like a messaging app. The back arrow returns to Messages. */
 @media (max-width:760px){.chat[data-testid=chat-room]{position:fixed;left:0;right:0;top:var(--chat-y,0);height:var(--chat-h,100dvh);z-index:42;border:0;border-radius:0;min-height:0}.chat-top{padding-top:calc(8px + env(safe-area-inset-top))}}
 @media (prefers-reduced-motion:reduce){.chat-spin{animation-duration:2.4s}}
 /* Round shapes: stronger than the app-wide square corners in tokens.css. */
-.app .chat .cm-av .av,.app .chat .chat-ib,.app .chat .chat-send,.app .chat .sh-emoji button,.app .chat .chat-x{border-radius:50%!important}
+.app .chat .cm-av .av,.app .chat .chat-ib,.app .chat .chat-send,.app .chat .chat-x{border-radius:50%!important}
 .app .chat .cm-re button,.app .chat .chat-new{border-radius:999px!important}
 /* Dark: lift other people's bubbles off the background. */
 html[data-app-theme=dark] .chat .cm:not(.mine) .cm-bub{background:color-mix(in srgb,#fff 11%,var(--card))}
 @media (prefers-color-scheme:dark){html:not([data-app-theme=light]) .chat .cm:not(.mine) .cm-bub{background:color-mix(in srgb,#fff 11%,var(--card))}}
+.app .chat .sh-emoji button{border-radius:14px!important}

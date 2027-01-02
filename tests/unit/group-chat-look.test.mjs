@@ -2,7 +2,7 @@
 // The database side is tested in tests/db/message-group-look/run.sh.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fakeSupabase } from "./support/fake-supabase.mjs";
 
@@ -20,9 +20,9 @@ const group = (x = {}) => ({ id: ID, title: "Chicago Audio Crew", details: "", c
   may_post: true, may_photo: true, max_message: 2000, max_members: 500, muted: false, ai_mod: true, ai_available: true, to_review: 0, invite: { token: "a".repeat(64), on: true }, reasons: ["Spam", "Other"], people: [who("u1", "Jordan Reyes", "creator"), who("u2", "Sam Okafor", "admin"), who("u3", "Alex Kim")], ...x });
 const NAMES = { u1: "Jordan Reyes", u2: "Sam Okafor", u3: "Alex Kim" };
 const m = (id, author, at, body, x = {}) => ({ id, author, name: NAMES[author], at, deleted: false, mine: author === "u1", state: "posted", care: false, body, photo: null, avatar_path: null, avatar_pos: null, reply: null, reactions: [], ...x });
-const LIST = [m(1, "u2", "2026-12-31T22:00:00Z", "Load-in moved to 7 AM. Dock 4, not Dock 2.", { reactions: [{ emoji: "\u{1F44D}", n: 3, mine: true }, { emoji: "\u{1F64F}", n: 1, mine: false }] }), m(2, "u2", "2026-12-31T22:01:00Z", "Bring your own headlamp, the dock lights are out."),
+const LIST = [m(1, "u2", "2026-12-31T22:00:00Z", "Load-in moved to 7 AM. Dock 4, not Dock 2.", { reactions: [{ emoji: "thumbs", n: 3, mine: true }, { emoji: "done", n: 1, mine: false }] }), m(2, "u2", "2026-12-31T22:01:00Z", "Bring your own headlamp, the dock lights are out."),
   m(3, "u3", "2027-01-01T14:00:00Z", "Is the RF rack already on site?"), m(4, "u1", "2027-01-01T14:03:00Z", "Yes, it came in last night.", { reply: { id: 3, gone: false, name: "Alex Kim", body: "Is the RF rack already on site?", photo: false } }),
-  m(5, "u1", "2027-01-01T14:04:00Z", "FOH position", { photo: `${ID}/u1/p.jpg` }), m(6, "u3", "2027-01-01T14:10:00Z", "Perfect, thank you!", { reactions: [{ emoji: "\u2764\uFE0F", n: 1, mine: false }] })];
+  m(5, "u1", "2027-01-01T14:04:00Z", "FOH position", { photo: `${ID}/u1/p.jpg` }), m(6, "u3", "2027-01-01T14:10:00Z", "Perfect, thank you!", { reactions: [{ emoji: "love", n: 1, mine: false }] })];
 async function page(name, g, list = [], file) {
   const was = process.env.MAVS_FEATURES; process.env.MAVS_FEATURES = "message_groups";
   try {
@@ -40,7 +40,7 @@ test("rows: days in Eastern time, and a run of messages shows its author once", 
 });
 test("chat: photos of people, quotes, reactions, background and a labeled message bar", { skip }, async () => {
   const h = await page("chat", group(), LIST);
-  assert.match(h, /data-backdrop="group"/); assert.equal((h.match(/class="cm-name"/g) ?? []).length, 3); assert.match(h, /class="cm-quote"/); assert.match(h, /aria-pressed="true"[^>]*aria-label="\u{1F44D} 3"/u);
+  assert.match(h, /data-backdrop="group"/); assert.equal((h.match(/class="cm-name"/g) ?? []).length, 3); assert.match(h, /class="cm-quote"/); assert.match(h, /aria-pressed="true"[^>]*aria-label="Thumbs up: 3"/);
   assert.match(h, /aria-label="Open photo from you"/); assert.match(h, /aria-label="Send"/); assert.match(h, /aria-label="Add photo"/); assert.match(h, /aria-label="Back to Messages"/); assert.doesNotMatch(h, /<summary>More/);
 });
 test("a quote of something you can't see says nothing about it", { skip }, async () => {
@@ -55,7 +55,10 @@ test("before the database update: the chat still works, without reactions or the
 test("settings: only the creator picks the background; lists match the database", { skip }, async () => {
   assert.equal(((await page("settings", group())).match(/name="backdrop"/g) ?? []).length, lib.BACKDROPS.length); assert.doesNotMatch(await page("settings", group({ role: "admin" }), [], "a"), /name="backdrop"/);
   const sql = readFileSync("supabase/migrations/20270102060000_message_group_look.sql", "utf8"); const list = (re) => sql.match(re)[1].split(",").map((x) => x.trim().slice(1, -1));
-  assert.deepEqual(list(/emoji in \(([^)]+)\)/), lib.EMOJI); assert.deepEqual(list(/backdrop in \(([^)]+)\)/), [...lib.BACKDROPS.map((b) => b[0]), "photo"]);
+  assert.deepEqual(list(/emoji in \(([^)]+)\)/), lib.MIC.map((x) => x[0])); assert.deepEqual(list(/backdrop in \(([^)]+)\)/), [...lib.BACKDROPS.map((b) => b[0]), "photo"]);
+});
+test("every reaction has its picture, and nothing extra ships", { skip }, () => {
+  assert.deepEqual(readdirSync("public/assistants/mic").sort(), lib.MIC.map((x) => `${x[0]}.webp`).sort()); assert.equal(lib.MIC.length, 30);
 });
 test("migration: every update and delete has a where clause", () => {
   const sql = readFileSync("supabase/migrations/20270102060000_message_group_look.sql", "utf8").replace(/--.*$/gm, "");

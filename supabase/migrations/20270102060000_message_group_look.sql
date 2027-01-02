@@ -1,6 +1,7 @@
--- New look for group chats (owner direction, 2027-01-01): background, emoji reactions and replies. Needs approval to apply.
+-- New look for group chats (owner direction, 2027-01-01): background, Mic reactions and replies. Needs approval to apply.
 -- Adds two columns to groups, one to messages and one table. Existing groups get the plain background; existing messages
 -- are unchanged. Reactions work only on posted messages the person can see, one per person per message.
+-- Reactions are pictures of Mic, the MyAVSpace assistant: public/assistants/mic/<name>.webp.
 -- No direct table access: everything goes through the functions. Every moderator rule stays as it was.
 -- Rollback: supabase/rollback/20270102060000_message_group_look_rollback.sql
 alter table public.msg_groups add column backdrop text not null default 'plain' check (backdrop in ('plain','group','sky','mint','sand','rose','night','photo')), add column backdrop_path text,
@@ -10,7 +11,7 @@ create index msg_group_messages_reply_idx on public.msg_group_messages (reply_to
 create table public.msg_group_reactions (
   message_id bigint not null references public.msg_group_messages(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
-  emoji text not null check (emoji in ('👍','❤️','😂','🎉','😮','🙏')),
+  emoji text not null check (emoji in ('thumbs','love','laugh','yay','done','cool','heart','party','star','excited','wave','wink','giggle','sing','listen','idea','question','hmm','search','checklist','calendar','laptop','phone','gear','running','warning','shh','sleep','sad','angry')),
   created_at timestamptz not null default now(),
   primary key (message_id, user_id)
 );

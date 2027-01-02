@@ -42,7 +42,10 @@ export function rulesFromForm(f: FormData): Record<string, unknown> {
 }
 
 // Same lists as the checks on msg_group_reactions.emoji and msg_groups.backdrop.
-export const EMOJI = ["\u{1F44D}", "\u2764\uFE0F", "\u{1F602}", "\u{1F389}", "\u{1F62E}", "\u{1F64F}"];
+// The pictures are public/assistants/mic/<name>.webp. The first six are the quick row.
+export const MIC: [string, string][] = [["thumbs", "Thumbs up"], ["love", "Love it"], ["laugh", "Laughing"], ["yay", "Yay"], ["done", "Done"], ["cool", "Cool"], ["heart", "Heart"], ["party", "Party"], ["star", "Star"], ["excited", "Excited"], ["wave", "Wave"], ["wink", "Wink"], ["giggle", "Giggle"], ["sing", "Singing"], ["listen", "Listening"], ["idea", "Idea"], ["question", "Question"], ["hmm", "Hmm"], ["search", "Looking"], ["checklist", "Checklist"], ["calendar", "Calendar"], ["laptop", "On the laptop"], ["phone", "On the phone"], ["gear", "Working on it"], ["running", "On my way"], ["warning", "Warning"], ["shh", "Quiet"], ["sleep", "Sleepy"], ["sad", "Sad"], ["angry", "Angry"]];
+export const micSrc = (k: string) => `/assistants/mic/${k}.webp`;
+export const micName = (k: string) => MIC.find((m) => m[0] === k)?.[1] ?? "Reaction";
 export const BACKDROPS: [string, string][] = [["plain", "Plain"], ["group", "Group color"], ["sky", "Sky"], ["mint", "Mint"], ["sand", "Sand"], ["rose", "Rose"], ["night", "Night"]];
 
 // Your own messages; any message for the creator; any but the creator's for a sub admin. The database checks again.

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import PersonAvatar from "@/app/PersonAvatar";
-import { AI_NOTE, EMOJI, canDelete, type ChatMsg, type Group } from "@/lib/groups";
+import { AI_NOTE, MIC, canDelete, micName, micSrc, type ChatMsg, type Group } from "@/lib/groups";
 import { deleteMessage, markRead, postMessage, reactTo, reportMessage } from "../actions";
 import { upload } from "../client";
 import GroupIcon from "../GroupIcon";
@@ -73,7 +73,7 @@ export default function ChatRoom({ g, list, photoUrl, backdropUrl, older, newest
                 {m.body && <span className="cm-text">{m.body}</span>}<time className="cm-time">{m.time}</time>
               </div>
               <button type="button" className="cm-more" aria-label={`Options for message from ${m.mine ? "you" : m.name}`} aria-haspopup="dialog" onClick={() => setOpen(m)}><Icon d={P.down} size={18} /></button></div>}
-            {!!m.reactions?.length && !m.deleted && <div className="cm-re">{m.reactions.map((r) => <button type="button" key={r.emoji} className={r.mine ? "on" : undefined} aria-pressed={r.mine} aria-label={`${r.emoji} ${r.n}`} disabled={!live} onClick={() => act(reactTo(g.id, m.id, r.emoji))}>{r.emoji} {r.n}</button>)}</div>}
+            {!!m.reactions?.length && !m.deleted && <div className="cm-re">{m.reactions.map((r) => <button type="button" key={r.emoji} className={r.mine ? "on" : undefined} aria-pressed={r.mine} aria-label={`${micName(r.emoji)}: ${r.n}`} disabled={!live} onClick={() => act(reactTo(g.id, m.id, r.emoji))}><Mic k={r.emoji} size={30} /> {r.n}</button>)}</div>}
             {m.state && m.state !== "posted" && !m.deleted && <p className="cm-state" data-testid="msg-state">{m.state === "checking" || m.state === "held" ? "Waiting for review. Only you and group admins can see this." : "Not posted. Only you can see this."}</p>}
             {m.care && !m.deleted && <p className="cm-state">If you&apos;re having a hard time or thinking about hurting yourself, you can call or text 988 any time in the U.S. In an emergency, call 911.</p>}
           </div></div></div>)}
@@ -89,6 +89,9 @@ export default function ChatRoom({ g, list, photoUrl, backdropUrl, older, newest
   </div>;
 }
 
+// eslint-disable-next-line @next/next/no-img-element -- small static pictures, already sized
+const Mic = ({ k, size }: { k: string; size: number }) => <img src={micSrc(k)} alt="" width={size} height={size} loading="lazy" decoding="async" />;
+
 // A native dialog: it keeps keyboard focus inside and closes with Escape, the back of the sheet, or its buttons.
 function Sheet({ label, close, full, children }: { label: string; close: () => void; full?: boolean; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -97,12 +100,13 @@ function Sheet({ label, close, full, children }: { label: string; close: () => v
 }
 
 function Options({ m, g, extras, canDel, act, onReply, copied }: { m: ChatMsg; g: Group; extras: boolean; canDel: boolean; act: (p: Promise<string | null>, done?: string) => void; onReply: () => void; copied: () => void }) {
-  const [step, setStep] = useState<"" | "report" | "delete">(""); const [why, setWhy] = useState(""); const posted = !m.state || m.state === "posted";
+  const [step, setStep] = useState<"" | "report" | "delete">(""); const [why, setWhy] = useState(""); const [all, setAll] = useState(false); const posted = !m.state || m.state === "posted";
   const copy = async () => { try { await navigator.clipboard.writeText(m.body); copied(); } catch { act(Promise.resolve("Couldn't copy. Press and hold the text instead.")); } };
   if (step === "report") return <form onSubmit={(e) => { e.preventDefault(); act(reportMessage(m.id, why), "Report sent to MyAVSpace. You can follow it in Support."); }}><label>What&apos;s wrong with it?<textarea rows={3} required minLength={3} maxLength={500} value={why} onChange={(e) => setWhy(e.target.value)} /></label>
     <button className="sh-do">Send report to MyAVSpace</button><button type="button" onClick={() => setStep("")}>Back</button></form>;
   if (step === "delete") return <><p>Delete this message for everyone?</p><button type="button" className="sh-bad" onClick={() => act(deleteMessage(g.id, m.id))}>Delete</button><button type="button" onClick={() => setStep("")}>Keep it</button></>;
-  return <>{extras && posted && <div className="sh-emoji" role="group" aria-label="React">{EMOJI.map((e) => { const on = !!m.reactions?.find((r) => r.emoji === e && r.mine); return <button type="button" key={e} className={on ? "on" : undefined} aria-pressed={on} aria-label={`React with ${e}`} onClick={() => act(reactTo(g.id, m.id, e))}>{e}</button>; })}</div>}
+  return <>{extras && posted && <div className="sh-emoji" role="group" aria-label="React">{(all ? MIC : MIC.slice(0, 6)).map(([e, label]) => { const on = !!m.reactions?.find((r) => r.emoji === e && r.mine); return <button type="button" key={e} className={on ? "on" : undefined} aria-pressed={on} aria-label={`React with Mic: ${label}`} title={label} onClick={() => act(reactTo(g.id, m.id, e))}><Mic k={e} size={52} /></button>; })}</div>}
+    {extras && posted && !all && <button type="button" onClick={() => setAll(true)}>More Mic reactions</button>}
     {extras && posted && g.may_post && <button type="button" onClick={onReply}>Reply</button>}
     {m.body && <button type="button" onClick={copy}>Copy text</button>}
     {!m.mine && <button type="button" onClick={() => setStep("report")}>Report</button>}
