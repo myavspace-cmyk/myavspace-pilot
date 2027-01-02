@@ -5,7 +5,7 @@ import { myAdmin } from "@/lib/admin";
 import { priceText, type Plan } from "@/lib/plans";
 import BulkForm from "../BulkForm";
 import LucideIcon from "@/app/LucideIcon";
-import { setApproval, setApprovalRule, setBlocked, setPlan, setSuspended, updateAccount, verifyCompany } from "./actions";
+import { markEmailVerified, sendPasswordReset, setApproval, setApprovalRule, setBlocked, setPlan, setSuspended, updateAccount, verifyCompany } from "./actions";
 
 // MyAVSpace admins: every registered account, sorted by category, with approval, access and membership controls.
 type Acct = { user_id: string; full_name: string; email: string; phone: string | null; city: string | null; role_title: string | null;
@@ -35,15 +35,19 @@ export default async function Signups({ searchParams }: { searchParams: Promise<
     </Shell>);
   if (!isAdmin) return shell(<div className="empty">Your admin role doesn't include accounts.</div>);
 
-  const [{ data, error }, { data: set }, { data: reqs }, { data: catData }, { data: coData }] = await Promise.all([
+  const [{ data, error }, { data: set }, { data: reqs }, { data: catData }, { data: coData }, { data: mailData }] = await Promise.all([
     s.supabase.rpc("admin_accounts"),
     s.supabase.from("pilot_settings").select("key, value").like("key", "approval_%"),
     s.supabase.from("signup_requests").select("id, kind, email, full_name, company_name, status, created_at").order("created_at", { ascending: false }).limit(15),
     s.supabase.rpc("plan_catalog"),
     s.supabase.rpc("admin_companies"),
+    s.supabase.rpc("admin_email_status"),
   ]);
   const PLANS = (catData ?? []) as Plan[];
   const companies = new Map(((coData ?? []) as { org_id: string; verified_at: string | null; verify_note: string | null }[]).map((c) => [c.org_id, c]));
+  // Only known-unverified accounts are flagged; before the migration is applied nothing shows.
+  const unverified = new Set(((mailData ?? []) as { user_id: string; verified: boolean }[]).filter((m) => !m.verified).map((m) => m.user_id));
+  const isSuper = adm?.role === "super_admin";
   if (error) return shell(<div className="empty">{error.message}</div>);
   const all = (data ?? []) as Acct[];
   const rules = Object.fromEntries(((set ?? []) as { key: string; value: string }[]).map((r) => [r.key.replace("approval_", ""), r.value]));
@@ -109,6 +113,7 @@ export default async function Signups({ searchParams }: { searchParams: Promise<
                 <span className="small mut" style={{ display: "block" }}>{a.email}{a.org_name ? ` · ${a.org_name}${a.org_role === "admin" ? " (admin)" : ""}` : ""}</span></span>
               <span className="acct-chips">
                 <span className="chip">{CAT_LABEL[a.category]}</span>
+                {unverified.has(a.user_id) && <span className="chip amber" data-testid="acct-unverified">Email not verified</span>}
                 {co?.verified_at && <span className="chip blue">Verified company</span>}
                 <span className={`chip ${a.approval === "approved" ? "green" : a.approval === "pending" ? "amber" : "red"}`}>{a.approval === "approved" ? "Approved" : a.approval === "pending" ? "Pending" : "Rejected"}</span>
                 <span className={`chip ${access === "active" ? "green" : access === "suspended" ? "amber" : "red"}`}>{access === "active" ? "Active" : access === "suspended" ? "Suspended" : "Blocked"}</span>
@@ -125,6 +130,12 @@ export default async function Signups({ searchParams }: { searchParams: Promise<
                     <dt>Type</dt><dd>{CAT_LABEL[a.category]}{a.org_name ? ` · ${a.org_name}` : ""}</dd></dl>
                   <p className="small" style={{ margin: "0 0 10px" }}><a href={`/admin/signups/activity?user=${a.user_id}`} data-testid="acct-activity">Activity and admin history</a>
                     {a.payer ? <> · <a href={`/admin/memberships/${a.payer}`}>Membership</a></> : null}</p>
+                  {unverified.has(a.user_id) && <div className="qm-warn" style={{ margin: "0 0 10px" }}><p className="small" style={{ margin: "0 0 6px" }}>This person hasn&apos;t finished verifying their email, so their company access is off.</p>
+                    {isSuper && !self && <form action={markEmailVerified} className="row" style={{ gap: 6, flexWrap: "wrap" }}>{keep}<input type="hidden" name="user" value={a.user_id} />
+                      <input name="reason" required minLength={5} placeholder="How you know it's their email" aria-label="How you know it's their email" maxLength={400} style={{ flex: "1 1 160px", minWidth: 0 }} />
+                      <button className="btn sm pri" data-testid="acct-mark-verified">Mark as verified</button></form>}</div>}
+                  {canAcct && !self && <form action={sendPasswordReset} style={{ marginBottom: 10 }}>{keep}<input type="hidden" name="user" value={a.user_id} />
+                    <button className="btn sm" data-testid="acct-reset">Send password reset</button></form>}
                   {a.org_id && canAcct && <form action={verifyCompany} className="row" style={{ gap: 6, marginBottom: 10, flexWrap: "wrap" }}>{keep}
                     <input type="hidden" name="user" value={a.user_id} /><input type="hidden" name="org" value={a.org_id} /><input type="hidden" name="on" value={co?.verified_at ? "0" : "1"} />
                     <span className="small">{co?.verified_at ? <>Company verified {day(co.verified_at)}{co.verify_note ? `: ${co.verify_note}` : ""}</> : "Company not verified"}</span>

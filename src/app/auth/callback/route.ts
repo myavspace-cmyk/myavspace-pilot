@@ -4,7 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { SIGN_IN_HANDOFF_COOKIE, SIGN_IN_HANDOFF_OPTIONS } from "@/lib/auto-logout";
 import { completeEmailVerification } from "@/lib/email-verification";
 
-// Magic-link sign-in (PKCE). The link must be opened in the same browser that requested it.
+// Sign-in return address. With ?code= (PKCE) it must be the same browser that asked. Sign-up, verification and reset
+// emails carry their keys after the # instead, which the browser keeps across this redirect, so they work anywhere.
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
@@ -35,5 +36,6 @@ export async function GET(request: NextRequest) {
       return response;
     }
   }
-  return NextResponse.redirect(`${origin}/login?err=${encodeURIComponent("That sign-in link expired or was opened in a different browser. Request a new one here.")}`);
+  if (!code) return NextResponse.redirect(`${origin}/auth/finish`);
+  return NextResponse.redirect(`${origin}/login?err=${encodeURIComponent("That sign-in link expired or was opened in a different browser. If you just signed up, log in with your password to finish. Otherwise request a new one here.")}`);
 }

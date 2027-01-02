@@ -2,19 +2,20 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { emailLinkClient } from "@/lib/supabase/email-link";
 import { completeEmailVerification } from "@/lib/email-verification";
 
 const back = (q: Record<string, string>) => redirect(`/verify-email?${new URLSearchParams(q)}`);
 
-// Email a fresh code (and sign-in link) to the signed-in person's own address. Never creates an account.
+// Email a fresh link (and a code, if the email template shows one) to the signed-in person's own address. Never creates an account.
 export async function sendVerificationCode() {
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
   if (!user?.email) redirect("/login");
   const h = await headers();
   const origin = h.get("origin") ?? `https://${h.get("host")}`;
-  const { error } = await sb.auth.signInWithOtp({ email: user.email, options: { shouldCreateUser: false, emailRedirectTo: `${origin}/auth/callback` } });
-  if (error) back({ err: /rate|seconds|too many/i.test(error.message) ? "Wait a minute before asking for another code." : "We couldn't send a code just now. Try again in a minute." });
+  const { error } = await emailLinkClient().auth.signInWithOtp({ email: user.email, options: { shouldCreateUser: false, emailRedirectTo: `${origin}/auth/callback` } });
+  if (error) back({ err: /rate|seconds|too many/i.test(error.message) ? "Wait a minute before asking for another email." : "We couldn't send the email just now. Try again in a minute." });
   back({ sent: "1" });
 }
 

@@ -2,6 +2,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { emailLinkClient } from "@/lib/supabase/email-link";
+import { headers } from "next/headers";
 import { errMsg } from "@/lib/session";
 import { adminRedirectFor } from "@/lib/admin";
 
@@ -80,4 +82,20 @@ export async function setApprovalRule(f: FormData) {
 export async function verifyCompany(f: FormData) {
   const sb = await createClient(); const on = v(f, "on") === "1";
   back(f, (await sb.rpc("admin_company_verify", { p_org: v(f, "org"), p_verified: on, p_note: v(f, "note") })).error, on ? "Company marked verified." : "Company verification removed.");
+}
+
+// Super Admins: full access without the emailed link, for someone they know owns the address. Needs a reason; audited.
+export async function markEmailVerified(f: FormData) {
+  const sb = await createClient();
+  back(f, (await sb.rpc("admin_mark_email_verified", { p_user: v(f, "user"), p_reason: v(f, "reason") })).error, "Email marked verified. They need to sign in again, then they have full access.");
+}
+// Emails the person a reset link. Nobody at MyAVSpace ever sees or sets the password. Audited.
+export async function sendPasswordReset(f: FormData) {
+  const sb = await createClient();
+  const { data, error } = await sb.rpc("admin_password_reset_target", { p_user: v(f, "user") });
+  if (error || typeof data !== "string") return back(f, error ?? "Account not found", "");
+  const h = await headers();
+  const origin = h.get("origin") ?? `https://${h.get("host")}`;
+  const sent = await emailLinkClient().auth.resetPasswordForEmail(data, { redirectTo: `${origin}/auth/callback?next=/reset-password` });
+  back(f, sent.error, `Password reset link sent to ${data}.`);
 }

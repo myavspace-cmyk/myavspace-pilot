@@ -277,7 +277,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
           <form action="/auth/signout" method="post"><button className="btn sm">Back to my account</button></form>
         </div></div>}
         {unverified && <div className="site-banners"><div className="site-banner warning" role="status" data-testid="verify-email-banner">
-          <div><b>Verify your email</b><span> to join companies, apply to gigs, see pay and receive offers.</span> <a href="/verify-email">Enter your code</a></div>
+          <div><b>Verify your email</b><span> to join companies, apply to gigs, see pay and receive offers.</span> <a href="/verify-email">Finish verifying</a></div>
         </div></div>}
         {!inAdmin && <SiteBanner items={(notices ?? []) as { id: string; kind: string; title: string; body: string | null; link_url: string | null; link_label: string | null }[]} />}
         <main className={inAdmin ? undefined : fx ? "fx" : pd && featureOn("production_home") ? "pd" : undefined}>{inAdmin ? <div className={`adm-layout${adminSheetOn ? " adm-sheet" : ""}`}><AdminNav active={active} perms={adm!.permissions} isSuper={adm!.role === "super_admin"} /><div className="adm-main">{children}</div></div> : <>{active === "/" && <PushPrompt />}{children}</>}</main>
