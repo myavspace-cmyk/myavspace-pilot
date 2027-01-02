@@ -5,6 +5,7 @@ import PwaInstall from "./PwaInstall";
 import UnreadBadge from "./UnreadBadge";
 import { useEffect, useState } from "react";
 import LucideIcon from "./LucideIcon";
+import { isTechnicianMenuItem, splitTechnicianItems } from "@/lib/technician-menu";
 
 export type MItem = { href: string; label: string; icon: string; group?: string };
 // Slide-up workstation menu (switch: menu_organizer): the bottom is one bar in the brand color with the workstation
@@ -18,8 +19,8 @@ const Ico = ({ html }: { html: string }) => <svg viewBox="0 0 24 24" aria-hidden
 
 // Phone menu: hamburger opens a right-side drawer (menu + Sign out). The work shortcuts live in a collapsible bar at the bottom
 // of the screen instead of the drawer. Only one of the two is open at a time.
-export default function MobileMenu({ active, bottom, rest, name, role, avatar, barLabel, logo, unread = 0, unreadAt = "", workstation, subaccounts = [], fixedShortcuts = false, sheet, hideBottom = false }: {
-  active: string; bottom: MItem[]; rest: MItem[]; name: string; role: string; avatar: React.ReactNode; barLabel: string; logo?: ReactNode; unread?: number; unreadAt?: string; workstation?: string; subaccounts?: MItem[]; sheet?: MSheet; fixedShortcuts?: boolean; hideBottom?: boolean;
+export default function MobileMenu({ active, bottom, rest, name, role, avatar, barLabel, logo, unread = 0, unreadAt = "", workstation, subaccounts = [], fixedShortcuts = false, sheet, hideBottom = false, groupTechnicians = false }: {
+  active: string; bottom: MItem[]; rest: MItem[]; name: string; role: string; avatar: React.ReactNode; barLabel: string; logo?: ReactNode; unread?: number; unreadAt?: string; workstation?: string; subaccounts?: MItem[]; sheet?: MSheet; fixedShortcuts?: boolean; hideBottom?: boolean; groupTechnicians?: boolean;
 }) {
   const [menu, setMenu] = useState<"drawer" | "bar" | "sheet" | null>(null);
   const open = menu === "drawer";
@@ -60,6 +61,8 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
     </Link>
     );
   };
+  const technicianParts = splitTechnicianItems(groupTechnicians ? sheet?.items ?? [] : []);
+  const groupRow = groupTechnicians && bottom.length > 0 && bottom.every((i) => isTechnicianMenuItem(i.href));
   return (
     <>
       <button type="button" className="hamb" aria-label="Open menu" aria-expanded={open} aria-controls="m-drawer" onClick={() => setOpen(true)} data-testid="hamb">
@@ -103,7 +106,9 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
                   </div>
                 ))}</div>
               ) : (
-                <div className="ms-list">{sheet.items.map(link)}
+                <div className="ms-list">{groupTechnicians ? <>{technicianParts.before.map(link)}
+                  {technicianParts.group.length > 0 && <div className="technician-menu-group" role="group" aria-label="Technician features">{technicianParts.group.map(link)}</div>}
+                  {technicianParts.after.map(link)}</> : sheet.items.map(link)}
                   {sheet.items.length === 0 && <p className="ms-empty">No pages here.</p>}</div>
               )}
             </div>
@@ -114,7 +119,7 @@ export default function MobileMenu({ active, bottom, rest, name, role, avatar, b
         )}
         {!sheet && hasBar && (
           <div className={`tmenu${fixedShortcuts ? " fixed-shortcuts" : ""}`} data-testid="tmenu">
-            <div className="tm-row" id="tm-row" style={{ ["--n" as string]: bottom.length }} hidden={!fixedShortcuts && menu !== "bar"} role="group" aria-label={barLabel} data-testid="tm-row">{bottom.map(link)}</div>
+            <div className={groupRow ? "tm-row technician-menu-group" : "tm-row"} id="tm-row" style={{ ["--n" as string]: bottom.length }} hidden={!fixedShortcuts && menu !== "bar"} role="group" aria-label={barLabel} data-testid="tm-row">{bottom.map(link)}</div>
             {!fixedShortcuts && <button type="button" className="tm-bar" aria-expanded={menu === "bar"} aria-controls="tm-row" onClick={() => setMenu(menu === "bar" ? null : "bar")} data-testid="tm-bar">
               {barLabel}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
             </button>}
