@@ -1,3 +1,4 @@
+import { renderTransactional } from "../../supabase/functions/_shared/transactional-email.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -40,7 +41,9 @@ test("the worker: replies go to the sender only for invoice emails, and their fo
   // The layout moved to _shared/transactional-email.ts (also used by the admin preview).
   const t = read("supabase/functions/_shared/transactional-email.ts");
   assert.match(t, /export const isShared = \(j: Pick<EmailJob, "type">\) => j\.type === "invoice_share";/);
-  assert.match(t, /\$\{shared \? "" : ` <a href="\$\{appUrl\}\/settings#messages"/);
+  const sample = { category: "transaction", subject: "Invoice", body: "Hello", button: "View", link: "/invoice", settings: {} };
+  assert.doesNotMatch(renderTransactional({ ...sample, type: "invoice_share" }, "https://myavspace.app").html, /Email preferences/);
+  assert.match(renderTransactional({ ...sample, type: "invoice_sent" }, "https://myavspace.app").html, /Email preferences/);
 });
 
 test("switch and access: off unless invoice_email is on; only the side that sent it sees the form", () => {

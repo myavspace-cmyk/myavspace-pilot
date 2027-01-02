@@ -1,10 +1,11 @@
+import { normalizeEmailDesign, emailFrame, emailButton } from "./email-design.ts";
 // Branded layout for MyAVSpace work, reminder, service and invoice emails. Shared by the send-email worker and the
 // admin template preview (src/lib/transactional-email.ts re-exports it), so both show exactly the same email.
 // Pure TypeScript: no Deno or Node APIs. Text is a small Markdown subset; no raw HTML is accepted.
 
 export type EmailJob = {
   type: string; category: string; subject: string; body: string; button: string; link: string;
-  unsub_token?: string | null; unsub_cat?: string | null; settings: Record<string, string | undefined>;
+  unsub_token?: string | null; unsub_cat?: string | null; settings: Record<string, string | undefined>; design?: unknown;
 };
 
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -64,25 +65,16 @@ export function renderTransactional(j: EmailJob, appUrl: string) {
     : j.category === "reminder" ? "You're getting this reminder because of your bookings and shows on " + name + "."
     : "This is a service email about your " + name + " account or work. It can't be turned off.";
   const addr = s.mailing_address ? `<br>${esc(s.mailing_address)}` : "";
-  const support = s.support_email ? ` · <a href="mailto:${esc(s.support_email)}" style="color:#8a8496">${esc(s.support_email)}</a>` : "";
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light only"><title>${esc(j.subject)}</title></head>
-<body style="margin:0;padding:0;background:#f4f2f7;-webkit-text-size-adjust:100%">
-<div style="display:none;max-height:0;overflow:hidden">${esc(j.subject)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f2f7"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
-<tr><td style="background:#0d0b14;border-radius:6px 6px 0 0;padding:18px 24px">
-<img src="${appUrl}/brand-logo/header.png" alt="${esc(name)}" height="28" style="height:28px;width:auto;border:0;display:inline-block;vertical-align:middle">
-<span style="font:700 17px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#ece9f5;vertical-align:middle;margin-left:8px">${esc(name)}</span></td></tr>
-<tr><td style="background:#ffffff;padding:28px 24px 8px;font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1d1a24">
-${markdown(j.body, appUrl)}
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px"><tr><td style="background:#7a12c9;border-radius:6px">
-<a href="${esc(link)}" style="display:inline-block;padding:12px 22px;font:600 15px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#ffffff;text-decoration:none">${esc(j.button)}</a></td></tr></table>
-${shared ? "" : `<p style="margin:0 0 20px;font-size:13px;color:#6b6575">For your security, details like call sheets, contacts, rates and files stay in the app. Sign in to see them.</p>`}
-</td></tr>
-<tr><td style="background:#ffffff;border-radius:0 0 6px 6px;border-top:1px solid #ece9f2;padding:16px 24px;font:12px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#8a8496">
-${why}${shared ? "" : ` <a href="${appUrl}/settings#messages" style="color:#8a8496">Email preferences</a>`}${unsub ? ` · <a href="${esc(unsub)}" style="color:#8a8496">Unsubscribe</a>` : ""}${support}${addr}
-</td></tr></table></td></tr></table></body></html>`;
-  const text = `${plain(j.body, appUrl)}\n\n${j.button}: ${link}\n\n---\n${why}${shared ? "" : `\nEmail preferences: ${appUrl}/settings#messages`}${unsub ? `\nUnsubscribe: ${unsub}` : ""}${s.mailing_address ? `\n${s.mailing_address}` : ""}`;
+  const support = s.support_email && /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(s.support_email) ? ` · <a href="mailto:${esc(s.support_email!)}" style="color:#8a8496">${esc(s.support_email!)}</a>` : "";
+  const d = normalizeEmailDesign(j.design);
+  const html = emailFrame(d, { appUrl, name, preheader: j.subject,
+    content: markdown(j.body, appUrl) + emailButton(d, j.button, link) +
+      (shared ? "" : `<p style="margin:0 0 20px;font-size:13px;color:${d.muted}">For your security, details like call sheets, contacts, rates and files stay in the app. Sign in to see them.</p>`),
+    footer: `${esc(why)}${shared ? "" : ` <a href="${esc(appUrl)}/settings#messages" style="color:${d.muted}">Email preferences</a>`}` +
+      `${unsub ? ` · <a href="${esc(unsub)}" style="color:${d.muted}">Unsubscribe</a>` : ""}` +
+      `${support}${addr}`,
+  });
+  const text = `${plain(j.body, appUrl)}\n\n${j.button}: ${link}\n\n---\n${d.footerNote ? d.footerNote + "\n" : ""}${why}${shared ? "" : `\nEmail preferences: ${appUrl}/settings#messages`}${unsub ? `\nUnsubscribe: ${unsub}` : ""}${s.mailing_address ? `\n${s.mailing_address}` : ""}`;
   return { html, text, unsub };
 }
+

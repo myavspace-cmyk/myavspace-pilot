@@ -17,7 +17,7 @@ export default function MarketingDesignEditor({ body, subject = "", link = "/", 
   const [palette, setPalette] = useState("mavs");
   const encoded = encodeDesign(design);
   const preview = renderMarketing(design, { appUrl: ctx.appUrl, name: ctx.name, subject: title, button: label, link: url, first: "Alex",
-    unsubscribe: previewUnsubscribe(ctx.appUrl), address: ctx.address, support: ctx.support });
+    unsubscribe: previewUnsubscribe(ctx.appUrl), address: ctx.address, support: ctx.support, appearance: ctx.appearance });
   const issues = contrastIssues(design);
   const change = <K extends keyof MarketingDesign>(key: K, value: MarketingDesign[K]) => setDesign((d) => ({ ...d, [key]: value }));
   const updateSection = (index: number, key: keyof MarketingDesign["sections"][number], value: string) =>
@@ -85,3 +85,4 @@ export default function MarketingDesignEditor({ body, subject = "", link = "/", 
     </div>
   </div>;
 }
+

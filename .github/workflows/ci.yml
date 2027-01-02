@@ -102,6 +102,8 @@ jobs:
         run: bash tests/db/message-groups/run.sh
       - name: Group AI moderator, who can post and rollback (disposable PostgreSQL)
         run: bash tests/db/message-group-moderator/run.sh
+      - name: Email design permissions, versions and rollback (disposable PostgreSQL)
+        run: psql -X -v ON_ERROR_STOP=1 -d postgres -f tests/sql/email-design.sql
       - name: Group chat look, reactions, replies and rollback (disposable PostgreSQL)
         run: bash tests/db/message-group-look/run.sh
 

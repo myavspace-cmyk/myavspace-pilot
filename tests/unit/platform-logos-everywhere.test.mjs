@@ -53,7 +53,7 @@ test("every place that showed the built-in logo now uses the upload-backed addre
   assert.match(read("src/app/page.tsx"), /url: SITE_URL \+ "\/share-preview\.png"/);
   assert.match(read("src/app/share-preview.png/route.tsx"), /"get_platform_public_logo", \{ p_kind: "watermark_dark", p_version: version \}/);
   assert.match(read("src/app/api/account-favicon/route.ts"), /new URL\("\/brand-logo\/favicon\.png", req\.url\)/);
-  assert.match(read("supabase/functions/_shared/transactional-email.ts"), /\$\{appUrl\}\/brand-logo\/header\.png/);
+  assert.match(read("supabase/functions/_shared/email-design.ts"), /\/brand-logo\/header\.png/);
 });
 
 test("MAVS Admin sign-in shows the uploaded logo instead of the dot and text", () => {
@@ -71,3 +71,4 @@ test("admin sign-in logo scales proportionally beside its badge", () => {
   assert.match(css, /\.adm-card \.logo \.adm-logo\{[^}]*width:min\(132px,46%\);height:auto;aspect-ratio:640\/331/);
   assert.match(css, /\.adm-card \.logo \.adm-chip\{flex:none\}/);
 });
+
