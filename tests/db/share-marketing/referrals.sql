@@ -3,12 +3,7 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001'
 do $test$
 declare h jsonb; t jsonb;
 begin
-  if not public.referral_share_eligible() then raise exception 'Freelancer not eligible'; end if;
   if has_table_privilege(current_user,'public.referral_messages','SELECT') then raise exception 'Direct access'; end if;
-  begin
-    perform public.share_dashboard('staff');
-    raise exception 'Staff template accepted';
-  exception when others then if sqlerrm <> 'Sharing is available to freelancers only.' then raise; end if; end;
   h := public.my_referral_history();
   if (h->>'count')::int <> 1 or h->'people'->0->>'name' <> 'Referred Two' then raise exception 'Bad history %',h; end if;
   t := public.my_referral_thread('10000000-0000-4000-8000-000000000002');
@@ -31,14 +26,25 @@ begin
   if jsonb_array_length(public.my_referral_chats()) <> 1 then raise exception 'Missing incoming chat'; end if;
 end $test$;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',false);
-do $test$ begin
-  if public.referral_share_eligible() then raise exception 'Staff eligible'; end if;
+do $test$
+declare d jsonb; v uuid;
+begin
   if (public.my_referral_history()->>'count')::int <> 0 or
      public.my_referral_thread('10000000-0000-4000-8000-000000000001') is not null then raise exception 'Private data exposed'; end if;
-  begin
-    perform public.share_dashboard('freelancer');
-    raise exception 'Staff sharing accepted';
-  exception when others then if sqlerrm <> 'Sharing is available to freelancers only.' then raise; end if; end;
+  d := public.share_dashboard('staff');
+  if not (d->>'enabled')::boolean then raise exception 'Staff share unavailable'; end if;
+  v := public.share_record_visit((d->>'code')::uuid);
+  perform set_config('test.staff_visit',v::text,false);
+end $test$;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',false);
+do $test$ begin
+  if not public.share_claim_visit(current_setting('test.staff_visit')::uuid) then raise exception 'Staff referral not claimed'; end if;
+  if public.my_referral_thread('10000000-0000-4000-8000-000000000003') is null then raise exception 'Staff chat missing'; end if;
+end $test$;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',false);
+do $test$ begin
+  if (public.my_referral_history()->>'count')::int <> 1 then raise exception 'Staff referral count'; end if;
+  perform public.send_referral_message('10000000-0000-4000-8000-000000000004','Welcome!');
 end $test$;
 reset role;
 set role anon;

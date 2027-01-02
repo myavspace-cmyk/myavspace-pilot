@@ -20,3 +20,5 @@ insert into public.profiles values
 insert into public.labor_roster values
  ('10000000-0000-4000-8000-000000000001',false),
  ('10000000-0000-4000-8000-000000000003',true);
+insert into auth.users values ('10000000-0000-4000-8000-000000000004',now()+interval '1 minute');
+insert into public.profiles values ('10000000-0000-4000-8000-000000000004','Referred Four');
