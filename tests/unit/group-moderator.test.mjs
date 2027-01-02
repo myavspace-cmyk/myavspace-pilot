@@ -47,7 +47,7 @@ test("checker: service key and OpenAI key stay inside Supabase; logs hold no con
   const a = read("src/app/messages/groups/actions.ts"); assert.doesNotMatch(a, /SERVICE_ROLE|OPENAI/); assert.match(a, /\.catch\(\(\) => null\)/);
 });
 test("migration: ships off; every update and delete has a where clause", () => {
-  const sql = read("supabase/migrations/20270102050000_message_group_moderator.sql").replace(/--.*$/gm, "");
+  const sql = read("supabase/migrations/20270102041920_message_group_moderator.sql").replace(/--.*$/gm, "");
   assert.match(sql, /ai_mod boolean not null default false, add column ai_mod_plus boolean not null default false/); assert.match(sql, /state text not null default 'posted'/);
   const q = [...sql.matchAll(/(?<!do |for )\b(?:update public\.|delete from )[^;]*;/g)].map((m) => m[0]); assert.equal(q.length, 9); for (const x of q) assert.match(x, /\bwhere\b/, x.slice(0, 80));
 });

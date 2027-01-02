@@ -1,4 +1,4 @@
-// Checks one group message before the group sees it (supabase/migrations/20270102050000_message_group_moderator.sql).
+// Checks one group message before the group sees it (supabase/migrations/20270102041920_message_group_moderator.sql).
 // Runs inside Supabase, where the service key lives; the website never holds it. Deploy with verify_jwt on.
 //
 // POST { message: <id> } with the author's own session. The database hands over the message only to its author, only

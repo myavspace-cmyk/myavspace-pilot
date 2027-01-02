@@ -1,4 +1,4 @@
--- Rollback for 20270102050000_message_group_moderator. Run by hand only, after Geovani approves. Turn the AI check off in Super Admin
+-- Rollback for 20270102041920_message_group_moderator. Run by hand only, after Geovani approves. Turn the AI check off in Super Admin
 -- first. Messages that never posted are deleted, because without the "state" column everyone in the group would see them.
 begin;
 delete from public.msg_group_messages where state <> 'posted';

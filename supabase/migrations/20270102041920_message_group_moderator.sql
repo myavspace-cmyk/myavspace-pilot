@@ -1,4 +1,4 @@
--- AI moderator for message groups (owner direction, 2027-01-01). Needs approval to apply.
+-- AI moderator for message groups (owner direction, 2027-01-01). Applied to production 2027-01-01 (ET), switched off.
 -- When it's on, a message is checked before the group sees it: clean ones post at once, questionable ones wait for the
 -- creator or a sub admin. It never removes anyone. Two switches: msg_group_rules.ai_mod (Super Admin, ships FALSE) and
 -- msg_groups.ai_mod (each creator, starts on). With the platform switch off, everything works exactly as before.
@@ -6,7 +6,7 @@
 -- moderate-group-message) or a group admin can post it, so calling the API directly doesn't skip the check.
 -- If the checker is down, messages wait for a group admin; they are never posted unchecked.
 -- Existing messages stay posted. Functions below that say "or replace" are the live ones with only the changes needed.
--- Rollback: supabase/rollback/20270102050000_message_group_moderator_rollback.sql
+-- Rollback: supabase/rollback/20270102041920_message_group_moderator_rollback.sql
 alter table public.msg_group_rules add column ai_mod boolean not null default false, add column ai_mod_plus boolean not null default false;
 alter table public.msg_groups add column ai_mod boolean not null default true;
 alter table public.msg_group_messages

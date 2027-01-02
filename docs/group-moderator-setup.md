@@ -10,9 +10,9 @@ creator or a sub admin under **Manage**/**messages need your review**. It never 
 - **If the checker is down,** messages wait for a group admin. They never post unchecked.
 
 ## Going live (each step needs owner approval)
-1. Merge, then apply `20270102050000_message_group_moderator.sql`. It ships off; nothing changes for members.
+1. Done 2027-01-01 (ET): `20270102041920_message_group_moderator.sql` applied, switched off. Merge to show the screens.
 2. The owner adds `OPENAI_API_KEY` in Supabase → Edge Functions → Secrets. Never in chat, the repo or Vercel.
-3. Deploy `supabase/functions/moderate-group-message` with JWT verification on.
+3. Done 2027-01-01 (ET): `supabase/functions/moderate-group-message` deployed with JWT verification on.
 4. Update the Privacy Policy: group messages and photos are sent to OpenAI to be checked.
 5. Super Admin → Message Groups → **Use the AI moderator in groups**. Send a test message; "Last check" should update.
 
