@@ -104,6 +104,8 @@ jobs:
         run: bash tests/db/message-group-moderator/run.sh
       - name: Email design permissions, versions and rollback (disposable PostgreSQL)
         run: psql -X -v ON_ERROR_STOP=1 -d postgres -f tests/sql/email-design.sql
+      - name: Email Studio versions, permissions and rollback (disposable PostgreSQL)
+        run: psql -X -v ON_ERROR_STOP=1 -d postgres -f tests/sql/email-studio.sql
       - name: Group chat look, reactions, replies and rollback (disposable PostgreSQL)
         run: bash tests/db/message-group-look/run.sh
 
@@ -152,3 +154,4 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test share marketing permissions and attribution
         run: bash tests/db/share-marketing/run.sh
+
