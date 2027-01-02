@@ -18,13 +18,13 @@ const Ico = ({ html }: { html: string }) => <svg viewBox="0 0 24 24" aria-hidden
 
 // Phone menu: hamburger opens a right-side drawer (menu + Sign out). The work shortcuts live in a collapsible bar at the bottom
 // of the screen instead of the drawer. Only one of the two is open at a time.
-export default function MobileMenu({ active, bottom, rest, name, role, avatar, barLabel, logo, unread = 0, unreadAt = "", workstation, subaccounts = [], fixedShortcuts = false, sheet }: {
-  active: string; bottom: MItem[]; rest: MItem[]; name: string; role: string; avatar: React.ReactNode; barLabel: string; logo?: ReactNode; unread?: number; unreadAt?: string; workstation?: string; subaccounts?: MItem[]; sheet?: MSheet; fixedShortcuts?: boolean;
+export default function MobileMenu({ active, bottom, rest, name, role, avatar, barLabel, logo, unread = 0, unreadAt = "", workstation, subaccounts = [], fixedShortcuts = false, sheet, hideBottom = false }: {
+  active: string; bottom: MItem[]; rest: MItem[]; name: string; role: string; avatar: React.ReactNode; barLabel: string; logo?: ReactNode; unread?: number; unreadAt?: string; workstation?: string; subaccounts?: MItem[]; sheet?: MSheet; fixedShortcuts?: boolean; hideBottom?: boolean;
 }) {
   const [menu, setMenu] = useState<"drawer" | "bar" | "sheet" | null>(null);
   const open = menu === "drawer";
   const setOpen = (v: boolean) => setMenu(v ? "drawer" : null);
-  const hasBar = bottom.length > 0 || !!sheet?.items.length || !!sheet?.hidden.length || !!sheet?.groups?.length;
+  const hasBar = !hideBottom && (bottom.length > 0 || !!sheet?.items.length || !!sheet?.hidden.length || !!sheet?.groups?.length);
   const sheetOpen = menu === "sheet";
   // Grouped items (Platform Administration, when workstations are on) follow the workstation's own items.
   // With workstations on, Dashboard and Messages always come first, in that order; Notifications are on the Dashboard (owner, 2026-12-31).
