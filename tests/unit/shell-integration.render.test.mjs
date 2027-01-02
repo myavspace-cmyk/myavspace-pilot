@@ -111,7 +111,7 @@ test("phones: the month calendar comes before notifications on every dashboard; 
   }
 });
 
-test("Basic freelancers have no phone bottom menu; other navigation and Pro remain", { skip }, async () => {
+test("Basic omits technician links; Pro groups them in the sidebar", { skip }, async () => {
   const prior = process.env.MAVS_FEATURES;
   const freelancer = { memberships: [], isFreelancer: true, freelancerOf: roster };
   try {
@@ -119,10 +119,13 @@ test("Basic freelancers have no phone bottom menu; other navigation and Pro rema
       process.env.MAVS_FEATURES = flags;
       const basic = await home(freelancer, { plan: { plan: "free_basic", status: "active" }, rpc: { quiz_overview: ok([]), pro_my_slug: ok(null) } });
       assert.doesNotMatch(basic, /data-testid="tmenu"/, "Basic has no bottom menu");
-      assert.match(basic, /href="\/gigs"/, "Gigs remains available in navigation");
-      assert.match(basic, /href="\/invoices"/, "Invoices remains available in navigation");
+      const basicNav = /<nav class="nav"[^>]*>(.*?)<\/nav>/s.exec(basic)?.[1] ?? "";
+      for (const href of ["/bulletin", "/tasks", "/classes", "/gigs", "/jobs", "/invoices", "/quiz"]) {
+        assert.ok(!basicNav.includes(`href="${href}"`), `Basic sidebar omits ${href}`);
+      }
       const pro = await home(freelancer, { plan: { plan: "free_pro", status: "active" }, rpc: { quiz_overview: ok([]), pro_my_slug: ok(null) } });
       assert.match(pro, /data-testid="tmenu"/, "Pro keeps its bottom menu");
+      assert.match(pro, /data-testid="technician-group"/, "Pro sidebar groups technician links");
       const pilot = await home(freelancer, { rpc: { quiz_overview: ok([]), pro_my_slug: ok(null) } });
       assert.match(pilot, /data-testid="tmenu"/, "unselected pilot accounts keep their menu");
     }
