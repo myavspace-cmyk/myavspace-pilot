@@ -16,9 +16,12 @@ export type Role = "creator" | "admin" | "member";
 export type GroupRow = { id: string; title: string; color: string; photo: string | null; role: Role; status: "active" | "pending"; muted: boolean; paused: boolean; closed: boolean; at: string; unread: number };
 export type Person = { id: string; name: string; avatar_path: string | null; avatar_pos: string | null; role: Role; status: "active" | "pending" | "declined" | "removed"; can_post: boolean; can_photo: boolean; reason: string | null };
 export type Group = { id: string; title: string; details: string; color: string; photo: string | null; role: Role; join_mode: string; always_approve: boolean; post_mode: string; photo_mode: string;
-  paused: boolean; pause_reason: string | null; closed: boolean; photos_allowed: boolean; may_post: boolean; may_photo: boolean; max_message: number; max_members: number; muted: boolean; ai_mod?: boolean; ai_available?: boolean; to_review?: number;
+  paused: boolean; pause_reason: string | null; closed: boolean; photos_allowed: boolean; may_post: boolean; may_photo: boolean; max_message: number; max_members: number; muted: boolean; ai_mod?: boolean; ai_available?: boolean; to_review?: number; backdrop?: string; backdrop_photo?: string | null;
   invite: { token: string; on: boolean } | null; reasons: string[] | null; people: Person[] };
-export type Msg = { id: number; author: string | null; name: string; at: string; deleted: boolean; mine: boolean; body: string; photo: string | null; state?: "posted" | "checking" | "held" | "rejected" | "blocked"; care?: boolean };
+export type Msg = { id: number; author: string | null; name: string; at: string; deleted: boolean; mine: boolean; body: string; photo: string | null; state?: "posted" | "checking" | "held" | "rejected" | "blocked"; care?: boolean;
+  avatar_path?: string | null; avatar_pos?: string | null; reply?: { id: number; gone: boolean; name: string | null; body: string | null; photo: boolean } | null; reactions?: { emoji: string; n: number; mine: boolean }[] };
+// One row on screen: day is set on the first message of a day, first on the first of a run by the same person.
+export type ChatMsg = Msg & { url?: string; time: string; day?: string; first: boolean };
 export type Waiting = { id: number; name: string; mine: boolean; at: string; body: string; photo: string | null; unchecked: boolean; why: string[] };
 export type Rules = { open: boolean; max_groups: number; max_members: number; max_subadmins: number; max_message: number; per_minute: number; photos: boolean; always_approve: boolean; reasons: string[];
   fee_pct: number; processing_paid_by: string; ad_share_pct: number | null; ai_mod?: boolean; ai_mod_plus?: boolean };
@@ -36,4 +39,22 @@ export function rulesFromForm(f: FormData): Record<string, unknown> {
   return { open: on("open"), photos: on("photos"), max_groups: n("max_groups"), max_members: n("max_members"), max_subadmins: n("max_subadmins"),
     max_message: n("max_message"), per_minute: n("per_minute"), fee_pct: n("fee_pct"), ad_share_pct: n("ad_share_pct"), processing_paid_by: String(f.get("processing_paid_by") ?? "creator"),
     reasons: String(f.get("reasons") ?? "").split("\n").map((x) => x.trim()).filter(Boolean), ...ai };
+}
+
+// Same lists as the checks on msg_group_reactions.emoji and msg_groups.backdrop.
+export const EMOJI = ["\u{1F44D}", "\u2764\uFE0F", "\u{1F602}", "\u{1F389}", "\u{1F62E}", "\u{1F64F}"];
+export const BACKDROPS: [string, string][] = [["plain", "Plain"], ["group", "Group color"], ["sky", "Sky"], ["mint", "Mint"], ["sand", "Sand"], ["rose", "Rose"], ["night", "Night"]];
+
+// Your own messages; any message for the creator; any but the creator's for a sub admin. The database checks again.
+export const canDelete = (g: Group, m: Msg, creator?: string) => m.mine || g.role === "creator" || (g.role === "admin" && m.author !== creator);
+
+const ET = { timeZone: "America/New_York" } as const;
+export function chatRows(list: Msg[], urls: Map<string, string>, now = new Date()): ChatMsg[] {
+  const day = (d: Date) => d.toLocaleDateString("en-US", { ...ET, year: "numeric", month: "long", day: "numeric" });
+  const today = day(now); const yesterday = day(new Date(now.getTime() - 86400000));
+  return list.map((m, i) => {
+    const at = new Date(m.at); const p = list[i - 1]; const d = day(at); const newDay = !p || day(new Date(p.at)) !== d;
+    return { ...m, url: m.photo ? urls.get(m.photo) : undefined, time: at.toLocaleTimeString("en-US", { ...ET, hour: "numeric", minute: "2-digit" }), day: newDay ? (d === today ? "Today" : d === yesterday ? "Yesterday" : d) : undefined,
+      first: newDay || p.author !== m.author || at.getTime() - new Date(p.at).getTime() > 300000 };
+  });
 }
