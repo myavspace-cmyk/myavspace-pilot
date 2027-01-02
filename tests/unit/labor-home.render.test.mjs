@@ -117,7 +117,7 @@ test("Crew desk: exact counts when lists are cut; Gigs hidden when the feature i
   const h = await desk({ tables: { worked_hours: { ...fixture().tables.worked_hours, count: 23 }, crew_invoices: { ...fixture().tables.crew_invoices, count: 9 },
     staffing_requests: { ...fixture().tables.staffing_requests, count: 140 } } });
   assert.match(h, /data-testid="tile-hours"[^>]*>.*?<b>23<\/b>/s, "tile uses the database count, not the 8 listed");
-  assert.match(h, /data-testid="tile-invoices"[^>]*>.*?<b>9<\/b>/s); assert.match(text(h), /And 8 more in Billing/);
+  assert.match(h, /data-testid="tile-invoices"[^>]*>.*?<b>9<\/b>/s); assert.match(text(h), /And 8 more in Invoices/);
   assert.match(text(h), /Seats to fill \(next 100 requests\)/); assert.match(h, /data-testid="desk-more"/);
   const off = await desk({ rpc: { my_features_off: ok(["gigs"]) } });
   assert.doesNotMatch(off, /data-testid="(desk-gigs|tile-gigs)"/); assert.doesNotMatch(off, /href="\/gigs"/);

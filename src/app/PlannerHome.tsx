@@ -108,11 +108,11 @@ export default async function PlannerHome({ notices, sb, orgId, orgName, todo, t
             <nav className="ph-tools" aria-label="Planner tools"><Link href="/find-av">Find AV services</Link><Link href="/requests">Quote requests</Link><Link href="/tasks">Checklists</Link><Link href="/history">History</Link></nav>
           </section>
           <section className="box sec" id="pl-invoices" data-testid="pl-invoices" aria-labelledby="pl-i-h">
-            <div className="bh"><h2 id="pl-i-h">Invoices to pay</h2><Link className="ph-more" href="/billing">Billing</Link></div>
+            <div className="bh"><h2 id="pl-i-h">Invoices to pay</h2><Link className="ph-more" href="/billing">Invoices</Link></div>
             {invErr ? <LoadError what={evErr ? "your shows, so invoices can't be listed" : "invoices"} /> : invs.length === 0 ? <div className="empty">No invoices waiting.</div> : (
               <div className="list">{invs.map((i) => <Link key={i.id} href={`/events/${i.event_id}/money`} className="hrow" data-testid="pl-invoice"><span><b>{i.number}</b><div className="small mut">{name.get(i.event_id)}{i.due_date ? ` · due ${fmtDate(i.due_date)}` : ""}</div></span>
                 <span className="ph-acts"><b>{money(i.total)}</b>{i.due_date && i.due_date < today && <span className="chip red">Overdue</span>}</span></Link>)}
-                <div className="small mut" data-testid="pl-owed">{partial ? `Total of the ${invs.length} shown (of ${invTotal}): ${money(owed)}. See Billing for all.` : `Open total ${money(owed)}.`} Billing is off in the pilot: pay outside MyAVSpace.</div></div>)}
+                <div className="small mut" data-testid="pl-owed">{partial ? `Total of the ${invs.length} shown (of ${invTotal}): ${money(owed)}. See Invoices for all.` : `Open total ${money(owed)}.`} Billing is off in the pilot: pay outside MyAVSpace.</div></div>)}
           </section>
           <section className="box sec" data-testid="pl-past" aria-labelledby="pl-p-h">
             <div className="bh"><h2 id="pl-p-h">Recent shows</h2><Link className="ph-more" href="/history">History</Link></div>

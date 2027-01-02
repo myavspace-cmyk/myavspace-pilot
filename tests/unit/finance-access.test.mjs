@@ -46,8 +46,8 @@ test("wiring: show page, billing and quote requests", () => {
   assert.match(pg, /\{fin\.read && <Changes /); assert.match(pg, /const totals = fin\.read \?/);
   const ch = readFileSync("src/app/events/[id]/Changes.tsx", "utf8");
   assert.match(ch, /if \(role === "production-readonly"\) role = "viewer";/);
-  const bill = readFileSync("src/app/billing/page.tsx", "utf8");
-  assert.match(bill, /!techAt\.has\(r\.events\.production_org\)/, "dual-role people keep their other invoices");
+  const bill = readFileSync("src/lib/invoice-hub-data.ts", "utf8");
+  assert.match(bill, /!r\.events\?\.production_org \|\| !hidden\.has\(r\.events\.production_org\)/, "dual-role people keep their other invoices");
   const rq = readFileSync("src/app/requests/page.tsx", "utf8"), ra = readFileSync("src/app/requests/actions.ts", "utf8");
   assert.match(rq, /data-testid="requests-restricted"/); assert.match(ra, /orgFinanceAccess\(sb, \(qr as/);
 });

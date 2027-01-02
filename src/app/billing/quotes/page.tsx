@@ -42,7 +42,7 @@ export default async function ClientDocs({ searchParams }: { searchParams: Promi
   };
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/billing" title="Client quotes & invoices">
-      <div className="head"><div><Link href="/billing" className="small mut">← Billing</Link><h1 style={{ marginTop: 6 }}>Client quotes &amp; invoices</h1>
+      <div className="head"><div><Link href="/billing" className="small mut">← Invoices</Link><h1 style={{ marginTop: 6 }}>Client quotes &amp; invoices</h1>
         <p className="sub">Build a quote by day and position, turn it into an invoice, and download either as a PDF.</p></div>
         {org && <Link className="btn" href={`/billing/quotes/settings?org=${org.org_id}`} data-testid="doc-settings">PDF settings</Link>}</div>
       <Flash msg={sp.msg} err={sp.err} />

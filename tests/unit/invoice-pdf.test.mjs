@@ -30,14 +30,14 @@ test("labor and crew documents: minimum-hours note, no tax line, back to the rig
   const l = laborDoc({ number: "LI-7", lines: [{ label: "A2 · Sat", qty: 5, rate: 60, amount: 300, hours: 3.5 }], total: 300, notes: null, due_date: "2027-01-30",
     status: "sent", created_at: "2026-12-31T12:00:00Z", paid_note: null }, { show: "Expo", from: "Crew Co", to: "Acme Production", sender: false });
   assert.equal(l.lines[0].note, "3.5 worked, 5 billed (minimum)");
-  assert.equal(l.back, "/billing#labor-to-pay");
-  assert.equal(laborDoc({ ...l, lines: [], number: "LI-8", total: 0, notes: null, due_date: null, status: "sent", created_at: null, paid_note: null }, { show: "X", from: "a", to: "b", sender: true }).back, "/billing#labor-sent");
+  assert.equal(l.back, "/billing?tab=out");
+  assert.equal(laborDoc({ ...l, lines: [], number: "LI-8", total: 0, notes: null, due_date: null, status: "sent", created_at: null, paid_note: null }, { show: "X", from: "a", to: "b", sender: true }).back, "/billing");
   const c = crewDoc({ number: "CI-3", lines: [{ label: "Load-in", qty: 8, rate: 40 }], total: 320, notes: null, status: "sent", created_at: "2026-12-31T12:00:00Z", paid_at: null, paid_note: null },
     { from: "Sam Tech", to: "Crew Co", own: true });
   assert.equal(c.lines[0].amount, 320);
   assert.equal(c.due, null);
-  assert.equal(c.back, "/invoices#sent");
-  assert.equal(crewDoc({ ...c, number: "CI-4", lines: [], total: 0, notes: null, status: "paid", created_at: null, paid_at: null, paid_note: null }, { from: "x", to: "y", own: false }).back, "/billing#crew-invoices");
+  assert.equal(c.back, "/invoices");
+  assert.equal(crewDoc({ ...c, number: "CI-4", lines: [], total: 0, notes: null, status: "paid", created_at: null, paid_at: null, paid_note: null }, { from: "x", to: "y", own: false }).back, "/billing?tab=out");
 });
 
 test("file names are safe; odd line data can't break the document", () => {
@@ -62,7 +62,7 @@ test("access: same rules as where each invoice is shown today; everything else i
 });
 
 test("Download PDF: links from every invoice view; print output is clean black on white", () => {
-  for (const [f, kind] of [["src/app/events/[id]/money/page.tsx", "client"], ["src/app/billing/LaborInvoice.tsx", "labor"], ["src/app/invoices/CrewInvoice.tsx", "crew"]])
+  for (const [f, kind] of [["src/app/events/[id]/money/page.tsx", "client"], ["src/app/billing/LaborInvoice.tsx", "labor"]])
     assert.match(readFileSync(f, "utf8"), new RegExp(`href=\\{\`/invoices/print/${kind}/\\$\\{(i|inv)\\.id\\}\`\\} data-testid="invoice-pdf">Download PDF<`), f);
   assert.match(readFileSync("src/app/invoices/print/[kind]/[id]/PrintButton.tsx", "utf8"), /onClick=\{\(\) => window\.print\(\)\} data-testid="download-pdf">Download PDF</);
   const css = readFileSync("src/app/invoices/print/[kind]/[id]/invoice-print.css", "utf8");

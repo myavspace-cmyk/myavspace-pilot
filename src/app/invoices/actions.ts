@@ -6,8 +6,8 @@ import { errMsg } from "@/lib/session";
 
 const v = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 function done(r: { error: unknown }, msg: string, path: string): never {
-  revalidatePath(path);
-  redirect(`${path}?${r.error ? `err=${encodeURIComponent(errMsg(r.error))}` : `msg=${encodeURIComponent(msg)}`}`);
+  revalidatePath(path.split("?")[0]);
+  redirect(`${path}${path.includes("?") ? "&" : "?"}${r.error ? `err=${encodeURIComponent(errMsg(r.error))}` : `msg=${encodeURIComponent(msg)}`}`);
 }
 export async function sendInvoice(f: FormData) {
   const sb = await createClient();
@@ -20,5 +20,5 @@ export async function voidInvoice(f: FormData) {
 }
 export async function markCrewPaid(f: FormData) {
   const sb = await createClient();
-  done(await sb.rpc("set_crew_invoice", { p_invoice: v(f, "invoice"), p_status: "paid", p_note: v(f, "note") }), "Recorded as paid.", "/billing");
+  done(await sb.rpc("set_crew_invoice", { p_invoice: v(f, "invoice"), p_status: "paid", p_note: v(f, "note") }), "Recorded as paid.", "/billing?tab=out");
 }

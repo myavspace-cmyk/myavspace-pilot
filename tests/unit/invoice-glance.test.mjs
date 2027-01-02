@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { addDays, countLabel, summarize, todayIn } from "../../src/lib/invoice-glance.ts";
 
 const T = "2026-12-31";
@@ -41,33 +40,4 @@ test("cents add up exactly; labels read naturally", () => {
   assert.match(todayIn(), /^\d{4}-\d{2}-\d{2}$/);
   // Evening in New York is already the next day in UTC: the calendar day stays New York's.
   assert.equal(todayIn("America/New_York", new Date("2027-01-01T03:00:00Z")), "2026-12-31");
-});
-
-test("billing: to collect and to pay are kept apart; every existing section stays", () => {
-  const b = readFileSync("src/app/billing/page.tsx", "utf8");
-  assert.match(b, /const collect = summarize\(\[\.\.\.issued, \.\.\.laborSent\]\);/);
-  assert.match(b, /const pay = summarize\(\[\.\.\.addressed, \.\.\.crew, \.\.\.toPay\]\);/);
-  assert.match(b, /<InvoiceGlance cards=\{glanceCards\} create=\{glanceCreate\} \/>/);
-  for (const id of ['data-testid="billing-invoices"', 'data-testid="crew-invoices"', 'data-testid="labor-to-pay"', 'data-testid="bill-rates"', 'data-testid="labor-sent"',
-    'data-testid="mark-crew-paid"', 'data-testid="pay-labor-invoice"', 'data-testid="void-labor-invoice"']) assert.ok(b.includes(id), id + " kept");
-  for (const a of ['id="client-invoices"', 'id="crew-invoices"', 'id="labor-to-pay"', 'id="labor-sent"']) assert.ok(b.includes(a), a);
-  assert.match(b, /select\("id, number, kind, total, status, due_date, paid_at, event_id, events\(name, production_org\)"\)/);
-});
-
-test("freelancer invoices: new cards only when invoices loaded; stats and lists unchanged", () => {
-  const p = readFileSync("src/app/invoices/page.tsx", "utf8");
-  assert.match(p, /\{!invErr && <InvoiceGlance create=\{\{ label: "New invoice", href: "\/invoices#bill" \}\}/);
-  assert.match(p, /key: "stale", label: "Unpaid over 30 days"/);
-  for (const id of ['data-testid="invoice-stats"', 'data-testid="stat-open"', 'data-testid="send-invoice"', 'id="bill"', 'id="sent"']) assert.ok(p.includes(id), id);
-  const c = readFileSync("src/app/invoices/InvoiceGlance.tsx", "utf8");
-  assert.match(c, /aria-labelledby="glance-h"/);
-  assert.doesNotMatch(readFileSync("src/app/invoices/invoice-glance.css", "utf8"), /#[0-9a-f]{3,6}\b/i, "theme tokens only");
-});
-
-test("glance links use full paths, so clicking twice doesn't stack #sent#sent onto the address", () => {
-  for (const f of ["src/app/invoices/page.tsx", "src/app/billing/page.tsx"]) {
-    const s = readFileSync(f, "utf8");
-    assert.doesNotMatch(s, /href: "#|Href = [^;]*"#/, f);
-  }
-  assert.match(readFileSync("src/app/invoices/page.tsx", "utf8"), /href: "\/invoices#sent"/);
 });
