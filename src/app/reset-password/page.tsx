@@ -17,8 +17,9 @@ export default async function ResetPassword({ searchParams }: { searchParams: Pr
     <AuthShell look={look} heading={sp.verify ? "Choose your password" : "Choose a new password"}
       subtitle={sp.verify ? `To finish verifying ${user.email}` : `For ${user.email}`}>
       {sp.err && <p className="lg-msg lg-err" role="alert">{sp.err}</p>}
+      {sp.verify && <p className="lg-msg">Use the password you signed up with, or choose a new one.</p>}
       <form action={setNewPassword} className="lg-form">
-        <label className="lg-label" htmlFor="np1">New password</label>
+        <label className="lg-label" htmlFor="np1">{sp.verify ? "Password" : "New password"}</label>
         <input id="np1" className="lg-input" name="password" type="password" required minLength={8} autoComplete="new-password" />
         <label className="lg-label" htmlFor="np2">Type it again</label>
         <input id="np2" className="lg-input" name="password2" type="password" required minLength={8} autoComplete="new-password" />

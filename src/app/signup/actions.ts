@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { emailLinkClient } from "@/lib/supabase/email-link";
 import { claimShareVisit } from "@/lib/share-claim";
 import { errMsg } from "@/lib/session";
 
@@ -26,7 +27,7 @@ export async function submitSignup(f: FormData) {
   if (error) { keep.set("err", errMsg(error)); redirect(`/signup?${keep}`); }
   const h = await headers();
   const origin = h.get("origin") ?? `https://${h.get("host")}`;
-  const { data, error: signupError } = await sb.auth.signUp({
+  const { data, error: signupError } = await emailLinkClient().auth.signUp({
     email: v(f, "email").toLowerCase(),
     password,
     options: { emailRedirectTo: `${origin}/auth/callback` },
@@ -36,11 +37,12 @@ export async function submitSignup(f: FormData) {
     redirect(`/signup?${keep}`);
   }
   if (data.session) {
+    await sb.auth.setSession(data.session);
     await claimShareVisit(sb);
     // Freelancers can enter the app immediately. Sensitive actions still require email verification.
     if (kind === "freelancer") redirect("/");
-    // Signed in for basic use straight away; the emailed code unlocks the rest (/verify-email).
-    await sb.auth.signInWithOtp({ email: v(f, "email").toLowerCase(), options: { shouldCreateUser: false, emailRedirectTo: `${origin}/auth/callback` } });
+    // Signed in for basic use straight away; the emailed link unlocks the rest (/verify-email).
+    await emailLinkClient().auth.signInWithOtp({ email: v(f, "email").toLowerCase(), options: { shouldCreateUser: false, emailRedirectTo: `${origin}/auth/callback` } });
     redirect("/verify-email?sent=1");
   }
   // Confirmation may still be enabled or this email may already have an account.

@@ -21,7 +21,7 @@ export default async function Signup({ searchParams }: { searchParams: Promise<R
         <h2 style={{ marginTop: 8 }}>Check your email</h2>
         <p className="small" data-testid="signup-sent">{sp.mail === "0"
           ? "You're all set, but we couldn't send your sign-in link just now. Use \"Email me a sign-in link\" on the sign-in page in a few minutes."
-          : "We sent you a sign-in link. Open it on this device to get started."}
+          : "We sent you a link to confirm your email. Open it on any device, then enter your password to finish."}
           {sp.kind === "join" ? " You'll see your company's shows once one of its admins confirms you." : ""}</p>
         <p><Link href="/login" className="btn">Go to sign in</Link></p>
       </div></div>);

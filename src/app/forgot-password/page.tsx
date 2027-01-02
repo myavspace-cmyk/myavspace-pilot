@@ -11,7 +11,7 @@ export default async function ForgotPassword({ searchParams }: { searchParams: P
   return (
     <AuthShell look={look} heading="Reset your password" subtitle="We'll email you a link to choose a new one.">
       {sp.err && <p className="lg-msg lg-err" role="alert">{sp.err}</p>}
-      {sp.sent ? <p className="lg-msg lg-ok" role="status" data-testid="reset-sent">If {sp.email} has a MyAVSpace account, a reset link is on its way. Open it in this same browser. It can take a few minutes.</p>
+      {sp.sent ? <p className="lg-msg lg-ok" role="status" data-testid="reset-sent">If {sp.email} has a MyAVSpace account, a reset link is on its way. It can take a few minutes.</p>
         : <form action={requestPasswordReset} className="lg-form">
           <label className="lg-label" htmlFor="fp-email">Email</label>
           <input id="fp-email" className="lg-input" name="email" type="email" required autoComplete="username" defaultValue={sp.email ?? ""} />

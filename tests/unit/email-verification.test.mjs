@@ -237,3 +237,24 @@ test("before the migration is applied nothing changes: an unknown function count
   assert.equal(await isEmailVerified(fake({ verified: { data: false } })), false);
   assert.equal(await isEmailVerified(fake({ verified: { data: true } })), true);
 });
+
+test("emailed links work in any browser, and only sign in after the person presses Continue", () => {
+  const c = read("src/lib/supabase/email-link.ts"), fin = read("src/app/auth/finish/FinishLink.tsx"), act = read("src/app/auth/finish/actions.ts");
+  assert.match(c, /flowType: "implicit", persistSession: false/);
+  for (const [f, call] of [["signup", "signUp"], ["verify-email", "signInWithOtp"], ["login", "resetPasswordForEmail"], ["admin/signups", "resetPasswordForEmail"]])
+    assert.match(read(`src/app/${f}/actions.ts`), new RegExp(`emailLinkClient\\(\\)\\.auth\\.${call}\\(`), f);
+  assert.match(read("src/app/auth/callback/route.ts"), /if \(!code\) return NextResponse\.redirect\(`\$\{origin\}\/auth\/finish`\);/);
+  assert.match(fin, /history\.replaceState\(null, "", window\.location\.pathname\)/);
+  const check = act.slice(act.indexOf("async function checkEmailLink"), act.indexOf("async function continueFromLink"));
+  assert.doesNotMatch(check, /setSession/);
+  assert.match(act, /completeEmailVerification\(sb, email\)/);          // the password is still the second proof
+});
+
+test("admin: marking verified is Super Admin only, fresh, with a reason, and audited; resets never expose a password", () => {
+  const m = read("supabase/migrations/20270102123000_admin_mark_email_verified.sql"), p = read("src/app/admin/signups/page.tsx");
+  const fn = m.slice(m.indexOf("create function public.admin_mark_email_verified"), m.indexOf("create function public.admin_password_reset_target"));
+  for (const need of ["admin_require_super(true)", "admin_account_guard_fresh(p_user)", "Say how you know", "admin_audit_write("]) assert.ok(fn.includes(need), need);
+  assert.match(m, /revoke all on function [^;]+ from public, anon, authenticated;/);
+  assert.doesNotMatch(m, /encrypted_password/);
+  assert.match(p, /\{isSuper && !self && <form action=\{markEmailVerified\}/);
+});
