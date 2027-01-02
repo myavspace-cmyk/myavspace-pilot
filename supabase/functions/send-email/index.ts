@@ -25,16 +25,16 @@ function sameSecret(a: string, b: string) {
   return x === 0;
 }
 
-function render(j: Job, designs: Record<string, unknown>) {
+function render(j: Job, designs: Record<string, unknown>, override?: unknown) {
   // Designed marketing emails (shared with the admin preview, so both render the same way).
-  const designed = renderDesignedJob(j, APP_URL, designs.global);
+  const designed = override ? null : renderDesignedJob(j, APP_URL, designs.global);
   if (designed) return designed;
   // Everything else: the branded layout, shared with the admin template preview (_shared/transactional-email.ts).
-  return renderTransactional({ ...j, design: designs[j.type] ?? designs.global }, APP_URL);
+  return renderTransactional({ ...j, design: override ?? designs[j.type] ?? designs.global }, APP_URL);
 }
 
-async function send(j: Job, designs: Record<string, unknown>): Promise<{ ok: boolean; id?: string; error?: string; permanent?: boolean }> {
-  const { html, text, unsub } = render(j, designs);
+async function send(j: Job, designs: Record<string, unknown>, override?: unknown): Promise<{ ok: boolean; id?: string; error?: string; permanent?: boolean }> {
+  const { html, text, unsub } = render(j, designs, override);
   const headers: Record<string, string> = {};
   if (unsub) {
     headers["List-Unsubscribe"] = `<${APP_URL}/api/unsubscribe?t=${j.unsub_token}&c=${j.unsub_cat}>`;
@@ -83,7 +83,15 @@ Deno.serve(async (req) => {
     if (!jobs.length) break;
     for (const j of jobs) {
       let res: Awaited<ReturnType<typeof send>>;
-      try { res = await send(j, designs); }
+      try {
+        let override: unknown;
+        if (j.key.startsWith("studio-test:")) {
+          const { data: design, error: testError } = await db.rpc("email_studio_test_design", { p_key: j.key });
+          if (testError || !design) throw new Error("Studio test design unavailable");
+          override = design;
+        }
+        res = await send(j, designs, override);
+      }
       catch (e) { res = { ok: false, error: e instanceof Error ? e.message : "Email rendering failed", permanent: true }; }
       await db.rpc("email_mark", { p_id: j.id, p_ok: res.ok, p_provider_id: res.id ?? null, p_error: res.error ?? null, p_permanent: !!res.permanent });
       res.ok ? sent++ : failed++;
@@ -93,4 +101,5 @@ Deno.serve(async (req) => {
   // Anything claimed but not finished (budget hit mid-batch can't happen: we only stop between batches) is reclaimed after 10 minutes.
   return Response.json({ sent, failed });
 });
+
 
