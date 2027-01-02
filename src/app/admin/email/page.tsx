@@ -18,12 +18,15 @@ export default async function EmailAdmin({ searchParams }: { searchParams: Promi
   const s = await requireUser();
   const { data, error } = await s.supabase.rpc("admin_email_overview");
   const d = data as O | null;
+  const designResult = await s.supabase.rpc("admin_email_design_get");
+  const designs = ((designResult.data ?? {}) as { designs?: Record<string, unknown> }).designs ?? {};
   const on = d?.provider && d.provider !== "none";
   const app = (d?.types ?? []).filter((t) => t.managed_by === "app");
   const auth = (d?.types ?? []).filter((t) => t.managed_by !== "app");
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/admin/email" title="Email">
       <div className="head"><div><h1>Email</h1><p className="sub">Emails members get about their work, reminders and announcements. Each one goes only to people who can already see that show or request in the app, and links back to it.</p></div>
+        <Link className="btn sm pri" href="/admin/email/design">Email design</Link>
         <Link className="btn sm" href="/admin/email/log" data-testid="email-log-link">Delivery log</Link></div>
       <Flash msg={sp.msg} err={sp.err} />
       {error || !d ? <div className="empty">Your admin role doesn&apos;t include communications.</div> : <>
@@ -80,7 +83,7 @@ export default async function EmailAdmin({ searchParams }: { searchParams: Promi
                     {fromMessage ? <>
                       <input type="hidden" name="subject" value={t.subject} /><input type="hidden" name="body" value={t.body} /><input type="hidden" name="button_label" value={t.button_label} />
                     </> : <TemplateFields typeKey={t.key} category={t.category} subject={t.subject} body={t.body} button={t.button_label}
-                      settings={d.settings ?? {}} firstName={(s.profile?.full_name ?? "").split(" ")[0] || "Alex"} appUrl={SITE_URL} />}
+                      design={designs[t.key] ?? designs.global} settings={d.settings ?? {}} firstName={(s.profile?.full_name ?? "").split(" ")[0] || "Alex"} appUrl={SITE_URL} />}
                     {!essential && <label className="f row small" style={{ gap: 6 }}><input type="checkbox" name="enabled" value="1" defaultChecked={t.enabled} style={{ width: "auto" }} /> Send this email</label>}
                     <div className="row full" style={{ gap: 8 }}><button className="btn sm pri">Save</button>
                       {!fromMessage && <button className="btn sm" formAction={testEmailType}>Send me a sample</button>}
@@ -100,3 +103,4 @@ export default async function EmailAdmin({ searchParams }: { searchParams: Promi
     </Shell>
   );
 }
+
