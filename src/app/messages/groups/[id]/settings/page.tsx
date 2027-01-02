@@ -8,10 +8,11 @@ import { companyStaff } from "@/lib/company-scope";
 import { showFreelancerHome } from "@/lib/freelancer-home";
 import { featureOn } from "@/lib/flags";
 import { requireUser } from "@/lib/session";
-import { COLORS, GROUPS_FLAG, ROLE, WHO, isId, type Group, type Person } from "@/lib/groups";
+import { BACKDROPS, COLORS, GROUPS_FLAG, ROLE, WHO, isId, type Group, type Person } from "@/lib/groups";
 import { memberAction, myAction, saveGroup, setInvite } from "../../actions";
 import { GroupPhoto, ShareLink } from "../../client";
 import "../../groups.css";
+import "../../chat.css";
 
 export default async function GroupSettings({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   if (!featureOn(GROUPS_FLAG)) redirect("/messages");
@@ -40,11 +41,12 @@ export default async function GroupSettings({ params, searchParams }: { params: 
       {g.invite.on && <ShareLink url={`${site}/g/${g.invite.token}`} title={g.title} />}
       {creator && <form action={setInvite} className="row" style={{ marginTop: 10 }}><input type="hidden" name="group" value={id} /><button className="btn sm" name="action" value={g.invite.on ? "off" : "on"}>{g.invite.on ? "Turn link off" : "Turn link on"}</button><button className="btn sm" name="action" value="new">Replace link</button></form>}</section>}
     {creator && live && <section className="box sec"><h2 style={{ marginTop: 0 }}>Group settings</h2><p className="small mut">Only you can change these.</p>
-      <GroupPhoto group={id} has={!!g.photo} />
+      <GroupPhoto group={id} has={!!g.photo} />{g.backdrop && <div style={{ marginTop: 8 }}><GroupPhoto group={id} has={!!g.backdrop_photo} backdrop /></div>}
       <form action={saveGroup} className="form" data-testid="group-save" style={{ marginTop: 12 }}><input type="hidden" name="group" value={id} />
         <label className="f full">Group title<input name="title" required minLength={2} maxLength={60} defaultValue={g.title} /></label>
         <label className="f full">Group details<textarea name="details" rows={3} maxLength={1000} defaultValue={g.details} /></label>
         <fieldset className="grp-colors full"><legend className="small">Group color</legend>{COLORS.map(([c, l]) => <label key={c} className="small"><input type="radio" name="color" value={c} defaultChecked={c === g.color} /><i style={{ background: c }} />{l}</label>)}</fieldset>
+        {g.backdrop && <fieldset className="bd-pick full"><legend className="small">Chat background</legend>{[...BACKDROPS, ...(g.backdrop_photo ? [["photo", "Your picture"]] : [])].map(([k, l]) => <label key={k}><span className="chat" data-backdrop={k} style={{ "--gc": g.color } as React.CSSProperties} aria-hidden="true" /><span><input type="radio" name="backdrop" value={k} defaultChecked={g.backdrop === k} /> {l}</span></label>)}</fieldset>}
         {g.always_approve ? <p className="small mut full">MyAVSpace requires approval for everyone who joins a group.</p> : <label className="f">Who can join<select name="join_mode" defaultValue={g.join_mode}><option value="link">Anyone with the link</option><option value="approve">People I approve</option></select></label>}
         <label className="f">Who can text<select name="post_mode" defaultValue={g.post_mode}>{WHO.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         {g.photos_allowed && <label className="f">Who can add photos<select name="photo_mode" defaultValue={g.photo_mode}>{WHO.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}

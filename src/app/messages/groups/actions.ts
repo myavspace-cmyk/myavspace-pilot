@@ -19,7 +19,7 @@ export async function createGroup(f: FormData) {
 }
 export async function saveGroup(f: FormData) {
   const id = gid(f); const p: Record<string, string> = {};
-  for (const k of ["title", "details", "color", "join_mode", "post_mode", "photo_mode", "ai_mod"]) if (f.has(k)) p[k] = v(f, k);
+  for (const k of ["title", "details", "color", "join_mode", "post_mode", "photo_mode", "ai_mod", "backdrop"]) if (f.has(k)) p[k] = v(f, k);
   const { error } = await (await db()).rpc("msg_group_save", { p_id: id, p });
   revalidatePath(`/messages/groups/${id}`); to(`/messages/groups/${id}/settings`, error, "Group settings saved.");
 }
@@ -68,27 +68,26 @@ export async function reviewMessage(f: FormData) {
 }
 
 // Called from the browser components; each returns an error message or null.
-export async function postMessage(group: string, body: string, photo: string | null): Promise<string | null> {
+export async function postMessage(group: string, body: string, photo: string | null, reply: number | null = null): Promise<string | null> {
   const sb = await db();
-  let { data, error } = await sb.rpc("msg_group_send", { p_id: group, p_body: body, p_photo: photo });
+  let { data, error } = await sb.rpc("msg_group_send", { p_id: group, p_body: body, p_photo: photo, ...(reply ? { p_reply: reply } : {}) });
   // Before the moderator's database update is applied, the earlier call still works.
-  if (error?.code === "PGRST202") ({ data, error } = await sb.rpc("msg_group_post", { p_id: group, p_body: body, p_photo: photo }));
+  if (error?.code === "PGRST202" && !reply) ({ data, error } = await sb.rpc("msg_group_post", { p_id: group, p_body: body, p_photo: photo }));
   const sent = data as { id?: number; state?: string } | null;
   if (!error && sent?.state === "checking" && sent.id) await checkMessage(sb, sent.id);
   if (!error) revalidatePath(`/messages/groups/${group}`);
   return error ? errMsg(error) : null;
 }
-export async function setGroupPhoto(group: string, photo: string | null): Promise<string | null> {
-  const { error } = await (await db()).rpc("msg_group_save", { p_id: group, p: { photo } });
+export async function setGroupPhoto(group: string, photo: string | null, where: "photo" | "backdrop_photo" = "photo"): Promise<string | null> {
+  const { error } = await (await db()).rpc("msg_group_save", { p_id: group, p: { [where === "backdrop_photo" ? "backdrop_photo" : "photo"]: photo ?? "" } });
   if (!error) revalidatePath(`/messages/groups/${group}`, "layout");
   return error ? errMsg(error) : null;
 }
 export async function markRead(group: string) { await (await db()).rpc("msg_group_me", { p_id: group, p_action: "read" }); }
-export async function deleteMessage(f: FormData) {
-  const id = gid(f); const { error } = await (await db()).rpc("msg_group_unpost", { p_message: Number(v(f, "message")) });
-  revalidatePath(`/messages/groups/${id}`); to(`/messages/groups/${id}`, error, "Message deleted.");
-}
-export async function reportMessage(f: FormData) {
-  const id = gid(f); const { error } = await (await db()).rpc("msg_group_report", { p_message: Number(v(f, "message")), p_why: v(f, "why") });
-  to(`/messages/groups/${id}`, error, "Report sent to MyAVSpace. You can follow it in Support.");
+const say = (group: string, error: unknown): string | null => { revalidatePath(`/messages/groups/${group}`); return error ? errMsg(error) : null; };
+export async function deleteMessage(group: string, message: number): Promise<string | null> { return say(group, (await (await db()).rpc("msg_group_unpost", { p_message: message })).error); }
+export async function reactTo(group: string, message: number, emoji: string): Promise<string | null> { return say(group, (await (await db()).rpc("msg_group_react", { p_message: message, p_emoji: emoji })).error); }
+export async function reportMessage(message: number, why: string): Promise<string | null> {
+  const { error } = await (await db()).rpc("msg_group_report", { p_message: message, p_why: why });
+  return error ? errMsg(error) : null;
 }

@@ -50,12 +50,16 @@ test("Messages: groups with unread counts; a request waits without a link into t
   const closed = await page("closed", P.messages, { my_messages: ok([]), my_groups: { data: null, error: { message: "Groups are turned off right now" } } });
   assert.doesNotMatch(closed.h, /New group/); assert.match(closed.h, /Announcements/);
 });
-test("chat: text is escaped, deleted messages keep their place, and only group admins get Delete on others", { skip }, async () => {
+test("chat: text is escaped, deleted messages keep their place, and the message bar shows only to people who can text", { skip }, async () => {
   const rpc = (g) => ({ my_group: ok(g), my_group_messages: ok(MSGS) });
   const a = (await page("chat", P.chat, rpc(group()))).h;
-  assert.match(a, /7 AM &lt;b&gt;/); assert.match(a, /Message deleted/); assert.equal((a.match(/>Delete</g) ?? []).length, 2); assert.equal((a.match(/Report to MyAVSpace/g) ?? []).length, 1); assert.match(a, /group-composer/);
+  assert.match(a, /7 AM &lt;b&gt;/); assert.match(a, /Message deleted/); assert.equal((a.match(/aria-label="Options for message/g) ?? []).length, 2, "none on the deleted one"); assert.match(a, /group-composer/);
   const m = (await page("chat-member", P.chat, rpc(member({ may_post: false })))).h;
-  assert.equal((m.match(/>Delete</g) ?? []).length, 1, "own message only"); assert.doesNotMatch(m, /group-composer/); assert.match(m, /Only some members can text/);
+  assert.doesNotMatch(m, /group-composer/); assert.match(m, /Only some members can text/);
+});
+test("who sees Delete: your own; anyone's for the creator; anyone's but the creator's for a sub admin", { skip }, () => {
+  const can = (role, author, mine = false) => lib.canDelete({ role }, { author, mine }, "u1");
+  assert.ok(can("member", "u3", true)); assert.ok(!can("member", "u2")); assert.ok(can("creator", "u2")); assert.ok(can("admin", "u3")); assert.ok(!can("admin", "u1"));
 });
 test("settings: creator gets everything, sub admin only members, member neither", { skip }, async () => {
   const c = (await page("settings", P.settings, { my_group: ok(group()) })).h;
