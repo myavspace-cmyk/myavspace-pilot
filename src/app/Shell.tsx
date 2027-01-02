@@ -1,4 +1,6 @@
 import DashboardShare from "./DashboardShare";
+import { isTechnicianMenuItem, TECHNICIAN_MENU, splitTechnicianItems } from "@/lib/technician-menu";
+import "./technician-menu.css";
 import { shareWorkstation } from "@/lib/share-marketing";
 import PushPrompt from "./PushPrompt";
 import VoiceAssistant from "./VoiceAssistant";
@@ -56,7 +58,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
   const { supabase: sb, user } = await sessionUser();
   const prodOrg = memberships.find((m) => m.orgs.kind === "production")?.org_id;
   const userData = user ? userShellData(sb, user.id) : null;
-  const [ud, companyAdmin, seesGearRes, techRes, brandLoaded, uiLoaded, shareDeptRes, basicTechnician] = await Promise.all([
+  const [ud, companyAdmin, seesGearRes, techRes, brandLoaded, uiLoaded, shareDeptRes, technicianPlan] = await Promise.all([
     userData,
     // Company Admin panel (switch company_admin): admins of companies on a paid plan (checked in the database).
     isAdmin && featureOn("company_admin") && user ? sb.rpc("company_admin_orgs").then((r) => Array.isArray(r.data) && r.data.length > 0, () => false) : false,
@@ -71,11 +73,11 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
     user ? loadUiSettings() : null,
     active === "/" && user && !featureOn("workstations") && !isFreelancer && org?.kind === "production"
       ? sb.from("memberships").select("department").eq("user_id", user.id).eq("org_id", memberships[0].org_id).maybeSingle() : null,
-    // Only the personal Basic technician phone bar is hidden. Company and platform menus stay unchanged.
+    // Plan controls personal technician navigation only. Company and platform menus stay unchanged.
     user && isFreelancer && !org
       ? sb.from("sandbox_plans").select("plan, status").eq("payer", user.id).maybeSingle()
-        .then(({ data, error }) => !error && data?.plan === "free_basic" && ["active", "trial"].includes(data.status), () => false)
-      : false,
+        .then(({ data, error }) => !error && data && ["active", "trial"].includes(data.status) ? String(data.plan) : null, () => null)
+      : null,
   ]);
   const { me, pref, adminRows, offData, notices, aeAccess, unverified, testAs } = ud ?? {
     me: null, pref: null, adminRows: null, offData: null, notices: null, aeAccess: false, unverified: false, testAs: null };
@@ -151,7 +153,10 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
   // Unread notifications for the menu badge: this person's own rows only (same query as the header bell).
   const unread = ud?.unreadCount ?? 0;
   const unreadAt = new Date().toISOString();
-  const eligible = tabs.filter((t) => t[3] && !(FEATURE_OF[t[0]] && off.has(FEATURE_OF[t[0]])) && !(tech && OFFICE_ONLY.has(t[0])));
+  const personalTechnician = !inAdmin && !active.startsWith("/account-executive");
+  const basicTechnician = personalTechnician && technicianPlan === "free_basic";
+  const proTechnician = personalTechnician && technicianPlan === "free_pro";
+  const eligible = tabs.filter((t) => t[3] && !(basicTechnician && isTechnicianMenuItem(t[0])) && !(FEATURE_OF[t[0]] && off.has(FEATURE_OF[t[0]])) && !(tech && OFFICE_ONLY.has(t[0])));
   const shown = eligible.filter(t => t[0] !== "/profile");
   const sideItems = applyMenu(shown, ui.side);
   const bottomItems = ui.bottom === null ? shown.filter(t => DEFAULT_BOTTOM.includes(t[0])) : applyMenu(shown, ui.bottom);
@@ -230,6 +235,14 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
   const link = ([href, label, icon]: [string, string, string, boolean]) => (
     <Link key={href} href={href} className={navActive === href || (href.startsWith("/schedule?") && navActive === "/schedule") || (href === "/admin" && navActive.startsWith("/admin") && !bar.some((x) => x.href !== "/admin" && x.href === navActive)) ? "on" : ""} aria-current={navActive === href || (href.startsWith("/schedule?") && navActive === "/schedule") ? "page" : undefined}><Svg k={icon} />{label}{href === "/" && <UnreadBadge initial={unread} at={unreadAt} />}</Link>
   );
+  // Keep the existing sidebar order and group only the seven Pro technician links.
+  const technicianSidebar = proTechnician ? (orgSide ? [...orgSide.top, ...orgSide.box, ...orgSide.after, ...orgSide.std] :
+    layout ? [...layout.top, ...boxItems, ...layout.rest] : companySide) : [];
+  const technicianParts = splitTechnicianItems(technicianSidebar);
+  const originalBottom = wsMenu ? wsMenu.bar.map(toM) : wsBottom ?? bottomItems.map(mi);
+  const proBottom = proTechnician && !wsMenu ? [...originalBottom, ...TECHNICIAN_MENU
+    .filter((href) => !originalBottom.some((i) => i.href === href))
+    .flatMap((href) => { const item = shown.find((t) => t[0] === href); return item ? [mi(item)] : []; })] : originalBottom;
   return (
     <div className="app" style={{
       "--header-height": `${ui.headerHeight}px`, "--bottom-height": `${ui.bottomHeight}px`,
@@ -242,7 +255,9 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
           platformLogoDarkUrl={navLogoUrl("sidebar_dark")} />
         {here && here.key !== "platform" && <div className="ws-head" data-testid="ws-head"><span className="ws-k">{here.label}</span>
           {here.orgName && <span className="ws-o">{here.orgName}</span>}</div>}
-        <nav className="nav" aria-label={here ? `${here.label} menu` : undefined}>{orgSide ? <>{orgSide.top.map(link)}
+        <nav className="nav" aria-label={here ? `${here.label} menu` : undefined}>{proTechnician ? <>{technicianParts.before.map(link)}
+          {technicianParts.group.length > 0 && <div className="nav-grp technician-menu-group" role="group" aria-label="Technician features" data-testid="technician-group">{technicianParts.group.map(link)}</div>}
+          {technicianParts.after.map(link)}</> : orgSide ? <>{orgSide.top.map(link)}
           {orgSide.box.length > 0 && <div className="nav-grp" role="group" aria-label="Your shortcuts" data-testid="ws-box">{orgSide.box.map(link)}</div>}
           {orgSide.after.map(link)}{orgSide.std.map(link)}</> : layout ? <>{layout.top.map(link)}
           {boxItems.length > 0 && <div className="nav-grp" role="group" aria-label="Your shortcuts" data-testid="ws-box">{boxItems.map(link)}</div>}
@@ -263,12 +278,12 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
           <div className="who"><Bell /><Link href="/profile" className="who-link" aria-label={`Open profile for ${name}`}><Avatar name={name} photo={me} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span></Link>
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
           </div>
-          <MobileMenu hideBottom={basicTechnician && !inAdmin && !active.startsWith("/account-executive")} active={navActive} name={name} role={jobTitle} barLabel={wsMenu ? MENU_TITLE[phoneKey!] : wsOn && phoneKey === "freelancer" ? "Freelancer Menu" : free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} photo={me} />}
+          <MobileMenu hideBottom={basicTechnician} groupTechnicians={proTechnician} active={navActive} name={name} role={jobTitle} barLabel={wsMenu ? MENU_TITLE[phoneKey!] : wsOn && phoneKey === "freelancer" ? "Freelancer Menu" : free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} photo={me} />}
             fixedShortcuts={wsOn}
             logo={<BrandLogo brand={brand} where="drawer" showPlatformLogo={showPlatformLogo} platformLogoUrl={navLogoUrl("sidebar")}
               platformLogoDarkUrl={navLogoUrl("sidebar_dark")} />}
             unread={unread} unreadAt={unreadAt}
-            bottom={wsMenu ? wsMenu.bar.map(toM) : wsBottom ?? bottomItems.map(mi)}
+            bottom={proBottom}
             rest={wsMenu ? shown.filter((t) => isStandard(t[0]) && !isPlatformSub(t[0])).map(mi) : sideItems.filter((t) => !isPlatformSub(t[0])).map(mi)}
             sheet={wsMenu ? { title: MENU_TITLE[phoneKey!], ws: phoneKey!, items: wsMenu.visible.map(toM), hidden: wsMenu.hidden.map(toM),
               // Super Admin: the MAVS Admin sections this admin may open, in place of the workstation list (owner, 2027-01-01).
