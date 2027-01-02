@@ -11,6 +11,7 @@ import { payLaborInvoice, saveBillRate, voidLaborInvoice } from "./labor-actions
 import { denyInhouseTech } from "@/lib/office-guard";
 import InvoiceGlance, { type GlanceCard } from "@/app/invoices/InvoiceGlance";
 import { summarize } from "@/lib/invoice-glance";
+import { canUse } from "@/lib/client-doc";
 
 type Row = { id: string; number: string; kind: string; total: number; status: string; due_date: string | null; paid_at?: string | null; event_id: string; events: { name: string } | null };
 
@@ -76,7 +77,8 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
   const glanceCreate = hasCollect ? { label: "New invoice", href: "/events" } : undefined;
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} pd={companyStaff(s)} active="/billing" title="Billing">
-      <div className="head"><div><h1>Billing</h1><p className="sub">Invoices across your shows</p></div></div>
+      <div className="head"><div><h1>Billing</h1><p className="sub">Invoices across your shows</p></div>
+        {s.memberships.some((m) => m.role === "admin" && canUse(m.orgs?.kind)) && <Link className="btn" href="/billing/quotes" data-testid="client-docs-link">Client quotes &amp; invoices</Link>}</div>
       <Flash msg={sp.msg} err={sp.err} />
       <InvoiceGlance cards={glanceCards} create={glanceCreate} />
       <div className="sim-note">Live billing is turned off for the pilot. No cards are charged, no payouts are sent, and no invoices are emailed. &quot;Paid&quot; records a payment made outside the app.</div>
