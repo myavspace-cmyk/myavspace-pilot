@@ -28,7 +28,7 @@ Make one long random value for the worker secret (for example `openssl rand -hex
 - `RESEND_API_KEY` = the Resend key
 - `EMAIL_FROM` = `MyAVSpace <notifications@mail.myavspace.com>`
 - `EMAIL_WORKER_SECRET` = the random value
-- `APP_URL` = `https://myavspace-pilot.vercel.app` (or the real domain later)
+- `APP_URL` = `https://myavspace.app`
 - optional `EMAIL_REPLY_TO` = the support inbox
 
 ## 4. Vault entries for the cron job

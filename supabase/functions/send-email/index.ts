@@ -14,7 +14,7 @@ const SHARED = (j: Job) => isShared(j);
 const EMAIL_RE = /^[^\s@<>",;]{1,64}@[^\s@<>",;]{1,190}\.[a-z]{2,}$/i;
 
 const env = (k: string, d = "") => Deno.env.get(k) ?? d;
-const APP_URL = env("APP_URL", "https://myavspace-pilot.vercel.app").replace(/\/+$/, "");
+const APP_URL = env("APP_URL", "https://myavspace.app").replace(/\/+$/, "");
 const BUDGET_MS = 40_000;
 const GAP_MS = 600; // stay under Resend's default 2 requests/second
 
