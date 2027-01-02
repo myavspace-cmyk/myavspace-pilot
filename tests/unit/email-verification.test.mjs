@@ -183,7 +183,7 @@ test("verify page: code + password, never creates accounts, warns not to share t
 
 test("links and password reset finish verification; the shell shows a banner while unverified", () => {
   const cb = read("src/app/auth/callback/route.ts"), la = read("src/app/login/actions.ts"), sh = read("src/app/Shell.tsx");
-  assert.match(cb, /if \(!r\.ok && r\.needsPassword\) return NextResponse\.redirect\(`\$\{origin\}\/reset-password\?verify=1`\);/);
+  assert.ok(cb.includes('if (!r.ok && r.needsPassword) return go("/reset-password?verify=1");'));
   assert.match(la, /if \(user!\.email && !\(await isEmailVerified\(supabase\)\)\) \{\s*const r = await completeEmailVerification\(supabase, user!\.email, pw\);/);
   assert.match(sh, /data-testid="verify-email-banner"/);
   const sd = readFileSync("src/lib/shell-data.ts", "utf8");
@@ -243,7 +243,7 @@ test("emailed links work in any browser, and only sign in after the person press
   assert.match(c, /flowType: "implicit", persistSession: false/);
   for (const [f, call] of [["signup", "signUp"], ["verify-email", "signInWithOtp"], ["login", "resetPasswordForEmail"], ["admin/signups", "resetPasswordForEmail"]])
     assert.match(read(`src/app/${f}/actions.ts`), new RegExp(`emailLinkClient\\(\\)\\.auth\\.${call}\\(`), f);
-  assert.match(read("src/app/auth/callback/route.ts"), /if \(!code\) return NextResponse\.redirect\(`\$\{origin\}\/auth\/finish`\);/);
+  assert.ok(read("src/app/auth/callback/route.ts").includes('if (!code) return go("/auth/finish");'));
   assert.match(fin, /history\.replaceState\(null, "", window\.location\.pathname\)/);
   const check = act.slice(act.indexOf("async function checkEmailLink"), act.indexOf("async function continueFromLink"));
   assert.doesNotMatch(check, /setSession/);
