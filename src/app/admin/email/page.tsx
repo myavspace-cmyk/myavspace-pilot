@@ -26,7 +26,7 @@ export default async function EmailAdmin({ searchParams }: { searchParams: Promi
   return (
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} active="/admin/email" title="Email">
       <div className="head"><div><h1>Email</h1><p className="sub">Emails members get about their work, reminders and announcements. Each one goes only to people who can already see that show or request in the app, and links back to it.</p></div>
-        <Link className="btn sm pri" href="/admin/email/design">Email design</Link>
+        <Link className="btn sm pri" href="/admin/email/studio">Email Studio</Link>
         <Link className="btn sm" href="/admin/email/log" data-testid="email-log-link">Delivery log</Link></div>
       <Flash msg={sp.msg} err={sp.err} />
       {error || !d ? <div className="empty">Your admin role doesn&apos;t include communications.</div> : <>
@@ -103,4 +103,5 @@ export default async function EmailAdmin({ searchParams }: { searchParams: Promi
     </Shell>
   );
 }
+
 
