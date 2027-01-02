@@ -19,9 +19,9 @@ if (loadError && process.env.CI) throw loadError;
 const ok = (data) => ({ data, error: null });
 const T = "2026-12-12";
 const org = (kind, id) => ({ org_id: id, role: "member", orgs: { id, name: kind === "labor" ? "Lakeside Labor" : "Northwind Productions", kind } });
-async function home(who, { rpc = {}, dept = null } = {}) {
+async function home(who, { rpc = {}, dept = null, plan = null } = {}) {
   const sb = fakeSupabase({ tables: { events: ok([]), notifications: { data: null, count: 0, error: null }, staffing_requests: ok([]), offers: ok([]), worked_hours: ok([]), gigs: ok([]),
-    crew_invoices: ok([]), labor_roster: { data: null, count: 3, error: null }, quotes: ok([]), quote_requests: ok([]), memberships: ok({ department: dept }), profiles: ok({ role_title: "Crew coordinator" }), user_positions: ok(null) },
+    sandbox_plans: ok(plan), crew_invoices: ok([]), labor_roster: { data: null, count: 3, error: null }, quotes: ok([]), quote_requests: ok([]), memberships: ok({ department: dept }), profiles: ok({ role_title: "Crew coordinator" }), user_positions: ok(null) },
     rpc: { action_items: ok([]), content_live: ok([]), pilot_today: ok(T), is_inhouse_tech: ok(false), sees_gear: ok(false), handles_crew: ok(true), my_features_off: ok([]), my_admin: ok([]), ...rpc } });
   globalThis.__TEST_SESSION__ = { supabase: sb, user: { id: "u1", email: "kim@example.com" }, profile: { id: "u1", full_name: "Kim Lee" }, membershipsError: false, freelancerOf: [], isFreelancer: false, ...who };
   const { prelude } = await prerender(await Home({ searchParams: Promise.resolve({}) }));
@@ -108,5 +108,29 @@ test("phones: the month calendar comes before notifications on every dashboard; 
     const cal = h.search(/data-testid="(ph-calendar-phone|mini-calendar-mobile)"/), n = h.indexOf('data-testid="dashboard-notifications"');
     assert.ok(cal > 0 && n > cal); assert.equal(h.match(/href="\/calendar"[^>]*>Calendar</g).length, 2, "both small calendars link to the full one"); assert.equal(h.match(/data-testid="dashboard-notifications"/g).length, 1);
     const ids = [...h.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]); assert.equal(new Set(ids).size, ids.length, "ids are unique");
+  }
+});
+
+test("Basic omits technician links; Pro groups them in the sidebar", { skip }, async () => {
+  const prior = process.env.MAVS_FEATURES;
+  const freelancer = { memberships: [], isFreelancer: true, freelancerOf: roster };
+  try {
+    for (const flags of ["", "workstations", "workstations,menu_organizer"]) {
+      process.env.MAVS_FEATURES = flags;
+      const basic = await home(freelancer, { plan: { plan: "free_basic", status: "active" }, rpc: { quiz_overview: ok([]), pro_my_slug: ok(null) } });
+      assert.doesNotMatch(basic, /data-testid="tmenu"/, "Basic has no bottom menu");
+      const basicNav = /<nav class="nav"[^>]*>(.*?)<\/nav>/s.exec(basic)?.[1] ?? "";
+      for (const href of ["/bulletin", "/tasks", "/classes", "/gigs", "/jobs", "/invoices", "/quiz"]) {
+        assert.ok(!basicNav.includes(`href="${href}"`), `Basic sidebar omits ${href}`);
+      }
+      const pro = await home(freelancer, { plan: { plan: "free_pro", status: "active" }, rpc: { quiz_overview: ok([]), pro_my_slug: ok(null) } });
+      assert.match(pro, /data-testid="tmenu"/, "Pro keeps its bottom menu");
+      assert.match(pro, /data-testid="technician-group"/, "Pro sidebar groups technician links");
+      const pilot = await home(freelancer, { rpc: { quiz_overview: ok([]), pro_my_slug: ok(null) } });
+      assert.match(pilot, /data-testid="tmenu"/, "unselected pilot accounts keep their menu");
+    }
+  } finally {
+    if (prior === undefined) delete process.env.MAVS_FEATURES;
+    else process.env.MAVS_FEATURES = prior;
   }
 });

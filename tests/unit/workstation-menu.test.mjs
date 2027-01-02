@@ -63,7 +63,7 @@ test("shell wiring: only with the workstations switch; phone bar respects a Supe
   assert.match(shell, /const bar = wsOn \? accountBar\(barKey\(here,/);
   assert.match(shell, /const wsBottom = wsOn \? phoneBar\.map/);
   assert.match(shell, /customizePhoneBar\(accountBar\(phoneKey/);
-  assert.match(shell, /bottom=\{(?:wsMenu \? wsMenu\.bar\.map\(toM\) : )?wsBottom \?\? bottomItems\.map\(mi\)\}/);
+  assert.match(shell, /bottom=\{proBottom\}/);
   assert.match(shell, /<aside className=\{wsOn \? "side ws-side" : "side"\}/);
   assert.match(shell, /[{:] ?layout \? <>\{layout\.top\.map\(link\)\}/);
   assert.match(shell, /<div className="nav-grp" role="group" aria-label="Your shortcuts" data-testid="ws-box">/);
