@@ -21,7 +21,8 @@ test("share response validation rejects malformed codes and counts", () => {
 });
 test("sharing is dashboard-only and public routes do not expose admin controls", () => {
   const shell = readFileSync("src/app/Shell.tsx", "utf8");
-  assert.match(shell, /active === "\/" && user && <DashboardShare/);
+  assert.match(shell, /active === "\/" && user && shareEligibility\.data === true && <DashboardShare workstation="freelancer"/);
+  assert.match(shell, /sb\.rpc\("referral_share_eligible"\)/);
   const proxy = readFileSync("src/proxy.ts", "utf8");
   assert.match(proxy, /const PUBLIC = \["\/r\/", "\/share-preview.png"/);
   assert.match(readFileSync("src/app/page.tsx", "utf8"), /share-preview\.png/);
