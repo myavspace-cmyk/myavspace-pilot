@@ -5,7 +5,7 @@ import { featureOn } from "@/lib/flags";
 import { GROUPS_FLAG, INVITE_COOKIE, INVITE_SEEN, isToken } from "@/lib/groups";
 import { buildCsp, cspHeaderName, cspMode, parseMediaHosts, CSP_REPORT_PATH } from "@/lib/csp";
 
-const PUBLIC = ["/api/email-assets/", "/r/", "/share-preview.png", "/brand-logo/", "/api/company-signin-logo/", "/api/platform-logo", "/.well-known/oauth-", "/api/agent/", "/agent/authorize", "/manifest.webmanifest", "/app-icons/", "/sw.js", "/login", "/auth/", "/signup", "/mavs-admin/login", "/mavs-admin/accept", "/legal", "/p/", "/invoice-link/", "/maintenance", "/unsubscribe", "/api/unsubscribe", "/forgot-password", "/pro/", "/g/", CSP_REPORT_PATH];
+const PUBLIC = ["/r/", "/share-preview.png", "/brand-logo/", "/api/company-signin-logo/", "/api/platform-logo", "/.well-known/oauth-", "/api/agent/", "/agent/authorize", "/manifest.webmanifest", "/app-icons/", "/sw.js", "/login", "/auth/", "/signup", "/mavs-admin/login", "/mavs-admin/accept", "/legal", "/p/", "/invoice-link/", "/maintenance", "/unsubscribe", "/api/unsubscribe", "/forgot-password", "/pro/", "/g/", CSP_REPORT_PATH, "/api/email-assets/"];
 
 export async function proxy(request: NextRequest) {
   // Content security policy (off unless MAVS_CSP is set): a fresh nonce per request, passed to Next.js on the request
