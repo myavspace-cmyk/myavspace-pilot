@@ -10,9 +10,9 @@ const SAMPLE: Record<string, string> = {
   items: "- [Alex Rivera is confirmed for Audio A1 · Fall Client Mixer](/events)\n- [Hours submitted: Sam Cole · Tech Summit](/events)\n- [Taylor applied for Video Engineer](/jobs)",
 };
 
-export default function TemplateFields({ typeKey, category, subject, body, button, settings, firstName, appUrl }: {
+export default function TemplateFields({ typeKey, category, subject, body, button, settings, firstName, appUrl, design }: {
   typeKey: string; category: string; subject: string; body: string; button: string;
-  settings: Record<string, string>; firstName: string; appUrl: string;
+  settings: Record<string, string>; firstName: string; appUrl: string; design?: unknown;
 }) {
   const [s, setS] = useState(subject);
   const [b, setB] = useState(body);
@@ -21,10 +21,10 @@ export default function TemplateFields({ typeKey, category, subject, body, butto
   const platform = settings.platform_name || "MyAVSpace";
   const html = useMemo(() => renderTransactional({
     type: typeKey, category, subject: fillTemplate(s, vars, firstName, platform), body: fillTemplate(b, vars, firstName, platform),
-    button: btn || "Open MyAVSpace", link: "/notifications", settings,
+    button: btn || "Open MyAVSpace", link: "/notifications", settings, design,
     unsub_token: category === "reminder" || category === "announcement" ? "preview" : null,
     unsub_cat: category === "reminder" ? "reminders" : category === "announcement" ? "announcements" : null,
-  }, appUrl).html, [typeKey, category, s, b, btn, vars, firstName, platform, settings, appUrl]);
+  }, appUrl).html, [typeKey, category, s, b, btn, vars, firstName, platform, settings, appUrl, design]);
   return <>
     <label className="f full">Subject<input name="subject" required maxLength={200} value={s} onChange={(e) => setS(e.target.value)} /></label>
     <label className="f full">Text<textarea name="body" rows={6} maxLength={4000} value={b} onChange={(e) => setB(e.target.value)} /></label>
@@ -36,3 +36,4 @@ export default function TemplateFields({ typeKey, category, subject, body, butto
     </div>
   </>;
 }
+
