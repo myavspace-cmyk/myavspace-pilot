@@ -1,9 +1,9 @@
--- New look for group chats (owner direction, 2027-01-01): background, Mic reactions and replies. Needs approval to apply.
+-- New look for group chats (owner direction, 2027-01-01): background, Mic reactions and replies. Applied to production 2027-01-02 (ET).
 -- Adds two columns to groups, one to messages and one table. Existing groups get the plain background; existing messages
 -- are unchanged. Reactions work only on posted messages the person can see, one per person per message.
 -- Reactions are pictures of Mic, the MyAVSpace assistant: public/assistants/mic/<name>.webp.
 -- No direct table access: everything goes through the functions. Every moderator rule stays as it was.
--- Rollback: supabase/rollback/20270102060000_message_group_look_rollback.sql
+-- Rollback: supabase/rollback/20270102052547_message_group_look_rollback.sql
 alter table public.msg_groups add column backdrop text not null default 'plain' check (backdrop in ('plain','group','sky','mint','sand','rose','night','photo')), add column backdrop_path text,
   add constraint msg_groups_backdrop_photo check (backdrop <> 'photo' or backdrop_path is not null);
 alter table public.msg_group_messages add column reply_to bigint references public.msg_group_messages(id) on delete set null;

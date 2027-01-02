@@ -54,13 +54,13 @@ test("before the database update: the chat still works, without reactions or the
 });
 test("settings: only the creator picks the background; lists match the database", { skip }, async () => {
   assert.equal(((await page("settings", group())).match(/name="backdrop"/g) ?? []).length, lib.BACKDROPS.length); assert.doesNotMatch(await page("settings", group({ role: "admin" }), [], "a"), /name="backdrop"/);
-  const sql = readFileSync("supabase/migrations/20270102060000_message_group_look.sql", "utf8"); const list = (re) => sql.match(re)[1].split(",").map((x) => x.trim().slice(1, -1));
+  const sql = readFileSync("supabase/migrations/20270102052547_message_group_look.sql", "utf8"); const list = (re) => sql.match(re)[1].split(",").map((x) => x.trim().slice(1, -1));
   assert.deepEqual(list(/emoji in \(([^)]+)\)/), lib.MIC.map((x) => x[0])); assert.deepEqual(list(/backdrop in \(([^)]+)\)/), [...lib.BACKDROPS.map((b) => b[0]), "photo"]);
 });
 test("every reaction has its picture, and nothing extra ships", { skip }, () => {
   assert.deepEqual(readdirSync("public/assistants/mic").sort(), lib.MIC.map((x) => `${x[0]}.webp`).sort()); assert.equal(lib.MIC.length, 30);
 });
 test("migration: every update and delete has a where clause", () => {
-  const sql = readFileSync("supabase/migrations/20270102060000_message_group_look.sql", "utf8").replace(/--.*$/gm, "");
+  const sql = readFileSync("supabase/migrations/20270102052547_message_group_look.sql", "utf8").replace(/--.*$/gm, "");
   for (const x of sql.matchAll(/(?<!do |for |on )\b(?:update public\.|delete from )[^;]*;/g)) assert.match(x[0], /\bwhere\b/, x[0].slice(0, 80));
 });

@@ -1,4 +1,4 @@
--- Rollback for 20270102060000_message_group_look. Run by hand only, after Geovani approves. Messages stay; reactions, reply links and
+-- Rollback for 20270102052547_message_group_look. Run by hand only, after Geovani approves. Messages stay; reactions, reply links and
 -- background choices are lost.
 begin;
 drop function public.msg_group_send(uuid, text, text, bigint);
