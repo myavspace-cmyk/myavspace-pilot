@@ -129,6 +129,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
     ["/warehouse", "Warehouse", "warehouse", !!seesGear],
     ["/rentals", "Rentals", "rentals", !!seesGear],
     ["/billing", "Billing", "invoices", !free],
+    ["/us-regulatory", "U.S. Regulatory", "bulletin", kind === "production" || kind === "labor"],
     ["/data", "Data", "plans", kind === "production" && featureOn("job_costing")],
     ["/team", "Team & invites", "team", isAdmin],
     ["/company-admin", "Company Admin", "settings", companyAdmin],
