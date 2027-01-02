@@ -251,7 +251,7 @@ test("emailed links work in any browser, and only sign in after the person press
 });
 
 test("admin: marking verified is Super Admin only, fresh, with a reason, and audited; resets never expose a password", () => {
-  const m = read("supabase/migrations/20270102123000_admin_mark_email_verified.sql"), p = read("src/app/admin/signups/page.tsx");
+  const m = read("supabase/migrations/20270102123803_admin_mark_email_verified.sql"), p = read("src/app/admin/signups/page.tsx");
   const fn = m.slice(m.indexOf("create function public.admin_mark_email_verified"), m.indexOf("create function public.admin_password_reset_target"));
   for (const need of ["admin_require_super(true)", "admin_account_guard_fresh(p_user)", "Say how you know", "admin_audit_write("]) assert.ok(fn.includes(need), need);
   assert.match(m, /revoke all on function [^;]+ from public, anon, authenticated;/);

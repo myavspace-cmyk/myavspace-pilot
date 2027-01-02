@@ -4,7 +4,7 @@
 --     finishing verification themselves: company access applied, every open session of that account signed out.
 --   * admin_password_reset_target(): the address a reset link goes to (Accounts permission, fresh sign-in, audited). The app
 --     sends the email; no one sees or sets the password.
--- Rollback: supabase/rollback/20270102123000_admin_mark_email_verified_rollback.sql
+-- Rollback: supabase/rollback/20270102123803_admin_mark_email_verified_rollback.sql
 alter table public.email_verifications drop constraint email_verifications_method_check;
 alter table public.email_verifications add constraint email_verifications_method_check
   check (method in ('confirmed_before_change', 'code_and_password', 'link_no_password', 'reset_and_password', 'admin_confirmed'));
