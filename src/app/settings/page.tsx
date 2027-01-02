@@ -2,6 +2,7 @@ import { companyStaff } from "@/lib/company-scope";
 import { showFreelancerHome } from "@/lib/freelancer-home";
 import { cookies } from "next/headers";
 import Link from "next/link";
+import type { ReferralHistory } from "@/lib/referrals";
 import Shell from "@/app/Shell";
 import Flash from "@/app/Flash";
 import PwaInstall from "@/app/PwaInstall";
@@ -24,7 +25,10 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const autoLogout = effectiveChoice((await cookies()).get(autoLogoutCookie(s.user.id))?.value, offAllowed);
   const org = s.memberships[0]?.orgs;
   const { data: adPref } = await s.supabase.from("profiles").select("ad_personalization").eq("id", s.user.id).maybeSingle();
-  const { data: cp } = await s.supabase.rpc("my_comm_prefs");
+  const [{ data: cp }, { data: referralData }] = await Promise.all([
+    s.supabase.rpc("my_comm_prefs"), s.supabase.rpc("my_referral_history"),
+  ]);
+  const referrals = referralData as ReferralHistory | null;
   const prefs = { marketing_in_app: true, marketing_email: false, email_reminders: true, email_off: [], work_digest: false, reminder_types: [], ...(cp ?? {}) } as {
     marketing_in_app: boolean; marketing_email: boolean; email_reminders: boolean; email_off: string[]; work_digest: boolean; reminder_types: { key: string; label: string }[] };
   const { data: pp } = await s.supabase.rpc("my_push_prefs");
@@ -35,6 +39,15 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     <Shell name={s.profile?.full_name ?? ""} memberships={s.memberships} isFreelancer={s.isFreelancer} fx={showFreelancerHome(s)} pd={companyStaff(s)} active="/settings" title="Settings">
       <div className="head"><div><h1>Settings</h1><p className="sub">Preferences for {s.profile?.full_name}. They apply on this device.</p></div></div>
       <Flash msg={sp.msg} err={sp.err} />
+      {referrals && (referrals.eligible || referrals.count > 0) && <section className="box sec" id="referrals">
+        <div className="bh"><h2>Referral history</h2></div>
+        <p><b>{referrals.count}</b> {referrals.count === 1 ? "person" : "people"} joined MyAVSpace through your link.</p>
+        {referrals.people.length === 0 ? <p className="small mut">Your referred members will appear here after they sign up through your link.</p>
+          : <ul>{referrals.people.map((person) => <li key={person.id} style={{ marginBottom: 8 }}>
+            <Link href={`/messages/referrals/${person.id}`}>{person.name}</Link>{" · "}
+            <Link href={`/messages/referrals/${person.id}`}>Send message</Link>
+          </li>)}</ul>}
+      </section>}
       <section className="box sec"><div className="bh"><h2>Phone app</h2></div>
         <p className="small mut">Install MyAVSpace on your phone or device for quick access.</p><PwaInstall />
       </section>

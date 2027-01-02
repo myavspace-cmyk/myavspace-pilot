@@ -1,6 +1,6 @@
 .dashboard-share-trigger {
   grid-column: 1; grid-row: 1; justify-self: start; display: inline-flex; align-items: center; gap: 7px;
-  padding: 8px 10px; min-height: 40px; border: 1px solid currentColor; border-radius: 4px;
+  padding: 8px 10px; min-height: 40px; border: 0; border-radius: 0;
   background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer;
 }
 .dashboard-share-trigger:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
