@@ -1,15 +1,36 @@
 // Shared, bounded email appearance settings. Text, URLs and colors are validated again at render time.
+export type BlockType = "message" | "action" | "heading" | "text" | "image" | "divider" | "card" | "button";
+export type EmailBlock = { id: string; type: BlockType; title: string; text: string; url: string; label: string; alt: string };
+export const BLOCK_TYPES: BlockType[] = ["message","action","heading","text","image","divider","card","button"];
+export const newEmailBlock = (type: BlockType, id: string): EmailBlock => ({ id, type, title: "", text: "", url: "", label: "", alt: "" });
+export const DEFAULT_BLOCKS = [newEmailBlock("message", "message"), newEmailBlock("action", "action")];
+export function normalizeBlocks(value: unknown): EmailBlock[] {
+  if (!Array.isArray(value) || value.length > 12) return DEFAULT_BLOCKS.map(b => ({ ...b }));
+  const blocks = value.map((raw: unknown) => {
+    const b = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    const type = BLOCK_TYPES.includes(b.type as BlockType) ? b.type as BlockType : null;
+    if (!type || typeof b.id !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(b.id)) return null;
+    const str = (k: string, n: number) => typeof b[k] === "string" ? (b[k] as string).slice(0,n) : "";
+    const url = str("url", 1500);
+    const safe = type === "image" ? emailImageUrl(url) : type === "button" && /^\/(?![\/\\])[^\s\\]*$/.test(url) ? url : "";
+    return { id: b.id, type, title: str("title",160), text: str("text",1200), url: safe, label: str("label",40), alt: str("alt",200) };
+  });
+  if (blocks.some(b => !b) || new Set(blocks.map(b => b?.id)).size !== blocks.length ||
+      blocks.filter(b => b?.type === "message").length !== 1 || blocks.filter(b => b?.type === "action").length !== 1)
+    return DEFAULT_BLOCKS.map(b => ({ ...b }));
+  return blocks as EmailBlock[];
+}
 export type EmailDesign = {
   background: string; surface: string; header: string; headerText: string; text: string;
   muted: string; button: string; footer: string; font: "sans" | "serif"; align: "left" | "center";
   width: number; radius: number; logoSize: number; showName: boolean;
-  logoUrl: string; bannerUrl: string; bannerAlt: string; footerNote: string;
+  logoUrl: string; bannerUrl: string; bannerAlt: string; footerNote: string; preheader: string; blocks: EmailBlock[];
 };
 export const DEFAULT_EMAIL_DESIGN: EmailDesign = {
   background: "#f4f2f7", surface: "#ffffff", header: "#0d0b14", headerText: "#ece9f5",
   text: "#1d1a24", muted: "#6b6575", button: "#7a12c9", footer: "#ffffff",
   font: "sans", align: "left", width: 560, radius: 6, logoSize: 28, showName: true,
-  logoUrl: "", bannerUrl: "", bannerAlt: "", footerNote: "",
+  logoUrl: "", bannerUrl: "", bannerAlt: "", footerNote: "", preheader: "", blocks: DEFAULT_BLOCKS,
 };
 export const EDITORIAL_EMAIL_DESIGN: EmailDesign = {
   ...DEFAULT_EMAIL_DESIGN, background: "#f1f1f1", header: "#ffffff", headerText: "#17131c",
@@ -38,7 +59,7 @@ export function normalizeEmailDesign(value: unknown): EmailDesign {
     radius: bounded(d.radius, f.radius, 0, 24), logoSize: bounded(d.logoSize, f.logoSize, 16, 80),
     showName: typeof d.showName === "boolean" ? d.showName : f.showName,
     logoUrl: emailImageUrl(d.logoUrl), bannerUrl: emailImageUrl(d.bannerUrl),
-    bannerAlt: str(d.bannerAlt, 200), footerNote: str(d.footerNote, 1000),
+    bannerAlt: str(d.bannerAlt, 200), footerNote: str(d.footerNote, 1000), preheader: str(d.preheader, 150), blocks: d.blocks === undefined ? DEFAULT_BLOCKS.map(b => ({ ...b })) : normalizeBlocks(d.blocks),
   };
 }
 const lum = (h: string) => {
@@ -82,3 +103,4 @@ ${d.bannerUrl ? `<tr><td><img src="${e(d.bannerUrl)}" alt="${e(d.bannerAlt)}" st
 export function emailButton(d: EmailDesign, label: string, url: string): string {
   return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 20px"><tr><td style="background:${d.button};border-radius:${d.radius}px"><a href="${designEscape(url)}" style="display:inline-block;padding:12px 22px;font:600 15px/1.3 ${emailFont(d)};color:#ffffff;text-decoration:none">${designEscape(label)}</a></td></tr></table>`;
 }
+
