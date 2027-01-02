@@ -69,7 +69,7 @@ test("edge functions: webhook verifies before touching the database; worker uses
   const w = read("supabase/functions/email-events/index.ts");
   assert.ok(w.indexOf("svixVerify(") < w.indexOf("createClient("));
   assert.match(w, /if \(!ok\) return new Response\("Invalid signature", \{ status: 401 \}\);/);
-  assert.match(read("supabase/functions/send-email/index.ts"), /return renderTransactional\(\{ \.\.\.j, design: designs\[j\.type\] \?\? designs\.global \}, APP_URL\);/);
+  assert.match(read("supabase/functions/send-email/index.ts"), /return renderTransactional\(\{ \.\.\.j, design: override \?\? designs\[j\.type\] \?\? designs\.global \}, APP_URL\);/);
   assert.match(read("src/lib/transactional-email.ts"), /export \* from "..\/..\/supabase\/functions\/_shared\/transactional-email"/);
 });
 
@@ -82,4 +82,5 @@ test("settings and admin pages: digest and per-reminder choices, preview, do-not
   assert.match(read("src/app/admin/email/TemplateFields.tsx"), /<iframe title="Email preview" sandbox=""/);
   assert.match(read("src/app/admin/email/suppressions/page.tsx"), /admin_email_suppressions/);
 });
+
 
