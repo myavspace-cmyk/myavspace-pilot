@@ -67,14 +67,35 @@ export function renderTransactional(j: EmailJob, appUrl: string) {
   const addr = s.mailing_address ? `<br>${esc(s.mailing_address)}` : "";
   const support = s.support_email && /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(s.support_email) ? ` · <a href="mailto:${esc(s.support_email!)}" style="color:#8a8496">${esc(s.support_email!)}</a>` : "";
   const d = normalizeEmailDesign(j.design);
-  const html = emailFrame(d, { appUrl, name, preheader: j.subject,
-    content: markdown(j.body, appUrl) + emailButton(d, j.button, link) +
+  const content = d.blocks.map(b => {
+    if (b.type === "message") return markdown(j.body, appUrl);
+    if (b.type === "action") return emailButton(d, j.button, link);
+    if (b.type === "heading") return `<p style="font-size:20px;font-weight:700;margin:0 0 16px">${esc(b.title)}</p>`;
+    if (b.type === "text") return markdown(b.text, appUrl);
+    if (b.type === "divider") return '<hr style="border:0;border-top:1px solid #b6b6b6;margin:16px 0">';
+    if (b.type === "image" && b.url) return `<p style="margin:0 0 16px"><img src="${esc(b.url)}" alt="${esc(b.alt)}" style="width:100%;height:auto;border:0"></p>`;
+    if (b.type === "card") return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="border:1px solid #b6b6b6;padding:16px"><b>${esc(b.title)}</b>${markdown(b.text, appUrl)}</td></tr></table>`;
+    if (b.type === "button" && b.url && b.label) return emailButton(d, b.label, absUrl(b.url, appUrl));
+    return "";
+  }).join("");
+  const html = emailFrame(d, { appUrl, name, preheader: d.preheader || j.subject,
+    content: content +
       (shared ? "" : `<p style="margin:0 0 20px;font-size:13px;color:${d.muted}">For your security, details like call sheets, contacts, rates and files stay in the app. Sign in to see them.</p>`),
     footer: `${esc(why)}${shared ? "" : ` <a href="${esc(appUrl)}/settings#messages" style="color:${d.muted}">Email preferences</a>`}` +
       `${unsub ? ` · <a href="${esc(unsub)}" style="color:${d.muted}">Unsubscribe</a>` : ""}` +
       `${support}${addr}`,
   });
-  const text = `${plain(j.body, appUrl)}\n\n${j.button}: ${link}\n\n---\n${d.footerNote ? d.footerNote + "\n" : ""}${why}${shared ? "" : `\nEmail preferences: ${appUrl}/settings#messages`}${unsub ? `\nUnsubscribe: ${unsub}` : ""}${s.mailing_address ? `\n${s.mailing_address}` : ""}`;
+  const blockText = d.blocks.map(b => {
+    if (b.type === "message") return plain(j.body, appUrl);
+    if (b.type === "action") return `${j.button}: ${link}`;
+    if (b.type === "heading") return b.title;
+    if (b.type === "text" || b.type === "card") return [b.title, plain(b.text, appUrl)].filter(Boolean).join("\n");
+    if (b.type === "image") return b.alt;
+    if (b.type === "button" && b.url && b.label) return `${b.label}: ${absUrl(b.url, appUrl)}`;
+    return "";
+  }).filter(Boolean).join("\n\n");
+  const text = `${blockText}\n\n---\n${d.footerNote ? d.footerNote + "\n" : ""}${why}${shared ? "" : `\nEmail preferences: ${appUrl}/settings#messages`}${unsub ? `\nUnsubscribe: ${unsub}` : ""}${s.mailing_address ? `\n${s.mailing_address}` : ""}`;
   return { html, text, unsub };
 }
+
 
