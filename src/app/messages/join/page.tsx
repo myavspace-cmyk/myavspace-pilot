@@ -7,12 +7,12 @@ import { companyStaff } from "@/lib/company-scope";
 import { showFreelancerHome } from "@/lib/freelancer-home";
 import { featureOn } from "@/lib/flags";
 import { requireUser } from "@/lib/session";
-import { GROUPS_FLAG, INVITE_COOKIE, isToken } from "@/lib/groups";
+import { AI_NOTE, GROUPS_FLAG, INVITE_COOKIE, isToken } from "@/lib/groups";
 import { joinGroup, skipInvite } from "../groups/actions";
 import GroupIcon from "../groups/GroupIcon";
 import "../groups/groups.css";
 
-type Preview = { id: string; title: string; details: string; color: string; approve: boolean; members: number; mine: string | null };
+type Preview = { id: string; title: string; details: string; color: string; approve: boolean; members: number; ai?: boolean; mine: string | null };
 export default async function JoinGroup({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const token = (await cookies()).get(INVITE_COOKIE)?.value;
   if (!featureOn(GROUPS_FLAG) || !isToken(token)) redirect("/messages");
@@ -26,7 +26,7 @@ export default async function JoinGroup({ searchParams }: { searchParams: Promis
         <div className="row"><GroupIcon title={g.title} color={g.color} size={48} /><div><h2 style={{ margin: 0 }}>{g.title}</h2><span className="small mut">{g.members} {g.members === 1 ? "member" : "members"}</span></div></div>
         {g.details && <p style={{ whiteSpace: "pre-wrap" }}>{g.details}</p>}
         {g.mine === "active" ? <Link className="btn pri" href={`/messages/groups/${g.id}`}>Open group</Link> : g.mine === "pending" ? <p>You asked to join. You&apos;ll get a notification when a group admin lets you in.</p> : <>
-          <p className="small mut">{g.approve ? "A group admin approves new members. " : ""}Members will see your name and photo, not your email or phone number.</p>
+          <p className="small mut">{g.approve ? "A group admin approves new members. " : ""}Members will see your name and photo, not your email or phone number.{g.ai ? ` ${AI_NOTE}` : ""}</p>
           <div className="row"><form action={joinGroup}><button className="btn pri" data-testid="group-join">{g.approve ? "Ask to join" : "Join group"}</button></form><form action={skipInvite}><button className="btn">Not now</button></form></div></>}</>}</section>
     </Shell>
   );
