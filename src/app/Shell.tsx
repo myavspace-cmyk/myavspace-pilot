@@ -56,7 +56,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
   const { supabase: sb, user } = await sessionUser();
   const prodOrg = memberships.find((m) => m.orgs.kind === "production")?.org_id;
   const userData = user ? userShellData(sb, user.id) : null;
-  const [ud, companyAdmin, seesGearRes, techRes, brandLoaded, uiLoaded, shareDeptRes] = await Promise.all([
+  const [ud, companyAdmin, seesGearRes, techRes, brandLoaded, uiLoaded, shareDeptRes, basicTechnician] = await Promise.all([
     userData,
     // Company Admin panel (switch company_admin): admins of companies on a paid plan (checked in the database).
     isAdmin && featureOn("company_admin") && user ? sb.rpc("company_admin_orgs").then((r) => Array.isArray(r.data) && r.data.length > 0, () => false) : false,
@@ -71,6 +71,11 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
     user ? loadUiSettings() : null,
     active === "/" && user && !featureOn("workstations") && !isFreelancer && org?.kind === "production"
       ? sb.from("memberships").select("department").eq("user_id", user.id).eq("org_id", memberships[0].org_id).maybeSingle() : null,
+    // Only the personal Basic technician phone bar is hidden. Company and platform menus stay unchanged.
+    user && isFreelancer && !org
+      ? sb.from("sandbox_plans").select("plan, status").eq("payer", user.id).maybeSingle()
+        .then(({ data, error }) => !error && data?.plan === "free_basic" && ["active", "trial"].includes(data.status), () => false)
+      : false,
   ]);
   const { me, pref, adminRows, offData, notices, aeAccess, unverified, testAs } = ud ?? {
     me: null, pref: null, adminRows: null, offData: null, notices: null, aeAccess: false, unverified: false, testAs: null };
@@ -258,7 +263,7 @@ export default async function Shell({ name, memberships, isFreelancer, active, c
           <div className="who"><Bell /><Link href="/profile" className="who-link" aria-label={`Open profile for ${name}`}><Avatar name={name} photo={me} /><span className="nm" data-testid="who-name"><b>{name}</b><small data-testid="who-title">{jobTitle}</small></span></Link>
             <form action="/auth/signout" method="post"><button className="so">Sign out</button></form>
           </div>
-          <MobileMenu active={navActive} name={name} role={jobTitle} barLabel={wsMenu ? MENU_TITLE[phoneKey!] : wsOn && phoneKey === "freelancer" ? "Freelancer Menu" : free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} photo={me} />}
+          <MobileMenu hideBottom={basicTechnician && !inAdmin && !active.startsWith("/account-executive")} active={navActive} name={name} role={jobTitle} barLabel={wsMenu ? MENU_TITLE[phoneKey!] : wsOn && phoneKey === "freelancer" ? "Freelancer Menu" : free ? "Technician Menu" : "Shortcuts"} avatar={<Avatar name={name} photo={me} />}
             fixedShortcuts={wsOn}
             logo={<BrandLogo brand={brand} where="drawer" showPlatformLogo={showPlatformLogo} platformLogoUrl={navLogoUrl("sidebar")}
               platformLogoDarkUrl={navLogoUrl("sidebar_dark")} />}
