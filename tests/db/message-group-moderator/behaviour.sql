@@ -1,0 +1,82 @@
+-- a1 creator, b2 sub admin, c3/d4 members, f6 stranger, 99 super admin (fictional; from tests/db/message-groups/stubs.sql)
+create function pg_temp.ok(n text, c boolean) returns void language plpgsql as $$ begin raise notice '%', case when coalesce(c, false) then 'PASS: ' else 'FAIL: ' end || n; end $$;
+create function pg_temp.err(n text, q text, want text) returns void language plpgsql as $$
+declare m text; begin begin execute q; m := null; exception when others then m := sqlerrm; end;
+  perform pg_temp.ok(n || coalesce(' [' || m || ']', ''), case when want is null then m is null else position(want in coalesce(m, '')) > 0 end); end $$;
+create function pg_temp.u(x text) returns uuid language sql as $$ select ('00000000-0000-0000-0000-0000000000' || x)::uuid $$;
+create function pg_temp.be(x text) returns void language sql as $$ select set_config('test.uid', case when x = '' then '' else pg_temp.u(x)::text end, false) $$;
+create function pg_temp.g() returns uuid language sql as $$ select id from public.msg_groups where title = 'Live before' $$;
+create function pg_temp.m(b text) returns bigint language sql as $$ select id from public.msg_group_messages where body = b $$;
+create function pg_temp.s(b text) returns text language sql as $$ select state from public.msg_group_messages where body = b $$;
+create function pg_temp.seen(u text, b text) returns boolean language plpgsql as $$ begin perform pg_temp.be(u); return public.my_group_messages(pg_temp.g())::text like '%' || b || '%'; end $$;
+create function pg_temp.age(b text) returns void language sql as $$ update public.msg_group_messages set created_at = now() - interval '2 minutes' where body = b $$;
+select pg_temp.ok('M1 messages from before stay posted, and the check ships off', (select bool_and(state = 'posted') from public.msg_group_messages) and (select not ai_mod and not ai_mod_plus from public.msg_group_rules));
+select pg_temp.be('c3');
+select pg_temp.ok('M2 switch off: posts at once', public.msg_group_send(pg_temp.g(), 'off hello') ->> 'state' = 'posted');
+select pg_temp.be('99'); select public.admin_group_rules_save('{"ai_mod":true}');
+select pg_temp.be('c3');
+select pg_temp.ok('M3 switch on: waits to be checked', public.msg_group_send(pg_temp.g(), 'clean one') ->> 'state' = 'checking');
+select pg_temp.ok('M4 the older call waits too', public.msg_group_post(pg_temp.g(), 'old call') is not null and pg_temp.s('old call') = 'checking');
+select pg_temp.ok('M5 others, admins included, don''t see it in the chat; its author does', not pg_temp.seen('d4', 'clean one') and not pg_temp.seen('a1', 'clean one') and pg_temp.seen('c3', 'clean one'));
+select pg_temp.ok('M6 no alert or unread count yet', not exists (select 1 from public.notifications where kind = 'group_message' and user_id = pg_temp.u('d4') and created_at > (select created_at from public.msg_group_messages where body = 'clean one')));
+select pg_temp.ok('M7 members can''t call the checker''s functions', not has_function_privilege('authenticated', 'public.msg_mod_claim(bigint,uuid)', 'execute') and not has_function_privilege('authenticated', 'public.msg_mod_result(bigint,text,text[])', 'execute')
+  and not has_function_privilege('authenticated', 'public.msg_release(bigint,uuid)', 'execute') and not has_function_privilege('anon', 'public.msg_group_send(uuid,text,text)', 'execute') and has_function_privilege('service_role', 'public.msg_mod_result(bigint,text,text[])', 'execute'));
+select pg_temp.be('c3');
+select pg_temp.err('M8 its author can''t approve it', $q$select public.msg_group_review(pg_temp.m('clean one'), true)$q$, 'Message not found');
+select pg_temp.be('a1');
+select pg_temp.err('M9 an admin can''t jump in while it''s being checked', $q$select public.msg_group_review(pg_temp.m('clean one'), true)$q$, 'still being checked');
+select pg_temp.err('M10 or report or delete what they can''t see yet', $q$select public.msg_group_unpost(pg_temp.m('clean one'))$q$, 'Message not found');
+select pg_temp.ok('M11 only the author''s own message is handed over', public.msg_mod_claim(pg_temp.m('clean one'), pg_temp.u('d4')) is null);
+select pg_temp.ok('M12 handed over once, without names', public.msg_mod_claim(pg_temp.m('clean one'), pg_temp.u('c3')) ->> 'body' = 'clean one' and public.msg_mod_claim(pg_temp.m('clean one'), pg_temp.u('c3')) is null);
+create temp table n as select pg_temp.m('clean one') id; update public.notifications set read_at = now(); update public.msg_group_members set last_read = (select max(id) from public.msg_group_messages);
+select pg_temp.ok('M13 clean: posts, at the bottom', public.msg_mod_result(pg_temp.m('clean one'), 'clean', '{}') = 'posted' and pg_temp.m('clean one') > (select max(last_read) from public.msg_group_members) and pg_temp.seen('d4', 'clean one'));
+select pg_temp.be('d4');
+select pg_temp.ok('M14 then it counts as unread and alerts members', public.my_groups() -> 0 ->> 'unread' = '1' and exists (select 1 from public.notifications where user_id = pg_temp.u('d4') and kind = 'group_message' and read_at is null));
+select pg_temp.ok('M15 its author isn''t alerted', not exists (select 1 from public.notifications where user_id = pg_temp.u('c3') and kind = 'group_message' and read_at is null));
+select pg_temp.ok('M16 a second answer changes nothing', public.msg_mod_result((select id from n), 'hold', '{spam}') = 'gone');
+select public.msg_mod_result(pg_temp.m('old call'), 'hold', '{harassment,made_up}');
+select pg_temp.ok('M17 held, with known reasons only', pg_temp.s('old call') = 'held' and (select held_why from public.msg_group_messages where body = 'old call') = '{harassment}');
+select pg_temp.ok('M18 admins are told, without the text; members aren''t', (select count(*) from public.notifications where kind = 'group_review') = 2 and not exists (select 1 from public.notifications where title ~ 'old call'));
+select pg_temp.be('d4'); select pg_temp.ok('M19 members can''t see the review list', public.my_group_review(pg_temp.g()) = '[]' and public.my_group(pg_temp.g()) ->> 'to_review' = '0');
+select pg_temp.be('f6'); select pg_temp.ok('M20 strangers neither', public.my_group_review(pg_temp.g()) = '[]');
+select pg_temp.be('b2'); select pg_temp.ok('M21 a sub admin sees it with the reason', public.my_group_review(pg_temp.g()) -> 0 ->> 'body' = 'old call' and public.my_group_review(pg_temp.g()) -> 0 -> 'why' = '["harassment"]' and public.my_group(pg_temp.g()) ->> 'to_review' = '1');
+select pg_temp.err('M22 a sub admin approves it', $q$select public.msg_group_review(pg_temp.m('old call'), true)$q$, null);
+select pg_temp.ok('M23 and the group sees it', pg_temp.seen('d4', 'old call') and (select reviewed_by = pg_temp.u('b2') from public.msg_group_messages where body = 'old call'));
+select pg_temp.be('b2'); select pg_temp.err('M24 once', $q$select public.msg_group_review(pg_temp.m('old call'), true)$q$, 'already reviewed');
+-- the creator's own
+select pg_temp.be('a1'); select public.msg_group_send(pg_temp.g(), 'boss'); select public.msg_mod_result(pg_temp.m('boss'), 'hold', '{hate}');
+select pg_temp.err('M25 a creator can''t approve their own held message', $q$select public.msg_group_review(pg_temp.m('boss'), true)$q$, 'Another group admin');
+select pg_temp.be('b2'); select pg_temp.err('M26 another admin turns it down', $q$select public.msg_group_review(pg_temp.m('boss'), false)$q$, null);
+select pg_temp.ok('M27 nobody else sees it', not pg_temp.seen('d4', 'boss') and pg_temp.s('boss') = 'rejected');
+select pg_temp.be('a1'); select public.msg_group_send(pg_temp.g(), 'checker down'); select pg_temp.age('checker down');
+select pg_temp.ok('M28 checker down: it waits in the review list', public.my_group_review(pg_temp.g()) -> 0 ->> 'unchecked' = 'true' and not pg_temp.seen('d4', 'checker down'));
+select pg_temp.be('a1'); select pg_temp.err('M29 and a lone creator can post it', $q$select public.msg_group_review(pg_temp.m('checker down'), true)$q$, null);
+-- blocked
+select pg_temp.be('c3'); select public.msg_group_send(pg_temp.g(), 'severe');
+select pg_temp.ok('M30 blocked', public.msg_mod_result(pg_temp.m('severe'), 'block', '{minors}') = 'blocked');
+select pg_temp.be('a1');
+select pg_temp.ok('M31 group admins can''t see it', public.my_group_review(pg_temp.g()) = '[]' and not pg_temp.seen('a1', 'severe'));
+select pg_temp.err('M32 or approve it', $q$select public.msg_group_review(pg_temp.m('severe'), true)$q$, 'already reviewed');
+select pg_temp.ok('M33 MyAVSpace gets an urgent ticket and an alert', (select count(*) from public.support_tickets where priority = 'urgent') = 1 and exists (select 1 from public.notifications where kind = 'support_urgent' and user_id = pg_temp.u('99')));
+-- photos
+select pg_temp.be('c3'); insert into storage.objects values ('group-photos', pg_temp.g() || '/' || pg_temp.u('c3') || '/11111111-1111-1111-1111-111111111111.jpg');
+select public.msg_group_send(pg_temp.g(), 'pic', (select name from storage.objects)); select public.msg_mod_result(pg_temp.m('pic'), 'hold', '{sexual}');
+create function pg_temp.pic(u text) returns boolean language plpgsql as $$ begin perform pg_temp.be(u); return public.msg_photo_see((select name from storage.objects)); end $$;
+select pg_temp.ok('M34 a held photo: author and admins only', pg_temp.pic('c3') and pg_temp.pic('b2') and not pg_temp.pic('d4'));
+update public.msg_group_messages set state = 'blocked' where body = 'pic';
+select pg_temp.ok('M35 a blocked photo: nobody in the group', not pg_temp.pic('c3') and not pg_temp.pic('a1') and not pg_temp.pic('b2'));
+-- the creator's switch, tries, leaving, pausing
+select pg_temp.be('b2'); select pg_temp.err('M36 a sub admin can''t turn the check off', $q$select public.msg_group_save(pg_temp.g(), '{"ai_mod":false}')$q$, 'Only the group''s creator');
+select pg_temp.be('d4'); select public.msg_group_send(pg_temp.g(), 'left early'); delete from public.msg_group_messages where author = pg_temp.u('c3');
+select pg_temp.be('d4'); select public.msg_group_me(pg_temp.g(), 'leave');
+select pg_temp.ok('M37 author left before the answer: not posted', public.msg_mod_result(pg_temp.m('left early'), 'clean', '{}') = 'posted' and pg_temp.s('left early') = 'rejected');
+select pg_temp.be('c3'); select public.msg_group_send(pg_temp.g(), 'paused'); update public.msg_groups set suspended_at = now() where id = pg_temp.g();
+select pg_temp.ok('M38 paused group: a clean message waits', public.msg_mod_result(pg_temp.m('paused'), 'clean', '{}') = 'held'); update public.msg_groups set suspended_at = null;
+select pg_temp.be('a1'); select public.msg_group_save(pg_temp.g(), '{"ai_mod":false}'); select pg_temp.be('c3');
+select pg_temp.ok('M39 creator turns it off: posts at once', public.msg_group_send(pg_temp.g(), 'no check') ->> 'state' = 'posted');
+select pg_temp.be('a1'); select public.msg_group_save(pg_temp.g(), '{"ai_mod":true}'); select pg_temp.be('c3'); select public.msg_group_send(pg_temp.g(), 'tries');
+do $$ begin for i in 1..3 loop perform public.msg_mod_claim(pg_temp.m('tries'), pg_temp.u('c3')); update public.msg_group_messages set mod_at = now() - interval '1 minute' where body = 'tries'; end loop; end $$;
+select pg_temp.ok('M40 three tries at most', public.msg_mod_claim(pg_temp.m('tries'), pg_temp.u('c3')) is null);
+select pg_temp.be('99'); select pg_temp.ok('M41 Super Admin sees counts, not messages', public.admin_groups() -> 'mod' ->> 'waiting' = '2' and public.admin_groups()::text !~ 'tries');
+select pg_temp.be('a1'); select pg_temp.ok('M42 the invite page says messages are checked', public.msg_group_preview((select invite_token from public.msg_groups where id = pg_temp.g())) ->> 'ai' = 'true');
+select pg_temp.ok('M43 every function: security definer, empty search_path', (select bool_and(p.prosecdef and p.proconfig @> array['search_path=""']) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '^(msg_|my_group|admin_group)'));

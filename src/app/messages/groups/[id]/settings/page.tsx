@@ -48,6 +48,7 @@ export default async function GroupSettings({ params, searchParams }: { params: 
         {g.always_approve ? <p className="small mut full">MyAVSpace requires approval for everyone who joins a group.</p> : <label className="f">Who can join<select name="join_mode" defaultValue={g.join_mode}><option value="link">Anyone with the link</option><option value="approve">People I approve</option></select></label>}
         <label className="f">Who can text<select name="post_mode" defaultValue={g.post_mode}>{WHO.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         {g.photos_allowed && <label className="f">Who can add photos<select name="photo_mode" defaultValue={g.photo_mode}>{WHO.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}
+        {g.ai_available && <label className="f full">AI moderator<select name="ai_mod" defaultValue={g.ai_mod ? "true" : "false"}><option value="true">On: check messages before they post</option><option value="false">Off: post right away</option></select><span className="small mut">Questionable messages wait for you or a sub admin. It never removes anyone. Messages and photos are sent to an AI service to be checked.</span></label>}
         <div className="row full"><button className="btn sm pri">Save group</button></div></form></section>}
     <section className="box sec"><h2 style={{ marginTop: 0 }}>Members ({of("active").length})</h2>{of("active").map((p) => <Who key={p.id} p={p}>
       {live && admin && p.role !== "creator" && p.id !== s.user.id && <div className="row">

@@ -19,7 +19,7 @@ export async function createGroup(f: FormData) {
 }
 export async function saveGroup(f: FormData) {
   const id = gid(f); const p: Record<string, string> = {};
-  for (const k of ["title", "details", "color", "join_mode", "post_mode", "photo_mode"]) if (f.has(k)) p[k] = v(f, k);
+  for (const k of ["title", "details", "color", "join_mode", "post_mode", "photo_mode", "ai_mod"]) if (f.has(k)) p[k] = v(f, k);
   const { error } = await (await db()).rpc("msg_group_save", { p_id: id, p });
   revalidatePath(`/messages/groups/${id}`); to(`/messages/groups/${id}/settings`, error, "Group settings saved.");
 }
@@ -53,9 +53,28 @@ export async function joinGroup() {
 }
 export async function skipInvite() { (await cookies()).delete(INVITE_COOKIE); redirect("/messages"); }
 
+// Asks the checker to look at a waiting message. The database, not this answer, decides whether it posts; if the
+// checker can't be reached, the message waits for a group admin.
+async function checkMessage(sb: Awaited<ReturnType<typeof createClient>>, message: number) {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return;
+  await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/moderate-group-message`, { method: "POST", cache: "no-store", signal: AbortSignal.timeout(20000),
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}`, apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "" }, body: JSON.stringify({ message }) }).catch(() => null);
+}
+export async function reviewMessage(f: FormData) {
+  const id = gid(f); const yes = v(f, "ok") === "1";
+  const { error } = await (await db()).rpc("msg_group_review", { p_message: Number(v(f, "message")), p_ok: yes });
+  revalidatePath(`/messages/groups/${id}`, "layout"); to(`/messages/groups/${id}/review`, error, yes ? "Posted to the group." : "Not posted.");
+}
+
 // Called from the browser components; each returns an error message or null.
 export async function postMessage(group: string, body: string, photo: string | null): Promise<string | null> {
-  const { error } = await (await db()).rpc("msg_group_post", { p_id: group, p_body: body, p_photo: photo });
+  const sb = await db();
+  let { data, error } = await sb.rpc("msg_group_send", { p_id: group, p_body: body, p_photo: photo });
+  // Before the moderator's database update is applied, the earlier call still works.
+  if (error?.code === "PGRST202") ({ data, error } = await sb.rpc("msg_group_post", { p_id: group, p_body: body, p_photo: photo }));
+  const sent = data as { id?: number; state?: string } | null;
+  if (!error && sent?.state === "checking" && sent.id) await checkMessage(sb, sent.id);
   if (!error) revalidatePath(`/messages/groups/${group}`);
   return error ? errMsg(error) : null;
 }
