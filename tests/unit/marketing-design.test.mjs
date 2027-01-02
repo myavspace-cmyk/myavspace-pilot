@@ -96,7 +96,7 @@ test("app wiring: real settings in previews, contrast and postal address enforce
   assert.match(a, /if \(ok\) await ensureDesignReady\(sb, id, true\);/);
   assert.match(a, /if \(sending && m\.category === "marketing" && \(m\.channels \?\? \[\]\)\.includes\("email"\)\)/);
   const w = read("supabase/functions/send-email/index.ts");
-  assert.match(w, /const designed = renderDesignedJob\(j, APP_URL\);\n  if \(designed\) return designed;/);
+  assert.match(w, /const designed = renderDesignedJob\(j, APP_URL, designs\.global\);\n  if \(designed\) return designed;/);
 });
 
 // ---- Designer improvements: reordering, duplication, preview text, brand presets ----
@@ -152,3 +152,4 @@ test("duplicate action reuses the template save and keeps category and channels"
   assert.match(a, /channels: t!\.channels\?\.length \? t!\.channels :/);
   assert.match(readFileSync("src/app/admin/comms/page.tsx", "utf8"), /data-testid="tpl-duplicate"/);
 });
+
