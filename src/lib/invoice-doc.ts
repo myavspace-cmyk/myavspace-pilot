@@ -47,7 +47,7 @@ export function laborDoc(i: { number: string; lines: unknown; total: number | st
   return { kind: "labor", number: i.number, heading: "Labor invoice", status: i.status, statusLabel: STATUS_LABEL[i.status] ?? i.status,
     from: ctx.from, to: ctx.to, show: ctx.show, issued: day(i.created_at), due: i.due_date, lines, subtotal: total, taxRate: 0, tax: 0, total,
     notes: i.notes, paid: i.status === "paid" ? [day(i.paid_at), i.paid_note].filter(Boolean).join(" · ") || "Recorded paid" : null,
-    back: ctx.sender === false ? "/billing#labor-to-pay" : "/billing#labor-sent", fileName: fileName(i.number) };
+    back: ctx.sender === false ? "/billing?tab=out" : "/billing", fileName: fileName(i.number) };
 }
 
 export function crewDoc(i: { number: string; lines: unknown; total: number | string; notes: string | null; status: string; created_at: string | null;
@@ -56,7 +56,7 @@ export function crewDoc(i: { number: string; lines: unknown; total: number | str
   return { kind: "crew", number: i.number, heading: "Crew invoice", status: i.status, statusLabel: STATUS_LABEL[i.status] ?? i.status,
     from: ctx.from, to: ctx.to, issued: day(i.created_at), due: null, lines: docLines(i.lines), subtotal: total, taxRate: 0, tax: 0, total,
     notes: i.notes, paid: i.status === "paid" ? [day(i.paid_at), i.paid_note].filter(Boolean).join(" · ") || "Recorded paid" : null,
-    back: ctx.own ? "/invoices#sent" : "/billing#crew-invoices", fileName: fileName(i.number) };
+    back: ctx.own ? "/invoices" : "/billing?tab=out", fileName: fileName(i.number) };
 }
 
 /** A freelancer's invoice to a company outside MyAVSpace (public.outside_invoices). */

@@ -6,9 +6,9 @@ import { errMsg } from "@/lib/session";
 
 const v = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const back = (path: string, r: { error: unknown } | null, msg: string, err?: string): never => {
-  revalidatePath(path); revalidatePath("/billing");
+  revalidatePath(path.split("?")[0]); revalidatePath("/billing");
   const e = err ?? (r?.error ? errMsg(r.error) : null);
-  redirect(`${path}?${e ? `err=${encodeURIComponent(e)}` : `msg=${encodeURIComponent(msg)}`}`);
+  redirect(`${path}${path.includes("?") ? "&" : "?"}${e ? `err=${encodeURIComponent(e)}` : `msg=${encodeURIComponent(msg)}`}`);
 };
 
 export async function saveBillRate(f: FormData) {
@@ -39,5 +39,5 @@ export async function voidLaborInvoice(f: FormData) {
 
 export async function payLaborInvoice(f: FormData) {
   const sb = await createClient();
-  back("/billing", await sb.rpc("set_labor_invoice", { p_invoice: v(f, "invoice"), p_status: "paid", p_note: v(f, "note") }), "Recorded as paid.");
+  back("/billing?tab=out", await sb.rpc("set_labor_invoice", { p_invoice: v(f, "invoice"), p_status: "paid", p_note: v(f, "note") }), "Recorded as paid.");
 }

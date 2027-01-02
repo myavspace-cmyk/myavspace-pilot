@@ -26,7 +26,7 @@ export const MENU_CATALOG: MenuEntry[] = [
   ["/find-av", "Find AV Services", "find"], ["/requests", "Quote requests", "invoices"],
   ["/crew", "Crew Roster", "crew"], ["/find", "Find freelancers", "find"],
   ["/warehouse", "Warehouse", "warehouse"], ["/rentals", "Rentals", "rentals"],
-  ["/billing", "Billing", "invoices"], ["/team", "Team & invites", "team"],
+  ["/billing", "Invoices", "invoices"], ["/team", "Team & invites", "team"],
   ["/account-executive", "Account Executive", "crew"], ["/sales-quotes", "Sales quotes", "invoices"],
   ["/admin", "MAVS Admin", "settings"], ["/quiz", "Skills quiz", "classes"],
   ["/evaluations", "Evaluations", "classes"], ["/help", "Help & support", "suggest"],

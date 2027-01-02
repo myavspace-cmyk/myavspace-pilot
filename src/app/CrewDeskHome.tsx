@@ -157,15 +157,15 @@ export default async function CrewDeskHome({ notices, sb, laborOrg, orgName, kin
             <div className="bh"><h2 id="desk-t-h">{kind === "labor" ? "Labor provider workstation" : "Labor department workstation"}</h2><span className="small mut">{orgName}</span></div>
             <nav className="ph-tools" aria-label="Crew tools" data-testid="desk-tools">
               <Link href="/crew">{roster}</Link><Link href="/schedule?mode=crew">Crew Schedule</Link>{kind === "labor" && gigsOn && <Link href="/gigs">Gigs</Link>}
-              {canMoney && <Link href="/billing">Billing</Link>}<Link href="/find">Find freelancers</Link><Link href="/history">History</Link>
+              {canMoney && <Link href="/billing">Invoices</Link>}<Link href="/find">Find freelancers</Link><Link href="/history">History</Link>
             </nav>
           </section>
           {canMoney && <section className="box sec" data-testid="desk-invoices" aria-labelledby="desk-i-h">
-            <div className="bh"><h2 id="desk-i-h">Crew invoices</h2><Link className="ph-more" href="/billing">Billing</Link></div>
+            <div className="bh"><h2 id="desk-i-h">Crew invoices</h2><Link className="ph-more" href="/billing?tab=out">Invoices</Link></div>
             {invQ.error ? <LoadError what="crew invoices" /> : invs.length === 0 ? <div className="empty">No crew invoices waiting.</div> : (
               <div className="list">{invs.slice(0, 5).map((i) => (
                 <Link key={i.id} href="/billing" className="hrow" data-testid="desk-invoice"><span><b>{i.number}</b><div className="small mut">Received {fmtDate(i.created_at.slice(0, 10))}</div></span><span className="ph-acts"><b>{money(i.total)}</b></span></Link>))}
-                {invCount > invs.length && <div className="small mut">And {invCount - invs.length} more in <Link href="/billing">Billing</Link>.</div>}</div>)}
+                {invCount > invs.length && <div className="small mut">And {invCount - invs.length} more in <Link href="/billing">Invoices</Link>.</div>}</div>)}
           </section>}
         </aside>
       </div>
