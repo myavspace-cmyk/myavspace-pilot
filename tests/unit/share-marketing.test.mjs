@@ -19,9 +19,9 @@ test("share response validation rejects malformed codes and counts", () => {
   for (const bad of [{code:"../bad"}, {visits:-1}, {actions:null}, {signups:1.2}])
     assert.equal(validShareData({...d,...bad}), false);
 });
-test("sharing is dashboard-only and public routes do not expose admin controls", () => {
+test("sharing is available on every dashboard workstation and public routes do not expose admin controls", () => {
   const shell = readFileSync("src/app/Shell.tsx", "utf8");
-  assert.match(shell, /active === "\/" && user && <DashboardShare/);
+  assert.match(shell, /active === "\/" && user && <DashboardShare workstation=\{shareKey\}/);
   const proxy = readFileSync("src/proxy.ts", "utf8");
   assert.match(proxy, /const PUBLIC = \["\/r\/", "\/share-preview.png"/);
   assert.match(readFileSync("src/app/page.tsx", "utf8"), /share-preview\.png/);

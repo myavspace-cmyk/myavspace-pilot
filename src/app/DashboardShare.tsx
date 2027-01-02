@@ -41,9 +41,9 @@ export default function DashboardShare({ workstation }: { workstation: ShareWork
   const sms = "sms:" + (typeof navigator !== "undefined" && /iPad|iPhone|iPod/.test(navigator.userAgent) ? "&" : "?") + "body=" + encodeURIComponent(msg);
   return <>
     <button type="button" className="dashboard-share-trigger" onClick={() => void open()} aria-haspopup="dialog">
-      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-        <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
-        <path d="m8.7 10.5 6.6-4M8.7 13.5l6.6 4"/>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff" aria-hidden="true">
+        <path d="M7 10.2 16.2 4.8l1.5 2.6-9.2 5.4zm1.5 1 9.2 5.4-1.5 2.6L7 13.8z"/>
+        <circle cx="5.5" cy="12" r="3.5"/><circle cx="18" cy="5.5" r="3.5"/><circle cx="18" cy="18.5" r="3.5"/>
       </svg> <span>Share</span>
     </button>
     <dialog ref={dialog} className="dashboard-share-dialog" aria-labelledby="dashboard-share-title">
