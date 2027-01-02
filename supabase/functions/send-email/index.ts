@@ -25,16 +25,16 @@ function sameSecret(a: string, b: string) {
   return x === 0;
 }
 
-function render(j: Job) {
+function render(j: Job, designs: Record<string, unknown>) {
   // Designed marketing emails (shared with the admin preview, so both render the same way).
-  const designed = renderDesignedJob(j, APP_URL);
+  const designed = renderDesignedJob(j, APP_URL, designs.global);
   if (designed) return designed;
   // Everything else: the branded layout, shared with the admin template preview (_shared/transactional-email.ts).
-  return renderTransactional(j, APP_URL);
+  return renderTransactional({ ...j, design: designs[j.type] ?? designs.global }, APP_URL);
 }
 
-async function send(j: Job): Promise<{ ok: boolean; id?: string; error?: string; permanent?: boolean }> {
-  const { html, text, unsub } = render(j);
+async function send(j: Job, designs: Record<string, unknown>): Promise<{ ok: boolean; id?: string; error?: string; permanent?: boolean }> {
+  const { html, text, unsub } = render(j, designs);
   const headers: Record<string, string> = {};
   if (unsub) {
     headers["List-Unsubscribe"] = `<${APP_URL}/api/unsubscribe?t=${j.unsub_token}&c=${j.unsub_cat}>`;
@@ -69,6 +69,10 @@ Deno.serve(async (req) => {
   if (!env("RESEND_API_KEY") || !env("EMAIL_FROM")) return Response.json({ error: "RESEND_API_KEY / EMAIL_FROM not set" }, { status: 503 });
 
   const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+  // Require the design migration before deploying this worker. Never silently send with stale styling.
+  const { data: designData, error: designError } = await db.rpc("email_design_worker");
+  if (designError) return Response.json({ error: "Email design settings unavailable" }, { status: 503 });
+  const designs = (designData ?? {}) as Record<string, unknown>;
   const started = Date.now();
   let sent = 0, failed = 0;
   const claim = claimer((fn, args) => db.rpc(fn, args), 10);
@@ -79,7 +83,7 @@ Deno.serve(async (req) => {
     if (!jobs.length) break;
     for (const j of jobs) {
       let res: Awaited<ReturnType<typeof send>>;
-      try { res = await send(j); }
+      try { res = await send(j, designs); }
       catch (e) { res = { ok: false, error: e instanceof Error ? e.message : "Email rendering failed", permanent: true }; }
       await db.rpc("email_mark", { p_id: j.id, p_ok: res.ok, p_provider_id: res.id ?? null, p_error: res.error ?? null, p_permanent: !!res.permanent });
       res.ok ? sent++ : failed++;
@@ -89,3 +93,4 @@ Deno.serve(async (req) => {
   // Anything claimed but not finished (budget hit mid-batch can't happen: we only stop between batches) is reclaimed after 10 minutes.
   return Response.json({ sent, failed });
 });
+
